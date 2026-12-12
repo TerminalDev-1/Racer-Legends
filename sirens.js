@@ -1,0 +1,230 @@
+import { relative } from "./patrol.js";
+
+// Every police sound is synthesised: sirens with Doppler shift and street
+// echo, radio squelch, doors, footsteps, tyres and impacts.
+export function sirens(ctx) {
+  const out = ctx.createGain();
+  out.gain.value = 0;
+  const limit = ctx.createDynamicsCompressor();
+  limit.threshold.value = -14;
+  limit.ratio.value = 6;
+  const trim = ctx.createGain();
+  trim.gain.value = 0.72;
+  out.connect(limit).connect(trim).connect(ctx.destination);
+
+  // Two late, dull copies stand in for sound bouncing between buildings.
+  const echo = ctx.createGain();
+  echo.gain.value = 0.3;
+  for (const [time, pan] of [
+    [0.17, -0.6],
+    [0.29, 0.6],
+  ]) {
+    const delay = ctx.createDelay(1),
+      dull = ctx.createBiquadFilter(),
+      side = ctx.createStereoPanner();
+    delay.delayTime.value = time;
+    dull.type = "lowpass";
+    dull.frequency.value = 1300;
+    side.pan.value = pan;
+    echo.connect(delay).connect(dull).connect(side).connect(out);
+  }
+  const hiss = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  const samples = hiss.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+
+  // A cruiser's speaker: a hard-driven saw through a horn-shaped filter.
+  const curve = Float32Array.from({ length: 257 }, (_, i) =>
+    Math.tanh(((i - 128) / 128) * 2.6),
+  );
+  function speaker() {
+    const saw = ctx.createOscillator(),
+      drive = ctx.createWaveShaper(),
+      horn = ctx.createBiquadFilter(),
+      air = ctx.createBiquadFilter(),
+      level = ctx.createGain(),
+      pan = ctx.createStereoPanner();
+    saw.type = "sawtooth";
+    drive.curve = curve;
+    horn.type = "peaking";
+    horn.frequency.value = 1250;
+    horn.Q.value = 0.9;
+    horn.gain.value = 9;
+    air.type = "lowpass";
+    level.gain.value = 0;
+    const thin = ctx.createBiquadFilter();
+    thin.type = "highpass";
+    thin.frequency.value = 480;
+    saw.connect(drive).connect(thin).connect(horn).connect(air).connect(level);
+    level.connect(pan).connect(out);
+    level.connect(echo);
+    // The engine underneath, only audible up close.
+    const motor = ctx.createOscillator(),
+      low = ctx.createBiquadFilter(),
+      idle = ctx.createGain();
+    motor.type = "sawtooth";
+    low.type = "lowpass";
+    low.frequency.value = 260;
+    idle.gain.value = 0;
+    motor.connect(low).connect(idle).connect(pan);
+    saw.start();
+    motor.start();
+    return { saw, air, level, pan, motor, idle, clock: Math.random() * 4, away: null };
+  }
+  const speakers = [];
+
+  // Siren patterns, as pitch over time in Hz.
+  const wail = (t) => 620 + 900 * (0.5 - 0.5 * Math.cos((t * Math.PI * 2) / 4.4)),
+    yelp = (t) => 640 + 860 * (1 - ((t * 3.3) % 1)),
+    phaser = (t) => 700 + 900 * (1 - ((t * 9) % 1));
+
+  // ---- One-off sounds -------------------------------------------------------
+  let ear = { x: 0, z: 0, yaw: 0 };
+  function place(at, reach = 14) {
+    const gain = ctx.createGain(),
+      pan = ctx.createStereoPanner();
+    gain.connect(pan).connect(out);
+    if (at) {
+      const { right, ahead } = relative(ear, at),
+        away = Math.hypot(right, ahead);
+      gain.gain.value = 1 / (1 + (away / reach) ** 2);
+      pan.pan.value = Math.max(-0.9, Math.min(0.9, right / Math.max(4, away)));
+    }
+    return gain;
+  }
+  function noise(to, { at = 0, length, level, type = "bandpass", from, until = from, q = 1 }) {
+    const t = ctx.currentTime + at,
+      source = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter(),
+      gain = ctx.createGain();
+    source.buffer = hiss;
+    filter.type = type;
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(from, t);
+    filter.frequency.exponentialRampToValueAtTime(until, t + length);
+    gain.gain.setValueAtTime(level, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+    source.connect(filter).connect(gain).connect(to);
+    source.start(t, Math.random());
+    source.stop(t + length);
+  }
+  function pitch(to, { at = 0, length, level, from, until = from, type = "sine" }) {
+    const t = ctx.currentTime + at,
+      osc = ctx.createOscillator(),
+      gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, t);
+    osc.frequency.exponentialRampToValueAtTime(until, t + length);
+    gain.gain.setValueAtTime(level, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+    osc.connect(gain).connect(to);
+    osc.start(t);
+    osc.stop(t + length);
+  }
+  const play = {
+    door(at) {
+      const to = place(at);
+      noise(to, { length: 0.05, level: 0.5, from: 2600, until: 1500, q: 2 });
+      pitch(to, { at: 0.02, length: 0.17, level: 0.85, from: 130, until: 52 });
+      noise(to, { at: 0.02, length: 0.12, level: 0.5, type: "lowpass", from: 700, until: 160 });
+    },
+    step(at) {
+      const to = place(at, 7);
+      noise(to, { length: 0.07, level: 0.75, type: "lowpass", from: 900, until: 260 });
+      pitch(to, { length: 0.05, level: 0.35, from: 110, until: 62 });
+    },
+    // Squelch opening or closing around a radio message.
+    radio(closing = false) {
+      const to = place();
+      to.gain.value = 1.2;
+      if (!closing) pitch(to, { length: 0.07, level: 0.22, from: 1180, type: "square" });
+      noise(to, { at: closing ? 0 : 0.06, length: closing ? 0.2 : 0.13, level: 0.4, from: 2100, until: 1500, q: 0.8 });
+    },
+    // Static under a radio voice, so it sounds like it comes over the air.
+    carrier(seconds) {
+      const to = place();
+      to.gain.value = 1.2;
+      const source = ctx.createBufferSource(),
+        band = ctx.createBiquadFilter(),
+        gain = ctx.createGain();
+      source.buffer = hiss;
+      source.loop = true;
+      band.type = "bandpass";
+      band.frequency.value = 1900;
+      band.Q.value = 0.7;
+      gain.gain.value = 0.02;
+      source.connect(band).connect(gain).connect(to);
+      source.start();
+      const end = ctx.currentTime + seconds;
+      source.stop(end);
+      return () => {
+        try {
+          source.stop();
+        } catch {}
+      };
+    },
+    airhorn(at) {
+      const to = place(at, 30);
+      to.connect(echo);
+      for (const beat of [0, 0.24])
+        for (const f of [311, 392, 466])
+          pitch(to, { at: beat, length: 0.2, level: 0.34, from: f, until: f * 0.97, type: "sawtooth" });
+    },
+    burst() {
+      const to = place();
+      for (const at of [0, 0.06, 0.13, 0.17]) {
+        noise(to, { at, length: 0.11, level: 0.8, type: "lowpass", from: 3800, until: 300 });
+        pitch(to, { at, length: 0.12, level: 0.7, from: 170, until: 45 });
+      }
+      noise(to, { at: 0.2, length: 1.5, level: 0.28, from: 3200, until: 900, q: 1.5 });
+    },
+    crash() {
+      const to = place();
+      pitch(to, { length: 0.32, level: 0.8, from: 120, until: 34 });
+      noise(to, { length: 0.28, level: 0.7, type: "lowpass", from: 5200, until: 240 });
+      noise(to, { at: 0.04, length: 0.5, level: 0.22, from: 4200, until: 2400, q: 7 });
+      play.screech(0.12);
+    },
+    screech(at = 0) {
+      const to = place();
+      for (const f of [880, 1130])
+        pitch(to, { at, length: 0.85, level: 0.11, from: f, until: f * 0.72, type: "sawtooth" });
+      noise(to, { at, length: 0.9, level: 0.3, from: 1500, until: 950, q: 6 });
+    },
+  };
+
+  // Follow each cruiser: loudness, direction and pitch come from where it is.
+  function update(listener, units, { dt, siren, quiet, duck }) {
+    ear = listener;
+    const t = ctx.currentTime;
+    out.gain.setTargetAtTime(quiet ? 0 : duck ? 0.42 : 1, t, 0.06);
+    const loud = siren ? units.filter((u) => u.active).slice(0, 3) : [];
+    while (speakers.length < Math.max(loud.length, Math.min(3, units.length)))
+      speakers.push(speaker());
+    speakers.forEach((s, i) => {
+      const u = units[i];
+      const on = u && loud.includes(u);
+      if (!u) {
+        s.level.gain.setTargetAtTime(0, t, 0.12);
+        s.idle.gain.setTargetAtTime(0, t, 0.12);
+        s.away = null;
+        return;
+      }
+      const { right, ahead } = relative(listener, u),
+        away = Math.hypot(right, ahead);
+      const closing = s.away === null || !dt ? 0 : (s.away - away) / dt;
+      s.away = away;
+      s.clock += dt;
+      // Wail from afar, yelp when close, and never two cars in step.
+      const close = siren === "chase" && away < 32;
+      const tone = (close ? (i % 2 ? phaser : yelp) : i % 2 ? yelp : wail)(s.clock);
+      const shift = 343 / (343 - Math.max(-60, Math.min(60, closing)));
+      s.saw.frequency.setTargetAtTime(tone * shift, t, 0.012);
+      s.air.frequency.setTargetAtTime(900 + 5200 / (1 + away / 22), t, 0.1);
+      s.level.gain.setTargetAtTime(on ? 0.105 / (1 + (away / 34) ** 1.5) : 0, t, on ? 0.05 : 0.22);
+      s.pan.pan.setTargetAtTime(Math.max(-0.85, Math.min(0.85, right / Math.max(7, away))), t, 0.08);
+      s.motor.frequency.setTargetAtTime(34 + u.speed * 2.1, t, 0.1);
+      s.idle.gain.setTargetAtTime(0.16 / (1 + (away / 9) ** 2), t, 0.1);
+    });
+  }
+  return { update, ...play };
+}

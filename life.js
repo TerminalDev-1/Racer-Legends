@@ -1,4 +1,5 @@
 import {Patrol} from "./patrol.js";
+import {cops} from "./cops.js";
 import { businesses, economy, nearestShop } from "./career.js";
 import { distance, followRoad, streetNodes, snap } from "./navigation.js";
 import { footpath } from "./footpath.js";
@@ -32,7 +33,13 @@ export function cityLife(scene, town, vehicle, api) {
   } catch {}
   const ledger = economy(storage),
     state = ledger.state;
-  const police=new Patrol(ledger);
+  // Dispatch runs on the local model and picks from the tactics on offer.
+  async function choose(chase){
+    const res=await fetch("/api/dispatch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(chase),signal:AbortSignal.timeout(4000)});
+    return (await res.json()).tactic;
+  }
+  const police=new Patrol(ledger,Math.random,{storage,choose,walkable:town.walkable,emit:(name,data)=>force.cue(name,data)});
+  const force=cops(scene,police,api);
   let lastEvent="";
   const { say } = api;
   let room,
@@ -160,7 +167,7 @@ export function cityLife(scene, town, vehicle, api) {
     $("orderDesk").hidden = true;
   };
   return {
-    state,police,
+    state,police,force,
     jobs(from){
       const pos=from??(shop?outside:api.walker()??vehicle);
       return businesses.map((b,style)=>({...b,style,meters:Math.round(distance(pos,nearestShop(town.shops,pos,style)))})).sort((a,b)=>a.meters-b.meters);
@@ -195,8 +202,9 @@ export function cityLife(scene, town, vehicle, api) {
     },
     update(dt, time, mph, day) {
       const w = api.walker();
-      const event=police.update(dt,vehicle,mph,!!w);
-      patrol=trafficSim.update(dt,time,vehicle,shop?null:w,day,police.units);
+      const event=police.update(dt,vehicle,mph,shop?outside:w,!!shop);
+      force.update(dt,time,!shop);
+      patrol=trafficSim.update(dt,time,vehicle,shop?null:w,day,police.cruisers);
       if(event){say(event);lastEvent=event}
       const alert=$("patrolAlert"),message=police.instruction;
       if(alert.textContent!==message)alert.textContent=message;
@@ -208,10 +216,6 @@ export function cityLife(scene, town, vehicle, api) {
         lastEvent="";
       }
       document.body.classList.toggle("pursuit",!!police.unit);
-      if(police.unit && time>=(police.nextTone??0)){
-        police.nextTone=time+.6;
-        api.siren(Math.floor(time*1.5)%2?630:840);
-      }
       near = null;
       let hint = "";
       if (shop) {

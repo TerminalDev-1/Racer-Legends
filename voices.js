@@ -1,0 +1,65 @@
+// System voices for everyone who talks. Nova, the officer and dispatch each
+// get their own, in order of preference, and the microphone ignores all of them.
+const casts = {
+  nova: { pick: ["Aria", "Jenny", "Sonia", "Hazel", "Zira"], rate: 1.07, pitch: 1 },
+  officer: { pick: ["Guy", "David", "George", "Ryan", "Mark"], rate: 1.02, pitch: 0.86 },
+  dispatch: { pick: ["Susan", "Zira", "Libby", "Mark", "Hazel"], rate: 1.22, pitch: 1.08 },
+};
+// Firefox loads its voices only after the first request for them.
+globalThis.speechSynthesis?.getVoices();
+
+export function voices({ muted, hush }) {
+  let holder = "";
+  // Resolves when the line has been spoken, or would have been.
+  function speak(text, who = "nova", { onstart } = {}) {
+    const length = 900 + text.length * 62;
+    const silent = () =>
+      new Promise((done) => {
+        onstart?.(length);
+        setTimeout(done, length);
+      });
+    if (muted() || !globalThis.speechSynthesis) return silent();
+    const english = speechSynthesis
+      .getVoices()
+      .filter((v) => v.localService && v.lang.startsWith("en"));
+    const cast = casts[who];
+    const voice =
+      cast.pick
+        .map((name) => english.find((v) => v.name.includes(name)))
+        .find(Boolean) ?? english[0];
+    if (!voice) return silent();
+    // The police talk over Nova. Nova waits until they are done.
+    if (who === "nova") {
+      if (holder && holder !== "nova" && speechSynthesis.speaking) return silent();
+      if (speechSynthesis.pending) speechSynthesis.cancel();
+    } else if (holder === "nova" || who === "officer") speechSynthesis.cancel();
+    holder = who;
+    return new Promise((done) => {
+      const line = new SpeechSynthesisUtterance(
+        text
+          .replaceAll(" · ", ", ")
+          .replace(/(\d) m\b/g, "$1 meters")
+          .replace(/ km\b/g, " kilometers")
+          .replace(/ mph\b/g, " miles an hour"),
+      );
+      Object.assign(line, { voice, rate: cast.rate, pitch: cast.pitch });
+      let over = false;
+      const finish = () => {
+        if (over) return;
+        over = true;
+        clearTimeout(guard);
+        hush(300);
+        done();
+      };
+      // Some browsers never report the end of a line.
+      const guard = setTimeout(finish, 2500 + text.length * 110);
+      line.onstart = () => {
+        hush(1500 + text.length * 85);
+        onstart?.(length);
+      };
+      line.onend = line.onerror = finish;
+      speechSynthesis.speak(line);
+    });
+  }
+  return { speak };
+}

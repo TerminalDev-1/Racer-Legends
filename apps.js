@@ -1,6 +1,6 @@
 import {tripReporter,routeRequest,meters,duration} from "./copilot.js";
 import {speechOrder,normalizedSpeech} from "./speech.js";
-import { shortcut, shortlist, sky } from "./intent.js";
+import { shortcut, sky, compound, wishes } from "./intent.js";
 import { businesses } from "./career.js";
 import { places } from "./navigation.js";
 import { command } from "./commands.js";
@@ -170,26 +170,6 @@ export function apps(act, life, api, show) {
     messages.scrollTop = messages.scrollHeight;
     return el;
   }
-  // Firefox loads its voices only after the first request for them.
-  window.speechSynthesis?.getVoices();
-  function voice(text) {
-    if (api.state().muted || !window.speechSynthesis) return;
-    const english = speechSynthesis
-      .getVoices()
-      .filter((v) => v.localService && v.lang.startsWith("en"));
-    const v = english.find((v) => /Aria|Jenny|Zira|Sonia/.test(v.name)) ?? english[0];
-    if (!v) return;
-    // Only the latest update matters on the road.
-    if (speechSynthesis.pending) speechSynthesis.cancel();
-    const msg = new SpeechSynthesisUtterance(
-      text.replaceAll(" · ", ", ").replace(/(\d) m\b/g, "$1 meters").replace(/ km\b/g, " kilometers"),
-    );
-    msg.voice = v;
-    msg.rate = 1.07;
-    msg.onstart = () => api.mic.hush(1500 + text.length * 85);
-    msg.onend = msg.onerror = () => api.mic.hush(300);
-    speechSynthesis.speak(msg);
-  }
   const live = $("novaLive");
   let hideTimer, lastJob, request, ticked = 0;
   function announce(text, aloud = true) {
@@ -202,7 +182,7 @@ export function apps(act, life, api, show) {
     live.classList.add("in");
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => (live.hidden = true), 3200 + text.length * 48);
-    if (aloud) voice(text);
+    if (aloud) api.speak(text, "nova");
   }
   // Look through the real job board while the car drives itself.
   function scout(plan) {
@@ -350,45 +330,59 @@ export function apps(act, life, api, show) {
     if(current.paused && order?.mode!=="Resume" && (travel||order))return announce("The game is paused. Say resume and we're off.",spoken);
     if(wantsJob&&!travel)return searchJobs(normalized,spoken);
     if(order?.mode==="Sequence" || order?.mode==="Then" || order?.mode==="Replace")return execute(()=>run(order),spoken);
-    if(travel){
+    const both=compound(normalized);
+    if(travel&&!both){
       execute(travel.tool?tools.get(travel.tool):()=>run(travel.order),spoken);
       return;
     }
-    if(exact||order)return execute(exact??(()=>run(order)),spoken);
+    if(!both&&(exact||order))return execute(exact??(()=>run(order)),spoken);
     const {weather, onFoot, speed, route, paused} = current;
+    const hour = weather.split("·").map((v) => v.trim().toLowerCase());
     const snapshot = [
-      businesses[life.shop?.style]?.name ?? (onFoot?"On foot":"In car"),
-      weather,speed+" mph",paused?"paused":"playing","$"+state.cash,
-      "Job "+(businesses[state.job]?.role??"none"),
-      "Destination "+(route??"none")+" "+current.remaining+" m",
-      "Police "+life.police.phase,"55 mph limit. F enters a shop. Places: "+Object.keys(places).join(", ")
-    ].join(". ");
+      businesses[life.shop?.style] ? "inside " + businesses[life.shop.style].name : onFoot ? "on foot" : "in the car",
+      ...(onFoot ? [] : [speed ? speed + " mph" : "parked"]),
+      ...hour,
+      "$" + state.cash,
+      state.job === null ? "no job" : "job " + businesses[state.job].role,
+      route ? "driving to " + route + ", " + current.remaining + " m left" : "no trip",
+      ...(life.police.unit ? ["police behind the car"] : []),
+    ].join(", ");
     waiting=true;
     const pending=bubble("Checking the city…");
-    const candidates=shortlist(normalized,[...tools.keys()]);
     const controller=request=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),35000);
     try{
-      const res=await fetch("/api/nova",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,state:snapshot,tools:candidates}),signal:controller.signal});
+      const res=await fetch("/api/nova",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,state:snapshot}),signal:controller.signal});
       if(!res.ok)throw Error();
-      const {tool,reply}=await res.json();
+      const {calls=[],reply=""}=await res.json();
       if(request!==controller)return;
       pending.remove();
-      const directive=/^(?:take|drive|bring|go|set|change|make|show|find|switch|turn|start|open|head|navigate|put|let's|i want|i wish|i need|i would like|i'd like)\b/.test(normalized);
-      const selected=tool==="chat"&&candidates.length===1?candidates[0]:tool;
-      if(directive && tools.has(selected) && candidates.includes(selected) && !["stop","boost","get out","get in"].includes(selected)){
-        execute(tools.get(selected),spoken);
-      }else{
-        // The small model may chat, but it cannot claim an action or talk about itself.
-        const safe=(reply??"").split(/(?<=[.!?]) /).filter(s=>!/\b(?:I|I'm|I've|I'll|my|me)\b|\b(?:opened|started|driving you|set your)\b/i.test(s)).join(" ");
-        announce(safe||"Not sure about that one. Name a place, ask for a job or change the weather.",spoken);
-      }
+      if(both)for(const wish of wishes(normalized))execute(tools.get(wish),spoken);
+      for(const call of calls)if(!both||call.name!=="set_sky")use(call,spoken);
+      if(!calls.length)announce(reply||"Not sure about that one. Name a place, ask for a job or change the weather.",spoken);
     }catch{
       if(request===controller)pending.textContent="That one didn't go through. Try “find a job” or “go to the marina”.";
     }finally{
       clearTimeout(timeout);
       if(request===controller){waiting=false;request=null}
     }
+  }
+  // Carry out a tool the model called, with the same code the buttons use.
+  const skies={rain:"Rain",sunny:"Sunny",cloudy:"Cloudy",fog:"Fog",day:"Day",sunset:"Evening",night:"Night"};
+  const switches={stop:"Stop",drive:"Drive","get in":"Enter","get out":"Exit",horn:"Horn","lights on":"Lights","lights off":"Dark","cancel trip":"Cancel"};
+  function use({name,args},spoken){
+    if(name==="drive_to"){
+      const go=tools.get("go to "+args.place.toLowerCase());
+      if(go)execute(go,spoken);
+    }else if(name==="find_job")searchJobs(args.sort,spoken);
+    else if(name==="take_job"){
+      const job=life.jobs().find(j=>j.role===args.role);
+      if(job)takeJob(job,spoken);
+    }else if(name==="set_sky")execute(()=>run({mode:skies[args.sky]}),spoken);
+    else if(name==="set_speed"){
+      const mph=Math.max(0,Math.min(302,args.mph));
+      execute(()=>run(mph?{mode:"Target",mph,down:false}:{mode:"Stop"}),spoken);
+    }else if(name==="car")execute(()=>run({mode:switches[args.action]}),spoken);
   }
   $("askForm").onsubmit = (e) => {
     e.preventDefault();
@@ -419,7 +413,7 @@ export function apps(act, life, api, show) {
     .then((r) => r.json())
     .then((data) => {
       $("novaEngine").textContent = data.available
-        ? "Qwen3 0.6B · On device"
+        ? data.model + " · On device"
         : "Direct commands only";
     })
     .catch(() => ($("novaEngine").textContent = "Direct commands only"));

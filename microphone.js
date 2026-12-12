@@ -11,7 +11,7 @@ let session;
 const warm=()=>transcribe(new Int16Array(0)).catch(()=>{});
 
 // `hear` gets sentences outside the driving commands, for Nova to handle.
-export function microphone(dispatch, disconnected, hear = () => false) {
+export function microphone(dispatch, disconnected, hear = () => false, first = () => false) {
   let hushed = 0;
   function end(message = "") {
     const s = session;
@@ -114,7 +114,9 @@ export function microphone(dispatch, disconnected, hear = () => false) {
             if(!pending&&!recording)progress("Whisper · Listening");
             const order=speechOrder(text);
             heard.textContent=text||"No clear speech · Say it again";
-            if(order?.mode==="Off")end();
+            // An officer at the window gets the answer before the car does.
+            if(text&&first(text));
+            else if(order?.mode==="Off")end();
             else if(order)dispatch(order);
             else if(text&&!hear(text))heard.textContent=text+" · Say it another way";
           }

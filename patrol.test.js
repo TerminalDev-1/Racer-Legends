@@ -1,32 +1,43 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Patrol } from "./patrol.js";
+import { Patrol, local, relative } from "./patrol.js";
 import { economy } from "./career.js";
 
-function drive(patrol, car, seconds, mph, log = []) {
+// Drive straight up the avenue. `steer` may move the car sideways.
+function drive(patrol, car, seconds, mph, options = {}) {
+  const { log = [], steer, walker = null, indoors } = options;
   const dt = 1 / 30;
   for (let t = 0; t < seconds; t += dt) {
     const v = typeof mph === "function" ? mph(t) : mph;
     car.z -= v * 0.44704 * dt;
-    const event = patrol.update(dt, car, v, false);
+    steer?.(car, dt);
+    const event = patrol.update(dt, car, v, walker, indoors);
     if (event) log.push(event);
-    if (patrol.unit)
-      for (const u of patrol.units)
-        assert.ok(Number.isFinite(u.x + u.z + u.yaw), "cruiser position");
+    for (const u of [...patrol.cruisers, ...patrol.agents])
+      assert.ok(Number.isFinite(u.x + u.z + u.yaw), "position");
   }
   return log;
 }
-const setup = () => {
-  const ledger = economy();
-  return { ledger, patrol: new Patrol(ledger), car: { x: 122, z: 0, yaw: 0 } };
+const setup = (options) => {
+  const ledger = economy(),
+    heard = [];
+  const patrol = new Patrol(ledger, Math.random, {
+    emit: (name) => heard.push(name),
+    ...options,
+  });
+  return { ledger, patrol, heard, car: { x: 122, z: 340, yaw: 0 } };
 };
+const memory = () => {
+  const data = {};
+  return { getItem: (k) => data[k] ?? null, setItem: (k, v) => (data[k] = v) };
+};
+const stopping = (t) => (t < 3 ? 70 : 0);
 
 test("speeding is always fined and always brings the police", () => {
   for (let i = 0; i < 40; i++) {
     const { ledger, patrol, car } = setup();
     drive(patrol, car, 2.5, 70);
     assert.equal(ledger.state.cash, 95);
-    assert.ok(patrol.unit);
     assert.equal(patrol.phase, "stop");
   }
   const legal = setup();
@@ -38,33 +49,185 @@ test("staying over the limit keeps costing money", () => {
   drive(patrol, car, 45, 100);
   assert.ok(ledger.state.tickets >= 3);
 });
-test("pulling over clears the stop, refusing starts a pursuit", () => {
+test("an officer gets out, walks to the window and leaves again", () => {
+  const { ledger, patrol, car, heard } = setup();
+  drive(patrol, car, 20, stopping);
+  assert.equal(patrol.scene.stage, "talk");
+  const at = relative(car, patrol.officers[0]);
+  assert.ok(at.right < -1.2 && at.right > -2 && Math.abs(at.ahead) < 0.8);
+  // The cruiser is parked behind, not inside the player's car.
+  assert.ok(relative(car, patrol.unit).ahead < -5);
+  assert.ok(heard.includes("door") && heard.includes("talk"));
+  assert.match(patrol.decide("give_warning"), /Warning/);
+  assert.equal(ledger.state.cash, 95);
+  assert.equal(patrol.unit, null);
+  assert.equal(patrol.agents.length, 1);
+  drive(patrol, car, 30, 0);
+  assert.equal(patrol.agents.length, 0);
+  assert.equal(patrol.cruisers.length, 0);
+});
+test("an extra ticket costs money, and only counts at the window", () => {
+  const { ledger, patrol, car } = setup();
+  drive(patrol, car, 2, 70);
+  assert.equal(patrol.decide("write_ticket"), undefined);
+  drive(patrol, car, 20, 0);
+  patrol.decide("write_ticket", "Disrespecting an officer");
+  assert.equal(ledger.state.cash, 65);
+});
+test("refusing to stop starts a two-car pursuit that ends in an arrest", () => {
+  const { patrol, car } = setup();
+  drive(patrol, car, 13, 70);
+  assert.equal(patrol.phase, "chase");
+  assert.equal(patrol.units.length, 2);
+  const caught = drive(patrol, car, 25, 0);
+  assert.ok(caught.some((m) => m.startsWith("Busted")));
+  assert.equal(patrol.scene.stage, "talk");
+  assert.equal(patrol.officers.length, 2);
+});
+test("driving off from the window restarts the chase", () => {
+  const { patrol, car } = setup();
+  drive(patrol, car, 20, stopping);
+  const log = drive(patrol, car, 12, 40);
+  assert.ok(log.some((m) => m.startsWith("Fleeing")));
+  assert.equal(patrol.phase, "chase");
+  assert.equal(patrol.officers.length, 0);
+});
+test("a spike strip bursts tyres in its lane and misses in another", () => {
+  for (const dodge of [false, true]) {
+    const { patrol, car, heard } = setup();
+    drive(patrol, car, 12, 70);
+    assert.equal(patrol.phase, "chase");
+    patrol.launch("spike_strip");
+    const steer = (c) => (c.x = Math.max(116, c.x - 0.1));
+    drive(patrol, car, 9, 70, { steer: dodge ? steer : undefined });
+    assert.equal(heard.includes("flat"), !dodge);
+    assert.deepEqual(patrol.cases.book.tactics.spike_strip, [1, dodge ? 0 : 1]);
+  }
+});
+test("ramming and boxing in are done by a cruiser that is there", () => {
   const a = setup();
-  const log = drive(a.patrol, a.car, 16, (t) => (t < 3 ? 70 : 0));
-  assert.ok(log.some((m) => m.startsWith("Check complete")));
-  assert.equal(a.patrol.unit, null);
+  drive(a.patrol, a.car, 13, 60);
+  a.patrol.launch("pit_maneuver");
+  drive(a.patrol, a.car, 5, 60);
+  assert.ok(a.heard.includes("pit"));
 
   const b = setup();
-  drive(b.patrol, b.car, 14, 70);
-  assert.equal(b.patrol.phase, "chase");
-  assert.equal(b.patrol.units.length, 2);
-  const caught = drive(b.patrol, b.car, 14, 0);
-  assert.ok(caught.some((m) => m.startsWith("Busted")));
+  drive(b.patrol, b.car, 13, 60);
+  b.patrol.launch("box_in");
+  let front = -Infinity;
+  drive(b.patrol, b.car, 7, 40, {
+    steer: (c) =>
+      (front = Math.max(front, relative(c, b.patrol.unit).ahead)),
+  });
+  assert.ok(front > 5, "got in front, " + front);
 });
-test("lawful driving still meets a surprise check and then a surprise pursuit", () => {
+test("dispatch drops what fails on this driver and repeats what works", () => {
+  const storage = memory();
+  const { patrol } = setup({ storage });
+  patrol.cases.note("spike_strip", false);
+  patrol.cases.note("spike_strip", false);
+  patrol.cases.note("roadblock", true);
+  const { cases } = setup({ storage }).patrol;
+  assert.deepEqual(cases.sensible(["spike_strip", "roadblock"]), ["roadblock"]);
+  assert.deepEqual(cases.sensible(["spike_strip"]), ["spike_strip"]);
+  assert.equal(cases.best(["pit_maneuver", "roadblock"]), "roadblock");
+  assert.equal(
+    cases.results(["spike_strip", "box_in"]),
+    "spike_strip 0 of 2 worked, box_in never used",
+  );
+});
+test("a broken dispatcher never stalls the chase", async () => {
+  const { patrol, car } = setup({
+    choose: () => Promise.reject(Error("offline")),
+  });
+  drive(patrol, car, 15.5, 70);
+  await new Promise((r) => setTimeout(r));
+  assert.ok(patrol.plan);
+});
+test("bailing out leads to a foot chase, and hiding ends it", () => {
+  const { patrol, car, heard } = setup();
+  drive(patrol, car, 12, 70);
+  const walker = { ...local(car, -2.6, 0), yaw: 0, remaining: Infinity };
+  const log = drive(patrol, car, 25, 0, {
+    walker,
+    steer: (_, dt) => (walker.z -= 1.2 * dt),
+  });
+  assert.ok(heard.includes("foot"));
+  assert.ok(log.some((m) => m.startsWith("Busted")));
+
+  const b = setup();
+  drive(b.patrol, b.car, 12, 70);
+  const inside = { ...local(b.car, 12, 0), yaw: 0 };
+  const lost = drive(b.patrol, b.car, 30, 0, { walker: inside, indoors: true });
+  assert.ok(lost.some((m) => m.startsWith("Police lost you")));
+});
+test("lawful driving meets a surprise check, then a surprise pursuit", () => {
   for (let i = 0; i < 10; i++) {
     const { patrol, car } = setup();
     const seen = [];
-    for (let t = 0; t < 420 && seen.length < 2; t++) {
+    for (let t = 0; t < 600 && seen.length < 2; t++) {
       const before = patrol.phase;
       drive(patrol, car, 1, patrol.unit ? 0 : 40);
-      if (before === "clear" && patrol.phase !== "clear") seen.push(patrol.phase);
+      if (patrol.scene?.stage === "talk") patrol.decide("let_go");
+      if (before === "clear" && patrol.phase !== "clear")
+        seen.push(patrol.phase);
     }
     assert.deepEqual(seen, ["stop", "chase"]);
   }
 });
 test("a fast enough car can lose the police", () => {
-  const { patrol, car } = setup();
-  const log = drive(patrol, car, 40, 240);
+  const { patrol, car, ledger } = setup();
+  const log = drive(patrol, car, 22, 240);
   assert.ok(log.some((m) => m.startsWith("Police lost you")));
+  assert.equal(patrol.cases.book.escapes, 1);
+  assert.ok(ledger.state.history.every((h) => h.title !== "Failure to stop"));
+});
+test("a roadblock clears the road again after the arrest", () => {
+  const { patrol, car } = setup();
+  drive(patrol, car, 12, 70);
+  patrol.launch("roadblock");
+  const { at } = patrol.plan;
+  assert.equal(patrol.props.length, 2);
+  // Brake to a stop right in front of it.
+  let mph = 70;
+  while (relative(at, car).ahead < -5) {
+    mph = Math.max(8, Math.min(70, -relative(at, car).ahead * 1.6));
+    drive(patrol, car, 1 / 31, mph);
+  }
+  drive(patrol, car, 15, 0);
+  assert.deepEqual(patrol.cases.book.tactics.roadblock, [1, 1]);
+  assert.equal(patrol.scene?.stage, "talk");
+  patrol.decide("give_warning");
+  let closest = Infinity;
+  drive(patrol, car, 40, 0, {
+    steer: () => {
+      for (const { unit } of patrol.leaving)
+        if (unit.turn !== undefined)
+          closest = Math.min(closest, Math.hypot(unit.x - car.x, unit.z - car.z));
+    },
+  });
+  assert.equal(patrol.cruisers.length, 0);
+  assert.ok(closest > 2.2, "too close: " + closest);
+});
+test("no cruiser ever jumps, whatever the chase does", () => {
+  for (const tactic of ["box_in", "pit_maneuver", "roadblock", "spike_strip"]) {
+    const { patrol, car } = setup();
+    drive(patrol, car, 12, 60);
+    patrol.launch(tactic);
+    const seen = new Map();
+    const steer = () => {
+      for (const u of patrol.cruisers) {
+        const old = seen.get(u);
+        if (old) {
+          const jump = Math.hypot(u.x - old.x, u.z - old.z);
+          assert.ok(jump < 3.2, tactic + " jumped " + jump.toFixed(1) + " m");
+        }
+        seen.set(u, { x: u.x, z: u.z });
+      }
+    };
+    // Slow down, get held, then take off again.
+    drive(patrol, car, 3, 45, { steer });
+    drive(patrol, car, 2, 0, { steer });
+    drive(patrol, car, 12, (t) => Math.min(60, t * 12), { steer });
+  }
 });

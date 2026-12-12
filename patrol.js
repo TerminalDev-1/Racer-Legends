@@ -1,16 +1,38 @@
-import { distance, angle } from "./navigation.js";
+import { distance, angle, bearing, road, snap } from "./navigation.js";
+import { STEP } from "./explore.js";
+import { casebook } from "./casebook.js";
 
 export const speedLimit = 55;
 const repeatCharge = 18; // seconds over the limit before the next fine
+const MPH = 0.44704;
+
+// A point given in a car's own frame: metres to its right and behind it.
+export const local = (car, right, back) => ({
+  x: car.x + right * Math.cos(car.yaw) + back * Math.sin(car.yaw),
+  z: car.z - right * Math.sin(car.yaw) + back * Math.cos(car.yaw),
+});
+// The reverse: how far right of and ahead of `car` a point lies.
+export function relative(car, p) {
+  const dx = p.x - car.x,
+    dz = p.z - car.z,
+    c = Math.cos(car.yaw),
+    s = Math.sin(car.yaw);
+  return { right: dx * c - dz * s, ahead: -dx * s - dz * c };
+}
+const upright = (yaw) => Math.abs(Math.cos(yaw)) > 0.7;
 
 // Cruisers follow the actual path taken around corners. Distance along the
 // trail is independent of the frame rate and the player's speed.
 export class Patrol {
-  // `random` only spreads out when the next stop arrives. Every fine, stop and
-  // pursuit is certain once its condition is met.
-  constructor(ledger, random = Math.random) {
-    this.ledger = ledger;
-    this.random = random;
+  // `random` only spreads out when the next stop arrives. Every fine, stop,
+  // tactic and pursuit is certain once its condition is met.
+  constructor(
+    ledger,
+    random = Math.random,
+    { storage, walkable = () => true, emit = () => {}, choose } = {},
+  ) {
+    Object.assign(this, { ledger, random, walkable, emit, choose });
+    this.cases = casebook(storage);
     this.surprises = 0;
     this.reset();
   }
@@ -21,14 +43,39 @@ export class Patrol {
     this.trail = [];
     this.travel = 0;
     this.units = [];
+    this.props = [];
+    this.leaving = [];
+    this.officers = [];
+    this.scene = this.plan = this.strip = null;
+    this.flat = this.deciding = false;
     this.message = "";
-    this.messageTime = 0;
-    this.range = 0;
+    this.messageTime = this.range = this.ids = this.mph = 0;
   }
   get unit() {
     return this.units[0] ?? null;
   }
+  // Everything with wheels, for the street to draw and collide with.
+  get cruisers() {
+    return [...this.units, ...this.props, ...this.leaving.map((l) => l.unit)];
+  }
+  get agents() {
+    return [
+      ...this.officers,
+      ...this.leaving.map((l) => l.officer).filter(Boolean),
+    ];
+  }
+  cruiser(values) {
+    return {
+      id: -1 - this.ids++,
+      police: true,
+      active: true,
+      speed: 0,
+      lane: 0,
+      ...values,
+    };
+  }
   record(car) {
+    this.car = car;
     const tail = this.trail.at(-1);
     if (tail) {
       const delta = distance(car, tail);
@@ -39,80 +86,504 @@ export class Patrol {
     while (this.trail.length > 2 && this.travel - this.trail[1].s > 450)
       this.trail.shift();
   }
-  add(gap, side) {
-    this.units.push({
-      id: -1 - this.units.length,
-      police: true,
-      active: true,
-      side,
-      s: Math.max(this.trail[0].s, this.travel - gap),
-      speed: 13,
-    });
-    this.place(this.units.at(-1));
+  add(gap, lane) {
+    const s = Math.max(this.trail[0].s, this.travel - gap);
+    const u = this.cruiser({ lane, s, speed: 13 });
+    this.units.push(u);
+    this.place(u);
   }
   place(u) {
-    const i = this.trail.findIndex((p) => p.s >= u.s);
-    const b = this.trail.at(i),
-      a = this.trail[Math.max(0, i - 1)];
-    const t = Math.min(1, (u.s - a.s) / (b.s - a.s || 1));
-    u.yaw = a.yaw + t * angle(b.yaw - a.yaw);
-    u.x = a.x + t * (b.x - a.x) + u.side * Math.cos(u.yaw);
-    u.z = a.z + t * (b.z - a.z) - u.side * Math.sin(u.yaw);
-    u.vertical = Math.abs(Math.cos(u.yaw)) > 0.7;
+    if (!u.free) {
+      const i = this.trail.findIndex((p) => p.s >= u.s);
+      const b = this.trail.at(i),
+        a = this.trail[Math.max(0, i - 1)];
+      const t = Math.min(1, (u.s - a.s) / (b.s - a.s || 1));
+      const at = {
+        x: a.x + t * (b.x - a.x),
+        z: a.z + t * (b.z - a.z),
+        yaw: a.yaw + t * angle(b.yaw - a.yaw),
+      };
+      // Past the end of the trail a cruiser is in front of the player.
+      const beyond = Math.min(0, this.travel - u.s);
+      Object.assign(u, local(at, u.lane, beyond), { yaw: at.yaw });
+    }
+    u.vertical = upright(u.yaw);
   }
-  start(reason) {
+  // `prior` is the ticket count before this stop, which is what a record shows.
+  start(reason, detail = reason, prior = this.ledger.state.tickets) {
+    this.prior = prior;
     this.phase = "stop";
     this.reason = reason;
+    this.detail = detail;
     this.elapsed = this.slow = this.far = 0;
+    this.cases.book.stops++;
+    this.cases.save();
     this.add(34, -3.1);
+    this.emit("siren");
   }
   pursue() {
     this.phase = "chase";
+    this.slow = this.far = 0;
+    this.next = 5;
     if (this.units.length === 1) this.add(48, 3);
+    this.emit("chase");
   }
   charge(amount, title) {
     const paid = this.ledger.ticket(amount, title);
     return paid ? " · −$" + paid : " · Wallet empty";
   }
+
+  // ---- Driving -------------------------------------------------------------
   follow(dt, mph) {
-    const top = this.phase === "chase" ? 62 : 34;
+    const chase = this.phase === "chase",
+      top = chase ? 62 : 34;
     this.units.forEach((u, index) => {
-      const hold = 4.5 + index * 2.5; // flank the car, in view of the chase camera
+      if (u.free) {
+        // Cutting in: slide across to the player's line while braking.
+        u.speed = Math.max(0, u.speed - 7.5 * dt);
+        const slide = u.drift * Math.min(1, dt * 1.6);
+        u.drift -= slide;
+        const next = local(u, slide, -u.speed * dt);
+        if (road(next.x, next.z)) Object.assign(u, next);
+        else u.speed = 0;
+        // Once the player is past it, it joins the pursuit from behind.
+        const { right, ahead } = relative(this.car, u);
+        if (ahead < -5) {
+          u.free = false;
+          u.lane = right;
+          u.s = Math.max(this.trail[0].s, this.travel + ahead);
+        }
+        return this.place(u);
+      }
+      // On a stop the cruiser parks behind; in a chase the two flank the car.
+      const hold = u.hold ?? (chase ? 4.5 + index * 2.5 : 8.4);
+      const lane = u.want ?? (chase ? (index ? 3 : -3.1) : 0.3);
       const gap = this.travel - u.s;
       const desired = Math.min(
         top,
-        mph * 0.44704 + Math.max(0, gap - hold) * 0.92,
+        Math.max(0, mph * MPH + (gap - hold) * 0.92),
       );
       u.speed = Math.max(
         u.speed - 14 * dt,
         Math.min(desired, u.speed + dt * 11),
       );
       u.s += Math.min(Math.max(0, gap - hold + 1), u.speed * dt);
+      u.lane +=
+        (lane - u.lane) * Math.min(1, dt * 1.5) * Math.min(1, u.speed / 4);
       this.place(u);
     });
-    this.range = Math.round(this.travel - this.unit.s);
+    const { unit } = this;
+    this.range = unit.free
+      ? Math.round(distance(unit, this.car))
+      : Math.max(0, Math.round(this.travel - unit.s));
   }
-  update(dt, car, mph, onFoot) {
+  closest(p) {
+    return Math.min(
+      ...[...this.units, ...this.props].map((u) => distance(u, p)),
+    );
+  }
+
+  // ---- Officers on foot ----------------------------------------------------
+  // `side` is -1 at the driver's door and 1 at the passenger's.
+  deploy(unit, side) {
+    const o = {
+      unit,
+      side,
+      yaw: unit.yaw,
+      steps: 0,
+      progress: 0,
+      remaining: 0,
+      offset: 0,
+      bob: 0,
+      ...local(unit, side * 1.5, -0.2),
+    };
+    this.officers.push(o);
+    this.emit("door", o);
+  }
+  // Walk straight there, sliding past cars and walls on the way.
+  walk(o, target, dt, pace) {
+    const left = distance(o, target);
+    o.run = pace > 2;
+    if (left < 0.22) {
+      o.remaining = 0;
+      return true;
+    }
+    const step = Math.min(left, pace * dt);
+    const clear = (x, z) => {
+      if (!this.walkable(x, z)) return false;
+      // Step around the person being talked to.
+      const { walker } = this;
+      if (
+        walker &&
+        this.scene &&
+        Math.hypot(x - walker.x, z - walker.z) < Math.min(0.9, distance(o, walker))
+      )
+        return false;
+      const r = relative(this.car, { x, z });
+      return Math.abs(r.right) > 1.15 || Math.abs(r.ahead) > 2.55;
+    };
+    const ideal = bearing(o, target);
+    for (const turn of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.2, -2.2]) {
+      const yaw = ideal + turn,
+        x = o.x - Math.sin(yaw) * step,
+        z = o.z - Math.cos(yaw) * step;
+      if (!clear(x, z)) continue;
+      o.yaw += angle(yaw - o.yaw) * Math.min(1, dt * 9);
+      o.x = x;
+      o.z = z;
+      o.remaining = Infinity;
+      o.progress += step / STEP;
+      while (o.progress >= 1) {
+        o.progress--;
+        o.steps++;
+        this.emit("step", o);
+      }
+      return false;
+    }
+    o.remaining = 0;
+    return false;
+  }
+  // Where an officer stands to talk: at the window, or facing someone on foot.
+  post(o, walker) {
+    if (!walker)
+      return {
+        ...local(this.car, o.side * 1.5, 0.1),
+        yaw: this.car.yaw + (o.side * Math.PI) / 2,
+      };
+    // In front and to both sides, where the player can see them.
+    const a = this.scene.facing - o.side * 0.75;
+    return {
+      x: walker.x - Math.sin(a) * 1.7,
+      z: walker.z - Math.cos(a) * 1.7,
+      yaw: bearing(o, walker),
+    };
+  }
+  approach(reason) {
+    const { x, z, yaw } = this.walker ?? this.car;
+    this.scene = {
+      stage: "out",
+      t: 0,
+      reason,
+      chased: this.phase === "chase",
+      at: { x, z },
+      facing: yaw,
+    };
+    this.slow = 0;
+    for (const u of this.units) u.speed = 0;
+  }
+  face(o, post, dt) {
+    o.yaw += angle(post.yaw - o.yaw) * Math.min(1, dt * 8);
+  }
+  talk(dt) {
+    const { scene, walker } = this,
+      pace = scene.chased ? 3.1 : 1.6;
+    scene.t += dt;
+    if (scene.stage === "out") {
+      const crew = this.units.slice(0, scene.chased ? 2 : 1);
+      if (scene.t > 0.8 && this.officers.length < crew.length)
+        this.deploy(
+          crew[this.officers.length],
+          this.officers.length ? 1 : -1,
+        );
+      let ready = this.officers.length > 0;
+      for (const o of this.officers) {
+        const post = this.post(o, walker);
+        if (this.walk(o, post, dt, pace)) this.face(o, post, dt);
+        else if (o === this.officers[0]) ready = false;
+      }
+      if (!ready) return;
+      scene.stage = "talk";
+      scene.t = 0;
+      this.emit("talk", scene);
+      return;
+    }
+    for (const o of this.officers) {
+      const post = this.post(o, walker);
+      if (distance(o, post) < 0.7) {
+        o.remaining = 0;
+        this.face(o, post, dt);
+      } else this.walk(o, post, dt, pace);
+    }
+    // Nobody stands at a window forever.
+    if (scene.t > 75) this.decide("let_go");
+  }
+  // The officer's decision, from the language model or the fallback script.
+  decide(action, reason = "Extra ticket") {
+    if (this.scene?.stage !== "talk") return;
+    const event =
+      action === "write_ticket"
+        ? reason + this.charge(30, reason)
+        : action === "give_warning"
+          ? "Warning given · Free to go"
+          : "Check complete · Free to go";
+    this.finish();
+    this.announce(event);
+    return event;
+  }
+  // The stop is over. Officers walk back, get in and drive off in their own
+  // time while the player is free to go.
+  finish() {
+    for (const unit of this.units) {
+      unit.active = false;
+      const officer = this.officers.find((o) => o.unit === unit);
+      this.leaving.push({ unit, officer, t: 0 });
+    }
+    this.units = [];
+    this.release(4);
+    this.officers = [];
+    this.scene = this.plan = this.strip = null;
+    this.flat = false;
+    this.phase = "clear";
+    this.cooldown = 20;
+    this.wait = 35 + this.random() * 55;
+    this.emit("clear");
+  }
+  // Parked cruisers leave one after another, nearest to the left first.
+  release(delay) {
+    this.props.reverse().forEach((unit, i) => {
+      unit.active = false;
+      this.leaving.push({ unit, t: -delay - i * 2.5 });
+    });
+    this.props = [];
+  }
+  depart(dt, player) {
+    this.leaving = this.leaving.filter((l) => {
+      const { unit, officer } = l;
+      if (officer) {
+        l.t += dt;
+        const door = local(unit, officer.side * 1.5, -0.2);
+        if (this.walk(officer, door, dt, 1.9) || l.t > 14) {
+          this.emit("door", officer);
+          l.officer = null;
+          l.t = 0;
+        }
+        return true;
+      }
+      l.t += dt;
+      if (l.t > 1.2) {
+        // Pull out past the player, then away down the street.
+        const { turn } = unit;
+        unit.speed = Math.min(turn ? 5 : 17, unit.speed + 4 * dt);
+        if (turn && relative(turn, unit).right < 0.6) {
+          // From across the road, round into the opposite lanes.
+          const left = angle(turn.yaw + Math.PI - unit.yaw);
+          unit.yaw += Math.sign(left) * Math.min(Math.abs(left), (unit.speed / 4.6) * dt);
+          unit.vertical = upright(unit.yaw);
+          if (Math.abs(left) < 0.02) unit.turn = null;
+        }
+        const { right, ahead } = relative(unit, player);
+        const around = !turn && ahead > -4 && ahead < 22 && Math.abs(right) < 2.9;
+        const pull = around ? -2.4 * dt * Math.min(1, unit.speed / 3) : 0;
+        const next = local(unit, pull, -unit.speed * dt);
+        if (!road(next.x, next.z)) return distance(unit, player) < 45;
+        Object.assign(unit, next);
+      }
+      return distance(unit, player) < 95;
+    });
+  }
+
+  // ---- Tactics -------------------------------------------------------------
+  // A clear stretch of road ahead in the direction of travel, mid-block.
+  ahead(from, to) {
+    const { car } = this;
+    const yaw = (Math.round(car.yaw / (Math.PI / 2)) * Math.PI) / 2;
+    if (Math.abs(angle(car.yaw - yaw)) > 0.2) return;
+    const straight = { x: car.x, z: car.z, yaw },
+      vertical = upright(yaw);
+    const center = vertical
+      ? (snap(car.x) - car.x) * Math.cos(yaw)
+      : -(snap(car.z) - car.z) * Math.sin(yaw);
+    if (Math.abs(center) > 8) return;
+    for (let d = from; d <= to; d += 5) {
+      const p = local(straight, center, -d),
+        along = vertical ? p.z : p.x;
+      if (road(p.x, p.z) && Math.abs(along - snap(along)) > 24)
+        return { ...p, yaw, center };
+    }
+  }
+  reach(mph) {
+    return Math.max(95, mph * MPH * 4);
+  }
+  options(mph) {
+    const list = [],
+      close = this.range < 18 && !this.unit.free;
+    if (mph > 30) {
+      if (this.ahead(this.reach(mph), 300))
+        list.push("spike_strip", "roadblock");
+      if (close && mph < 115) list.push("pit_maneuver");
+    }
+    if (close && mph > 14 && mph < 95) list.push("box_in");
+    return list;
+  }
+  tactics(dt, mph) {
+    if (this.plan) return this[this.plan.name](dt, mph);
+    this.next -= dt;
+    if (this.next > 0 || this.deciding) return;
+    const ready = this.options(mph);
+    if (!ready.length) {
+      this.next = 1;
+      return;
+    }
+    const { cases } = this,
+      options = cases.sensible(ready);
+    const go = (name) => {
+      this.deciding = false;
+      if (this.phase !== "chase" || this.plan || this.scene) return;
+      // Things move on while dispatch thinks, so check again.
+      const now = this.options(this.mph);
+      if (!now.includes(name)) name = cases.best(cases.sensible(now));
+      if (name) this.launch(name);
+      else this.next = 1;
+    };
+    const fallback = () => go(cases.best(options));
+    if (!this.choose || options.length === 1) return fallback();
+    this.deciding = true;
+    this.choose({
+      mph: Math.round(mph),
+      range: this.range,
+      available: options,
+      results: cases.results(options),
+    }).then(
+      (name) => (options.includes(name) ? go(name) : fallback()),
+      fallback,
+    );
+  }
+  launch(name) {
+    this.plan = { name, t: 0, stage: 0 };
+    const reach = this.reach(this.mph);
+    if (name === "spike_strip") {
+      const p = this.ahead(reach, 300);
+      // Across the lane being driven in. Changing lanes gets around it.
+      this.strip = { ...local(p, -p.center, 0), yaw: p.yaw, half: 2.6 };
+      this.props.push(
+        this.cruiser({
+          ...local(p, 5.9, 9),
+          yaw: p.yaw,
+          vertical: upright(p.yaw),
+        }),
+      );
+    } else if (name === "roadblock") {
+      const p = this.ahead(Math.max(125, reach), 320) ?? this.ahead(reach, 300);
+      const yaw = p.yaw + Math.PI / 2;
+      this.plan.at = { x: p.x, z: p.z, yaw: p.yaw };
+      // Two cruisers nose to tail. The far lane stays open for a good driver.
+      for (const side of [5.1, 0.2])
+        this.props.push(
+          this.cruiser({
+            ...local(p, side, 0),
+            yaw,
+            vertical: upright(yaw),
+            turn: this.plan.at,
+          }),
+        );
+    }
+    this.emit("tactic", name);
+  }
+  // Record how it went, so dispatch knows better next time.
+  settle(worked, cancelled = false) {
+    const { plan } = this;
+    if (!plan) return;
+    if (!cancelled) this.cases.note(plan.name, worked);
+    for (const u of this.units) {
+      delete u.hold;
+      delete u.want;
+    }
+    this.plan = null;
+    if (!worked) this.release(0);
+    this.next = worked ? 9 : 5;
+    if (!worked && !cancelled) this.emit("failed", plan.name);
+  }
+  spike_strip(dt) {
+    const { plan, strip, car } = this;
+    plan.t += dt;
+    const { right, ahead } = relative(strip, car);
+    if (ahead > 0.5) {
+      const hit = Math.abs(right) < strip.half + 0.85 && ahead < 30;
+      if (hit) {
+        this.flat = true;
+        this.emit("flat");
+        this.announce("Tyres blown · Spike strip");
+      }
+      this.settle(hit);
+    } else if (plan.t > 16 || Math.abs(right) > 30) this.settle(false);
+  }
+  roadblock(dt, mph) {
+    const { plan, car } = this;
+    plan.t += dt;
+    const { right, ahead } = relative(plan.at, car);
+    if (mph < 6 && ahead > -30 && ahead < 4) this.settle(true);
+    else if (ahead > 4 || plan.t > 20 || Math.abs(right) > 30)
+      this.settle(false);
+  }
+  pit_maneuver(dt, mph) {
+    const { plan, unit } = this;
+    plan.t += dt;
+    if (plan.stage === 0) {
+      unit.hold = 3.4;
+      unit.want = -1.5;
+      if (this.travel - unit.s < 4.8 && plan.t > 1.3) {
+        plan.stage = 1;
+        plan.t = 0;
+        this.emit("pit");
+      } else if (plan.t > 7) this.settle(false);
+    } else if (mph < 14) this.settle(true);
+    else if (plan.t > 4) this.settle(false);
+  }
+  box_in(dt, mph) {
+    const { plan, unit, car } = this;
+    plan.t += dt;
+    if (plan.stage === 0) {
+      unit.hold = -9;
+      unit.want = -3.3;
+      if (this.travel - unit.s < -7.5) {
+        // In front: cut across and brake on its own path from here.
+        plan.stage = 1;
+        plan.t = 0;
+        unit.free = true;
+        unit.drift = -unit.lane;
+        unit.speed = Math.max(unit.speed, mph * MPH);
+      } else if (plan.t > 9) this.settle(false);
+      return;
+    }
+    if (mph < 4) this.settle(true);
+    else if (relative(car, unit).ahead < -1 || plan.t > 9) this.settle(false);
+  }
+
+  // ---- Every frame ---------------------------------------------------------
+  announce(event) {
+    this.message = event;
+    this.messageTime = 5;
+  }
+  update(dt, car, mph, walker = null, indoors = false) {
+    this.walker = walker || null;
+    this.mph = mph;
     this.messageTime -= dt;
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.record(car);
+    this.depart(dt, walker || car);
     let event = "";
-    if (mph <= speedLimit || onFoot) this.over = this.overTotal = 0;
+    if (mph <= speedLimit || walker) this.over = this.overTotal = 0;
     else {
       const first = this.overTotal < 1.25;
       this.overTotal += dt;
       this.over += dt;
       if (first ? this.overTotal >= 1.25 : this.over >= repeatCharge) {
         this.over = 0;
+        const reading = Math.round(mph) + " mph",
+          prior = this.ledger.state.tickets;
         event =
           "Speeding · " +
-          Math.round(mph) +
-          " mph" +
+          reading +
           this.charge(mph > 85 ? 60 : 25, "Speeding fine");
-        if (!this.unit && !this.cooldown) this.start("Speeding");
+        if (!this.unit && !this.cooldown)
+          this.start(
+            "Speeding",
+            "Speeding, " + reading + " in a 55 zone",
+            prior,
+          );
       }
     }
-    if (!onFoot && !this.unit && !this.cooldown && mph > 12) {
+    if (!walker && !this.unit && !this.cooldown && mph > 12) {
       this.wait -= dt;
       if (this.wait <= 0 && this.travel >= 20) {
         // Surprise stops alternate between a roadside check and an
@@ -121,53 +592,138 @@ export class Patrol {
           this.start("Random check");
           event = "Police behind you · Pull over";
         } else {
-          this.start("Wanted vehicle");
+          this.start("Wanted vehicle", "Car matches a wanted vehicle");
           this.pursue();
           event = "Wanted vehicle · Police in pursuit";
         }
       }
     }
-    if (this.unit) {
-      this.follow(dt, mph);
-      this.elapsed += dt;
-      this.slow = mph < 2 && this.range < 24 ? this.slow + dt : 0;
-      if (this.phase === "stop" && this.elapsed >= 9 && mph > 8) {
-        this.pursue();
-        event = "Failing to stop · Police in pursuit";
-      }
-      this.far = this.range > 170 ? this.far + dt : 0;
-      if (this.slow >= 3 || this.far > 5) {
-        const chased = this.phase === "chase",
-          lost = this.far > 5;
-        event = lost
-          ? "Police lost you"
-          : chased
-            ? "Busted"
-            : "Check complete · Free to go";
-        if (chased && (lost || this.elapsed > 12))
-          event += this.charge(45, "Failure to stop");
-        this.cooldown = 20;
-        this.wait = 35 + this.random() * 55;
-        this.units = [];
-        this.phase = "clear";
-      }
-    }
-    if (event) {
-      this.message = event;
-      this.messageTime = 5;
-    }
+    if (this.unit) event = this.enforce(dt, mph, indoors) || event;
+    if (event) this.announce(event);
     return event;
+  }
+  enforce(dt, mph, indoors) {
+    const { car, walker, scene } = this;
+    if (scene) {
+      const gone = walker
+        ? distance(scene.at, walker) > 12
+        : distance(scene.at, car) > 7 && mph > 5;
+      if (!gone) return void this.talk(dt);
+      this.scene = null;
+      this.detail = "Driving off during a stop";
+      this.emit("flee");
+      this.pursue();
+      return "Fleeing the stop · Police in pursuit";
+    }
+    // Officers left on the street get back in before their cruiser moves.
+    if (this.officers.length && !walker) {
+      this.officers = this.officers.filter((o) => {
+        const door = local(o.unit, o.side * 1.5, -0.2);
+        const back = this.walk(o, door, dt, 3.6);
+        if (back) this.emit("door", o);
+        return !back;
+      });
+      this.range = Math.round(distance(this.unit, car));
+      if (this.officers.length) return;
+      // The chase resumes from where the cruisers stand.
+      for (const u of this.units)
+        if (!u.free) u.s = Math.max(this.trail[0].s, this.travel - distance(u, car));
+    }
+    if (this.phase === "chase" && walker) return this.onFoot(dt, indoors);
+    this.follow(dt, mph);
+    this.elapsed += dt;
+    if (this.phase === "chase") this.tactics(dt, mph);
+    const near = this.closest(walker ?? car) < 24;
+    this.slow = mph < 2 && near ? this.slow + dt : 0;
+    if (this.phase === "stop") {
+      if (this.slow > 1) this.approach(this.detail);
+      else if (this.elapsed >= 9 && mph > 8) {
+        this.detail = "Failing to stop, long chase";
+        this.pursue();
+        return "Failing to stop · Police in pursuit";
+      }
+      return;
+    }
+    this.far = this.range > 170 ? this.far + dt : 0;
+    if (this.far > 5) return this.escape();
+    if (this.slow >= 3) return this.bust();
+  }
+  // The driver bailed out, so the officers do too.
+  onFoot(dt, indoors) {
+    const { walker } = this;
+    this.settle(false, true);
+    if (!this.officers.length) {
+      this.follow(dt, 0);
+      if (this.units.some((u) => u.speed > 1.5)) {
+        this.range = Math.round(this.closest(walker));
+        return;
+      }
+      this.units.forEach((u, i) => this.deploy(u, i ? 1 : -1));
+      this.emit("foot");
+    }
+    let gap = Infinity;
+    for (const o of this.officers) {
+      const away = distance(o, walker);
+      gap = Math.min(gap, away);
+      if (indoors || away < 1.2) {
+        o.remaining = 0;
+        continue;
+      }
+      // Split up: the second officer runs to cut the suspect off.
+      const lead = o.side > 0 && walker.remaining && away > 5 ? 4 : 0;
+      const aim = {
+        x: walker.x - Math.sin(walker.yaw) * lead,
+        z: walker.z - Math.cos(walker.yaw) * lead,
+      };
+      this.walk(o, aim, dt, 3.15);
+    }
+    this.range = Math.round(gap);
+    this.far = gap > 45 || indoors ? this.far + dt : 0;
+    if (this.far > (indoors ? 14 : 4)) return this.escape();
+    this.slow = !indoors && gap < 1.5 ? this.slow + dt : 0;
+    if (this.slow > 0.35) return this.bust();
+  }
+  bust() {
+    this.settle(true);
+    this.cases.book.busts++;
+    this.cases.save();
+    const event = "Busted" + this.charge(45, "Failure to stop");
+    this.approach(this.detail);
+    this.emit("bust");
+    return event;
+  }
+  escape() {
+    this.settle(false);
+    this.cases.book.escapes++;
+    this.cases.save();
+    this.finish();
+    this.emit("lost");
+    return "Police lost you";
+  }
+  get history() {
+    return this.cases.history(this.prior ?? this.ledger.state.tickets);
   }
   get instruction() {
     if (!this.unit) return this.messageTime > 0 ? this.message : "";
-    const task =
-      this.slow > 0
-        ? "Hold still · " + Math.ceil(3 - this.slow) + "s"
-        : this.phase === "chase"
-          ? "Pursuit · Stop now or outrun them"
-          : this.reason + " · Pull over";
+    if (this.scene?.stage === "talk") return "";
+    if (this.messageTime > 2 && /^(?:Busted|Tyres)/.test(this.message))
+      return this.message;
+    if (this.scene) return "Stay put · Officer approaching";
     // Steps of five keep the readout calm while the gap closes.
-    const gap = this.range > 10 ? Math.round(this.range / 5) * 5 : this.range;
-    return task + " · " + gap + " m";
+    const gap =
+      (this.range > 10 ? Math.round(this.range / 5) * 5 : this.range) + " m";
+    if (this.phase === "stop") return this.reason + " · Pull over · " + gap;
+    if (this.walker) return "Foot chase · " + gap;
+    if (this.slow > 0) return "Hold still · " + Math.ceil(3 - this.slow) + "s";
+    return (
+      ({
+        spike_strip: "Spikes ahead · Change lanes",
+        roadblock: "Roadblock ahead",
+        pit_maneuver: "Ramming · Speed up",
+        box_in: "Boxing you in",
+      }[this.plan?.name] ?? "Pursuit · Stop now or outrun them") +
+      " · " +
+      gap
+    );
   }
 }

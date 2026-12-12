@@ -125,7 +125,7 @@
       <div class="appScreen scrollApp" id="jobs" hidden></div>
       <div class="appScreen scrollApp" id="wallet" hidden></div>
       <div class="appScreen" id="nova" hidden>
-        <div id="novaEngine">Qwen3 · Whisper</div>
+        <div id="novaEngine">LFM3 · Whisper</div>
         <div id="messages" role="log" aria-live="polite">
           <p>
             Where to? Ask for a ride, nearby jobs or a weather change.
@@ -158,6 +158,30 @@
       <div id="choices"></div>
     </div>
     <div id="patrolAlert" hidden role="status"></div>
+    <div id="officer" hidden role="dialog" aria-label="Police officer">
+      <div class="officerHead">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2l3 2 4 0 1 5-2 3 1 5-7 5-7-5 1-5-2-3 1-5 4 0z" />
+          <path d="M12 7.5l1.3 2.7 3 .4-2.2 2 .6 3-2.7-1.5-2.7 1.5.6-3-2.2-2 3-.4z" />
+        </svg>
+        <b>Officer Reyes</b>
+      </div>
+      <p id="officerLine" role="status"></p>
+      <div id="officerReply" hidden>
+        <button data-say="Sorry officer, my bad">Sorry, my bad</button>
+        <button data-say="What did I do wrong?">What did I do?</button>
+        <button data-say="I've got a clean record">Clean record</button>
+        <form id="officerForm">
+          <input
+            id="officerText"
+            autocomplete="off"
+            maxlength="200"
+            placeholder="Say something, or just talk with Voice on"
+            aria-label="Answer the officer"
+          />
+        </form>
+      </div>
+    </div>
     <div id="novaLive" hidden role="status">
       <span class="orb"></span>
       <div><b>Nova</b><span id="novaLiveText"></span></div>
@@ -177,8 +201,10 @@
       </p>
       <p>
         <b>Police</b> Limit is 55 mph · $25 fine, $60 above 85 · Pull over and
-        hold still for 3 seconds · Ignore them and they chase you · Get 170 m
-        away to lose them · They can also stop you out of nowhere
+        an officer walks up: talk, type or pick an answer · Be nice, insults
+        cost $30 · Ignore them and they chase you with spikes, roadblocks and
+        rams · Get 170 m away to lose them · They can also stop you out of
+        nowhere
       </p>
       <p>
         <b>Queue</b> Boost, then turn right, then accelerate to 140 · Then take

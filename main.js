@@ -14,6 +14,7 @@ import { city } from "./city.js";
 import { Conversation, nearby, describe } from "./directions.js";
 import { road, autopilot, route, angle } from "./navigation.js";
 import { phone } from "./phone.js";
+import { relative } from "./patrol.js";
 const renderer = new T.WebGLRenderer({ antialias: false });
 renderer.toneMapping = T.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
@@ -80,6 +81,7 @@ import { cockpit, ocean } from "./cabin.js";
 import { Walker } from "./explore.js";
 import { hand, resetHand, stopCamera } from "./camera.js";
 import { KM, MAX_SPEED, MAX_MPH, stepVoice } from "./commands.js";
+import { voices } from "./voices.js";
 import { microphone } from "./microphone.js";
 const cabin = cockpit(scene),
   water = ocean(scene);
@@ -103,15 +105,33 @@ let speed = 0,
   ctx,
   motor;
 const keys = new Set();
+let shake = 0,
+  slew = 0,
+  stage,
+  lookGoal = null;
 const conversation = new Conversation();
 const mic = microphone(act, () => {
   if (!paused) act({ mode: "Pause" });
-}, (text) => gps.hear(text));
+}, (text) => gps.hear(text), (text) => life.force.hear(text));
+const { speak } = voices({ muted: () => muted, hush: (ms) => mic.hush(ms) });
 const life = cityLife(scene, town, vehicle, {
   walker: () => walker,
   paused: () => paused,
   stopped: () => speed < 0.2,
-  siren:(frequency)=>{if(!mic.active())tone(frequency,.48)},
+  speak,
+  audio: () => ctx,
+  muted: () => muted,
+  listening: () => mic.active(),
+  ear: () => ({ x: cam.position.x, z: cam.position.z, yaw: cam.rotation.y }),
+  shake: (amount) => (shake = Math.max(shake, amount)),
+  // A cruiser hits the rear corner: the car slews round and loses its speed.
+  spin() {
+    nav = null;
+    order = null;
+    speed *= 0.2;
+    slew = 3.4;
+    shake = 1;
+  },
   allowed,
   say,
   interrupt() {
@@ -140,6 +160,7 @@ const life = cityLife(scene, town, vehicle, {
 });
 const gps = phone(act, life, {
   mic,
+  speak,
   say,
   position: () => (life.shop ? vehicle : walker || vehicle),
   state: () => ({
@@ -411,6 +432,7 @@ function perform(next) {
   }
   if (mode === "Restart") {
     life.police.reset();
+    life.force.reset();
     conversation.last = null;
     Object.assign(vehicle, { x: 122.2, z: 60, yaw: 0 });
     gps.show(false);
@@ -784,11 +806,29 @@ onblur = () => {
   if (!paused && (speed || nav || order || walker?.remaining))
     act({ mode: "Pause" });
 };
+// Swing the view to the officer at the window, then back to the road.
+function attend(dt) {
+  const now = life.police.scene?.stage === "talk" ? "talk" : "";
+  if (now !== stage) {
+    // In the driver's seat that means turning to face them and looking up.
+    if (!walker && (now || stage))
+      lookGoal = now ? (third ? [-0.95, 0] : [1.42, 0.2]) : [0, 0];
+    stage = now;
+  }
+  if (lookGoal === null) return;
+  const ease = Math.min(1, dt * 2.6);
+  look += (lookGoal[0] - look) * ease;
+  pitch += (lookGoal[1] - pitch) * ease;
+  if (Math.abs(lookGoal[0] - look) < 0.01) lookGoal = null;
+}
 renderer.domElement.onpointermove = (e) => {
   if (!e.buttons) return;
   if (walker && (!footThird || walker.remaining))
     walker.yaw -= e.movementX * 0.005;
-  else look -= e.movementX * 0.005;
+  else {
+    look -= e.movementX * 0.005;
+    lookGoal = null;
+  }
   pitch = T.MathUtils.clamp(pitch - e.movementY * 0.005, -1.25, 1.25);
 };
 function allowed(x, z) {
@@ -858,7 +898,7 @@ function draw() {
     cam.rotation.set(pitch - 0.08, walker.yaw, 0, "YXZ");
   } else if (third) {
     // Ease back during a stop, so the cruisers are in the picture.
-    chase += ((life.police.unit ? 1 : 0) - chase) * 0.035;
+    chase += ((life.police.unit && stage !== "talk" ? 1 : 0) - chase) * 0.035;
     const range = 6.5 + chase * 5;
     cam.position.set(
       vehicle.x + range * Math.sin(a + look),
@@ -876,6 +916,12 @@ function draw() {
     );
     cabin.update(Math.round(speed / KM), steer * 0.55);
   }
+  if (shake > 0.004 && !walker) {
+    const t = performance.now() / 1000;
+    cam.position.x += Math.sin(t * 71) * 0.11 * shake;
+    cam.position.y += Math.sin(t * 93) * 0.08 * shake;
+    cam.rotation.z += Math.sin(t * 57) * 0.02 * shake;
+  }
   cam.fov = walker
     ? footThird
       ? 55
@@ -888,13 +934,22 @@ function draw() {
     if (fov) cam.fov = fov;
   }
   cam.updateProjectionMatrix();
-  lamp.intensity =
-    (lightsOn ??
+  const beams =
+    lightsOn ??
     (sky.climate.day < 0.43 ||
       sky.climate.fog > 0.45 ||
-      sky.climate.rain > 0.45))
-      ? 620
-      : 0;
+      sky.climate.rain > 0.45);
+  // Dip the beams for people standing right in front of the car.
+  let glare = 620;
+  for (const person of [walker, ...life.police.agents]) {
+    if (!person) continue;
+    const { right, ahead } = relative(vehicle, person);
+    if (ahead > 2 && Math.abs(right) < ahead * 0.65 + 1)
+      glare = Math.min(glare, Math.max(45, 8 * (ahead - 1.5) ** 1.2));
+  }
+  lamp.intensity = beams
+    ? lamp.intensity + (glare - lamp.intensity) * 0.12
+    : 0;
   lamp.position.set(vehicle.x - 2.45 * sin, 0.72, vehicle.z - 2.45 * cos);
   lamp.target.position.set(vehicle.x - 14 * sin, 0, vehicle.z - 14 * cos);
   sky.position(cam.position);
@@ -909,6 +964,7 @@ function frame(now) {
   last = now;
   if (paused) {
     motor?.(0, false, true, false, 0);
+    life.force.silence();
     draw();
     return;
   }
@@ -918,6 +974,18 @@ function frame(now) {
   life.update(dt, sky.climate.seconds, speed / KM, sky.climate.day);
   if ($("conditions").textContent !== sky.climate.label)
     $("conditions").textContent = sky.climate.label;
+  attend(dt);
+  shake *= Math.exp(-3.2 * dt);
+  if (slew) {
+    vehicle.yaw += slew * dt;
+    slew *= Math.exp(-3.6 * dt);
+    if (Math.abs(slew) < 0.05) slew = 0;
+  }
+  // On the rims: slow, shaky and pulling to one side.
+  if (life.police.flat && !walker) {
+    if (speed > 38 * KM) speed = Math.max(38 * KM, speed - 60 * dt);
+    if (speed > 8) shake = Math.max(shake, 0.16);
+  }
   let action = "Parked";
   if (walker) {
     const old = walker.steps;
@@ -1073,7 +1141,9 @@ function frame(now) {
         );
       }
       if (!nav && !walker) {
-        steer += (turn - steer) * (1 - Math.exp(-9 * dt));
+        const pull =
+          life.police.flat && speed > 8 ? 0.11 * Math.sin(now / 700) : 0;
+        steer += (turn + pull - steer) * (1 - Math.exp(-9 * dt));
         const meters = ((speed * dt) / 3.6) * (reverse ? -1 : 1);
         const slices = Math.max(1, Math.ceil(Math.abs(meters)));
         for (let i = 0; i < slices; i++) {

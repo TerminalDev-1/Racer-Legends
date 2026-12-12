@@ -2,16 +2,17 @@ import { snap } from "./navigation.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
-export function pedestrian(scene) {
+export function pedestrian(scene, outfit = "") {
+  const police = outfit === "police";
   const root = new T.Group();
   scene.add(root);
   const fabric = (color, roughness = 0.86) =>
     new T.MeshStandardMaterial({ color, roughness });
   const skin = fabric(0xb37651),
     hair = fabric(0x211813),
-    shirt = fabric(0xca5321),
+    shirt = fabric(police ? 0x22365c : 0xca5321),
     trim = fabric(0xffb25a),
-    denim = fabric(0x25344b),
+    denim = fabric(police ? 0x131a29 : 0x25344b),
     black = fabric(0x171d26),
     white = fabric(0xf0ece4),
     canvas = fabric(0x3c5154);
@@ -49,6 +50,69 @@ export function pedestrian(scene) {
     oval(parent, mat, 0, 0, 0, top, top, top * depth);
     oval(parent, mat, 0, -length, 0, bottom, bottom, bottom * depth);
   }
+  // Vest, duty belt, badge, shoulder radio and the word on the back.
+  function uniform() {
+    const gold = new T.MeshStandardMaterial({
+      color: 0xf2c14e,
+      metalness: 0.7,
+      roughness: 0.3,
+    });
+    const vest = part(
+      body,
+      // The jacket's own outline, a centimetre further out.
+      new T.LatheGeometry(
+        [
+          [0.185, 0.124],
+          [0.206, 0.13],
+          [0.207, 0.2],
+          [0.22, 0.34],
+          [0.233, 0.405],
+          [0.23, 0.418],
+          [0.205, 0.424],
+        ].map(([x, y]) => new T.Vector2(x, y)),
+        40,
+      ),
+      black,
+      0,
+      0,
+      0,
+    );
+    vest.scale.z = 0.74;
+    const belt = part(
+      body,
+      new T.CylinderGeometry(0.19, 0.19, 0.055, 28),
+      black,
+      0,
+      0.045,
+      0,
+    );
+    belt.scale.z = 0.76;
+    box(body, gold, 0, 0.045, -0.145, 0.05, 0.036, 0.012, 0.005);
+    box(body, gold, -0.085, 0.365, -0.158, 0.044, 0.058, 0.014, 0.01);
+    box(body, black, 0.135, 0.405, -0.135, 0.045, 0.085, 0.04, 0.01);
+    for (const s of [-1, 1]) box(body, black, s * 0.182, 0.02, 0.02, 0.055, 0.12, 0.1, 0.016);
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 96;
+    const c = canvas.getContext("2d");
+    c.fillStyle = "#101722";
+    c.fillRect(0, 0, 256, 96);
+    c.fillStyle = "#f3f5f8";
+    c.font = "900 62px Arial";
+    c.textAlign = "center";
+    c.fillText("POLICE", 128, 70, 236);
+    const map = new T.CanvasTexture(canvas);
+    map.colorSpace = T.SRGBColorSpace;
+    const word = part(
+      body,
+      new T.PlaneGeometry(0.25, 0.094),
+      new T.MeshStandardMaterial({ map, roughness: 0.8 }),
+      0,
+      0.33,
+      0.172,
+    );
+    word.castShadow = false;
+  }
   const hip = joint(root, 0, 0.955, 0),
     body = joint(hip, 0, 0.025, 0);
   oval(hip, denim, 0, 0.002, 0, 0.182, 0.14, 0.134);
@@ -78,15 +142,18 @@ export function pedestrian(scene) {
     0,
   );
   jacket.scale.z = 0.72;
-  oval(body, shirt, 0, 0.455, 0.094, 0.204, 0.093, 0.122);
+  if (!police) oval(body, shirt, 0, 0.455, 0.094, 0.204, 0.093, 0.122);
   oval(body, black, 0, 0.507, 0.049, 0.151, 0.055, 0.132);
   box(body, black, 0, 0.263, -0.141, 0.013, 0.423, 0.011);
-  box(body, canvas, 0, 0.255, 0.162, 0.304, 0.352, 0.146, 0.064);
-  box(body, black, 0, 0.208, 0.232, 0.264, 0.165, 0.045, 0.022);
-  box(body, trim, 0, 0.224, 0.257, 0.078, 0.025, 0.006);
-  for (const s of [-1, 1])
-    box(body, canvas, s * 0.141, 0.333, -0.097, 0.05, 0.335, 0.059).rotation.z =
-      -s * 0.09;
+  if (police) uniform();
+  else {
+    box(body, canvas, 0, 0.255, 0.162, 0.304, 0.352, 0.146, 0.064);
+    box(body, black, 0, 0.208, 0.232, 0.264, 0.165, 0.045, 0.022);
+    box(body, trim, 0, 0.224, 0.257, 0.078, 0.025, 0.006);
+    for (const s of [-1, 1])
+      box(body, canvas, s * 0.141, 0.333, -0.097, 0.05, 0.335, 0.059).rotation.z =
+        -s * 0.09;
+  }
   const head = joint(body, 0, 0.528, -0.018);
   oval(head, skin, 0, 0.027, 0, 0.072, 0.113, 0.073);
   oval(head, skin, 0, 0.146, -0.015, 0.109, 0.149, 0.116);
@@ -101,6 +168,7 @@ export function pedestrian(scene) {
   oval(head, hair, 0, 0.067, -0.114, 0.029, 0.004, 0.006);
   oval(head, denim, 0, 0.234, 0.008, 0.123, 0.099, 0.136);
   oval(head, denim, 0, 0.203, -0.117, 0.117, 0.011, 0.101);
+  if (police) box(head, trim, 0, 0.246, -0.124, 0.034, 0.034, 0.012, 0.006);
   const limbs = [];
   for (const s of [-1, 1]) {
     const thigh = joint(hip, s * 0.094, 0, 0);

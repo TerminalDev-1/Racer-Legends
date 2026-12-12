@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { businesses, shopStyle, economy, nearestShop } from "./career.js";
 import { advanceTraffic, fleet, signal } from "./traffic.js";
-import { shortlist, shortcut } from "./intent.js";
+import { shortcut } from "./intent.js";
 import { road } from "./navigation.js";
 
 test("all employers have reachable shop rows and the starting café is across the street", () => {
@@ -61,21 +61,10 @@ test("patrol cars move with traffic and stop behind a stationary player", () => 
       signal(i * 0.1, true) === "red" || signal(i * 0.1, false) === "red",
     );
 });
-test("Nova limits candidates and distinguishes answers from game requests", () => {
+test("plain job requests never need the language model", () => {
   assert.equal(shortcut("find me a job"), "open jobs");
   assert.equal(shortcut("work as a barista"), "work as barista");
-  const tools = [
-    "open maps",
-    "go to pacific coffee",
-    "work as barista",
-    "make it rain",
-    "stop",
-  ];
-  assert.deepEqual(shortlist("Take me somewhere for a latte", tools), [
-    "go to pacific coffee",
-  ]);
-  assert.deepEqual(shortlist("What is my current job?", tools), []);
-  assert.deepEqual(shortlist("I wish it was raining", tools), ["make it rain"]);
+  assert.equal(shortcut("i wanna work at a movie theater"), "work as usher");
 });
 import { shopRoute } from "./life.js";
 import { places } from "./navigation.js";

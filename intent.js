@@ -1,6 +1,20 @@
 import { businesses } from "./career.js";
 
-// Keep common requests predictable. Longer, less structured requests go to Qwen.
+// Everyday names for the employers.
+const trades = [
+  ["movie theater", "Usher"],
+  ["cinema", "Usher"],
+  ["coffee shop", "Barista"],
+  ["cafe", "Barista"],
+  ["bank", "Teller"],
+  ["hotel", "Concierge"],
+  ["grocery store", "Grocer"],
+  ["supermarket", "Grocer"],
+  ["clothes store", "Stylist"],
+  ["clothing store", "Stylist"],
+  ["pharmacy", "Cashier"],
+];
+// Keep common requests predictable. Longer, less structured requests go to the model.
 export function shortcut(text) {
   const t = text
     .replace(/^(?:please |hey nova |nova )/, "")
@@ -19,10 +33,17 @@ export function shortcut(text) {
     )
   )
     return "go to pacific coffee";
-  if (/^(?:i want to |let me )?work (?:as |at )(?:a |an |the )?/.test(t)) {
+  if (
+    /^(?:i want to |i wanna |i'd like to |let me )?work (?:as |at |in )(?:a |an |the )?/.test(
+      t,
+    )
+  ) {
+    const role = trades.find(([name]) => t.endsWith(name))?.[1];
     const job = businesses.find(
       (b) =>
-        t.endsWith(b.role.toLowerCase()) || t.endsWith(b.name.toLowerCase()),
+        b.role === role ||
+        t.endsWith(b.role.toLowerCase()) ||
+        t.endsWith(b.name.toLowerCase()),
     );
     if (job) return "work as " + job.role.toLowerCase();
   }
@@ -38,47 +59,23 @@ const skies = [
   [/\b(?:night|dark|night time|nighttime|midnight)\b/, "night"],
   [/\b(?:day|daytime|daylight|bright|morning|noon)\b/, "day"],
 ];
+// Two wishes in one sentence, such as weather plus a place, need the model.
+// One weather and one time of day at most, from the same sentence.
+export const wishes = (text) =>
+  [skies.slice(0, 4), skies.slice(4)]
+    .map((set) => set.find(([pattern]) => pattern.test(text))?.[1])
+    .filter(Boolean);
+export const compound = (text) =>
+  /\b(?:and|then)\b|,/.test(text) &&
+  skies.some(([pattern]) => pattern.test(text)) &&
+  /\b(?:go|going|head|drive|take|bring|visit)\b/.test(text);
 export function sky(text) {
+  if (/\b(?:too|so|way too|damn) (?:dark|dim)\b|can't see (?:anything|shit|nothing|the road)/.test(text)) return "day";
+  if (/\b(?:too|so|way too|damn) (?:bright|sunny)\b/.test(text)) return "night";
   if (
     !/^(?:i wish|i want|i wanna|i need|i'd like|i would like|make|let|set|change|switch|turn|give|put)\b/.test(text) ||
     !/\b(?:it|it's|weather|time|sky|some)\b/.test(text)
   )
     return;
   return skies.find(([pattern]) => pattern.test(text))?.[1];
-}
-
-export function shortlist(text, keys) {
-  const words = text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
-  if (/^(what|which|why|how|who|where|tell me|explain|are there)\b/i.test(text))
-    return [];
-  const terms = new Set(
-    words.filter(
-      (w) =>
-        w.length > 2 &&
-        !["open", "make", "get", "turn", "the", "take"].includes(w),
-    ),
-  );
-  const related = [
-    [/coffee|cafe|drink|latte/, "coffee barista"],
-    [/hotel|stay|sleep/, "hotel concierge"],
-    [/work|shift|job|earn|hire/, "jobs work"],
-    [/money|balance|paid|cash/, "wallet"],
-    [/storm|rain|drizzle|wet/, "rain"],
-    [/sunny|sunshine|clear/, "clear"],
-    [/sea|water|ocean|coast|beach/, "marina pier ocean"],
-    [/dark|evening|night/, "night sunset"],
-    [/trip|directions|navigate|lost/, "maps"],
-    [/view|camera/, "person"],
-  ];
-  for (const [pattern, add] of related)
-    if (pattern.test(words.join(" ")))
-      add.split(" ").forEach((w) => terms.add(w));
-  const score = (tool) =>
-    tool.split(" ").reduce((s, w) => s + Number(terms.has(w)), 0);
-  const relevant = keys
-    .filter((k) => score(k))
-    .sort((a, b) => score(b) - score(a));
-  if (!/job|work|shift|hire|employ|career|barista|teller/.test(words.join(" ")))
-    return relevant.filter((k) => !k.startsWith("work as")).slice(0, 6);
-  return relevant.slice(0, 8);
 }

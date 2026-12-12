@@ -4,22 +4,22 @@ import { mkdir, rename, unlink } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 import { resolve } from "node:path";
 
-const name = "Qwen3-0.6B-Q8_0.gguf";
+const name = "LFM3-1.7B-QAD-Q4_0.gguf";
 const path = resolve("data/models", name);
 const expected =
-  "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031";
+  "43a7d09a0e9cba91b63eb7052488b9564569bddfd65754d2e426465e572a7452";
 async function verify(file) {
   const hash = createHash("sha256");
   for await (const part of createReadStream(file)) hash.update(part);
   if (hash.digest("hex") !== expected)
-    throw Error("Qwen checksum mismatch for " + file);
+    throw Error("Model checksum mismatch for " + file);
 }
 await mkdir("data/models", { recursive: true });
 if (existsSync(path)) await verify(path);
 else {
   const temp = path + "." + process.pid + ".part";
   const res = await fetch(
-    "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/" +
+    "https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/resolve/main/" +
       name +
       "?download=true",
   );

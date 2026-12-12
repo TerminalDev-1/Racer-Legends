@@ -1141,3 +1141,88 @@ body:before {
     font-size: 13px;
   }
 }
+
+/* Talking to the officer at the window. */
+#officer {
+  position: absolute;
+  left: 50%;
+  bottom: 112px;
+  transform: translateX(-50%);
+  width: min(540px, 92vw);
+  padding: 14px 18px 16px;
+  background: #0b1222ee;
+  border: 1px solid #5b86ff55;
+  border-left: 4px solid #3f78ff;
+  border-radius: 16px;
+  box-shadow: 0 18px 50px #000a;
+  z-index: 3;
+  animation: officerIn 0.28s ease-out;
+}
+#officer[hidden],
+#officerReply[hidden] {
+  display: none;
+}
+@keyframes officerIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+  }
+}
+.officerHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #9db8ff;
+}
+.officerHead svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: #f2c14e;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+#officerLine {
+  margin: 6px 0 0;
+  min-height: 1.4em;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+#officerReply {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+#officerReply button {
+  flex: 1 1 auto;
+  padding: 9px 12px;
+  font-size: 14px;
+}
+#officerForm {
+  flex: 1 1 100%;
+}
+#officerText {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 13px;
+  font: inherit;
+  font-size: 14px;
+  color: #fff;
+  background: #ffffff12;
+  border: 1px solid #ffffff2b;
+  border-radius: 10px;
+}
+#officerText:focus-visible {
+  outline: 2px solid #6f9bff;
+}
+@media (max-width: 900px) {
+  #officer {
+    bottom: 96px;
+  }
+  #officerLine {
+    font-size: 15px;
+  }
+}
