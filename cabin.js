@@ -1,8 +1,10 @@
+import { laneSign, region, world } from "./world.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import * as T from "three";
 export function cockpit(scene) {
   const root = new T.Group();
   scene.add(root);
+  root.scale.x = laneSign;
   const leather = new T.MeshStandardMaterial({
     color: 0x151620,
     roughness: 0.62,
@@ -233,12 +235,12 @@ export function cockpit(scene) {
     0,
     -0.212,
     -0.547,
-  );
+  ).scale.x = laneSign;
   let last;
   return {
     root,
     update(speed, bend) {
-      wheel.rotation.z = bend;
+      wheel.rotation.z = laneSign * bend;
       if (last === speed) return;
       last = speed;
       const dial = ctx.createLinearGradient(0, 0, 0, 256);

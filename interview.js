@@ -1,3 +1,4 @@
+import { currency, world, region } from "./world.js";
 // A police interview as a real conversation: a list of questions, answers that
 // get checked against what the game knows, follow-ups, and a limit to how much
 // the officer will take. LFM3 writes the reactions. Everything that decides
@@ -26,7 +27,7 @@ const mistake =
 const unsure = /\b(?:i think|i guess|maybe|not sure|roughly|around|about|probably|possibly|i believe|if i remember|don't think so|can't remember|don't remember)\b/i;
 const truth = /\b(?:i lied|that was a lie|(?:wasn't|was not) (?:being )?(?:honest|true)|the truth is|to be honest|honest with you|i'll be honest|come clean|okay fine,? i)\b/i;
 const thanks = /\b(?:officer|sir|ma'am|thank you|thanks|understood|appreciate)\b/i;
-const lawyer = /\b(?:lawyers?|attorney|legal (?:aid|counsel))\b/i;
+const lawyer = /\b(?:lawyers?|solicitors?|attorney|legal (?:aid|counsel))\b/i;
 const refuse =
   /\b(?:no comment|plead the fifth|the fifth|remain silent|none of your|not your business|not (?:saying|answering|talking|telling)|(?:won't|ain't|don't have to) (?:say|answer|talk|tell)|why should i|make me)\b/i;
 const asks =
@@ -246,12 +247,12 @@ export const bank = {
   bag: {
     ask: () => "How much did you think was in the bag?",
     press: () => "The bag. How much was in it?",
-    chips: (f) => ["About $" + f.robbed.amount, "What bag?", "Not enough"],
+    chips: (f) => ["About " + currency + f.robbed.amount, "What bag?", "Not enough"],
     judge(a, f) {
       if (/what (?:bag|money)|no bag|no idea|don't know|nothing|didn't take/i.test(a.said))
-        return lie("The one we took off you. " + f.robbed.amount + " dollars, all of it counted.");
+        return lie("The one we took off you. " + f.robbed.amount + " " + world.cashName + ", all of it counted.");
       return Number(a.said.replace(/,/g, "").match(/\d{2,5}/)?.[0]) === f.robbed.amount
-        ? honest("To the dollar. You counted it.")
+        ? honest("Exactly. You counted it.")
         : plain;
     },
   },
@@ -379,7 +380,7 @@ function explain(said, f) {
   if (/\b(?:phone|call)\b/i.test(said)) return f.cell ? "You get one call, when we're finished." : "You can call whoever you like after this.";
   if (/\b(?:water|drink|bathroom|toilet|pee|smoke|cigarette|food|eat)\b/i.test(said)) return "When we're finished. The faster you talk, the faster that happens.";
   if (/\b(?:cuffs?|handcuffs)\b/i.test(said) && f.cell) return "The cuffs stay on until I'm done.";
-  if (/your name|badge|who are you/i.test(said)) return "Officer Reyes, badge 2217. Write it down if you like.";
+  if (/your name|badge|who are you/i.test(said)) return (region==="uk"?"PC Reyes":"Officer Reyes") + ", badge 2217. Write it down if you like.";
   if (/^(?:what|why|for what|how come|did i)\b/i.test(said) && /\b(?:stop\w*|pull\w*|do|did|wrong|problem|about|here|for|want)\b/i.test(said))
     return f.chased
       ? "Because you ran from two cruisers for " + f.seconds + " seconds."
@@ -661,7 +662,7 @@ export class Interview {
         : "That's everything I need. " + cell + " in a cell. Think about it in there."
       : "Here's how it adds up. " +
         items.filter(([, c]) => c > 0).map(([what]) => what).join(", ").replace(/^./, (c) => c.toUpperCase()) +
-        ". That's " + amount + " dollars and " + cell.toLowerCase() + " in a cell.";
+        ". That's " + amount + " " + world.cashName + " and " + cell.toLowerCase() + " in a cell.";
     return { amount, nights, say };
   }
 }
@@ -682,7 +683,7 @@ export const endings = {
   },
   // Already out of the car.
   foot: (line) => line.replace("Step out of the car.", "Turn around, hands behind your back."),
-  rights: "You have the right to remain silent. Anything you say can and will be used against you. You have the right to an attorney.",
+  rights: region==="uk" ? "You do not have to say anything. You can ask for a solicitor at the station." : "You have the right to remain silent. Anything you say can and will be used against you. You have the right to an attorney.",
   decide: {
     write_ticket: "I gave you every chance to make this easy. That's an extra ticket.",
     give_warning: "Alright. I'm letting you off with a warning. Watch the speed signs.",

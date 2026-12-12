@@ -8,7 +8,7 @@ const state = (extra = {}) => ({
   hour: 10, sky: "Sunny", onFoot: false, indoors: false, parked: true, cash: 250, tickets: 0, job: null,
   jobs: [job("Barista", "Pacific Coffee", 65, 40), job("Teller", "North Bank", 95, 300)],
   home: 120, jeweler: 60, robbed: false,
-  places: { Marina: 700, "Old Town": 900, "Ocean Drive": 400, Garage: 90 },
+  places: { Marina: 700, "Old Town": 900, "River Thames": 400, Garage: 90 },
   seen: new Set(),
   ...extra,
 });
@@ -39,7 +39,7 @@ test("a payday is mentioned within seconds", () => {
   let t = 0;
   while (!nova.tick(1, true, history)) t++;
   assert.ok(t < 6);
-  assert.match(nova.next(state()).fact, /\$220/);
+  assert.match(nova.next(state()).fact, /£220/);
   // Once is enough, also when the history does not change.
   for (let i = 0; i < 20; i++) assert.equal(nova.tick(1, true, history), false);
 });
@@ -83,7 +83,7 @@ test("numbers and places have to come from the game", () => {
 test("at the wheel she talks a lot more, and asks things", () => {
   const nova = companion(),
     said = [];
-  const road = { parked: false, driving: true, zone: { name: "Ocean Drive", limit: 120 }, clean: 2300, shop: { name: "Kino", meters: 80, items: ["Screen 1"] } };
+  const road = { parked: false, driving: true, zone: { name: "River Thames", limit: 120 }, clean: 2300, shop: { name: "Kino", meters: 80, items: ["Screen 1"] } };
   for (let t = 0; t < 300; t++)
     if (nova.tick(1, true, [], 60)) {
       const idea = nova.next(state(road));

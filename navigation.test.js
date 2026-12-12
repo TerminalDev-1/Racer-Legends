@@ -68,7 +68,7 @@ test("all destinations reached on streets from every other destination and manua
       const car = { ...start, yaw: 0 };
       const nav = route(car, name);
       let speed = 0;
-      for (let i = 0; i < 4000 && nav.s < nav.length; i++) {
+      for (let i = 0; i < 6500 && nav.s < nav.length; i++) {
         speed = autopilot(car, nav, speed, 0.08);
         assert.ok(road(car.x, car.z), JSON.stringify({ start, car, name }));
       }

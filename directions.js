@@ -1,3 +1,4 @@
+import { laneSign, region, world } from "./world.js";
 import { block, followRoad, road, snap } from "./navigation.js";
 
 // Express the next junction and curb in the car's local street coordinates.
@@ -19,13 +20,13 @@ export function nearby(car, request, buildings, speed = 0) {
   if (request.mode === "Turn") {
     const junction =
       Math.ceil((start + Math.max(8, clearance + 8)) / block) * block - start;
-    const end = point(junction - side * 2.2, side * 24);
+    const end = point(junction - side * laneSign * 2.2, side * 24);
     if (!onStreet(end)) return;
-    const via = junction > 55 ? [point(junction - 34, 2.2)] : [];
+    const via = junction > 55 ? [point(junction - 34, laneSign * 2.2)] : [];
     const nav = followRoad("Turn " + request.side, [
       car,
       ...via,
-      point(junction - side * 2.2, 2.2),
+      point(junction - side * laneSign * 2.2, laneSign * 2.2),
       end,
     ]);
     nav.through = true;
@@ -35,7 +36,7 @@ export function nearby(car, request, buildings, speed = 0) {
   if (request.mode === "Landmark") {
     const stop =
       Math.ceil((start + clearance + 16) / block) * block - start - 14;
-    const goal = point(stop, 2.2);
+    const goal = point(stop, laneSign * 2.2);
     if (!onStreet(goal) || !onStreet(point(stop + 14, 0))) return;
     return followRoad("Stop sign", [car, goal]);
   }
@@ -61,7 +62,7 @@ export function nearby(car, request, buildings, speed = 0) {
   const goal = point(advance, side * 7);
   if (!onStreet(goal)) return;
   const approach = Math.min(18, advance * 0.65);
-  const via = advance > 42 ? [point(advance - 30, 2.2)] : [];
+  const via = advance > 42 ? [point(advance - 30, laneSign * 2.2)] : [];
   return followRoad("Parking · " + request.side, [
     car,
     ...via,

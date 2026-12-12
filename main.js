@@ -1,3 +1,4 @@
+import { laneSign, region, world } from "./world.js";
 import { cityLife } from "./life.js";
 import { cinema } from "./cinema.js";
 import { pedestrian } from "./pedestrian.js";
@@ -16,6 +17,7 @@ import { road, autopilot, route, angle, places, distance } from "./navigation.js
 import { phone } from "./phone.js";
 import { relative } from "./patrol.js";
 import { Gears } from "./gears.js";
+document.body.classList.toggle("round-signs", region!=="us");
 const renderer = new T.WebGLRenderer({ antialias: false });
 renderer.toneMapping = T.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
@@ -59,6 +61,7 @@ sun.shadow.normalBias = 0.028;
 sun.shadow.bias = -0.00016;
 sun.shadow.radius = 2;
 const sky = atmosphere(scene, sun, ambient);
+sky.climate.set(world.sky);
 const relight = skylight(renderer, scene, sky.uniforms, sky.material);
 const { car, light, roll } = makeCar(renderer, scene);
 car.traverse((o) => {
@@ -73,7 +76,7 @@ const town = city(scene, pavement, sky.uniforms.phase, sky.uniforms.sunDir, sky.
 const people = crowd(scene);
 const avatar = pedestrian(scene);
 let footThird = true;
-const vehicle = { x: 122.2, z: 60, yaw: 0 };
+const vehicle = { x: 120 + laneSign * 2.2, z: 60, yaw: 0 };
 let nav,
   steer = 0,
   reverse = false;
@@ -89,6 +92,8 @@ const renderFrame = cinema(renderer, scene, cam, town.street, cabin, car, sky);
 const lamp = new T.SpotLight(0xffefca, 0, 65, 0.56, 0.62, 1.2);
 scene.add(lamp, lamp.target);
 const $ = (id) => document.getElementById(id);
+for (const el of document.querySelectorAll(".money")) el.textContent=world.money;
+if(region==="uk") $("officerName").textContent="PC Reyes";
 let speed = 0,
   order,
   walker,
@@ -282,7 +287,7 @@ function seat(out) {
     for (const side of Math.abs(vehicle.x - 127) < 1 &&
     Math.abs(vehicle.z + 60) < 2
       ? [2.6, -2.6]
-      : [-2.6, 2.6]) {
+      : [-2.6 * laneSign, 2.6 * laneSign]) {
       const x = vehicle.x + side * Math.cos(a),
         z = vehicle.z - side * Math.sin(a);
       if (town.walkable(x, z)) {
@@ -503,7 +508,7 @@ function perform(next) {
     life.force.reset();
     life.reset();
     conversation.last = null;
-    Object.assign(vehicle, { x: 122.2, z: 60, yaw: 0 });
+    Object.assign(vehicle, { x: 120 + laneSign * 2.2, z: 60, yaw: 0 });
     gps.show(false);
     nav = null;
     third = true;
@@ -905,7 +910,7 @@ function attend(dt) {
     // In the driver's seat that means turning to face them and looking up.
     if (!walker && !life.police.custody && (now || stage)) {
       if (third) look = pitch = 0;
-      else lookGoal = now ? [1.66, 0.24] : [0, 0];
+      else lookGoal = now ? [laneSign * 1.66, 0.24] : [0, 0];
     }
     stage = now;
   }
@@ -978,7 +983,7 @@ function draw() {
   car.rotation.y = a;
   car.visible = !!walker || third;
   cabin.root.visible = !car.visible;
-  cabin.root.position.set(vehicle.x - 0.31 * cos, 1.12, vehicle.z + 0.31 * sin);
+  cabin.root.position.set(vehicle.x - laneSign * 0.31 * cos, 1.12, vehicle.z + laneSign * 0.31 * sin);
   cabin.root.rotation.y = a;
   avatar(walker, footThird, sky.climate.seconds);
   if (walker && held()) {
@@ -1127,7 +1132,7 @@ function frame(now) {
   sky.update(dt, water, pavement);
   relight(sky.climate.seconds);
   life.update(dt, sky.climate.seconds, speed / KM, sky.climate.day);
-  const conditions = life.clock || sky.climate.label;
+  const conditions = life.clock || world.city + "  ·  " + sky.climate.label;
   if ($("conditions").textContent !== conditions) $("conditions").textContent = conditions;
   if (nav && !nav.foot && (nav.destinationShop || nav.name in places)) {
     lastTrip = nav.name;
@@ -1247,6 +1252,10 @@ function frame(now) {
           );
           action = "Parked";
           tone(660, 0.3);
+        }
+        if(done.name==="Airport") {
+          gps.show(false);
+          say("Terminal 1  ·  F to exit, walk straight to Tickets");
         }
         if (done.destinationShop) life.arrived(done.destinationShop);
         else advance();

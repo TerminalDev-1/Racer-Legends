@@ -1,3 +1,4 @@
+import {world,region} from "./world.js";
 import { snap } from "./navigation.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -26,7 +27,7 @@ export function pedestrian(scene, outfit = "") {
     new T.MeshStandardMaterial({ color, roughness });
   const skin = fabric(0xb37651),
     hair = fabric(0x211813),
-    shirt = police ? fabric(0x22365c) : inmate ? fabric(0xe8741f) : clerk ? fabric(0xe9e6df) : jacketCloth,
+    shirt = police ? fabric(world.shirt) : inmate ? fabric(0xe8741f) : clerk ? fabric(0xe9e6df) : jacketCloth,
     trim = fabric(0xffb25a),
     denim = fabric(police ? 0x131a29 : inmate ? 0xe06a18 : 0x25344b),
     black = fabric(0x171d26),
@@ -88,7 +89,7 @@ export function pedestrian(scene, outfit = "") {
         ].map(([x, y]) => new T.Vector2(x, y)),
         40,
       ),
-      black,
+      region==="uk" ? fabric(world.police) : black,
       0,
       0,
       0,

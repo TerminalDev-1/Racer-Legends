@@ -1,3 +1,5 @@
+import { links } from "./network.js";
+import { laneSign, region, world } from "./world.js";
 import * as T from "three";
 import { lower, greenhouse, liners, merge, wheel, box } from "./bodywork.js";
 import { block, east, north, south, snap } from "./navigation.js";
@@ -18,7 +20,7 @@ export function fleet() {
       axis += block
     ) {
       for (const dir of [-1, 1]) {
-        const lane = axis + (vertical ? -dir : dir) * 5.95;
+        const lane = axis + (vertical ? -dir : dir) * laneSign * 5.95;
         const stride = vertical ? 145 : 179;
         for (let i = 0; i < Math.floor((hi - lo) / stride); i++) {
           const s =
@@ -42,6 +44,12 @@ export function fleet() {
       }
     }
   }
+  for (const edge of links) for (const dir of edge.dir?[edge.dir]:[-1,1]) {
+    for (let x=edge.start+80; x<edge.end-80; x+=185) {
+      const id=cars.length, lane=dir*laneSign*(edge.dir?0:id%2?9.8:2.6);
+      cars.push({id,edge,dir,lane,s:x,speed:edge.dir?19:27,police:id%19===0});
+    }
+  }
   return cars;
 }
 
@@ -55,6 +63,21 @@ export function advanceTraffic(cars, dt, time, player, walker) {
   }
   for (const c of cars) {
     const { vertical, dir, lane, s } = c;
+    if (c.edge) {
+      const {edge}=c;
+      c.x=s; c.z=edge.at(s)+lane;
+      c.yaw=Math.atan2(-dir,edge.at(s)-edge.at(s+dir));
+      let gap=100;
+      for (const p of [player,walker]) if (p && (p.x-s)*dir>0 && Math.abs(p.z-edge.at(p.x)-lane)<2.3)
+        gap=Math.min(gap,(p.x-s)*dir-6);
+      const cruise=edge.dir?19:s>4080||s<860?13:27;
+      c.speed=Math.min(cruise,c.speed+dt*3,Math.sqrt(10*Math.max(0,gap)));
+      c.s+=dir*c.speed*dt;
+      if(c.s>edge.end-40)c.s=edge.start+40;
+      if(c.s<edge.start+40)c.s=edge.end-40;
+      if(c.police && Math.hypot(c.x-player.x,c.z-player.z)<58) patrol=true;
+      continue;
+    }
     c.x = vertical ? lane : s;
     c.z = vertical ? s : lane;
     // Opposing lanes share a green phase with a short all-red interval.
@@ -192,7 +215,7 @@ export function traffic(scene) {
           tint = new Float32Array(p.count * 3);
         for (let i = 0; i < p.count; i++) {
           const white = (Math.abs(p.getZ(i) - 0.15) < 1.02 && p.getY(i) > 0.3) || p.getY(i) > 1.2;
-          tint.fill(white ? 0.92 : 0.015, i * 3, i * 3 + 3);
+          tint.fill(region!=="us" || white ? 0.92 : 0.015, i * 3, i * 3 + 3);
         }
         body.setAttribute("color", new T.BufferAttribute(tint, 3));
       }
@@ -221,7 +244,7 @@ export function traffic(scene) {
   const parts = wheel(0.33, 0.22, 7);
   const tires = instanced(merge([parts.tire, parts.disc]), trim, 500),
     hubs = instanced(parts.rim, alloy, 500),
-    bulbs = instanced(new T.BoxGeometry(), glow, 700);
+    bulbs = instanced(new T.BoxGeometry(), glow, 1800);
   const fleetMeshes = [
     tires,
     hubs,
@@ -272,16 +295,16 @@ export function traffic(scene) {
         if (Math.hypot(x - pos.x, z - pos.z) > 180) continue;
         for (let j = 0; j < 4; j++) {
           const origin = { x, z, yaw: (j * Math.PI) / 2 };
-          put(poles, origin, 0xffffff, 9.42, 2.86, -9.42, 0.14, 5.72, 0.14);
-          put(poles, origin, 0xffffff, 6.6, 5.66, -9.42, 5.7, 0.12, 0.12);
-          put(poles, origin, 0x9a9a9a, 4.05, 5.14, -9.42, 0.55, 1.44, 0.32);
+          put(poles, origin, 0xffffff, laneSign * 9.42, 2.86, -9.42, 0.14, 5.72, 0.14);
+          put(poles, origin, 0xffffff, laneSign * 6.6, 5.66, -9.42, 5.7, 0.12, 0.12);
+          put(poles, origin, 0x9a9a9a, laneSign * 4.05, 5.14, -9.42, 0.55, 1.44, 0.32);
           const phase = signal(time, j % 2 === 0);
           for (const [i, light] of ["red", "amber", "green"].entries())
             put(
               lenses,
               origin,
               [0xff3122, 0xffaf1a, 0x24ee98][i],
-              4.05,
+              laneSign * 4.05,
               5.57 - 0.43 * i,
               -9.24,
               0.164,
@@ -334,11 +357,13 @@ export function traffic(scene) {
           put(bulbs, c, 0xff1018, side * (w - 0.25), tail - 0.02, back + 0.005, 0.36, 0.095, 0.07, stopping ? 5 : 1.3);
           put(bulbs, c, 0xfff1d4, side * (w - 0.31), nose - 0.04, front + 0.03, 0.34, 0.075, 0.1, 1.1 + 5 * (1 - day));
           if (c.police) {
+            if(region!=="us")for(let k=0;k<6;k++)for(let row=0;row<2;row++)
+              put(bulbs,c,(k+row)%2?world.police:0x1543a3,side*.925,.53+row*.19,(k-2.5)*.49,.028,.185,.485,.85);
             const on = Math.sin(time * 17 + (side > 0 ? 0 : Math.PI)) > 0,
               strobe = Math.sin(time * 41) > -0.3;
-            put(bulbs, c, side === 1 ? 0xff0c20 : 0x1050ff, 0.32 * side, 1.535, 0.1, 0.52, 0.1, 0.24, c.active ? (on && strobe ? 16 : 0.3) : 0.5);
+            put(bulbs, c, side === 1 && region!=="uk" ? 0xff0c20 : 0x1050ff, 0.32 * side, 1.535, 0.1, 0.52, 0.1, 0.24, c.active ? (on && strobe ? 16 : 0.3) : 0.5);
             if (c.active)
-              put(bulbs, c, side === 1 ? 0xff0c20 : 0x1050ff, 0.3 * side, 0.55, front - 0.11, 0.16, 0.06, 0.03, on ? 12 : 0.2);
+              put(bulbs, c, side === 1 && region!=="uk" ? 0xff0c20 : 0x1050ff, 0.3 * side, 0.55, front - 0.11, 0.16, 0.06, 0.03, on ? 12 : 0.2);
           }
         }
         if (!c.police) put(bulbs, c, 0xdfe6df, 0, 0.56, back + 0.02, 0.46, 0.11, 0.02, 0.35 + 0.35 * day);

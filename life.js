@@ -1,3 +1,4 @@
+import { laneSign, region, world, currency } from "./world.js";
 import * as T from "three";
 import { Patrol } from "./patrol.js";
 import { cops } from "./cops.js";
@@ -21,7 +22,7 @@ export function shopRoute(vehicle, target) {
   const from = nodes.at(-1);
   if (Math.abs(from.z - curb.z) > 24)
     nodes.push({
-      x: target.avenue + Math.sign(from.z - curb.z) * 2.2,
+      x: target.avenue + Math.sign(from.z - curb.z) * laneSign * 2.2,
       z: curb.z + Math.sign(from.z - curb.z) * 19,
     });
   const plan = followRoad(venue(style).name, [...nodes, curb]);
@@ -139,7 +140,7 @@ export function cityLife(scene, town, vehicle, api) {
       room.open(data);
       force.sound?.glass();
       w.pose = "";
-      say("+$" + CASE_VALUE + " in the bag");
+      say("+" + currency + CASE_VALUE + " in the bag");
     } else if (name === "alarm") {
       if (w) w.pose = "";
       alarm?.();
@@ -160,7 +161,7 @@ export function cityLife(scene, town, vehicle, api) {
     if (api.paused() || fade) return;
     if (police.custody === "jail") {
       if (police.postBail()) return;
-      return say("Bail is $" + police.bail + " · You have $" + state.cash);
+      return say("Bail is " + currency + police.bail + " · You have " + currency + state.cash);
     }
     if (!shop || police.custody) return;
     const spot = room.spot(api.walker());
@@ -252,7 +253,7 @@ export function cityLife(scene, town, vehicle, api) {
           panel.hidden = true;
           progress = 0;
           wanted = -1;
-          say("Shift complete · +$" + b.pay);
+          say("Shift complete · +" + currency + b.pay);
         } else {
           wanted = (wanted + 1 + Math.floor(Math.random() * 2)) % 3;
           say("Order filled");
@@ -458,7 +459,7 @@ export function cityLife(scene, town, vehicle, api) {
       let event=police.update(dt,vehicle,mph,shop?outside:w,shop?(heist.shop===shop&&heist.hot?"robbery":true):false);
       if(payoff){
         ledger.earn("Robbery",payoff);
-        event="Got away · +$"+payoff;
+        event="Got away · +" + currency +payoff;
         police.announce(event);
         payoff=0;
       }
@@ -483,13 +484,13 @@ export function cityLife(scene, town, vehicle, api) {
         offer = "";
       if (jailed) {
         hint = force.room.spot(w)?.hint ?? "";
-        offer = "Post bail · $" + police.bail;
+        offer = "Post bail · " + currency + police.bail;
       } else if (shop) {
         const spot = room.spot(w);
         const b = businesses[shop.style];
         if (shop.style === HOME) hint = spot?.hint ?? "";
         else if (spot?.id === "counter" && !heist.closed(shop)) {
-          hint = "Work · " + b.role + " · $" + b.pay;
+          hint = "Work · " + b.role + " · " + currency + b.pay;
           if (b.till) offer = "Rob the register";
         } else {
           hint = "Leave " + b.name;
@@ -514,9 +515,9 @@ export function cityLife(scene, town, vehicle, api) {
         button.textContent = "F · " + hint;
       $("leaveRoom").hidden = !shop || heist.busy || !!fade || !$("phone").hidden;
       const status =
-        "$" +
+        currency +
         state.cash +
-        (heist.loot ? " · Bag $" + heist.loot : "") +
+        (heist.loot ? " · Bag " + currency + heist.loot : "") +
         (state.job === null ? "" : " · " + businesses[state.job].role) +
         (!w && patrol ? " · Patrol nearby" : "");
       if ($("cityStatus").textContent !== status)

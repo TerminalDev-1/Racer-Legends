@@ -1,3 +1,4 @@
+import {world} from "./world.js";
 import { places } from "./navigation.js";
 import { businesses } from "./career.js";
 
@@ -21,9 +22,9 @@ export function routeRequest(text) {
     )
   )
     return;
-  const term = text
+  const term = text.replace("ocean drive", world.river.toLowerCase())
     .replace(/\b(?:the )?coffee shop\b|\bcaf[eé]\b/, "pacific coffee")
-    .replace(/\b(?:the )?(?:beach|seaside|ocean|coast)\b(?! drive)/, "ocean drive")
+    .replace(/\b(?:the )?(?:beach|seaside|ocean|coast)\b(?! drive)/, world.river.toLowerCase())
     .replace(/\b(?:the )?(?:harbou?r|boats)\b/, "marina")
     .replace(/\b(?:the )?bank\b/, "north bank")
     .replace("north north", "north")

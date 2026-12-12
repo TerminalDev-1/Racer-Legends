@@ -58,7 +58,7 @@ test("an officer gets out, walks to the window and leaves again", () => {
   drive(patrol, car, 20, stopping);
   assert.equal(patrol.scene.stage, "talk");
   const at = relative(car, patrol.officers[0]);
-  assert.ok(at.right < -1.2 && at.right > -2 && Math.abs(at.ahead) < 0.8);
+  assert.ok(at.right > 1.2 && at.right < 2 && Math.abs(at.ahead) < 0.8);
   // The cruiser is parked behind, not inside the player's car.
   assert.ok(relative(car, patrol.unit).ahead < -5);
   assert.ok(heard.includes("door") && heard.includes("talk"));
@@ -191,15 +191,15 @@ test("there are four seconds to notice, and more where the limit drops", () => {
   assert.equal(fined(drop, (t) => Math.max(58, 118 - Math.max(0, t - 3) * 10)), undefined);
 });
 test("the whole map has a limit, the same for signs, police and dashboard", () => {
-  assert.equal(limitAt({ x: -2, z: -900, yaw: 0 }), 120);
-  assert.equal(limitAt({ x: 122, z: 60, yaw: 0 }), 80);
-  assert.equal(limitAt({ x: 122, z: -1500, yaw: Math.PI }), 100);
-  assert.equal(limitAt({ x: 180, z: 2, yaw: Math.PI / 2 }), 60);
-  assert.equal(limitAt({ x: 360, z: -360, yaw: 0 }), 55);
-  assert.equal(limitAt({ x: 600, z: 120, yaw: 0 }), 45);
+  assert.equal(limitAt({ x: -2, z: -900, yaw: 0 }), 40);
+  assert.equal(limitAt({ x: 122, z: 60, yaw: 0 }), 30);
+  assert.equal(limitAt({ x: 122, z: -1500, yaw: Math.PI }), 50);
+  assert.equal(limitAt({ x: 180, z: 2, yaw: Math.PI / 2 }), 30);
+  assert.equal(limitAt({ x: 360, z: -360, yaw: 0 }), 20);
+  assert.equal(limitAt({ x: 600, z: 120, yaw: 0 }), 20);
   // At a junction the direction of travel decides.
-  assert.equal(limitAt({ x: 120, z: 0, yaw: 0 }), 80);
-  assert.equal(limitAt({ x: 120, z: 0, yaw: Math.PI / 2 }), 60);
+  assert.equal(limitAt({ x: 120, z: 0, yaw: 0 }), 30);
+  assert.equal(limitAt({ x: 120, z: 0, yaw: Math.PI / 2 }), 30);
 });
 test("an officer can take an honest mistake's fine back", () => {
   const { ledger, patrol, car } = setup();
@@ -297,7 +297,7 @@ test("an arrest runs from the cuffs to the cell and back to the street", () => {
   const seen = custody(car, patrol, heard, walker);
   assert.deepEqual(seen.slice(0, 5), ["cuff", "escort", "ride", "cell", "booked"]);
   assert.deepEqual(seen.slice(5, 7), ["jail", "free"]);
-  assert.match(seen.at(-1), /^Sentence served · −\$55/);
+  assert.match(seen.at(-1), /^Sentence served · −£55/);
   assert.equal(walker.pose, "cuffed");
   for (const cue of ["arrest", "cuffs", "ride", "cell", "verdict", "jail", "unlock", "free"])
     assert.equal(heard.filter((h) => h === cue).length, 1, cue);

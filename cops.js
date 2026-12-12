@@ -1,3 +1,4 @@
+import { currency, world, region } from "./world.js";
 import * as T from "three";
 import { pedestrian } from "./pedestrian.js";
 import { pullover } from "./pullover.js";
@@ -161,7 +162,7 @@ export function cops(scene, police, api) {
       rights = api.speak(endings.rights, "officer");
     },
     ride() {
-      blackout("Under arrest", "Pacific Coast Police Station");
+      blackout("Under arrest", world.city+" Police Station");
       // Dispatch waits for the last word of the rights.
       const { scene } = police;
       Promise.resolve(rights).then(() => police.scene === scene && transmit("arrest"));
@@ -177,7 +178,7 @@ export function cops(scene, police, api) {
     },
     verdict(nights) {
       sound?.cell();
-      blackout(nightsIn(nights) + " in jail", "Pacific Coast County · Cell block A");
+      blackout(nightsIn(nights) + " in jail", world.city+" · Cell block A");
       // Nobody on the radio or at the table has anything left to say.
       globalThis.speechSynthesis?.cancel();
     },

@@ -57,7 +57,7 @@
       </div>
       <div class="osBar">
         <button id="goHome" aria-label="Phone home">‹</button>
-        <b id="pageTitle">Pacific</b>
+        <b id="pageTitle">Maps</b>
         <button id="hidePhone" aria-label="Close phone">×</button>
       </div>
       <div class="appScreen" id="home">
@@ -102,7 +102,7 @@
           id="map"
           width="520"
           height="700"
-          aria-label="Pacific Coast navigation map"
+          aria-label="Navigation map"
         ></canvas>
 
         <div id="sheet">
@@ -168,7 +168,7 @@
           <path d="M12 2l3 2 4 0 1 5-2 3 1 5-7 5-7-5 1-5-2-3 1-5 4 0z" />
           <path d="M12 7.5l1.3 2.7 3 .4-2.2 2 .6 3-2.7-1.5-2.7 1.5.6-3-2.2-2 3-.4z" />
         </svg>
-        <b>Officer Reyes</b>
+        <b id="officerName">Officer Reyes</b>
         <span id="officerPlace"></span>
       </div>
       <p id="officerHeard"></p>
@@ -220,8 +220,8 @@
       </p>
       <p>
         <b>Police</b> Every road has its own limit, on the signs and next
-        to your speed: 120 on Ocean Drive, 45 in Old Town · At or under it nobody
-        stops you · Over it for four seconds costs $25, or $60 from 30 over ·
+        to your speed: 70 on the motorway, 20 in Old Town · At or under it nobody
+        stops you · Over it for four seconds costs <span class="money"></span>25, or <span class="money"></span>60 from 30 over ·
         Pull over and an officer questions you: talk, type or pick an answer ·
         They check what you say and hear how you say it: an honest mistake or
         panic gets you a warning · Insult them three times and you get handcuffed · Ignore them
@@ -260,8 +260,7 @@
         answer “left” or “right”
       </p>
       <p>
-        <b>GPS</b> Open GPS and drive to the city center · Navigate to the
-        marina · Close GPS · Cancel route
+        <b>GPS</b> Open GPS and drive to the city center · Take me to the airport · Close GPS · Cancel route
       </p>
       <p>
         <b>Keys</b> W drive · S or ↓ brake, hold to reverse · A/D steer · G phone · E get

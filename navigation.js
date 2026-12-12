@@ -1,23 +1,33 @@
+import { airport, junction, segment, expressNodes, roadInfo } from "./network.js";
+import { laneSign, world } from "./world.js";
 export const block = 120,
   east = 720,
   north = -2400,
   south = 360;
 export const places = {
+  Airport: airport,
+  [world.sights[0]]: {x:240,z:0},
+  [world.sights[1]]: {x:0,z:-360},
+  [world.sights[2]]: {x:360,z:-240},
+  [world.sights[3]]: {x:480,z:-1080},
+  [world.sights[4]]: {x:120,z:0},
   Garage: { x: 127, z: -60 },
   "City Center": { x: 360, z: -360 },
   Marina: { x: 0, z: -720 },
   "Central Park": { x: 480, z: -240 },
   "Old Town": { x: 600, z: 120 },
   "North Pier": { x: 0, z: -2280 },
-  "Ocean Drive": { x: 0, z: 0 },
+  [world.river]: { x: 0, z: 0 },
 };
 export const snap = (n) => Math.round(n / block) * block;
 export function inside(x, z, r = 0) {
+  if (x > east+8 && segment(x,z,r)) return true;
   return (
     x >= -9 + r && x <= east + 9 - r && z >= north - 9 + r && z <= south + 9 - r
   );
 }
 export function road(x, z) {
+  if (x > east+7.6 && segment(x,z,1.05)) return true;
   return (
     inside(x, z, 1.2) &&
     Math.min(Math.abs(x - snap(x)), Math.abs(z - snap(z))) <= 7.7
@@ -26,14 +36,15 @@ export function road(x, z) {
 // The speed limit where a car is, and what people call that road. Signs along
 // the street, the police, Nova and the dashboard all read it from here.
 export function zone({ x, z, yaw = 0 }) {
+  if (x > east+8) return roadInfo(x,z);
   const near = (n) => Math.abs(n - snap(n)) <= 7.7;
   // At a junction the direction of travel decides which road counts.
   const avenue = near(x) ? !near(z) || Math.abs(Math.cos(yaw)) > 0.7 : !near(z);
-  if (x > 472 && z > -8) return { limit: 45, name: "Old Town" };
-  if (x > 232 && x < 488 && z > -488 && z < -232) return { limit: 55, name: "City Center" };
-  if (!avenue) return { limit: 60, name: "the cross streets" };
-  if (x < 60) return { limit: 120, name: "Ocean Drive" };
-  return z < -1200 ? { limit: 100, name: "the northern avenues" } : { limit: 80, name: "the avenues" };
+  if (x > 472 && z > -8) return { limit: 20, name: "Old Town" };
+  if (x > 232 && x < 488 && z > -488 && z < -232) return { limit: 20, name: "City Center" };
+  if (!avenue) return { limit: 30, name: "the cross streets" };
+  if (x < 60) return { limit: 40, name: world.river };
+  return z < -1200 ? { limit: 50, name: "the northern avenues" } : { limit: 30, name: "the avenues" };
 }
 export const limitAt = (car) => zone(car).limit;
 export const distance = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
@@ -46,6 +57,10 @@ export const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Join the nearest street, then round the corners of the two-axis route.
 export function route(start, name) {
+  if (start.x > east+8 && name !== "Airport") {
+    const local = route({...junction,yaw:Math.PI/2}, name);
+    return followRoad(name, [...expressNodes(start,junction), ...local.nodes]);
+  }
   if (name === "Garage") {
     const goal = places.Garage;
     if (distance(start, goal) < 0.01) return followRoad(name, [start]);
@@ -54,12 +69,18 @@ export function route(start, name) {
     const points = direct ? [start] : streetNodes(start, entry);
     const from = points.at(-1);
     if (Math.abs(from.z - goal.z) > 25)
-      points.push({ x: 122.2, z: goal.z + Math.sign(from.z - goal.z) * 20 });
+      points.push({ x: 120 + laneSign * Math.sign(from.z-goal.z)*2.2, z: goal.z + Math.sign(from.z - goal.z) * 20 });
     return followRoad(name, [...points, goal]);
   }
   return followRoad(name, streetNodes(start, places[name]));
 }
 export function streetNodes(start, goal) {
+  if (goal === airport) {
+    if (start.x > east+8) return expressNodes(start,goal);
+    return [...streetNodes(start,junction), ...expressNodes(junction,goal).slice(1)];
+  }
+  if (start.x > east+8)
+    return [...expressNodes(start,junction), ...streetNodes({...junction,yaw: Math.PI/2},goal).slice(1)];
   const x = snap(start.x),
     z = snap(start.z);
   const dx = goal.x - start.x,
@@ -69,30 +90,30 @@ export function streetNodes(start, goal) {
     (Math.abs(start.z - z) > 7.7 ||
       (goal.z !== z && (goal.x === x || Math.abs(Math.cos(start.yaw)) > 0.7)));
   const nodes = [{ x: start.x, z: start.z }];
-  // Follow the right lane on long straights, merging gently from a manual start.
-  const laneX = x - Math.sign(dz) * 2.2,
-    laneZ = z + Math.sign(dx) * 2.2;
+  // Follow the local lane on long straights, merging gently from a manual start.
+  const laneX = x - Math.sign(dz) * laneSign * 2.2,
+    laneZ = z + Math.sign(dx) * laneSign * 2.2;
   const via = [];
   if (vertical) {
     if (Math.abs(dz) > 80)
       via.push({ x: laneX, z: start.z + Math.sign(dz) * 35 });
-    if (goal.x !== x) via.push({ x: laneX, z: goal.z + Math.sign(dx) * 2.2 });
+    if (goal.x !== x) via.push({ x: laneX, z: goal.z + Math.sign(dx) * laneSign * 2.2 });
     else if (Math.abs(dz) > 80)
       via.push({ x: laneX, z: goal.z - Math.sign(dz) * 35 });
     if (Math.abs(dx) > 80)
       via.push({
         x: goal.x - Math.sign(dx) * 35,
-        z: goal.z + Math.sign(dx) * 2.2,
+        z: goal.z + Math.sign(dx) * laneSign * 2.2,
       });
   } else {
     if (Math.abs(dx) > 80)
       via.push({ x: start.x + Math.sign(dx) * 35, z: laneZ });
-    if (goal.z !== z) via.push({ x: goal.x - Math.sign(dz) * 2.2, z: laneZ });
+    if (goal.z !== z) via.push({ x: goal.x - Math.sign(dz) * laneSign * 2.2, z: laneZ });
     else if (Math.abs(dx) > 80)
       via.push({ x: goal.x - Math.sign(dx) * 35, z: laneZ });
     if (Math.abs(dz) > 80)
       via.push({
-        x: goal.x - Math.sign(dz) * 2.2,
+        x: goal.x - Math.sign(dz) * laneSign * 2.2,
         z: goal.z - Math.sign(dz) * 35,
       });
   }
@@ -137,9 +158,9 @@ export function followRoad(name, waypoints) {
     .slice(1, -1)
     .filter(
       (p, i) =>
-        Math.abs(angle(bearing(path[i], p) - bearing(p, path[i + 2]))) > 0.01,
+        Math.abs(angle(bearing(path[i], p) - bearing(p, path[i + 2]))) > 0.01 && p.x <= east + 15,
     );
-  return { name, goal: path.at(-1), path, length, s: 0, at, bends };
+  return { name, goal: path.at(-1), nodes, path, length, s: 0, at, bends };
 }
 export function autopilot(car, nav, speed, dt) {
   const remaining = nav.length - nav.s;
@@ -153,7 +174,7 @@ export function autopilot(car, nav, speed, dt) {
   const next = nav.bends.find((p) => p.s >= nav.s);
   const turnLimit = next ? Math.sqrt(36 + 7 * (next.s - nav.s)) : Infinity;
   const target = Math.min(
-    nav.limit ?? 19,
+    nav.limit ?? limitAt(car)*0.443,
     turnLimit,
     nav.through ? Infinity : Math.sqrt(7 * remaining),
   );

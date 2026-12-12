@@ -1,3 +1,5 @@
+import { region, world, laneSign } from "./world.js";
+import { board, countryside } from "./countryside.js";
 import { HOME, JEWELER, shopStyle } from "./career.js";
 import { crown as makeCrown, palm as makePalm } from "./greenery.js";
 import { garage, limits, signs } from "./landmarks.js";
@@ -211,6 +213,14 @@ export function city(scene, pavement, phase, sunDir, clock) {
       if (k === 0) {
         box(0x2c3a35, u, 0.52, 14, 0.5, 0.84, 0.5, stone, round);
         box(0x11181a, u, 0.97, 14, 0.56, 0.08, 0.56, stone, round);
+        if(region==="uk"){
+          box(0xb81520,u,.78,-15,.64,1.34,.64,stone,round);
+          box(0xb81520,u,1.49,-15,.75,.12,.75,stone,round);
+          box(0x171e25,u,.23,-15,.67,.29,.67,stone,round);
+          box(0x151821,u+side*.32,1.21,-15,.04,.09,.36);
+          box(0xffefdb,u+side*.32,.93,-15,.04,.26,.21);
+          return;
+        }
         box(0xb3261c, u + side * 0.5, 0.4, -15, 0.24, 0.6, 0.24, stone, round);
         box(0xb3261c, u + side * 0.5, 0.74, -15, 0.17, 0.12, 0.17, stone, round);
         box(0xd8d2c2, u + side * 0.5, 0.5, -15, 0.42, 0.1, 0.11);
@@ -247,6 +257,21 @@ export function city(scene, pavement, phase, sunDir, clock) {
     }
     return { box, tree, palmTree, furniture, lamp, finish };
   }
+  countryside(scene,group,random);
+  if(region!=="in") {
+    for(let z=north+60;z<south;z+=120){
+      const bank=group(-180,z);
+      bank.box(0x798951,-70,-1,0,165,2,120);
+      for(let j=-55;j<60;j+=12)bank.tree(-1+random()*7,j);
+      for(let j=-40;j<60;j+=40)bank.box(world.stone,-39,6,j,30,12+random()*15,35,walls);
+      bank.finish();
+    }
+  }
+  board(scene,world.city+"    •    "+world.country,120+laneSign*5.5,5.7,12,9,1.25,0,"#163f39");
+  const welcome=group(120,12);
+  welcome.box(0x374141,laneSign*10,2.85,0,.18,5.7,.18);
+  welcome.box(0x374141,laneSign*5.5,5.7,-.18,9,.18,.18);
+  welcome.finish();
   for (let z = north + 60; z < south; z += block) {
     const coast = group(0, z);
     // Timber landings and moored sailboats on either side of the marina.
@@ -287,8 +312,8 @@ export function city(scene, pavement, phase, sunDir, clock) {
       coast.box(0x535766, -14.6, y, 0, 0.09, 0.07, 120);
     for (let j = -40; j <= 40; j += 40) {
       coast.lamp(-9.6, j, 1);
-      coast.palmTree(-13, j + 8);
-      coast.palmTree(-13, j - 12);
+      (region==="in"?coast.palmTree:coast.tree)(-13, j + 8);
+      (region==="in"?coast.palmTree:coast.tree)(-13, j - 12);
     }
     coast.finish();
     for (let x = 60; x < east; x += block) {
@@ -333,7 +358,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
             }
             lamp(side * 50, k === 0 ? 5 : k, side);
             // Palms line the two avenues nearest the sea.
-            if (x + side * 60 <= 120) {
+            if (region==="in" || (region==="pk" && x+side*60<=120)) {
               palmTree(side * 48, k + 7);
               palmTree(side * 48, k - 13);
             } else tree(side * 48, k + 7);
@@ -350,7 +375,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
         for (let j = 0; j < 48; j++)
           tree(random() * 84 - 42, random() * 84 - 42);
       } else {
-        const historic = Math.hypot(x - 600, z - 120) < 112;
+        const historic = region==="uk" ? (x<300 || z>0) : region==="pk" ? x<420 : Math.hypot(x - 600, z - 120) < 112;
         const density = Math.exp(-Math.hypot(x - 360, z + 360) / 210);
         for (let i = -1; i <= 1; i++)
           for (let j = -1; j <= 1; j++) {
@@ -365,11 +390,13 @@ export function city(scene, pavement, phase, sunDir, clock) {
               w = 22 + random() * 7,
               l = 23 + random() * 6;
             let h = historic
-              ? 10.35
+              ? 3.45 * (3 + Math.floor(random()*2))
               : 3.45 * Math.floor(2 + random() ** 2 * (8 + density * 32));
             let color = historic
-              ? 0xb47557
+              ? [world.stone,0xad7252,0x944936,0xd5b594][Math.floor(random()*4)]
               : palette[Math.floor(random() * palette.length)];
+            if(region==="us")h*=2.6;
+            if(region==="in"){ h*=1.45; color=random()<.5?world.stone:0xe8e1d3; }
             // The player's own building: twelve pale floors with balconies.
             const residence =
               i !== 0 && shopStyle(x + i * 60, z + v, i) === HOME;
@@ -395,9 +422,16 @@ export function city(scene, pavement, phase, sunDir, clock) {
             });
             box(0x51565e, u, h + 0.16, v, w + 0.5, 0.32, l + 0.5);
             if (historic) {
+              if (region==="uk") {
+                for (const side of [-1,1]){
+                  box(0x804734,u+side*8,h+2,v,1.6,5.6,1.7);
+                  box(0x543a2e,u+side*8,h+4.9,v,1.85,.23,2);
+                }
+                for(let y=6.9;y<=h;y+=3.45)box(0xf2dfbb,u,y,v,w+.52,.24,l+.52);
+              }
               for (let tier = 0; tier < 6; tier++)
                 box(
-                  0x8d483a,
+                  region==="uk"?0x43434a:0x8d483a,
                   u,
                   h + 0.55 + tier * 0.45,
                   v,
@@ -674,12 +708,12 @@ export function city(scene, pavement, phase, sunDir, clock) {
   signs(scene);
   limits(scene);
   for (const [name, { x, z }] of Object.entries(places)) {
-    if (name === "Garage") continue;
+    if (name === "Garage" || name==="Airport") continue;
     const canvas = document.createElement("canvas");
     canvas.width = 512;
     canvas.height = 100;
     const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#075e59";
+    ctx.fillStyle = "#"+world.paint.toString(16).padStart(6,"0");
     ctx.fillRect(0, 0, 512, 100);
     ctx.strokeStyle = "#fff";
     ctx.lineWidth = 4;
@@ -694,13 +728,13 @@ export function city(scene, pavement, phase, sunDir, clock) {
       new T.BoxGeometry(6, 1.18, 0.12),
       new T.MeshBasicMaterial({ map }),
     );
-    sign.position.set(x + 7, 5, z - 10);
+    sign.position.set(x + laneSign * 7, 5, z - 10);
     scene.add(sign);
     const pole = new T.Mesh(
       new T.BoxGeometry(0.13, 5, 0.13),
       new T.MeshLambertMaterial({ color: 0x525659 }),
     );
-    pole.position.set(x + 9.6, 2.5, z - 10);
+    pole.position.set(x + laneSign * 9.6, 2.5, z - 10);
     scene.add(pole);
   }
   const lots = new Map();

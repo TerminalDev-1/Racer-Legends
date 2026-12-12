@@ -1,3 +1,4 @@
+import { currency, world, region } from "./world.js";
 import {tripReporter,routeRequest,meters,duration} from "./copilot.js";
 import {speechOrder,normalizedSpeech} from "./speech.js";
 import { shortcut, sky, compound, wishes } from "./intent.js";
@@ -30,7 +31,7 @@ export function apps(act, life, api, show) {
     for (const screen of document.querySelectorAll(".appScreen"))
       screen.hidden = screen.id !== name;
     $("pageTitle").textContent = {
-      home: "Pacific",
+      home: world.city,
       nova: "Nova",
       maps: "Maps",
       jobs: "Jobs",
@@ -56,7 +57,7 @@ export function apps(act, life, api, show) {
         );
         const title = add(btn, "div", role);
         add(title, "span", name + (state.job === style ? " · Directions" : ""));
-        add(btn, "b", "$" + pay);
+        add(btn, "b", currency + pay);
         btn.onclick = () => {
           close();
           if (state.job === style) life.travel(style);
@@ -73,8 +74,8 @@ export function apps(act, life, api, show) {
       const list = $("wallet");
       list.replaceChildren();
       const card = add(list, "div", "", "walletCard");
-      add(card, "span", "Pacific · City account");
-      add(card, "b", "$" + state.cash);
+      add(card, "span", world.city + " · City account");
+      add(card, "b", currency + state.cash);
       add(
         card,
         "span",
@@ -88,7 +89,7 @@ export function apps(act, life, api, show) {
         add(
           row,
           "b",
-          (item.amount < 0 ? "−" : "+") + "$" + Math.abs(item.amount),
+          (item.amount < 0 ? "−" : "+") + currency + Math.abs(item.amount),
         );
       }
     }
@@ -247,10 +248,11 @@ export function apps(act, life, api, show) {
   function snapshot() {
     const { weather, onFoot, speed, route, remaining } = api.state();
     return [
+      world.city + ", " + world.country + ", local places " + world.sights.join(", ") + ", " + world.river,
       life.shop ? "inside " + (businesses[life.shop.style]?.name ?? "home") : onFoot ? "on foot" : "in the car",
       ...(onFoot ? [] : [speed ? speed + " mph" : "parked"]),
       ...weather.split("·").map((v) => v.trim().toLowerCase()),
-      "$" + state.cash,
+      currency + state.cash,
       state.job === null ? "no job" : "job " + businesses[state.job].role,
       route ? "driving to " + route + ", " + remaining + " m left" : "no trip",
       ...(life.police.unit ? ["police behind the car"] : []),
@@ -393,7 +395,7 @@ export function apps(act, life, api, show) {
     if (state.job !== null) {
       const b = businesses[state.job];
       return plan.destinationShop
-        ? tip("The " + b.role + " shift pays $" + b.pay + " for three customer requests.")
+        ? tip("The " + b.role + " shift pays " + currency + b.pay + " for three customer requests.")
         : tip("The " + b.role + " shift at " + b.name + " is still open.", { label: "Go to work", run: () => execute(tools.get("go to work"), true) });
     }
     const nearby = life.jobs(plan.goal).filter((j) => j.meters < 450);
@@ -401,7 +403,7 @@ export function apps(act, life, api, show) {
     if (!best) return "";
     lastJob = { ...best, near: plan.goal };
     const job = lastJob;
-    return tip("The best paid shift near " + plan.name + " is " + best.role + " at " + best.name + ", $" + best.pay + ".", {
+    return tip("The best paid shift near " + plan.name + " is " + best.role + " at " + best.name + ", " + currency + best.pay + ".", {
       label: "Take the shift",
       run: () => takeJob(job, true),
     });
@@ -413,10 +415,10 @@ export function apps(act, life, api, show) {
   const reporter = tripReporter(announce, scout);
   const remarks = {
     Rain: "Rain it is. Easy on the corners, the road is slick.",
-    Sunny: "Clear skies. Good day for the coast road.",
+    Sunny: "Clear skies. Good day for the waterfront.",
     Cloudy: "Clouds are rolling in.",
     Fog: "Fog's up. Headlights on.",
-    Sunset: "Golden hour. Ocean Drive looks best right about now.",
+    Sunset: "Golden hour. The waterfront looks best right about now.",
     Day: "Daylight again.",
     Night: "Night time. City lights are on.",
   };
@@ -446,7 +448,7 @@ export function apps(act, life, api, show) {
     const others = ranked
       .filter((j) => j !== job)
       .slice(0, 2)
-      .map((j) => j.role + " $" + j.pay + ", " + meters(j.meters));
+      .map((j) => j.role + " " + currency + j.pay + ", " + meters(j.meters));
     const fact = hiring(job);
     const next = { label: "Take the shift", run: () => takeJob(job, spoken) };
     bubble("Also nearby: " + others.join(" / "));
@@ -471,14 +473,14 @@ export function apps(act, life, api, show) {
     if (/\b(?:rob|robbery|steal|heist)\b/.test(q))
       return police.robbed || life.heist.hot
         ? "Little late to ask. Lose the police and the bag is yours."
-        : "Not recommending it, but every register opens, and Crown Jewelers keeps $350 in each display case. The alarm goes off every single time.";
+        : "Not recommending it, but every register opens, and Crown Jewelers keeps " + currency + "350 in each display case. The alarm goes off every single time.";
     if (/^where do (?:i|we) live|^what(?:'s| is) my address/.test(q))
       return "Bayview Apartments, 12B. Say “take me home” and the car heads there.";
     if (/^(?:what can (?:i|you|we) do|what (?:is|'s) there to do|help me|what should (?:i|we) do|i'm bored)/.test(q)) {
       const best = life.jobs().sort((a, b) => b.pay - a.pay)[0];
       lastJob = best;
       return (
-        "The best paid shift is " + best.role + " at " + best.name + ", $" + best.pay + ", " + meters(best.meters) +
+        "The best paid shift is " + best.role + " at " + best.name + ", " + currency + best.pay + ", " + meters(best.meters) +
         " away. The Marina and Old Town are good rides too."
       );
     }
@@ -487,13 +489,13 @@ export function apps(act, life, api, show) {
         ? meters(s.remaining) + " left to " + s.route + ", " + duration(s.remaining / (s.onFoot ? 2.5 : 15)) + "."
         : "No trip running. Name a place and the car sets off.";
     if (/(?:what.*balance|how much (?:money|cash)|am i (?:broke|rich)|what.*(?:fines|tickets)|how many tickets)/.test(q))
-      return "You have $" + state.cash + ", " + state.shifts + " finished shifts and " + state.tickets + " tickets.";
+      return "You have " + currency + state.cash + ", " + state.shifts + " finished shifts and " + state.tickets + " tickets.";
     if (/police|cops?\b|chas|pulled over|pull me over|ticket|fined|speed limit/.test(q))
       return police.phase === "chase"
         ? "They're " + police.range + " m back. Stop for three seconds, or stay more than 170 m ahead until they lose you."
         : police.unit
           ? "They want you to pull over. Stop and hold still for three seconds."
-          : "The limit on this road is " + police.limit + " mph. Going over it for four seconds costs $25, or $60 from 30 over, and gets you pulled over.";
+          : "The limit on this road is " + police.limit + " mph. Going over it for four seconds costs " + currency + "25, or " + currency + "60 from 30 over, and gets you pulled over.";
     if (/^(?:what.*(?:weather|time)|is it (?:raining|sunny|dark)|how's the weather)/.test(q)) {
       const [time, kind] = s.weather.split("·").map((v) => v.trim());
       return "It's " + time + " and " + ({ Rain: "raining", Fog: "foggy" }[kind] ?? kind.toLowerCase()) + ".";
@@ -634,9 +636,9 @@ export function apps(act, life, api, show) {
       set("lockClock", $("localTime").textContent);
       set(
         "forecast",
-        "Pacific Coast · " + api.state().weather.split("·").at(-1).trim(),
+        world.city + " · " + api.state().weather.split("·").at(-1).trim(),
       );
-      set("homeCash", "$" + state.cash);
+      set("homeCash", currency + state.cash);
       set(
         "homeShift",
         state.job === null

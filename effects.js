@@ -1,3 +1,4 @@
+import {region} from "./world.js";
 import * as T from "three";
 export function lights(car) {
   const tex = document.createElement("canvas");
@@ -119,7 +120,7 @@ export function asphalt() {
     float zebra=step(9.5,along)*step(along,12.3)*step(across,8.)*step(.46,fract(across));
     float fade=1.-smoothstep(55.,160.,length(vViewPosition));
     float paint=clamp(lane+curb+zebra+median,0.,1.)*fade;
-    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.78),vec3(.98,.54,.075),median),paint*(.69+diffuseColor.r*3.));
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.78),vec3(.98,.54,.075),${region==="us"?"median":"curb"}),paint*(.69+diffuseColor.r*3.));
     `,
       );
     // View-dependent sunset reflections with rougher, lighter stone between tire paths.

@@ -60,7 +60,7 @@ test("walking requests preserve action order and destination", () => {
 test("pedestrian paths clear obstacles, animate steps and leave the car behind", () => {
   const allowed = (x, z) =>
     x >= -10 &&
-    x < 720 &&
+    x < 4360 &&
     z > -2400 &&
     z < 360 &&
     !(x > 116 && x < 134 && z < 43 && z > 18);
@@ -71,7 +71,7 @@ test("pedestrian paths clear obstacles, animate steps and leave the car behind",
     w.startSteps = 0;
     w.start({ run: true });
     let result;
-    for (let i = 0; i < 15000 && !result; i++) {
+    for (let i = 0; i < 25000 && !result; i++) {
       result = followFootpath(w, nav, 0.1);
       assert.ok(allowed(w.x, w.z));
     }

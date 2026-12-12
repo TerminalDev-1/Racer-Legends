@@ -7,8 +7,8 @@ test("natural requests resolve to places and shops", () => {
   const to = (t) => routeRequest(t)?.order?.destination ?? routeRequest(t)?.tool;
   assert.equal(to("i want to go to the marina"), "Marina");
   assert.equal(to("drive me downtown"), "City Center");
-  assert.equal(to("let's hit the beach and go"), "Ocean Drive");
-  assert.equal(to("take me to ocean drive"), "Ocean Drive");
+  assert.equal(to("let's hit the beach and go"), "River Thames");
+  assert.equal(to("take me to ocean drive"), "River Thames");
   assert.equal(to("get me to the north pier"), "North Pier");
   assert.equal(to("take me to the bank"), "go to north bank");
   assert.equal(to("take me to north bank"), "go to north bank");

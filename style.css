@@ -1614,3 +1614,11 @@ nav #novaButton.active {
     inset 0 0 0 3.5px #fff,
     0 0 20px #ff443899;
 }
+.round-signs #limit {
+  border-radius: 50%;
+  height: 46px;
+  padding: 0;
+  align-items: center;
+  box-shadow: inset 0 0 0 5px #cb1926,0 4px 14px #0005;
+}
+.round-signs #limit span {display:none}

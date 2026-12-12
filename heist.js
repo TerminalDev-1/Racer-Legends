@@ -1,3 +1,4 @@
+import { currency, world, region } from "./world.js";
 import { businesses } from "./career.js";
 
 const BAGGING = 2.8, // seconds to empty a register
@@ -110,7 +111,7 @@ export class Heist {
     return loot;
   }
   get instruction() {
-    if (this.stage === "bagging") return "Emptying the register · $" + this.loot;
+    if (this.stage === "bagging") return "Emptying the register · " + currency + this.loot;
     if (this.response !== Infinity) return "Police dispatch in " + Math.ceil(this.response) + "s";
     return "";
   }

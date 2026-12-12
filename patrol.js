@@ -1,3 +1,4 @@
+import { laneSign, region, world, currency } from "./world.js";
 import { distance, angle, bearing, limitAt, road, snap } from "./navigation.js";
 import { STEP } from "./explore.js";
 import { casebook } from "./casebook.js";
@@ -172,9 +173,9 @@ export class Patrol {
   }
   // Give the cruisers a straight run along the avenue, up to the door.
   approachShop({ avenue, side, z }) {
-    const yaw = side < 0 ? 0 : Math.PI,
+    const yaw = side * laneSign < 0 ? 0 : Math.PI,
       x = avenue - side * 3;
-    const end = { x, z: z + (side < 0 ? 5 : -5), yaw };
+    const end = { x, z: z + (side * laneSign < 0 ? 5 : -5), yaw };
     const far = { ...local(end, 0, 112), yaw };
     this.site = true;
     this.trail = [{ ...far, s: this.travel - 112 }, { ...end, s: this.travel }];
@@ -194,7 +195,7 @@ export class Patrol {
   }
   charge(amount, title) {
     const paid = this.ledger.ticket(amount, title);
-    return paid ? " · −$" + paid : " · Wallet empty";
+    return paid ? " · −" + currency + paid : " · Wallet empty";
   }
 
   // ---- Driving -------------------------------------------------------------
@@ -221,7 +222,7 @@ export class Patrol {
       }
       // On a stop the cruiser parks behind; in a chase the two flank the car.
       const hold = u.hold ?? (chase ? 4.5 + index * 2.5 : 8.4);
-      const lane = u.want ?? (chase ? (index ? 3 : -3.1) : 0.3);
+      const lane = u.want ?? (chase ? (index ? 3 : -3.1) : laneSign * 0.3);
       const gap = this.travel - u.s;
       const desired = Math.min(
         top,
@@ -351,7 +352,7 @@ export class Patrol {
       if (scene.t > 0.8 && this.officers.length < crew.length)
         this.deploy(
           crew[this.officers.length],
-          this.officers.length ? 1 : -1,
+          this.officers.length ? laneSign : -laneSign,
         );
       let ready = this.officers.length > 0;
       for (const o of this.officers) {
@@ -580,7 +581,7 @@ export class Patrol {
         }
         const { right, ahead } = relative(unit, player);
         const around = !turn && ahead > -4 && ahead < 22 && Math.abs(right) < 2.9;
-        const pull = around ? -2.4 * dt * Math.min(1, unit.speed / 3) : 0;
+        const pull = around ? -laneSign * 2.4 * dt * Math.min(1, unit.speed / 3) : 0;
         const next = local(unit, pull, -unit.speed * dt);
         if (!road(next.x, next.z)) return distance(unit, player) < 45;
         Object.assign(unit, next);
@@ -876,7 +877,7 @@ export class Patrol {
         this.range = Math.round(this.closest(walker));
         return;
       }
-      this.units.forEach((u, i) => this.deploy(u, i ? 1 : -1));
+      this.units.forEach((u, i) => this.deploy(u, i ? laneSign : -laneSign));
       this.ran = true;
       this.emit("foot");
     }

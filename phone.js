@@ -1,3 +1,5 @@
+import { links } from "./network.js";
+import { world } from "./world.js";
 import { apps } from "./apps.js";
 import { HOME, JEWELER, nearestShop } from "./career.js";
 import { places, north, south, east, block } from "./navigation.js";
@@ -81,12 +83,14 @@ export function phone(act, life, api) {
       : 0.79;
     const cx = nav
       ? (goal.x + pos.x) / 2
-      : Math.max(205, Math.min(east - 180, pos.x));
+      : Math.max(205, pos.x);
     const cz = nav ? (goal.z + pos.z) / 2 : pos.z - 95;
     const X = (x) => 260 + (x - cx) * scale,
       Z = (z) => 354 + (z - cz) * scale;
     c.fillStyle = "#99d7f4";
     c.fillRect(0, 0, 520, 700);
+    c.fillStyle = "#b4d8ac";
+    c.fillRect(X(720),0,520,700);
     c.fillStyle = "#e6e9e9";
     c.fillRect(
       X(-15),
@@ -110,6 +114,9 @@ export function phone(act, life, api) {
       }
     c.lineJoin = c.lineCap = "round";
     c.beginPath();
+    for (const edge of links) {
+      edge.nodes.forEach(({x,z},i)=>i?c.lineTo(X(x),Z(z)):c.moveTo(X(x),Z(z)));
+    }
     for (let x = 0; x <= east; x += block) {
       c.moveTo(X(x), Z(north));
       c.lineTo(X(x), Z(south));
@@ -131,7 +138,7 @@ export function phone(act, life, api) {
     c.fillStyle = "#3985ac";
     c.font = "bold 17px Arial";
     c.textAlign = "center";
-    c.fillText("P A C I F I C   O C E A N", 0, 0);
+    c.fillText(world.river.toUpperCase(), 0, 0);
     c.restore();
     for (const car of life.cars) {
       const x = X(car.x),
