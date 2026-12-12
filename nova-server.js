@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, unlinkSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { minds, parse, phrase, prefix, spots } from "./minds.js";
+import { answers, grounded, minds, parse, phrase, prefix, spoken, spots } from "./minds.js";
 
 const path = resolve("data/models/LFM3-1.7B-QAD-Q4_0.gguf");
 const label = "LFM3 1.7B";
@@ -15,14 +15,29 @@ async function load() {
   const model = await llama.loadModel({ modelPath: path });
   const names = Object.keys(minds);
   const context = await model.createContext({
-    contextSize: 3072,
+    // Room for the longest character plus a conversation. Once a prompt no
+    // longer fits, its start gets cut and everything has to be read again.
+    contextSize: 4608,
     sequences: names.length,
-    threads: Math.min(6, llama.cpuMathCores),
+    // The game needs the other cores to keep its frame rate.
+    threads: Math.min(4, llama.cpuMathCores),
     batchSize: 512,
   });
   // Answers come straight away; the long reasoning mode stays off.
   const bias = new TokenBias(model.tokenizer);
   for (const token of model.tokenize("<think>", true)) bias.set(token, "never");
+  // Nova talks about the player and the city, never about herself. Those words
+  // are simply not available to her, so nothing has to be taken back later.
+  const modest = new TokenBias(model.tokenizer),
+    plain = new TokenBias(model.tokenizer);
+  for (const b of [modest, plain]) for (const token of model.tokenize("<think>", true)) b.set(token, "never");
+  for (const word of ["I", "me", "my", "mine", "myself", "My", "Me"])
+    for (const form of [word, " " + word]) {
+      const tokens = model.tokenize(form, false);
+      if (tokens.length === 1) for (const b of [modest, plain]) b.set(tokens[0], "never");
+    }
+  // With a fact at hand there is nothing to look up or to operate.
+  for (const token of model.tokenize("<tool_call>", true)) plain.set(token, "never");
   const heads = {};
   for (const name of names) {
     const sequence = context.getSequence({ checkpoints: { max: 8, interval: 100000 } });
@@ -35,7 +50,9 @@ async function load() {
       completion: new LlamaCompletion({ contextSequence: sequence }),
     };
   }
-  return { model, heads, bias };
+  for (const { name, tokens } of Object.values(heads))
+    if (tokens.length > 3400) console.warn("The " + name + " prompt is getting long: " + tokens.length + " tokens");
+  return { model, heads, biases: { bias, modest, plain } };
 }
 // Read a character's fixed prompt once and keep a checkpoint after it. Each
 // question then only costs its own few tokens. The result is also saved to
@@ -86,8 +103,8 @@ function memory(model, turns) {
     ...model.tokenize("<|im_end|>\n<|im_start|>user\n", true),
   ]);
 }
-export async function think(name, text, { temperature = 0.1, maxTokens = 90, start = "", turns = [] } = {}) {
-  const { model, heads, bias } = await boot();
+export async function think(name, text, { temperature = 0.1, maxTokens = 90, start = "", turns = [], voice = "bias", signal, onText } = {}) {
+  const { model, heads, biases } = await boot();
   const head = heads[name];
   await ready(head);
   const tokens = [
@@ -96,16 +113,29 @@ export async function think(name, text, { temperature = 0.1, maxTokens = 90, sta
     ...model.tokenize(safe(text), false),
     ...model.tokenize(ASK + start, true),
   ];
+  // `onText` sees the words as they appear and ends the reply by returning false.
+  const enough = new AbortController();
+  let raw = "",
+    count = 0,
+    began = 0;
   const output = await head.completion.generateCompletion(tokens, {
+    onTextChunk: onText && ((text) => onText((raw += text)) === false && enough.abort()),
+    onToken: (list) => {
+      began ||= performance.now();
+      count += list.length;
+    },
     temperature,
     topK: 50,
     repeatPenalty: { penalty: 1.1 },
     maxTokens,
-    tokenBias: () => bias,
+    tokenBias: () => biases[voice],
     customStopTriggers: ["<|im_end|>", "<|im_start|>", "</think>"],
-    signal: AbortSignal.timeout(25000),
+    signal: AbortSignal.any([AbortSignal.timeout(25000), enough.signal, ...(signal ? [signal] : [])]),
+    stopOnAbortSignal: true,
   });
-  return parse(minds[name], start + output);
+  signal?.throwIfAborted();
+  const seconds = (performance.now() - began) / 1000;
+  return { ...parse(minds[name], start + output), raw: output, rate: count > 3 ? Math.round((count - 1) / seconds) : 0 };
 }
 // Read a conversation ahead of time, while the officer is still speaking. The
 // next answer then only costs its own words.
@@ -121,24 +151,38 @@ async function recall(name, turns) {
   await sequence.takeCheckpoint();
 }
 
-const about = /\b(?:I|I['’]\w+|me|my|mine|myself)\b/i;
-export async function nova({ text, state }) {
-  const ask = phrase.nova(text, state);
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const { calls, say } = await think("nova", ask, { temperature: 0.1 + attempt * 0.35 });
-    if (calls.length) return { calls: calls.slice(0, 3), reply: "" };
-    // Nova talks about the player and the city, never about herself.
-    const reply = say
-      .split(/(?<=[.!?]) /)
-      .filter((s) => /[.!?]$/.test(s) && !about.test(s))
-      .slice(0, 2)
-      .join(" ");
-    // Announcing a trip has to start one.
-    const place = /\b(?:let's go|on (?:the|our) way|heading|off to)\b/i.test(reply) && spots.find((s) => reply.includes(s));
-    if (place) return { calls: [{ name: "drive_to", args: { place } }], reply: "" };
-    if (reply) return { calls: [], reply: reply.slice(0, 220) };
+// One reply from Nova. `write` gets the whole line so far each time it grows.
+// With a `fact` she words an answer the game already knows, and with `tell`
+// she is the one who starts talking.
+export async function nova({ text, state, fact, tell, turns = [] }, { signal, write = () => {} } = {}) {
+  const ask = tell ? phrase.tell(state, fact) : phrase.nova(text, state, fact);
+  const source = [ask, ...turns.flat(), fact ? "" : minds.nova.system].join("\n");
+  for (let attempt = 0; attempt < (fact ? 2 : 3); attempt++) {
+    let shown = "";
+    const { calls, raw, rate } = await think("nova", ask, {
+      turns,
+      signal,
+      voice: fact ? "plain" : "modest",
+      temperature: 0.2 + attempt * 0.3,
+      onText(sofar) {
+        const line = spoken(sofar);
+        if (!grounded(line, source)) return false;
+        if (line.length > shown.length) write((shown = line));
+        return (line.match(/[.!?…]+(?=\s|$)/g) ?? []).length < 3;
+      },
+    });
+    // A line that went wrong halfway still has its finished sentences.
+    const whole = spoken(raw, true);
+    const reply = grounded(whole, source) ? whole : spoken(shown, true);
+    if (calls.length && !fact) return { calls: calls.slice(0, 3), reply, rate };
+    if (reply && (!fact || answers(reply, fact, tell))) {
+      // Announcing a trip has to start one.
+      const place = !fact && /\b(?:let's go|on (?:the|our) way|heading|off to)\b/i.test(reply) && spots.find((s) => reply.includes(s));
+      return { calls: place ? [{ name: "drive_to", args: { place } }] : [], reply, rate };
+    }
+    if (shown) write("");
   }
-  return { calls: [], reply: "" };
+  return { calls: [], reply: fact ?? "" };
 }
 // One officer turn. `turns` holds the conversation so far as [message, reply]
 // pairs. With `options` the officer ends the talk by calling one of them.
@@ -166,8 +210,13 @@ export async function dispatch(chase) {
 const short = (v, n) => typeof v === "string" && v.length <= n;
 const routes = {
   "/api/nova": {
-    valid: (b) => short(b.text, 300) && b.text.trim() && short(b.state, 550),
+    valid: (b) =>
+      short(b.state, 550) &&
+      (b.tell === true ? short(b.fact, 400) && b.fact.trim() : short(b.text, 300) && b.text.trim() && (b.fact === undefined || short(b.fact, 400))) &&
+      Array.isArray(b.turns ?? []) && (b.turns ?? []).length < 4 &&
+      (b.turns ?? []).every((t) => Array.isArray(t) && t.length === 2 && short(t[0], 900) && short(t[1], 400)),
     run: nova,
+    stream: true,
   },
   "/api/officer": {
     valid: (b) =>
@@ -187,7 +236,8 @@ const routes = {
   },
 };
 export function assistantServer(server) {
-  for (const [url, { valid, run }] of Object.entries(routes))
+  let aside = null; // Nova's small talk, which makes room for anything else
+  for (const [url, { valid, run, stream }] of Object.entries(routes))
     server.middlewares.use(url, async (req, res) => {
       res.setHeader("Content-Type", "application/json");
       const send = (code, body) => {
@@ -217,10 +267,27 @@ export function assistantServer(server) {
         }
         const body = JSON.parse(raw);
         if (!valid(body)) return send(400, {});
-        send(200, await queue(() => run(body)));
+        const left = new AbortController();
+        res.on("close", () => left.abort());
+        const { signal } = left;
+        if (body.tell) {
+          if (waiting > 1) return send(429, {});
+          aside = left;
+        } else aside?.abort();
+        // Nova's reply goes out word by word, one JSON object per line.
+        const write = stream && ((text) => res.writableEnded || res.write(JSON.stringify({ text }) + "\n"));
+        if (stream) res.setHeader("Content-Type", "application/x-ndjson");
+        const answer = await queue(() => {
+          signal.throwIfAborted();
+          return run(body, { signal, write });
+        });
+        if (aside === left) aside = null;
+        if (stream) res.end(JSON.stringify(answer) + "\n");
+        else send(200, answer);
       } catch (e) {
-        console.error("Local model:", e.message);
-        send(503, { error: "Local model unavailable" });
+        if (e.name !== "AbortError") console.error("Local model:", e.message);
+        if (res.headersSent) res.end();
+        else send(503, { error: "Local model unavailable" });
       } finally {
         waiting--;
       }

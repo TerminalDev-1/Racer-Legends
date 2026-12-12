@@ -4,9 +4,7 @@ import { stopCamera } from "./camera.js";
 const $ = (id) => document.getElementById(id);
 const button = $("voice"),
   status = $("voiceStatus"),
-  heard = $("heard"),
-  tip = $("tip");
-const help = tip.textContent;
+  heard = $("heard");
 let session;
 const warm=()=>transcribe(new Int16Array(0)).catch(()=>{});
 
@@ -26,7 +24,6 @@ export function microphone(dispatch, disconnected, hear = () => false, first = (
     $("camera").disabled = false;
     button.querySelector("span").textContent = "Voice";
     button.setAttribute("aria-pressed", "false");
-    tip.textContent = help;
     $("voiceReadout").hidden = !message;
     status.textContent = message;
     heard.textContent = "";
@@ -141,7 +138,6 @@ export function microphone(dispatch, disconnected, hear = () => false, first = (
         $("level").style.width=Math.min(100,peak*350)+"%";
       };
       heard.textContent=assistant?"Ask Nova a question":"Say “take me to the marina”";
-      tip.textContent="Local Whisper · Pause between requests";
     } catch (e) {
       console.error(e);
       if (session === s)

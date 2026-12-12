@@ -10,6 +10,7 @@ export function phone(act, life, api) {
     last = 0;
   const os = apps(act, life, api, show);
   get("gps").onclick = () => act({ mode: panel.hidden ? "Phone" : "Hide" });
+  get("novaButton").onclick = () => act({ mode: !panel.hidden && !get("nova").hidden ? "Hide" : "Nova" });
   get("hidePhone").onclick = () => act({ mode: "Hide" });
   get("speak").onclick = () => get("voice").click();
   get("cancelRoute").onclick = () => act({ mode: "Cancel" });
@@ -41,12 +42,12 @@ export function phone(act, life, api) {
   function show(open, screen = "home") {
     if (open) os.page(screen);
     else {
-      os.cancel();
       api.mic.cancelAssistant();
       get("askText").blur();
     }
     panel.hidden = !open;
-    get("gps").classList.toggle("active", open);
+    get("gps").classList.toggle("active", open && screen !== "nova");
+    get("novaButton").classList.toggle("active", open && screen === "nova");
     last = 0;
   }
   function update(pos, nav) {

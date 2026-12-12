@@ -1,7 +1,9 @@
 import {tripReporter,routeRequest,meters,duration} from "./copilot.js";
 import {speechOrder,normalizedSpeech} from "./speech.js";
 import { shortcut, sky, compound, wishes } from "./intent.js";
-import { HOME, businesses } from "./career.js";
+import { HOME, JEWELER, businesses, nearestShop } from "./career.js";
+import { companion, hiring } from "./companion.js";
+import { phrase } from "./minds.js";
 import { places } from "./navigation.js";
 import { command } from "./commands.js";
 
@@ -90,7 +92,10 @@ export function apps(act, life, api, show) {
         );
       }
     }
-    if (name === "nova") messages.scrollTop = messages.scrollHeight;
+    if (name === "nova") {
+      messages.scrollTop = messages.scrollHeight;
+      $("novaButton").classList.remove("unread");
+    }
   }
   for (const el of document.querySelectorAll("[data-page]"))
     el.onclick = () => page(el.dataset.page);
@@ -175,35 +180,220 @@ export function apps(act, life, api, show) {
     return el;
   }
   const live = $("novaLive");
-  let hideTimer, lastJob, request, ticked = 0;
-  function announce(text, aloud = true) {
-    bubble(text);
+  const agent = companion();
+  const turns = []; // the last things said, so a "why?" makes sense to her
+  let hideTimer, lastJob, offer, request, engine = false, ticked = 0;
+  // One message from Nova, in the chat and in the caption on screen. `write`
+  // shows the words as they come in, and the voice follows sentence by sentence.
+  function line(aloud) {
+    const el = bubble("");
+    el.classList.add("typing");
     while (messages.children.length > 60) messages.firstElementChild.remove();
-    $("novaLiveText").textContent = text;
-    live.hidden = false;
-    live.classList.remove("in");
-    void live.offsetWidth;
-    live.classList.add("in");
-    clearTimeout(hideTimer);
-    hideTimer = setTimeout(() => (live.hidden = true), 3200 + text.length * 48);
-    if (aloud) api.speak(text, "nova");
+    let told = "",
+      open = false;
+    function write(text) {
+      el.textContent = text;
+      messages.scrollTop = messages.scrollHeight;
+      $("novaLiveText").textContent = text;
+      if (text && !open) {
+        open = true;
+        offer = null;
+        $("novaOffer").hidden = true;
+        clearTimeout(hideTimer);
+        // The chat already shows it when it is open.
+        live.hidden = !$("phone").hidden && !$("nova").hidden;
+        live.classList.remove("in");
+        void live.offsetWidth;
+        live.classList.add("in");
+        if ($("phone").hidden || $("nova").hidden) $("novaButton").classList.add("unread");
+      }
+      const ready = (text.match(/.*?[.!?…]+(?=\s|$)/g) ?? []).join("");
+      if (aloud && ready.length > told.length && ready.startsWith(told)) {
+        api.speak(ready.slice(told.length).trim(), "nova", { more: !!told });
+        told = ready;
+      }
+    }
+    return {
+      el,
+      write,
+      end(text, next) {
+        if (!text.startsWith(told)) told = "";
+        el.classList.remove("typing");
+        write(text);
+        if (aloud && text.length > told.length) api.speak(text.slice(told.length).trim(), "nova", { more: !!told });
+        agent.heard();
+        offer = next;
+        if (next) {
+          $("novaOffer").textContent = next.label;
+          $("novaOffer").hidden = false;
+          add(messages, "button", next.label, "proposal").onclick = next.run;
+          messages.scrollTop = messages.scrollHeight;
+        }
+        hideTimer = setTimeout(() => (live.hidden = true), (next ? 7000 : 3200) + text.length * 48);
+      },
+    };
   }
-  // Look through the real job board while the car drives itself.
+  function announce(text, aloud = true, next) {
+    line(aloud).end(text, next);
+  }
+  $("novaOffer").onclick = () => offer?.run();
+  // What Nova knows about the player at this moment.
+  function snapshot() {
+    const { weather, onFoot, speed, route, remaining } = api.state();
+    return [
+      life.shop ? "inside " + (businesses[life.shop.style]?.name ?? "home") : onFoot ? "on foot" : "in the car",
+      ...(onFoot ? [] : [speed ? speed + " mph" : "parked"]),
+      ...weather.split("·").map((v) => v.trim().toLowerCase()),
+      "$" + state.cash,
+      state.job === null ? "no job" : "job " + businesses[state.job].role,
+      route ? "driving to " + route + ", " + remaining + " m left" : "no trip",
+      ...(life.police.unit ? ["police behind the car"] : []),
+    ].join(", ");
+  }
+  // One request to the model. The reply arrives word by word, one JSON object
+  // per line, and the last one holds the complete answer.
+  async function generate(body, signal, onText) {
+    const res = await fetch("/api/nova", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (!res.ok) throw Error("Nova " + res.status);
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let rest = "",
+      last;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const lines = (rest + value).split("\n");
+      rest = lines.pop();
+      for (const item of lines) {
+        last = JSON.parse(item);
+        if (!last.calls) onText(last.text);
+      }
+    }
+    if (!last?.calls) throw Error("Nova stopped early");
+    if (last.rate) $("novaEngine").textContent = engine + " · On device · " + last.rate + " tokens/s";
+    return last;
+  }
+  // Ask the model and show the answer while it is being written. With a `fact`
+  // the content is settled and only the words are Nova's.
+  async function converse({ text = "", fact, tell = false, next }, aloud, finish) {
+    if (fact && !engine) return announce(fact, aloud, next);
+    waiting = true;
+    const controller = (request = new AbortController()),
+      said = tell ? null : line(aloud),
+      timeout = setTimeout(() => controller.abort(), 35000),
+      now = tell ? snapshot().split(", ").filter((v) => /^\d+:|^(?:sunny|clear|cloudy|rain|fog)/.test(v)).join(", ") : snapshot();
+    controller.el = said?.el;
+    document.body.classList.add("novaThinking");
+    let out = said;
+    const write = (words) => {
+      if (request !== controller) return;
+      out ??= line(aloud);
+      controller.el = out.el;
+      out.write(words);
+    };
+    try {
+      const { calls, reply } = await generate({ text, state: now, fact, tell: tell || undefined, turns }, controller.signal, write);
+      if (request !== controller) return true;
+      turns.push([tell ? phrase.tell(now, fact) : phrase.nova(text, now, fact), reply || "Okay."]);
+      if (turns.length > 2) turns.shift();
+      waiting = false;
+      if (reply) (out ?? line(aloud)).end(reply, next);
+      else if (calls.length) out?.el.remove();
+      else out.end("Not sure about that one. Name a place, ask for a job or change the weather.");
+      finish?.(calls);
+      return true;
+    } catch {
+      if (request !== controller) return true;
+      if (fact && !tell) out.end(fact, next);
+      else if (tell) out?.el.remove();
+      else out.end("That one didn't go through. Try “find a job” or “go to the marina”.");
+      if (tell) live.hidden = true;
+    } finally {
+      clearTimeout(timeout);
+      if (request === controller) {
+        waiting = false;
+        request = null;
+        document.body.classList.remove("novaThinking");
+      }
+    }
+  }
+  function drop() {
+    if (!request) return;
+    const { el } = request;
+    request.abort();
+    request = null;
+    waiting = false;
+    el?.remove();
+    document.body.classList.remove("novaThinking");
+  }
+  // Nobody is busy, nothing is chasing anyone and no panel is in the way.
+  function free() {
+    const { police, heist } = life;
+    return (
+      !waiting && !speaking && !api.state().paused && !api.state().route && !document.hidden &&
+      !police.unit && !police.scene && !police.custody && !heist.hot && !heist.busy && !police.instruction &&
+      $("orderDesk").hidden && $("guide").hidden && !$("blackout").classList.contains("on") &&
+      document.activeElement !== field && !globalThis.speechSynthesis?.speaking
+    );
+  }
+  async function speakUp() {
+    const s = api.state(),
+      pos = api.position(),
+      far = (p) => Math.round(Math.hypot(p.x - pos.x, p.z - pos.z));
+    const idea = agent.next({
+      hour: s.hour,
+      sky: s.weather.split("·").at(-1).trim(),
+      onFoot: s.onFoot,
+      parked: !s.onFoot && !s.speed,
+      indoors: !!life.shop,
+      cash: state.cash,
+      tickets: state.tickets,
+      job: state.job === null ? null : businesses[state.job],
+      jobs: life.jobs(),
+      home: far(nearestShop(life.doors, pos, HOME)),
+      jeweler: far(nearestShop(life.doors, pos, JEWELER)),
+      robbed: state.history.some((h) => h.title === "Robbery"),
+      places: Object.fromEntries(Object.entries(places).map(([name, p]) => [name, far(p)])),
+    });
+    if (!idea) return;
+    const { fact, offer: plan } = idea;
+    if (plan?.job) lastJob = plan.job;
+    const next = plan && {
+      label: plan.label,
+      run() {
+        live.hidden = true;
+        offer = null;
+        if (plan.job) takeJob(plan.job, true);
+        else execute(tools.get(plan.go), true);
+      },
+    };
+    if ((await converse({ fact, tell: true, next }, true)) === undefined && engine) agent.retry(idea);
+  }
+  // Nova looks through the real job board while the car drives itself.
   function scout(plan) {
     if (state.job !== null) {
       const b = businesses[state.job];
       return plan.destinationShop
-        ? "The " + b.role + " shift pays $" + b.pay + " for three customer requests."
-        : "Your " + b.role + " shift is still open. Say “go to work” when you're ready.";
+        ? tip("The " + b.role + " shift pays $" + b.pay + " for three customer requests.")
+        : tip("The " + b.role + " shift at " + b.name + " is still open.", { label: "Go to work", run: () => execute(tools.get("go to work"), true) });
     }
     const nearby = life.jobs(plan.goal).filter((j) => j.meters < 450);
     const best = nearby.sort((a, b) => b.pay - a.pay)[0];
     if (!best) return "";
     lastJob = { ...best, near: plan.goal };
-    return (
-      "Checked the job board on the way. Best pay near there is " + best.role + " at " + best.name +
-      ", $" + best.pay + ". Say “take that job” to go straight to it."
-    );
+    const job = lastJob;
+    return tip("The best paid shift near " + plan.name + " is " + best.role + " at " + best.name + ", $" + best.pay + ".", {
+      label: "Take the shift",
+      run: () => takeJob(job, true),
+    });
+  }
+  function tip(fact, next) {
+    if (!waiting) converse({ fact, tell: true, next }, true);
+    return "";
   }
   const reporter = tripReporter(announce, scout);
   const remarks = {
@@ -224,7 +414,7 @@ export function apps(act, life, api, show) {
     else if (after.notice !== before.notice && after.notice)
       announce(remarks[after.notice] ?? after.notice, spoken);
   }
-  function searchJobs(text, spoken) {
+  async function searchJobs(text, spoken) {
     const jobs = life.jobs();
     const ranked = /best|high|most|top|paying/.test(text)
       ? jobs.sort((a, b) => b.pay - a.pay)
@@ -242,12 +432,10 @@ export function apps(act, life, api, show) {
       .filter((j) => j !== job)
       .slice(0, 2)
       .map((j) => j.role + " $" + j.pay + ", " + meters(j.meters));
-    announce(
-      job.role + " at " + job.name + " pays $" + job.pay + " and is " + meters(job.meters) +
-        " away. Say “take that job” and the car will drive you there.",
-      spoken,
-    );
+    const fact = hiring(job);
+    const next = { label: "Take the shift", run: () => takeJob(job, spoken) };
     bubble("Also nearby: " + others.join(" / "));
+    await converse({ text, fact, next }, spoken);
   }
   function takeJob(job, spoken) {
     if (state.job !== null && state.job !== job.style)
@@ -260,29 +448,23 @@ export function apps(act, life, api, show) {
       life.accept(job.style, job.near);
     }, spoken);
   }
-  // Answers that come straight from the game, never from the language model.
+  // Facts that come straight from the game. Nova words them, but never has to
+  // guess a distance or a balance.
   function answer(q) {
     const s = api.state();
     const police = life.police;
-    if (/^(?:hi|hello|hey|yo|what's up|sup|you there|are you there|nova)$/.test(q))
-      return s.route
-        ? "Right here. " + meters(s.remaining) + " to " + s.route + "."
-        : "Hey! Where to? Name a place, or ask for a job.";
-    if (/^(?:thanks|thank you|nice|cool|good job|great|awesome)\b/.test(q)) return "Anytime!";
     if (/\b(?:rob|robbery|steal|heist)\b/.test(q))
       return police.robbed || life.heist.hot
         ? "Little late to ask. Lose the police and the bag is yours."
         : "Not recommending it, but every register opens, and Crown Jewelers keeps $350 in each display case. The alarm goes off every single time.";
     if (/^where do (?:i|we) live|^what(?:'s| is) my address/.test(q))
       return "Bayview Apartments, 12B. Say “take me home” and the car heads there.";
-    if (/who are you|what are you|your name/.test(q))
-      return "Nova, your co-pilot. Driving, jobs, weather and directions are all a sentence away.";
     if (/^(?:what can (?:i|you|we) do|what (?:is|'s) there to do|help me|what should (?:i|we) do|i'm bored)/.test(q)) {
       const best = life.jobs().sort((a, b) => b.pay - a.pay)[0];
       lastJob = best;
       return (
-        "Best money right now is " + best.role + " at " + best.name + ", $" + best.pay + ", " + meters(best.meters) +
-        " away. Or take a ride to the Marina or Old Town. Say the word and the car sets off."
+        "The best paid shift is " + best.role + " at " + best.name + ", $" + best.pay + ", " + meters(best.meters) +
+        " away. The Marina and Old Town are good rides too."
       );
     }
     if (/^(?:how far|how much (?:further|longer)|how long|are we (?:there|close)|where are we (?:going|headed)|route status|eta)/.test(q))
@@ -301,7 +483,7 @@ export function apps(act, life, api, show) {
       const [time, kind] = s.weather.split("·").map((v) => v.trim());
       return "It's " + time + " and " + ({ Rain: "raining", Fog: "foggy" }[kind] ?? kind.toLowerCase()) + ".";
     }
-    if (/^how fast/.test(q)) return "You're doing " + s.speed + " mph.";
+    if (/^how fast/.test(q)) return "The car is doing " + s.speed + " mph.";
     if (/^(?:where am i|where are we|what(?: is|'s) (?:near|around|close)|anything (?:near|around))/.test(q)) {
       const pos = api.position();
       const place = Object.entries(places)
@@ -309,19 +491,20 @@ export function apps(act, life, api, show) {
         .sort((a, b) => a.d - b.d)[0];
       const shops = life.jobs().slice(0, 2);
       return (
-        "You're " + meters(place.d) + " from " + place.name + ". Closest doors are " +
+        "You are " + meters(place.d) + " from " + place.name + ". Closest doors are " +
         shops.map((j) => j.name + ", " + meters(j.meters)).join(" and ") + "."
       );
     }
     if (/what.*(?:my|current) (?:job|shift)|do i have a job/.test(q))
       return state.job === null
         ? "No shift right now. Ask for a job to find one."
-        : "You're on a " + businesses[state.job].role + " shift at " + businesses[state.job].name + ".";
+        : "You are on a " + businesses[state.job].role + " shift at " + businesses[state.job].name + ".";
   }
   async function submit(raw,spoken=false){
     const text=raw.trim().slice(0,300);
     if(!text)return;
-    if(waiting){request.abort();request=null;waiting=false;messages.lastElementChild?.remove()}
+    drop();
+    agent.heard();
     if(!spoken)api.mic.cancelAssistant();
     field.value="";field.blur();
     bubble(text,true);
@@ -329,9 +512,9 @@ export function apps(act, life, api, show) {
     const current=api.state();
     if(/\b(?:don't|do not|never|not|instead of)\b/.test(normalized))return announce("Okay, nothing changed.",spoken);
     const known=answer(normalized);
-    if(known)return announce(known,spoken);
-    if(/^(?:(?:i'll |let's |i want to )?(?:take|accept|do|start|get)(?: me)? (?:that|the|this|it)(?: (?:job|one|shift))?(?: then| now)?|take me there|sign me up|yes(?: do it| please)?|yeah|sure|do it|let's go|let's do it)$/.test(normalized)&&lastJob){
-      return takeJob(lastJob,spoken);
+    if(known)return converse({text,fact:known},spoken);
+    if(/^(?:(?:i'll |let's |i want to )?(?:take|accept|do|start|get)(?: me)? (?:that|the|this|it)(?: (?:job|one|shift))?(?: then| now)?|take me there|sign me up|yes(?: do it| please)?|yeah|sure|do it|let's go|let's do it)$/.test(normalized)&&(offer||lastJob)){
+      return offer&&!/\b(?:job|shift)\b/.test(normalized)?offer.run():lastJob?takeJob(lastJob,spoken):offer.run();
     }
     const wantsJob=/\b(?:job|jobs|shifts?|employment|hiring|work nearby|make (?:some )?money|earn)\b/.test(normalized)&&!/^open (?:the )?jobs/.test(normalized);
     const travel=routeRequest(normalized);
@@ -346,36 +529,10 @@ export function apps(act, life, api, show) {
       return;
     }
     if(!both&&(exact||order))return execute(exact??(()=>run(order)),spoken);
-    const {weather, onFoot, speed, route, paused} = current;
-    const hour = weather.split("·").map((v) => v.trim().toLowerCase());
-    const snapshot = [
-      life.shop ? "inside " + (businesses[life.shop.style]?.name ?? "home") : onFoot ? "on foot" : "in the car",
-      ...(onFoot ? [] : [speed ? speed + " mph" : "parked"]),
-      ...hour,
-      "$" + state.cash,
-      state.job === null ? "no job" : "job " + businesses[state.job].role,
-      route ? "driving to " + route + ", " + current.remaining + " m left" : "no trip",
-      ...(life.police.unit ? ["police behind the car"] : []),
-    ].join(", ");
-    waiting=true;
-    const pending=bubble("Checking the city…");
-    const controller=request=new AbortController();
-    const timeout=setTimeout(()=>controller.abort(),35000);
-    try{
-      const res=await fetch("/api/nova",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,state:snapshot}),signal:controller.signal});
-      if(!res.ok)throw Error();
-      const {calls=[],reply=""}=await res.json();
-      if(request!==controller)return;
-      pending.remove();
+    await converse({text},spoken,(calls)=>{
       if(both)for(const wish of wishes(normalized))execute(tools.get(wish),spoken);
       for(const call of calls)if(!both||call.name!=="set_sky")use(call,spoken);
-      if(!calls.length)announce(reply||"Not sure about that one. Name a place, ask for a job or change the weather.",spoken);
-    }catch{
-      if(request===controller)pending.textContent="That one didn't go through. Try “find a job” or “go to the marina”.";
-    }finally{
-      clearTimeout(timeout);
-      if(request===controller){waiting=false;request=null}
-    }
+    });
   }
   // Carry out a tool the model called, with the same code the buttons use.
   const skies={rain:"Rain",sunny:"Sunny",cloudy:"Cloudy",fog:"Fog",day:"Day",sunset:"Evening",night:"Night"};
@@ -422,9 +579,8 @@ export function apps(act, life, api, show) {
   fetch("/api/nova")
     .then((r) => r.json())
     .then((data) => {
-      $("novaEngine").textContent = data.available
-        ? data.model + " · On device"
-        : "Direct commands only";
+      engine = data.available && data.model;
+      $("novaEngine").textContent = engine ? engine + " · On device" : "Direct commands only";
     })
     .catch(() => ($("novaEngine").textContent = "Direct commands only"));
   return {
@@ -441,9 +597,10 @@ export function apps(act, life, api, show) {
     tick(){
       const now=performance.now(),dt=Math.min(.25,(now-ticked)/1000);
       ticked=now;
-      reporter.tick({...api.state(),indoors:!!life.shop},!!life.police.unit,dt);
+      const s=api.state();
+      reporter.tick({...s,indoors:!!life.shop},!!life.police.unit,dt);
+      if(!s.paused&&agent.tick(dt,free(),state.history))speakUp();
     },
-    cancel(){if(request){request.abort();request=null;waiting=false;messages.lastElementChild?.remove()}},
     update() {
       const set = (id, text) => {
         if ($(id).textContent !== text) $(id).textContent = text;

@@ -19,7 +19,7 @@ npm run model
 npm run dev -- --host 127.0.0.1 --port 5182
 ```
 
-`npm run model` is optional. It downloads and verifies the official LFM3 1.7B GGUF (1.05 GB) from Liquid AI, which runs Nova, the police officers and dispatch on the CPU. The very first start reads each character's instructions once, which takes about 35 seconds in the background. Later starts take about four. Without the model, direct commands still work and the police follow a script. Voice and Nova need the local Vite server, so a static `dist` folder has neither.
+`npm run model` is optional. It downloads and verifies the official LFM3 1.7B GGUF (1.05 GB) from Liquid AI, which runs Nova, the police officers and dispatch on the CPU. The very first start reads each character's instructions once, which takes about 50 seconds in the background. Later starts take about four. Without the model, direct commands still work and the police follow a script. Voice and Nova need the local Vite server, so a static `dist` folder has neither.
 
 ## Controls
 
@@ -33,6 +33,7 @@ npm run dev -- --host 127.0.0.1 --port 5182
 | F | Enter a building, work at the counter, use things at home |
 | X | Rob the register, smash a display case, post bail |
 | G | Phone |
+| N | Nova |
 | V | First or third person |
 | T / Y | Change time / weather |
 | H | List of voice commands |
@@ -45,9 +46,13 @@ Turn on **Voice** and talk normally: "get out", "turn right, then speed up to 60
 
 ## Nova
 
-Nova is the co-pilot. Ask for a place or a job and the car drives there by itself, with the phone closed. During every trip Nova announces the distance and arrival time, checks the job board, counts down the last stretch and speaks up when the police get involved. Say "take that job" to accept the latest find.
+Nova is the co-pilot. Ask for a place or a job and the car drives there by itself, with the phone closed. The **Nova** button at the top right (or **N**) opens the chat. During every trip Nova announces the distance and arrival time, checks the job board, counts down the last stretch and speaks up when the police get involved. Say "take that job" to accept the latest find.
 
-Trips, jobs, money, police and weather answers come straight from the game state. LFM3 handles loose phrasing, requests with several parts ("make it foggy and head to Old Town") and small talk. It acts by calling tools: drive to a place, find or take a job, change the sky, set a speed or operate the car. Calls are checked before they run. Small talk can still contain mistakes.
+Nova also speaks up on her own. When nothing else is going on she brings up something that fits the moment about every 45 seconds: an open shift, a sunset by the sea, the way home at night, a fresh payday. Most messages come with a button, and answering "yes" does the same. She stays quiet during trips, police stops and robberies.
+
+Replies stream in word by word as the model writes them, and the chat shows the measured speed. Driving commands and distance updates are fixed lines, so they are instant.
+
+Facts about trips, jobs, money, police and weather come straight from the game state, and LFM3 puts them into words. A reply with a number or place that is not in those facts is thrown away. LFM3 also handles loose phrasing, requests with several parts ("make it foggy and head to Old Town") and small talk. It acts by calling tools: drive to a place, find or take a job, change the sky, set a speed or operate the car. Calls are checked before they run. Small talk can still contain mistakes.
 
 The police work the same way. Rules in `interview.js` decide the questions, what counts as a lie and how a talk ends, so nothing depends on chance. LFM3 writes the reactions and picks between the outcomes that are fair, and a scripted line steps in when its answer does not fit.
 

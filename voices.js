@@ -13,7 +13,8 @@ globalThis.speechSynthesis?.getVoices();
 export function voices({ muted, hush }) {
   let holder = "";
   // Resolves when the line has been spoken, or would have been.
-  function speak(text, who = "nova", { onstart } = {}) {
+  // `more` adds a sentence to the line that is already being spoken.
+  function speak(text, who = "nova", { onstart, more } = {}) {
     const length = 900 + text.length * 62;
     const silent = () =>
       new Promise((done) => {
@@ -33,7 +34,7 @@ export function voices({ muted, hush }) {
     // The police talk over Nova. Nova waits until they are done.
     if (who === "nova") {
       if (holder && holder !== "nova" && speechSynthesis.speaking) return silent();
-      if (speechSynthesis.pending) speechSynthesis.cancel();
+      if (speechSynthesis.pending && !more) speechSynthesis.cancel();
     } else if (holder === "nova" || who === "officer" || who === "clerk") speechSynthesis.cancel();
     holder = who;
     return new Promise((done) => {

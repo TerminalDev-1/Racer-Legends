@@ -18,9 +18,12 @@ const call = (name, args = {}) =>
   Object.entries(args).map(([k, v]) => "<parameter=" + k + ">\n" + v + "\n</parameter>\n").join("") +
   "</function>\n</tool_call>";
 
-const note = (text, now) => text + "\n[Now: " + now + "]";
+const note = (text, now, fact) => text + "\n[Now: " + now + "]" + (fact ? "\n[Fact: " + fact + "]" : "");
 export const phrase = {
-  nova: (text, now) => note(text, now),
+  // With a fact from the game, Nova only finds the words for it.
+  nova: note,
+  // Nova starts the conversation herself.
+  tell: (now, fact) => note("(The player is quiet. Speak first.)", now, fact),
   // `open` starts a new case. Later turns of the same talk leave it out.
   officer: ({ open, asked, said, note, options }) =>
     (open ? "New case. " + open + "\n" : "") +
@@ -39,7 +42,9 @@ export const minds = {
       "You are Nova, the co-pilot in a driving game set in Pacific Coast, a city by the ocean. " +
       "When the player wants something done, call a tool. Several tools may be called in one reply. " +
       "When the player is just talking or asking, answer in one or two short, witty sentences and call nothing. " +
-      "Never say I, me or my. Never offer help. Only state facts found here.\n" +
+      "Never say I, me or my. Only state facts found here. " +
+      "When a message holds a fact, tell the player that fact in a lively way and keep its names and numbers exactly as written. Add no other facts. " +
+      "When the player is quiet, speak first: turn the fact into a casual nudge, like a friend in the passenger seat.\n" +
       "Places: the Marina has sailboats and wooden docks. North Pier is a long pier at the far north end. Old Town has brick houses with red roofs. " +
       "City Center has the tallest towers. Central Park is full of trees. Ocean Drive follows the sea. Garage is where the car lives. Home is apartment 12B in the Bayview Apartments, with a view of the sea.\n" +
       "Shops: " + businesses.map((b) => b.name + (b.name === "Kino" ? ", the movie theater," : "") + " has " + b.items.join(", ").toLowerCase() + ", job " + b.role + " $" + b.pay).join("; ") + ".\n" +
@@ -69,6 +74,19 @@ export const minds = {
       [phrase.nova("i'm done for today, i wanna go to bed", rolling), call("drive_to", { place: "Home" })],
       [phrase.nova("who are you really", walking), "Nova. Great seat, great view, zero parking tickets."],
       [phrase.nova("damn it's dark, i can't see anything", parked), call("set_sky", { sky: "day" })],
+      [phrase.nova("how far is it", rolling, "420 m left to the Marina, about 30 seconds."), "420 m to the Marina. About 30 seconds, less if nobody brakes."],
+      [phrase.tell(parked, "North Bank is looking for a Teller. The shift pays $95 and is 310 m away."), "North Bank needs a Teller, 310 m from here. $95 for pushing paper around, not bad."],
+      [phrase.nova("how much money do i have", walking, "You have $210, 2 finished shifts and 3 tickets."), "$210, 2 finished shifts and 3 tickets. Could be worse, could be 4 tickets."],
+      [phrase.tell(rolling, "It is getting late. Home is 640 m away, and sleeping there skips to 8 in the morning."), "Getting late out there. Home is 640 m away, and a nap skips straight to 8 in the morning."],
+      [phrase.nova("hello", parked), "Hey! Sunny, parked and $120 to burn. Where to?"],
+      [phrase.tell(walking, "It is raining on the coast."), "Everything's soaked out here. Say the word and the sky clears up."],
+      [phrase.tell("16:20, sunny", "You got away from the police with $180 from a robbery."), "Clean getaway, $180 in the bag. Maybe lay low for a while."],
+      [phrase.tell("11:05, cloudy", "Central Park is 380 m away. It has trees everywhere."), "Central Park is only 380 m away. Trees everywhere and nobody in a hurry."],
+      [phrase.tell("13:40, clear", "You just finished a Stylist shift and earned $75."), "Shift done, $75 earned. Stylist looks good on you."],
+      [phrase.tell("19:12, sunny", "You have 4 tickets so far. Every ticket starts at $25."), "4 tickets already, and every one starts at $25. That right foot is expensive."],
+      [phrase.nova("what's the weather like", walking, "It's 14:02 and raining."), "Raining, and it's only 14:02. A good day for a roof."],
+      [phrase.nova("are you a real person", walking), "Nope, an AI. LFM3, running right here on this computer. The bad jokes are homemade."],
+      [phrase.nova("thanks", rolling), "Anytime. Eyes on the road."],
       [phrase.nova("what should i do with my life", walking), "Start small. A shift, a coffee, then a sunset on Ocean Drive."],
     ],
   },
@@ -168,3 +186,25 @@ export function parse(mind, output) {
     .trim();
   return { calls, say };
 }
+
+// Nova's words while they are still being written: everything up to the last
+// finished word, without markup, and never more than three sentences.
+export function spoken(raw, done = false) {
+  let text = raw.split("<")[0].replace(/\s*[—–\uFFFD]+\s*/g, ", ").replace(/[*_#`"]|\p{Extended_Pictographic}/gu, "").replace(/\s+/g, " ").trimStart();
+  if (!done) text = text.slice(0, text.lastIndexOf(" ") + 1);
+  const sentences = text.match(/.*?[.!?…]+(?=\s|$)/g) ?? [];
+  if (done || sentences.length >= 3) text = sentences.slice(0, 3).join("");
+  return text.trim();
+}
+const numbers = (text) => (text.match(/\d[\d,.:]*/g) ?? []).map((n) => n.replace(/[,.:]+$/, "").replaceAll(",", ""));
+// A small model can slip a digit. Every number and every place Nova mentions
+// has to come from the game, or the line is not used.
+export function grounded(say, source) {
+  const known = new Set(numbers(source));
+  return numbers(say).every((n) => known.has(n)) && spots.every((s) => s === "Home" || !say.includes(s) || source.includes(s));
+}
+// An answer to a question with numbers has to contain one of them, and an open
+// shift has to be called by its name.
+export const answers = (say, fact, tell = false) =>
+  (tell || !numbers(fact).length || numbers(say).some((n) => numbers(fact).includes(n))) &&
+  (!fact.includes("looking for a ") || say.toLowerCase().includes(fact.match(/looking for a ([^.]+)/)[1].toLowerCase()));

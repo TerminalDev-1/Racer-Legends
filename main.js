@@ -220,6 +220,7 @@ const gps = phone(act, life, {
     routeId:nav,
     notice:$("notice").textContent,
     autopilot:!!nav&&!nav.foot,
+    hour:sky.climate.hour,
     muted,
     paused,
   }),
@@ -248,6 +249,21 @@ function tone(frequency, length) {
   osc.start();
   osc.stop(ctx.currentTime + length);
 }
+// The keys that matter right now, as little keycaps.
+function keyTips(out) {
+  const keys = out
+    ? { W: "Walk", Shift: "Sprint", "← →": "Camera", F: "Use", X: "Rob", V: "View" }
+    : { W: "Drive", S: "Brake", "A D": "Steer", G: "Phone", N: "Nova", V: "View" };
+  $("tip").replaceChildren(
+    ...Object.entries(keys).map(([key, name]) => {
+      const item = document.createElement("span");
+      for (const k of key.split(" ")) item.append(Object.assign(document.createElement("kbd"), { textContent: k }));
+      item.append(name);
+      return item;
+    }),
+  );
+}
+keyTips(false);
 function heading() {
   return vehicle.yaw;
 }
@@ -285,18 +301,10 @@ function seat(out) {
     stopCamera();
   } else walker = null;
   document.body.classList.toggle("walking", out);
-  $("enter").textContent = out ? "Get in" : "Get out";
-  $("move").textContent = out ? "Walk" : "Drive";
+  $("enter").querySelector("span").textContent = out ? "Get in" : "Get out";
+  $("move").querySelector("span").textContent = out ? "Walk" : "Drive";
   $("unit").textContent = out ? "STEPS" : "MPH";
-  $("tip").textContent = out
-    ? "W walk · Shift sprint · ← → camera · E get in · F use · X rob · G Phone · V View"
-    : "W drive · S brake & reverse · A / D steer · G Phone · F Interact · V View";
-  say(out ? "On foot · say walk 15 steps" : "In car · say accelerate");
-  if (out && pending) {
-    const command = pending;
-    pending = null;
-    perform(command);
-  } else pending = null;
+  keyTips(out);
 }
 function interrupt() {
   nav = null;
@@ -330,6 +338,7 @@ function act(next) {
       "Close",
       "Phone",
       "Hide",
+      "Nova",
       "QueueStatus",
       "UndoQueue",
       "ClearQueue",
@@ -469,8 +478,8 @@ function perform(next) {
     !(mode === "Target" && next.mph > 0)
   )
     nav = null;
-  if (mode === "Phone" || mode === "Hide") {
-    gps.show(mode === "Phone");
+  if (mode === "Phone" || mode === "Hide" || mode === "Nova") {
+    gps.show(mode !== "Hide", mode === "Nova" ? "nova" : "home");
     if (!nav && !exit && !walker?.remaining && conversation.queue.length)
       advance();
     else if (mode === "Hide" && !nav)
@@ -864,6 +873,7 @@ onkeydown = (e) => {
             : "Day",
     KeyY: ["Cloudy", "Rain", "Fog", "Sunny", "Sunny"][sky.climate.index],
     KeyG: $("phone").hidden ? "Phone" : "Hide",
+    KeyN: !$("phone").hidden && !$("nova").hidden ? "Hide" : "Nova",
     KeyE: walker ? "Enter" : "Exit",
     KeyV: (walker ? footThird : third) ? "First" : "Third",
     KeyP: paused ? "Resume" : "Pause",
