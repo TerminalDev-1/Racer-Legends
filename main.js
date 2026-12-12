@@ -1,3 +1,4 @@
+import { MovementKeys, isMovementKey } from "./movement.js";
 import { laneSign, region, world } from "./world.js";
 import { cityLife } from "./life.js";
 import { cinema } from "./cinema.js";
@@ -109,7 +110,7 @@ let speed = 0,
   muted = false,
   ctx,
   motor;
-const keys = new Set();
+const keys = new MovementKeys();
 const gears = new Gears();
 // The trip stays on the dash for a moment after the driver takes over, and
 // for as long as the police are involved.
@@ -172,7 +173,7 @@ const life = cityLife(scene, town, vehicle, {
   },
   // Sprint to the car and get in, as long as no movement key is held.
   board() {
-    if (!["KeyW", "ArrowUp", "KeyS", "ArrowDown"].some((k) => keys.has(k))) perform({ mode: "Enter" });
+    if (!keys.moving) perform({ mode: "Enter" });
   },
   // Out of the car and into handcuffs. From here the police move the player.
   arrest() {
@@ -256,7 +257,7 @@ function tone(frequency, length) {
 // The keys that matter right now, as little keycaps.
 function keyTips(out) {
   const keys = out
-    ? { W: "Walk", Shift: "Sprint", "← →": "Camera", F: "Use", X: "Rob", V: "View" }
+    ? { "↑ ↓": "Walk", Shift: "Sprint", "← →": "Camera", F: "Use", X: "Rob", V: "View" }
     : { W: "Drive", S: "Brake", "A D": "Steer", F: "Exit", G: "Phone", N: "Nova", V: "View" };
   $("tip").replaceChildren(
     ...Object.entries(keys).map(([key, name]) => {
@@ -519,6 +520,7 @@ function perform(next) {
   }
   if (mode === "Pause" || mode === "Resume") {
     paused = mode === "Pause";
+    if (walker?.manual) walker.stop();
     keys.clear();
     $("pause").textContent = paused ? "▶" : "Ⅱ";
     $("banner").hidden = !paused;
@@ -845,11 +847,19 @@ $("restart").onclick = () => act({ mode: "Restart" });
 $("sound").onclick = () => act({ mode: muted ? "Sound" : "Quiet" });
 $("help").onclick = () => act({ mode: $("guide").hidden ? "Help" : "Close" });
 $("close").onclick = () => act({ mode: "Close" });
+const editing = target => target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName);
+addEventListener("focusin", e => {
+  if (editing(e.target)) keys.clear();
+});
 onkeydown = (e) => {
   if (life.hub.busy) return;
-  if (e.target.tagName === "INPUT") {
+  if (editing(e.target)) {
     if (e.code === "Escape") e.target.blur();
     return;
+  }
+  if (isMovementKey(e.code)) {
+    if (paused || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
   }
   if (e.repeat) return;
   if (e.code === "KeyF" && $("phone").hidden) {
@@ -863,8 +873,8 @@ onkeydown = (e) => {
     return;
   }
   audio();
-  keys.add(e.code);
-  if (/^(?:Key[WASD]|Arrow)/.test(e.code)) life.takeover();
+  if (isMovementKey(e.code) || e.code.startsWith("Shift")) keys.press(e.code);
+  if (isMovementKey(e.code)) life.takeover();
   const mode = {
     KeyT:
       sky.climate.hour < 6
@@ -891,18 +901,13 @@ onkeydown = (e) => {
         : "Close",
   }[e.code];
   if (mode) act({ mode });
-  if (walker && ["KeyW", "ArrowUp", "KeyS", "ArrowDown"].includes(e.code))
-    act({ mode: ["KeyW", "ArrowUp"].includes(e.code) ? "Walk" : "Back" });
 };
-onkeyup = (e) => {
-  if (e.target.tagName === "INPUT") return;
-  keys.delete(e.code);
-  if (walker && !held() && ["KeyW", "KeyS", "ArrowUp", "ArrowDown"].includes(e.code))
-    walker.stop();
-};
+onkeyup = (e) => keys.release(e.code);
 onblur = () => {
+  const walking = walker?.remaining;
   keys.clear();
-  if (!paused && (speed || nav || order || walker?.remaining))
+  if (walker?.manual) walker.stop();
+  if (!paused && (speed || nav || order || walking))
     act({ mode: "Pause" });
 };
 // Turn to the officer at the window, then back to the road.
@@ -938,16 +943,12 @@ const REACH = 3.4;
 function chased() {
   return life.hot || (life.police.phase === "chase" && !life.police.scene);
 }
-const hurried = () => chased() || keys.has("ShiftLeft") || keys.has("ShiftRight");
+const hurried = () => chased() || keys.sprint;
 // A and D or the left and right arrows turn the camera smoothly for as long as
 // they are held. While walking, the player turns along with it.
-let panning = 0;
-function pan(dt) {
-  const turn =
-    Number(keys.has("KeyA") || keys.has("ArrowLeft")) -
-    Number(keys.has("KeyD") || keys.has("ArrowRight"));
-  panning += (turn * 2.3 - panning) * (1 - Math.exp(-11 * dt));
-  if (Math.abs(panning) < 0.004) return;
+function pan(dt, turn) {
+  if (!turn) return;
+  const panning = turn * 2.65;
   if (held()) look = T.MathUtils.clamp(look + panning * dt, -1.5, 1.5);
   // The cell is watched by a camera on the wall, so there the player turns.
   else if ((walker.remaining && !nav?.foot) || !footThird || life.police.custody) walker.yaw += panning * dt;
@@ -1138,6 +1139,11 @@ function frame(now) {
   water.clock.value += dt;
   sky.update(dt, water, pavement);
   relight(sky.climate.seconds);
+  const {move, turn, pressed} = keys.sample();
+  if (walker && !held() && !life.hub.busy) {
+    if (pressed && !walker.manual) act({ mode: move > 0 ? "Walk" : "Back", manual: true });
+    walker.steer(move);
+  }
   life.update(dt, sky.climate.seconds, speed / KM, sky.climate.day);
   const conditions = life.clock || world.city + "  ·  " + sky.climate.label;
   if ($("conditions").textContent !== conditions) $("conditions").textContent = conditions;
@@ -1158,7 +1164,7 @@ function frame(now) {
     if (speed > 8) shake = Math.max(shake, 0.16);
   }
   let action = "Parked";
-  if (walker) pan(dt);
+  if (walker) pan(dt, turn);
   if (held()) action = "Custody";
   else if (walker) {
     const old = walker.steps;
@@ -1206,13 +1212,10 @@ function frame(now) {
       advance();
     } else if (result) conversation.clear();
   } else {
-    const turn =
-      Number(keys.has("KeyA") || keys.has("ArrowLeft")) -
-      Number(keys.has("KeyD") || keys.has("ArrowRight"));
     const pedal = gears.step(
       {
-        forward: keys.has("KeyW") || keys.has("ArrowUp"),
-        back: keys.has("KeyS") || keys.has("ArrowDown"),
+        forward: move > 0,
+        back: move < 0,
         stopped: speed === 0,
         wary: !!life.police.unit,
       },

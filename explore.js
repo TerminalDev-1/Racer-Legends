@@ -1,9 +1,10 @@
 export const STEP = 0.74;
-// Steps per second and metres per step. A sprint takes longer strides, too.
-export const gait = (w) =>
-  w.sprint
-    ? { rate: 4.6, stride: STEP * 1.75 }
-    : { rate: w.run ? 3.4 : 1.85, stride: STEP };
+// Keep spoken step counts in the same units regardless of the pace.
+export function gait(w) {
+  const rate = w.sprint ? 4.6 : w.run ? 3.7 : 3;
+  const stride = Number.isFinite(w.remaining) ? STEP : w.sprint ? STEP * 1.75 : w.run ? 1.1 : 1;
+  return { rate, stride };
+}
 const phrases = {
   Exit: [
     "walk out",
@@ -130,14 +131,17 @@ export class Walker {
     this.stop();
   }
   stop() {
+    this.manual = false;
     this.remaining = 0;
     this.progress = 0;
     this.bob = 0;
   }
-  start({ count = Infinity, direction = "forward", run = false, sprint = false }) {
+  start({ count = Infinity, direction = "forward", run = false, sprint = false, manual = false }) {
     this.stop();
     this.remaining = count;
-    this.run = this.jog = run || sprint;
+    this.manual = manual;
+    this.jog = run;
+    this.run = run || sprint;
     this.sprint = sprint;
     this.offset = direction.startsWith("back")
       ? Math.PI
@@ -147,19 +151,45 @@ export class Walker {
           ? -Math.PI / 2
           : 0;
   }
+  // Reversing or switching between W and Up preserves the current stride.
+  steer(move) {
+    if (!this.manual) return;
+    if (!move) return this.stop();
+    this.offset = move < 0 ? Math.PI : 0;
+    this.remaining = Infinity;
+  }
   update(dt, allowed) {
     if (!this.remaining) return;
     const { rate, stride } = gait(this);
     const delta = Math.min(dt * rate, this.remaining - this.progress);
-    const x = this.x - Math.sin(this.yaw + this.offset) * stride * delta;
-    const z = this.z - Math.cos(this.yaw + this.offset) * stride * delta;
-    if (!allowed(x, z)) {
-      this.stop();
-      return "Path blocked";
+    const distance = stride * delta;
+    const slices = Math.max(1, Math.ceil(distance / 0.16));
+    const dx = -Math.sin(this.yaw + this.offset) * distance / slices;
+    const dz = -Math.cos(this.yaw + this.offset) * distance / slices;
+    let moved = 0;
+    for (let i = 0; i < slices; i++) {
+      const x = this.x + dx, z = this.z + dz;
+      if (allowed(x, z)) {
+        this.x = x;
+        this.z = z;
+        moved += delta / slices;
+      } else if (!this.manual) {
+        this.stop();
+        return "Path blocked";
+      } else if (Math.abs(dx) > 1e-7 && allowed(x, this.z)) {
+        this.x = x;
+        moved += Math.abs(dx) / stride;
+      } else if (Math.abs(dz) > 1e-7 && allowed(this.x, z)) {
+        this.z = z;
+        moved += Math.abs(dz) / stride;
+      } else break;
     }
-    this.x = x;
-    this.z = z;
-    this.progress += delta;
+    if (!moved && this.manual) {
+      // Plant the feet but keep listening for a turn away from the obstacle.
+      this.remaining = this.bob = 0;
+      return;
+    }
+    this.progress += moved;
     while (this.progress >= 1 - 1e-9) {
       this.progress = Math.max(0, this.progress - 1);
       this.remaining--;

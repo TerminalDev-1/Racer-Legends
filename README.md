@@ -25,8 +25,8 @@ npm run dev -- --host 127.0.0.1 --port 5182
 
 | Key | Action |
 | --- | --- |
-| W | Drive |
-| S or ↓ | Brake, then reverse when you keep holding or press again |
+| W or ↑ | Drive or walk forward |
+| S or ↓ | Brake, then reverse when you keep holding or press again. On foot, walk backwards |
 | A / D or ← / → | Steer. On foot they turn the camera for as long as you hold them |
 | E | Get out or back in |
 | Shift | Sprint on foot |
