@@ -2,15 +2,6 @@
 
 Racer Legends is proprietary (see [LICENSE](LICENSE)). The components below belong to their own authors and stay under their own licenses.
 
-## Included in this repository
-
-| Component | Files | License |
-| --- | --- | --- |
-| [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe), Google | `public/wasm/*` | Apache License 2.0, full text in [public/wasm/LICENSE](public/wasm/LICENSE) and notices in [public/wasm/NOTICE](public/wasm/NOTICE) |
-| MediaPipe hand landmark model, Google | `public/hand.task` | Apache License 2.0 |
-
-These files are unmodified.
-
 ## Installed separately
 
 `npm ci`, `Voice setup.cmd` and `npm run model` download these. They are not part of this repository.

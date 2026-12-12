@@ -1,5 +1,4 @@
 import { utterances, transcribe, speechOrder } from "./speech.js";
-import { stopCamera } from "./camera.js";
 
 const $ = (id) => document.getElementById(id);
 const button = $("voice"),
@@ -21,7 +20,6 @@ export function microphone(dispatch, disconnected, hear = () => false, first = (
       s.controller.abort();
       s.context?.close();
     }
-    $("camera").disabled = false;
     button.querySelector("span").textContent = "Voice";
     button.setAttribute("aria-pressed", "false");
     $("voiceReadout").hidden = !message;
@@ -32,11 +30,9 @@ export function microphone(dispatch, disconnected, hear = () => false, first = (
 
   }
   async function begin(assistant) {
-    stopCamera();
     const s = (session = { assistant, controller:new AbortController() });
     warm();
     assistant?.status("Starting…");
-    $("camera").disabled = true;
     button.setAttribute("aria-pressed", "true");
     button.querySelector("span").textContent = "Mic off";
     $("voiceReadout").hidden = false;

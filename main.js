@@ -80,7 +80,6 @@ let nav,
 
 import { cockpit, ocean } from "./cabin.js";
 import { Walker } from "./explore.js";
-import { hand, resetHand, stopCamera } from "./camera.js";
 import { KM, MAX_SPEED, MAX_MPH, stepVoice } from "./commands.js";
 import { voices } from "./voices.js";
 import { microphone } from "./microphone.js";
@@ -253,7 +252,7 @@ function tone(frequency, length) {
 function keyTips(out) {
   const keys = out
     ? { W: "Walk", Shift: "Sprint", "← →": "Camera", F: "Use", X: "Rob", V: "View" }
-    : { W: "Drive", S: "Brake", "A D": "Steer", G: "Phone", N: "Nova", V: "View" };
+    : { W: "Drive", S: "Brake", "A D": "Steer", F: "Exit", G: "Phone", N: "Nova", V: "View" };
   $("tip").replaceChildren(
     ...Object.entries(keys).map(([key, name]) => {
       const item = document.createElement("span");
@@ -277,7 +276,6 @@ function seat(out) {
   exit = false;
   look = pitch = 0;
   keys.clear();
-  resetHand();
   if (out) {
     footThird = true;
     const a = heading();
@@ -298,7 +296,6 @@ function seat(out) {
         vehicle.z - 3 * Math.cos(a),
         a,
       );
-    stopCamera();
   } else walker = null;
   document.body.classList.toggle("walking", out);
   $("enter").querySelector("span").textContent = out ? "Get in" : "Get out";
@@ -517,7 +514,6 @@ function perform(next) {
   if (mode === "Pause" || mode === "Resume") {
     paused = mode === "Pause";
     keys.clear();
-    resetHand();
     $("pause").textContent = paused ? "▶" : "Ⅱ";
     $("banner").hidden = !paused;
     $("banner").textContent = "Paused";
@@ -838,7 +834,6 @@ function perform(next) {
 }
 $("enter").onclick = () => act({ mode: walker ? "Enter" : "Exit" });
 $("move").onclick = () => act(walker ? { mode: "Walk" } : { mode: "Drive" });
-$("stop").onclick = () => act({ mode: "Stop" });
 $("pause").onclick = () => act({ mode: paused ? "Resume" : "Pause" });
 $("restart").onclick = () => act({ mode: "Restart" });
 $("sound").onclick = () => act({ mode: muted ? "Sound" : "Quiet" });
@@ -851,7 +846,8 @@ onkeydown = (e) => {
   }
   if (e.repeat) return;
   if (e.code === "KeyF" && $("phone").hidden) {
-    life.interact();
+    if (walker) life.interact();
+    else act({ mode: "Exit" });
     return;
   }
   if (e.code === "KeyX" && $("phone").hidden) {
@@ -1198,7 +1194,6 @@ function frame(now) {
       advance();
     } else if (result) conversation.clear();
   } else {
-    const gesture = mic.active() ? "Coast" : hand(now);
     const turn =
       Number(keys.has("KeyA") || keys.has("ArrowLeft")) -
       Number(keys.has("KeyD") || keys.has("ArrowRight"));
@@ -1212,7 +1207,7 @@ function frame(now) {
       dt,
     );
     const back = pedal === "Reverse";
-    const input = back ? "Coast" : pedal || gesture;
+    const input = back ? "Coast" : pedal || "Coast";
     if (speed === 0 && (back || input === "Drive")) look = pitch = 0;
     if (nav && (turn || back || input !== "Coast")) {
       nav = null;

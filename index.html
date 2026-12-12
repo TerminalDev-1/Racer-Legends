@@ -215,7 +215,7 @@
       </p>
       <p>
         <b>Robbery</b> X robs the register at any counter · At Crown Jewelers, X
-        smashes a display case · The alarm rings, you sprint, E gets you to your
+        smashes a display case · 60 seconds before jewellery dispatch, sprint after four cases, E gets you to your
         car · Lose the police to keep the bag
       </p>
       <p>
@@ -265,7 +265,7 @@
       </p>
       <p>
         <b>Keys</b> W drive · S or ↓ brake, hold to reverse · A/D steer · G phone · E get
-        in/out · V camera · Drag to look · On foot: W walk, Shift sprint, A/D or
+        in/out · F exit · V camera · Drag to look · On foot: W walk, Shift sprint, A/D or
         ←/→ turn the camera, F use, X rob
       </p>
       <p>
@@ -281,11 +281,6 @@
         off
       </p>
       <button id="close">Close</button>
-    </div>
-    <div id="tracking">
-      <video hidden muted playsinline id="video"></video
-      ><canvas hidden id="view"></canvas>
-      <div id="info"></div>
     </div>
     <div id="banner" hidden></div>
     <div id="meter">
@@ -313,16 +308,6 @@
           </svg>
           <span>Voice</span>
         </button>
-        <button
-          id="camera"
-          aria-label="Hand controls"
-          title="Use right-hand controls"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M2 6h13v12H2zM15 10l7-4v12l-7-4z" />
-          </svg>
-          <span>Camera</span>
-        </button>
         <button id="enter">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M13 3h6v18h-6M3 12h11M10 8l4 4-4 4" />
@@ -334,12 +319,6 @@
             <path d="M12 20V5M5 11l7-7 7 7" />
           </svg>
           <span>Drive</span>
-        </button>
-        <button id="stop">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="6" y="6" width="12" height="12" rx="2.5" />
-          </svg>
-          <span>Stop</span>
         </button>
         <button id="help" aria-label="Voice command list">
           <svg viewBox="0 0 24 24" aria-hidden="true">

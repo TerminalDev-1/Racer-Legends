@@ -49,7 +49,6 @@ section > div {
 header,
 footer,
 #meter,
-#tracking,
 #clock,
 #banner {
   position: absolute;
@@ -160,8 +159,7 @@ footer {
   flex-direction: column;
   gap: 12px;
 }
-#tip,
-#info {
+#tip {
   font-size: 13px;
   text-shadow: 0 1px 6px #171327;
 }
@@ -187,19 +185,6 @@ footer {
 #meter aside {
   height: 10px;
   mask: repeating-linear-gradient(90deg, black 0 4%, transparent 4% 5%);
-}
-#tracking {
-  left: 3vw;
-  bottom: calc(4vh + 90px);
-}
-#view {
-  width: min(170px, 24vw);
-  border-radius: 7px;
-  border: 1px solid #fff6;
-}
-#info {
-  margin-top: 6px;
-  text-transform: uppercase;
 }
 #banner {
   top: 32%;
@@ -262,12 +247,8 @@ footer {
   kbd {
     display: none;
   }
-  #tip,
-  #info {
+  #tip {
     font-size: 11px;
-  }
-  #tracking {
-    bottom: 102px;
   }
   #banner {
     font-size: 24px;
@@ -276,12 +257,6 @@ footer {
 @media (max-height: 560px) {
   #meter {
     bottom: 85px;
-  }
-  #tracking {
-    bottom: 80px;
-  }
-  #view {
-    width: 65px;
   }
   #clock {
     top: 86px;
@@ -293,10 +268,6 @@ footer {
 @media (max-width: 780px) {
   #clock {
     top: 98px;
-  }
-  #info {
-    max-width: 30vw;
-    font-size: 10px;
   }
 }
 
@@ -331,9 +302,6 @@ footer {
   background: var(--lime);
   width: 0;
   transition: width 0.08s;
-}
-#camera:disabled {
-  display: none;
 }
 button:focus-visible {
   outline: 3px solid white;
@@ -431,9 +399,6 @@ button:focus-visible {
 }
 #guide button {
   width: 100%;
-}
-.walking #camera {
-  display: none;
 }
 #meter {
   width: auto;
@@ -1379,8 +1344,7 @@ body:before {
 .custody #tip,
 .custody #notice,
 .custody #enter,
-.custody #move,
-.custody #stop {
+.custody #move {
   display: none;
 }
 .custody:not(.jail) #interact,

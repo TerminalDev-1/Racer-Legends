@@ -468,7 +468,7 @@ export function cityLife(scene, town, vehicle, api) {
       if(event){say(event);lastEvent=event}
       const alert=$("patrolAlert"),jailed=police.custody==="jail";
       const left=jailed?police.scene.nights-police.served:0;
-      const message=jailed?left+(left===1?" night left":" nights left"):police.instruction||heist.instruction+(heist.alarm&&heist.response<Infinity?(w?" · Get to your car":" · Drive"):"");
+      const message=jailed?left+(left===1?" night left":" nights left"):police.instruction||heist.instruction+(heist.response<Infinity && !(shop?.style===JEWELER && !fleeing)?(w?" · Get to your car":" · Drive"):"");
       if(alert.textContent!==message)alert.textContent=message;
       alert.hidden=!message;
       // Clear an old police notice once its message has run out.

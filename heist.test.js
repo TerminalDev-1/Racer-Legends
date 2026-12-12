@@ -24,7 +24,9 @@ test("every register pays what it holds, rings the alarm and brings the police",
     assert.equal(heist.loot, till);
     assert.equal(heist.alarm, shop);
     assert.ok(heist.hot);
-    run(heist, 11);
+    run(heist, 28);
+    assert.ok(!names(heard).includes("raid"));
+    run(heist, 2);
     assert.deepEqual(names(heard), ["holdup", "alarm", "raid"]);
     assert.equal(heist.register(shop), false);
     assert.equal(heist.settle(), till);
@@ -94,4 +96,19 @@ test("bail and fines come out of the same wallet", () => {
   assert.ok(ledger.pay("Bail", 60));
   ledger.earn("Robbery", 350);
   assert.equal(ledger.state.cash, 390);
+});
+
+test("jewellery dispatch gives a full minute from the first case, without restarting", () => {
+  const { heard, heist } = setup(), shop = { style: JEWELER };
+  for (let i = 0; i < CASES; i++) {
+    heist.smash(shop, i);
+    heist.update(0.75);
+    if (i < CASES - 1) heist.update(15.25);
+  }
+  assert.equal(heist.response, 12);
+  heist.update(11.99);
+  assert.ok(!names(heard).includes("raid"));
+  heist.update(0.01);
+  heist.update(60);
+  assert.equal(names(heard).filter(n => n === "raid").length, 1);
 });

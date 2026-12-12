@@ -30,15 +30,13 @@ npm run dev -- --host 127.0.0.1 --port 5182
 | A / D or ← / → | Steer. On foot they turn the camera for as long as you hold them |
 | E | Get out or back in |
 | Shift | Sprint on foot |
-| F | Enter a building, work at the counter, use things at home |
+| F | Exit the car, enter a building, work at the counter, use things at home |
 | X | Rob the register, smash a display case, post bail |
 | G | Phone |
 | N | Nova |
 | V | First or third person |
 | T / Y | Change time / weather |
 | H | List of voice commands |
-
-The Camera button steers with your right hand through the webcam. Hand tracking runs on your computer. The MediaPipe library behind it may send usage statistics, but no images, to Google.
 
 ## Voice
 
@@ -78,7 +76,7 @@ The police work the same way. Rules in `interview.js` decide the questions, what
 
 - Press **X** at any counter, or say "this is a robbery", to empty the register. Each shop holds a fixed amount.
 - **Crown Jewelers** has four display cases with $350 each. There is one across the street from home and more all over the city.
-- The alarm always goes off and the police are always on their way ten seconds later. You break into a sprint for the door and on to your car by yourself. Press a movement key to take over, and **E** to sprint for the car again.
+- The alarm always goes off and dispatch sends police after 60 seconds for jewellery or 30 seconds for a register. You break into a sprint for the door and on to your car by yourself. Press a movement key to take over, and **E** to sprint for the car again.
 - The money is yours once the police lose you. Get caught and it is gone, the questions are about the robbery and you go to jail. Staying inside does not help: officers come in after a few seconds.
 - A robbed shop needs five minutes before there is anything to take again, and nobody there will hire you until then.
 

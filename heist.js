@@ -2,7 +2,7 @@ import { businesses } from "./career.js";
 
 const BAGGING = 2.8, // seconds to empty a register
   SMASH = 0.75, // and to break into a display case
-  RESPONSE = 10, // from the alarm until the police are on their way
+  RESPONSE = 30, // from the alarm until the police are on their way
   RINGING = 45,
   REFILL = 300; // until there is something to take again
 export const CASES = 4,
@@ -74,12 +74,13 @@ export class Heist {
     this.ringing = RINGING;
     const record = this.robbed.get(this.shop);
     record.at = this.clock;
-    if (this.response === Infinity) this.response = RESPONSE;
+    if (this.response === Infinity) this.response = record.cases.length ? 60 : RESPONSE;
     this.emit("alarm", this.shop);
   }
   update(dt) {
     this.clock += dt;
     this.ringing = Math.max(0, this.ringing - dt);
+    const pending = this.response !== Infinity;
     if (this.busy) {
       this.t += dt;
       if (this.stage === "bagging") {
@@ -97,7 +98,7 @@ export class Heist {
         if (record.cases.length === CASES) this.emit("cleared", this.shop);
       }
     }
-    if (this.response !== Infinity && (this.response -= dt) <= 0) {
+    if (pending && (this.response -= dt) <= 1e-9) {
       this.response = Infinity;
       this.emit("raid", { name: businesses[this.shop.style].name, shop: this.shop });
     }
@@ -110,7 +111,7 @@ export class Heist {
   }
   get instruction() {
     if (this.stage === "bagging") return "Emptying the register · $" + this.loot;
-    if (this.response !== Infinity) return "Alarm · Police in " + Math.ceil(this.response) + "s";
+    if (this.response !== Infinity) return "Police dispatch in " + Math.ceil(this.response) + "s";
     return "";
   }
 }
