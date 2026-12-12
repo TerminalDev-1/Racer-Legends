@@ -12,7 +12,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { makeCar } from "./car";
 import { city } from "./city.js";
 import { Conversation, nearby, describe } from "./directions.js";
-import { road, autopilot, route, angle, places } from "./navigation.js";
+import { road, autopilot, route, angle, places, distance } from "./navigation.js";
 import { phone } from "./phone.js";
 import { relative } from "./patrol.js";
 import { Gears } from "./gears.js";
@@ -121,7 +121,7 @@ let shake = 0,
 const conversation = new Conversation();
 const mic = microphone(act, () => {
   if (!paused) act({ mode: "Pause" });
-}, (text) => gps.hear(text), (text) => life.force.hear(text));
+}, (text) => gps.hear(text), (text) => life.hear(text));
 const { speak } = voices({ muted: () => muted, hush: (ms) => mic.hush(ms) });
 const life = cityLife(scene, town, vehicle, {
   walker: () => walker,
@@ -161,6 +161,15 @@ const life = cityLife(scene, town, vehicle, {
   heading: () => nav?.name,
   trip: () => lastTrip,
   hour: () => sky.climate.hour,
+  light: () => sky.climate,
+  setHour(hour) {
+    sky.climate.hour = hour;
+    lightsOn = null;
+  },
+  // Sprint to the car and get in, as long as no movement key is held.
+  board() {
+    if (!["KeyW", "ArrowUp", "KeyS", "ArrowDown"].some((k) => keys.has(k))) perform({ mode: "Enter" });
+  },
   // Out of the car and into handcuffs. From here the police move the player.
   arrest() {
     interrupt();
@@ -179,15 +188,17 @@ const life = cityLife(scene, town, vehicle, {
     if (!$("phone").hidden) gps.show(false);
   },
   // Back on the street next to the car, a little later in the day.
-  freed() {
+  freed(hour) {
     walker = null;
     seat(true);
-    sky.climate.hour = (sky.climate.hour + 1.5) % 24;
+    sky.climate.hour = hour;
+    lightsOn = null;
     custodyCam = null;
   },
-  setWalker(w) {
+  setWalker(w, third = footThird) {
     walker = w;
     walker.stop();
+    footThird = third;
     look = pitch = 0;
     keys.clear();
     nav = null;
@@ -198,7 +209,7 @@ const gps = phone(act, life, {
   mic,
   speak,
   say,
-  position: () => (life.shop ? vehicle : walker || vehicle),
+  position: () => (life.room ? vehicle : walker || vehicle),
   state: () => ({
     onFoot: !!walker,
     speed: Math.round(speed / KM),
@@ -277,6 +288,9 @@ function seat(out) {
   $("enter").textContent = out ? "Get in" : "Get out";
   $("move").textContent = out ? "Walk" : "Drive";
   $("unit").textContent = out ? "STEPS" : "MPH";
+  $("tip").textContent = out
+    ? "W walk · Shift sprint · ← → camera · E get in · F use · X rob · G Phone · V View"
+    : "W drive · S brake & reverse · A / D steer · G Phone · F Interact · V View";
   say(out ? "On foot · say walk 15 steps" : "In car · say accelerate");
   if (out && pending) {
     const command = pending;
@@ -291,9 +305,13 @@ function interrupt() {
   order = null;
   walker?.stop();
 }
+// In handcuffs the police move the player. In a cell they can walk around.
+const held = () => !!life.police.custody && life.police.custody !== "jail";
+const indoorsOnly = ["Walk", "Run", "Back", "Steps", "Stop", "Left", "Right", "Around", "Up", "Down", "Center", "Turn"];
 function act(next) {
   if (
     life.police.custody &&
+    !(life.police.custody === "jail" && indoorsOnly.includes(next.mode)) &&
     !["Pause", "Resume", "Restart", "Quiet", "Sound", "Help", "Close", "First", "Third", "Hide"].includes(next.mode)
   ) {
     say("In custody");
@@ -477,6 +495,7 @@ function perform(next) {
   if (mode === "Restart") {
     life.police.reset();
     life.force.reset();
+    life.reset();
     conversation.last = null;
     Object.assign(vehicle, { x: 122.2, z: 60, yaw: 0 });
     gps.show(false);
@@ -601,6 +620,11 @@ function perform(next) {
             : "No stop sign ahead",
       );
     }
+    if (walker && chased() && distance(walker, vehicle) > REACH) {
+      conversation.queue.unshift(next);
+      perform({ mode: "Enter" });
+      return;
+    }
     if (walker) seat(false);
     if (mode === "Navigate") conversation.last = next.destination;
     pending = null;
@@ -642,7 +666,17 @@ function perform(next) {
     return;
   }
   if (mode === "Enter") {
-    if (walker) {
+    // With an alarm or the police behind you, the car is a sprint away.
+    if (walker && chased() && distance(walker, vehicle) > REACH) {
+      if (nav?.board) return;
+      const plan = footpath(walker, "your car", allowed, vehicle);
+      if (!plan) return say("No clear path to the car");
+      plan.board = true;
+      nav = plan;
+      walker.start({ sprint: true });
+      say("Sprinting to your car");
+    } else if (walker) {
+      if (chased()) life.force.cue("door", { ...vehicle });
       seat(false);
       advance();
     } else {
@@ -741,19 +775,24 @@ function perform(next) {
       perform({ mode: "Exit" });
       return;
     }
+    // Set off in the direction the camera is looking.
+    walker.yaw += look;
     look = 0;
     walker.startSteps = walker.steps;
     walker.start({
       ...next,
+      sprint: hurried(),
       direction: mode === "Back" ? "back" : next.direction,
       run: mode === "Run" || next.run,
     });
     say(
       next.count
         ? "Moving " + next.count + " steps"
-        : walker.run
-          ? "Running"
-          : "Walking",
+        : walker.sprint
+          ? "Sprinting"
+          : walker.run
+            ? "Running"
+            : "Walking",
     );
     return;
   }
@@ -806,8 +845,14 @@ onkeydown = (e) => {
     life.interact();
     return;
   }
+  if (e.code === "KeyX" && $("phone").hidden) {
+    audio();
+    life.crime();
+    return;
+  }
   audio();
   keys.add(e.code);
+  if (/^(?:Key[WASD]|Arrow)/.test(e.code)) life.takeover();
   const mode = {
     KeyT:
       sky.climate.hour < 6
@@ -824,10 +869,6 @@ onkeydown = (e) => {
     KeyP: paused ? "Resume" : "Pause",
     KeyR: "Restart",
     KeyH: "Help",
-    KeyA: walker ? "Left" : null,
-    KeyD: walker ? "Right" : null,
-    ArrowLeft: walker ? "Left" : null,
-    ArrowRight: walker ? "Right" : null,
     Escape: !$("phone").hidden
       ? "Hide"
       : $("guide").hidden
@@ -843,7 +884,7 @@ onkeydown = (e) => {
 onkeyup = (e) => {
   if (e.target.tagName === "INPUT") return;
   keys.delete(e.code);
-  if (walker && !life.police.custody && ["KeyW", "KeyS", "ArrowUp", "ArrowDown"].includes(e.code))
+  if (walker && !held() && ["KeyW", "KeyS", "ArrowUp", "ArrowDown"].includes(e.code))
     walker.stop();
 };
 onblur = () => {
@@ -870,7 +911,7 @@ function attend(dt) {
 }
 renderer.domElement.onpointermove = (e) => {
   if (!e.buttons) return;
-  if (walker && !life.police.custody && (!footThird || walker.remaining))
+  if (walker && !held() && (!footThird || walker.remaining) && !nav?.foot)
     walker.yaw -= e.movementX * 0.005;
   else {
     look -= e.movementX * 0.005;
@@ -878,14 +919,29 @@ renderer.domElement.onpointermove = (e) => {
   }
   pitch = T.MathUtils.clamp(pitch - e.movementY * 0.005, -1.25, 1.25);
 };
+// Close enough to reach the door handle, in metres from the car's middle.
+const REACH = 3.4;
+// Something is behind you: an alarm, or officers on foot.
+function chased() {
+  return life.hot || (life.police.phase === "chase" && !life.police.scene);
+}
+const hurried = () => chased() || keys.has("ShiftLeft") || keys.has("ShiftRight");
+// A and D or the left and right arrows turn the camera smoothly for as long as
+// they are held. While walking, the player turns along with it.
+let panning = 0;
+function pan(dt) {
+  const turn =
+    Number(keys.has("KeyA") || keys.has("ArrowLeft")) -
+    Number(keys.has("KeyD") || keys.has("ArrowRight"));
+  panning += (turn * 2.3 - panning) * (1 - Math.exp(-11 * dt));
+  if (Math.abs(panning) < 0.004) return;
+  if (held()) look = T.MathUtils.clamp(look + panning * dt, -1.5, 1.5);
+  // The cell is watched by a camera on the wall, so there the player turns.
+  else if ((walker.remaining && !nav?.foot) || !footThird || life.police.custody) walker.yaw += panning * dt;
+  else look += panning * dt;
+}
 function allowed(x, z) {
-  if (life.shop)
-    return (
-      Math.abs(x) < 5.08 &&
-      z > -1.44 &&
-      z < 4.93 &&
-      !(Math.abs(x) > 2.52 && z > 0.19)
-    );
+  if (life.room) return life.room.allowed(x, z);
   const dx = x - vehicle.x,
     dz = z - vehicle.z,
     c = Math.cos(heading()),
@@ -896,12 +952,12 @@ function allowed(x, z) {
   );
 }
 function draw() {
-  if (life.shop || life.cell) {
+  if (life.room) {
     const room = life.draw(cam, footThird, sky.climate.seconds, pitch, look);
     if (!room.environment) {
       const studio = new T.PMREMGenerator(renderer);
       room.environment = studio.fromScene(new RoomEnvironment(), 0.04).texture;
-      room.environmentIntensity = life.cell ? 0.12 : 0.45;
+      room.environmentIntensity = life.room.reflections ?? 0.45;
       studio.dispose();
     }
     gps.update(vehicle, null);
@@ -919,7 +975,7 @@ function draw() {
   cabin.root.position.set(vehicle.x - 0.31 * cos, 1.12, vehicle.z + 0.31 * sin);
   cabin.root.rotation.y = a;
   avatar(walker, footThird, sky.climate.seconds);
-  if (walker && life.police.custody) {
+  if (walker && held()) {
     // Watch the arrest from the right, then walk behind them to the cruiser.
     // On a narrow pavement, from the left.
     const cuffing = life.police.custody === "cuff",
@@ -1039,7 +1095,7 @@ function draw() {
   lamp.position.set(vehicle.x - 2.45 * sin, 0.72, vehicle.z - 2.45 * cos);
   lamp.target.position.set(vehicle.x - 14 * sin, 0, vehicle.z - 14 * cos);
   // After dark a torch lights the faces during a talk or an arrest.
-  const subject = life.police.custody ? walker : stage === "talk" && (walker ? footThird : third) && life.police.officers[0];
+  const subject = held() ? walker : stage === "talk" && (walker ? footThird : third) && life.police.officers[0];
   if (beams && subject) {
     lamp.intensity = 46;
     lamp.position.copy(cam.position).y += 0.7;
@@ -1065,8 +1121,8 @@ function frame(now) {
   sky.update(dt, water, pavement);
   relight(sky.climate.seconds);
   life.update(dt, sky.climate.seconds, speed / KM, sky.climate.day);
-  if ($("conditions").textContent !== sky.climate.label)
-    $("conditions").textContent = sky.climate.label;
+  const conditions = life.clock || sky.climate.label;
+  if ($("conditions").textContent !== conditions) $("conditions").textContent = conditions;
   if (nav && !nav.foot && (nav.destinationShop || nav.name in places)) {
     lastTrip = nav.name;
     tripAge = 0;
@@ -1084,19 +1140,30 @@ function frame(now) {
     if (speed > 8) shake = Math.max(shake, 0.16);
   }
   let action = "Parked";
-  if (life.police.custody) action = "Custody";
+  if (walker) pan(dt);
+  if (held()) action = "Custody";
   else if (walker) {
     const old = walker.steps;
+    // Holding Shift sprints. So does an alarm, without being asked.
+    if (walker.remaining) {
+      walker.sprint = hurried();
+      walker.run = walker.jog || walker.sprint;
+    }
     const result = nav?.foot
       ? followFootpath(walker, nav, dt)
       : walker.update(dt, allowed);
     if (old !== walker.steps) tone(82, 0.13);
 
     if (result === "Arrived") {
-      say(nav.door ? "F · Enter " + nav.name : "Arrived on foot · " + nav.name);
+      const { board } = nav;
+      if (!board) say(nav.door ? "F · Enter " + nav.name : "Arrived on foot · " + nav.name);
       pitch = nav.name === "Garage" ? 0.19 : 0;
       look = 0;
       nav = null;
+      if (board) {
+        perform({ mode: "Enter" });
+        return draw();
+      }
     } else if (result && walker)
       say(
         result === "Standing"
@@ -1104,7 +1171,9 @@ function frame(now) {
           : result,
       );
     action = walker.remaining
-      ? walker.run
+      ? walker.sprint
+        ? "Sprinting"
+        : walker.run
         ? "Running"
         : "Walking"
       : "On foot";

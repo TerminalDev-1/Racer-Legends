@@ -13,6 +13,7 @@ const trades = [
   ["clothes store", "Stylist"],
   ["clothing store", "Stylist"],
   ["pharmacy", "Cashier"],
+  ["jewelry store", "Jeweler"],
 ];
 // Keep common requests predictable. Longer, less structured requests go to the model.
 export function shortcut(text) {

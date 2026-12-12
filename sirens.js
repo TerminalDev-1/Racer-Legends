@@ -163,6 +163,50 @@ export function sirens(ctx) {
         pitch(to, { at: 0.02, length: 1.4, level: 0.09, from: f, until: f * 0.97 });
       noise(to, { at: 0.42, length: 0.05, level: 0.5, from: 3400, until: 1900, q: 4 });
     },
+    // Display glass: the hit, the burst, and pieces raining on marble.
+    glass() {
+      const to = place();
+      pitch(to, { length: 0.09, level: 0.55, from: 210, until: 70 });
+      noise(to, { length: 0.16, level: 0.85, type: "highpass", from: 2600, until: 5200, q: 0.7 });
+      for (let i = 0; i < 16; i++)
+        pitch(to, { at: 0.05 + i * 0.034 + ((i * 7) % 5) * 0.011, length: 0.12 + ((i * 3) % 4) * 0.05, level: 0.1, from: 2300 + ((i * 977) % 3600), until: 2200 + ((i * 977) % 3400), type: "triangle" });
+      noise(to, { at: 0.1, length: 0.7, level: 0.14, type: "highpass", from: 5200, until: 7800 });
+    },
+    // A drawer springing open, and bundles landing in a bag.
+    register() {
+      const to = place();
+      for (const [at, f] of [[0, 1865], [0.09, 2489]])
+        pitch(to, { at, length: 0.5, level: 0.2, from: f, until: f * 0.998, type: "triangle" });
+      noise(to, { at: 0.02, length: 0.08, level: 0.5, from: 1900, until: 900, q: 1.4 });
+      pitch(to, { at: 0.1, length: 0.1, level: 0.4, from: 150, until: 70 });
+      for (let i = 0; i < 9; i++)
+        noise(to, { at: 0.5 + i * 0.24, length: 0.09, level: 0.3, type: "lowpass", from: 1500, until: 400 });
+    },
+    // The elevator bell in the apartment building.
+    ding() {
+      const to = place();
+      for (const [at, f] of [[0, 1319], [0.32, 1047]])
+        pitch(to, { at, length: 1.1, level: 0.2, from: f, until: f, type: "sine" });
+    },
+    // A burglar alarm on the wall of a shop. `where` tells where it hangs, or
+    // null while standing inside. Rings until the returned function is called.
+    alarm(where) {
+      let to;
+      const beat = () => {
+        to = place(where(), 26);
+        to.connect(echo);
+        for (let i = 0; i < 4; i++) {
+          pitch(to, { at: i * 0.25, length: 0.13, level: 0.13, from: 2350, type: "square" });
+          pitch(to, { at: i * 0.25 + 0.125, length: 0.12, level: 0.13, from: 1880, type: "square" });
+        }
+      };
+      beat();
+      const timer = setInterval(() => ctx.state === "running" && beat(), 1000);
+      return () => {
+        clearInterval(timer);
+        to.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+      };
+    },
     // The fluorescent hum of the room, until the returned function is called.
     hum() {
       const to = place();

@@ -235,7 +235,7 @@ export function makeCar(renderer, scene) {
   ctx.fillStyle = "white";
   ctx.textAlign = "center";
   ctx.font = "italic bold 65px Arial";
-  ctx.fillText("HAND DRIVE", 192, 71, 355);
+  ctx.fillText("RACER LEGENDS", 192, 71, 355);
   mesh(
     new T.PlaneGeometry(0.495, 0.124),
     new T.MeshBasicMaterial({ map: new T.CanvasTexture(c) }),

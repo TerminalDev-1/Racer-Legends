@@ -1,4 +1,5 @@
 import { apps } from "./apps.js";
+import { HOME, JEWELER, nearestShop } from "./career.js";
 import { places, north, south, east, block } from "./navigation.js";
 export function phone(act, life, api) {
   const get = (id) => document.getElementById(id),
@@ -12,11 +13,17 @@ export function phone(act, life, api) {
   get("hidePhone").onclick = () => act({ mode: "Hide" });
   get("speak").onclick = () => get("voice").click();
   get("cancelRoute").onclick = () => act({ mode: "Cancel" });
+  // Two doors that are not places on the road: home and the closest jeweler.
+  const doors = { Home: HOME, "Crown Jewelers": JEWELER };
   function select(destination) {
     get("directory").open = false;
+    if (destination in doors) {
+      act({ mode: "Hide" });
+      return life.travel(doors[destination]);
+    }
     act({ mode: "Navigate", destination });
   }
-  for (const destination in places) {
+  for (const destination of ["Home", "Crown Jewelers", ...Object.keys(places)]) {
     const button = document.createElement("button");
     button.textContent = destination;
     button.onclick = () => select(destination);
@@ -149,7 +156,7 @@ export function phone(act, life, api) {
       c.fill();
     };
     for (const [name, p] of Object.entries(
-      nav ? { [nav.name]: nav.goal } : places,
+      nav ? { [nav.name]: nav.goal } : { Home: nearestShop(life.doors, pos, HOME), ...places },
     )) {
       const x = X(p.x),
         y = Z(p.z);

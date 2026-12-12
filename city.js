@@ -1,4 +1,4 @@
-import { shopStyle } from "./career.js";
+import { HOME, JEWELER, shopStyle } from "./career.js";
 import { crown as makeCrown, palm as makePalm } from "./greenery.js";
 import { garage, signs } from "./landmarks.js";
 import * as T from "three";
@@ -364,13 +364,21 @@ export function city(scene, pavement, phase, sunDir, clock) {
               v = j * 30,
               w = 22 + random() * 7,
               l = 23 + random() * 6;
-            const h = historic
+            let h = historic
               ? 10.35
               : 3.45 * Math.floor(2 + random() ** 2 * (8 + density * 32));
+            let color = historic
+              ? 0xb47557
+              : palette[Math.floor(random() * palette.length)];
+            // The player's own building: twelve pale floors with balconies.
+            const residence =
+              i !== 0 && shopStyle(x + i * 60, z + v, i) === HOME;
+            if (residence) {
+              h = 3.45 * 12;
+              color = 0xd9cdb8;
+            }
             box(
-              historic
-                ? 0xb47557
-                : palette[Math.floor(random() * palette.length)],
+              color,
               u,
               h / 2,
               v,
@@ -467,8 +475,56 @@ export function city(scene, pavement, phase, sunDir, clock) {
                 style,
               });
               box(0x202830, u + i * (w / 2 + 0.92), 3.6, v, 0.16, 1.03, 8.6);
+              if (style === JEWELER) {
+                // Brass around the door, and two lit windows full of gold.
+                for (const sign of [-1, 1]) {
+                  box(0xd2a64c, front + i * 0.16, 1.45, v + sign * 1.62, 0.16, 2.9, 0.2);
+                  box(0x0d1420, front, 1.5, v + sign * 3.1, 0.24, 1.9, 2.2);
+                  box(0xffdf9a, front + i * 0.14, 0.78, v + sign * 3.1, 0.05, 0.07, 2, bulb);
+                  for (let q = -2; q <= 2; q++) {
+                    // Necks of velvet with a chain of gold, between ring stands.
+                    const at = v + sign * 3.1 + q * 0.4,
+                      out = front + i * 0.2;
+                    if (q % 2 === 0) {
+                      box(0xe9dfca, out, 1.06, at, 0.1, 0.4, 0.2, stone, round);
+                      box(0xe9dfca, out, 1.32, at, 0.07, 0.16, 0.09, stone, round);
+                      box(0xf2c14e, out + i * 0.03, 1.2, at, 0.1, 0.035, 0.2, stone, round);
+                      box(0x9fe8ff, out + i * 0.06, 1.1, at, 0.05, 0.07, 0.05, bulb);
+                    } else {
+                      box(0xe9dfca, out, 0.93, at, 0.09, 0.2, 0.09, stone, round);
+                      box(0xf2c14e, out, 1.06, at, 0.1, 0.06, 0.1, stone, round);
+                    }
+                  }
+                }
+                box(0xd2a64c, front + i * 0.16, 2.86, v, 0.16, 0.14, 3.5);
+              }
+              if (residence) {
+                // A wider canopy over a warm lobby, planters, and balconies.
+                for (const sign of [-1, 1]) {
+                  box(0x6b5330, front + i * 0.12, 1.5, v + sign * 0.74, 0.02, 2.3, 1.2, bulb);
+                  box(0x2d4a3a, front + i * 0.135, 0.95, v + sign * 0.95, 0.02, 1.1, 0.22);
+                }
+                box(0x17464a, front + i * 1.6, 3.12, v, 3.3, 0.16, 6.4);
+                box(0xffd79a, front + i * 1.6, 3.02, v, 3, 0.03, 6, bulb);
+                for (const sign of [-1, 1]) {
+                  box(0xc9a25a, front + i * 3.05, 1.52, v + sign * 2.95, 0.1, 3.04, 0.1);
+                  box(0x3a4145, front + i * 0.75, 0.42, v + sign * 2.35, 0.8, 0.62, 0.8);
+                  box(0x55793f, front + i * 0.75, 1.02, v + sign * 2.35, 0.8, 0.72, 0.8, stone, round);
+                  box(0xffe3b0, front + i * 0.14, 1.6, v + sign * 2.2, 0.06, 1.9, 0.5, bulb);
+                }
+                for (let floor = 2; floor < 12; floor++)
+                  for (const q of [-1, 0, 1]) {
+                    const bay = v + q * l * 0.3,
+                      deck = floor * 3.45 + 0.08;
+                    box(0xeae4d8, front + i * 0.75, deck, bay, 1.5, 0.16, l * 0.24);
+                    box(0x8fb0b8, front + i * 1.46, deck + 0.55, bay, 0.05, 0.86, l * 0.24);
+                    box(0x4b4f52, front + i * 1.46, deck + 1.01, bay, 0.08, 0.06, l * 0.24);
+                    if ((floor + q) % 3 === 0)
+                      box(0x55793f, front + i * 1.05, deck + 0.42, bay + l * 0.08, 0.5, 0.65, 0.5, stone, round);
+                  }
+              }
               // Vary the depth and profile of the street-facing elevations.
-              if (style % 3 === 0) {
+              if (!residence && style % 3 === 0) {
                 for (let floor = 2; floor * 3.45 < h; floor += 2)
                   box(
                     0x737b80,
@@ -479,7 +535,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
                     0.18,
                     l - 0.4,
                   );
-              } else if (style % 3 === 1) {
+              } else if (!residence && style % 3 === 1) {
                 for (let q = -2; q <= 2; q++)
                   box(
                     0x58616b,
@@ -552,7 +608,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
   // One instanced draw for fascia lettering across all the shops.
   const fascia = document.createElement("canvas");
   fascia.width = 1024;
-  fascia.height = 1024;
+  fascia.height = 1280;
   const pen = fascia.getContext("2d");
   const names = [
     "PACIFIC  COFFEE",
@@ -563,6 +619,8 @@ export function city(scene, pavement, phase, sunDir, clock) {
     "BAY  PHARMACY",
     "PORT   GOODS",
     "K I N O",
+    "CROWN  JEWELERS",
+    "BAYVIEW  APARTMENTS",
   ];
   const colors = [
     "#193c37",
@@ -573,6 +631,8 @@ export function city(scene, pavement, phase, sunDir, clock) {
     "#14534e",
     "#243a55",
     "#633632",
+    "#0e1524",
+    "#17464a",
   ];
   names.forEach((name, i) => {
     pen.fillStyle = colors[i];
@@ -589,7 +649,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
   panels.setAttribute(
     "row",
     new T.InstancedBufferAttribute(
-      Float32Array.from(shops, (item) => 7 - item.style),
+      Float32Array.from(shops, (item) => 9 - item.style),
       1,
     ),
   );
@@ -599,7 +659,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
       "attribute float row;\n" +
       shader.vertexShader.replace(
         "#include <uv_vertex>",
-        "#include <uv_vertex>\n vMapUv.y=(row+.035+.93*vMapUv.y)/8.;",
+        "#include <uv_vertex>\n vMapUv.y=(row+.035+.93*vMapUv.y)/10.;",
       );
   };
   const fronts = new T.InstancedMesh(panels, lettering, shops.length);

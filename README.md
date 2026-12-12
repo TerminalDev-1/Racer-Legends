@@ -1,12 +1,14 @@
-# Hand Drive
+# Racer Legends
 
-An open-world driving game on the Pacific Coast. Drive, walk, work shifts and talk to the car. Speech recognition and the in-game assistant run entirely on your own computer.
+An open-world driving game on the Pacific Coast. Drive, walk, work shifts, rob the jeweler, do your time and talk to the car. Speech recognition and the in-game assistant run entirely on your own computer.
 
 Built with three.js, [Whisper](https://github.com/openai/whisper) (through faster-whisper) and [LFM3 1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF) (through node-llama-cpp).
 
+> **Not open source.** Copyright © 2026 Talmeez Ahmad, all rights reserved. Nobody may use, run, copy, change or redistribute this project without written permission. See [LICENSE](LICENSE).
+
 ## Start
 
-On Windows, launch **Play Hand Drive.cmd**. The first start installs the packages and the voice model.
+On Windows, launch **Play Racer Legends.cmd**. The first start installs the packages and the voice model.
 
 For a manual setup you need Node 24 and Python 3.12 or newer:
 
@@ -25,15 +27,17 @@ npm run dev -- --host 127.0.0.1 --port 5182
 | --- | --- |
 | W | Drive |
 | S or ↓ | Brake, then reverse when you keep holding or press again |
-| A / D | Steer |
+| A / D or ← / → | Steer. On foot they turn the camera for as long as you hold them |
 | E | Get out or back in |
-| F | Enter a shop, work at the counter |
+| Shift | Sprint on foot |
+| F | Enter a building, work at the counter, use things at home |
+| X | Rob the register, smash a display case, post bail |
 | G | Phone |
 | V | First or third person |
 | T / Y | Change time / weather |
 | H | List of voice commands |
 
-The Camera button steers with your right hand through the webcam.
+The Camera button steers with your right hand through the webcam. Hand tracking runs on your computer. The MediaPipe library behind it may send usage statistics, but no images, to Google.
 
 ## Voice
 
@@ -57,10 +61,23 @@ The police work the same way. Rules in `interview.js` decide the questions, what
 - Keep driving and it becomes a pursuit with a second cruiser. Dispatch picks between a spike strip, a roadblock, ramming and boxing you in. It remembers what worked on you, also after a restart, and drops tactics that keep failing.
 - Change lanes to miss the spikes, or take the gap beside a roadblock. Get out of the car and the officers chase you on foot. Hiding in a shop for about 15 seconds shakes them off.
 - Getting caught costs another $45. After a long chase (about half a minute, or any running on foot) you are questioned and then always arrested.
-- Under arrest you are handcuffed, read your rights, walked to the cruiser and questioned again in the interrogation room. V switches between your chair and the security camera. Lies, insults and showing no remorse go on the bill, up to $150. Owning up and cooperating costs nothing, and asking for a lawyer ends the interview. Then you are released next to your car.
+- Under arrest you are handcuffed, read your rights, walked to the cruiser and questioned again in the interrogation room. V switches between your chair and the security camera. Lies, insults and showing no remorse go on the bill, up to $150, and add nights in jail. Owning up and cooperating keeps it short, and asking for a lawyer ends the interview.
+- After the interrogation you go to a cell. The clock at the top shows jail time, at two seconds per hour. Walk around, sleep on the bunk with **F** to skip to the next morning, or post bail with **X** for $60 per night left. Then you are back next to your car.
 - Stay more than 170 m ahead and they lose you.
 - Patrols also show up unannounced, alternating between a random check and a mistaken-identity pursuit.
 - Sirens, radio chatter, doors, footsteps and impacts come from where they happen, and get quieter while someone talks or the microphone listens.
+
+## Robbery
+
+- Press **X** at any counter, or say "this is a robbery", to empty the register. Each shop holds a fixed amount.
+- **Crown Jewelers** has four display cases with $350 each. There is one across the street from home and more all over the city.
+- The alarm always goes off and the police are always on their way ten seconds later. You break into a sprint for the door and on to your car by yourself. Press a movement key to take over, and **E** to sprint for the car again.
+- The money is yours once the police lose you. Get caught and it is gone, the questions are about the robbery and you go to jail. Staying inside does not help: officers come in after a few seconds.
+- A robbed shop needs five minutes before there is anything to take again, and nobody there will hire you until then.
+
+## Home
+
+Apartment 12B in **Bayview Apartments** is yours, close to where the game starts. Say "take me home" or pick Home on the phone. Inside you can sleep until eight in the morning, change your jacket at the wardrobe and watch TV. The view follows the time of day.
 
 ## Jobs
 
@@ -70,4 +87,6 @@ Pick a shift in Jobs or ask Nova. Go in with **F**, walk to the counter and matc
 
 `npm test` runs the test suite. `tests/speech/speech-check.html` on the dev server plays synthetic voice samples through the real audio pipeline.
 
-Copyright © 2026 Talmeez Ahmad
+## License
+
+Copyright © 2026 Talmeez Ahmad. All rights reserved. This is proprietary software, published for viewing only. You may not use, run, copy, modify or distribute it without written permission. The full terms are in [LICENSE](LICENSE). Components by others keep their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -9,7 +9,7 @@ const tool = (name, description, properties = {}) => ({
   parameters: { type: "object", properties, required: Object.keys(properties) },
 });
 const choice = (...options) => ({ type: "string", enum: options });
-export const spots = [...Object.keys(places), ...businesses.map((b) => b.name)];
+export const spots = [...Object.keys(places), ...businesses.map((b) => b.name), "Home"];
 export const skies = ["rain", "sunny", "cloudy", "fog", "day", "sunset", "night"];
 
 // Examples are part of the cached prompt, so they cost nothing per question.
@@ -41,7 +41,7 @@ export const minds = {
       "When the player is just talking or asking, answer in one or two short, witty sentences and call nothing. " +
       "Never say I, me or my. Never offer help. Only state facts found here.\n" +
       "Places: the Marina has sailboats and wooden docks. North Pier is a long pier at the far north end. Old Town has brick houses with red roofs. " +
-      "City Center has the tallest towers. Central Park is full of trees. Ocean Drive follows the sea. Garage is where the car lives.\n" +
+      "City Center has the tallest towers. Central Park is full of trees. Ocean Drive follows the sea. Garage is where the car lives. Home is apartment 12B in the Bayview Apartments, with a view of the sea.\n" +
       "Shops: " + businesses.map((b) => b.name + (b.name === "Kino" ? ", the movie theater," : "") + " has " + b.items.join(", ").toLowerCase() + ", job " + b.role + " $" + b.pay).join("; ") + ".\n" +
       "The car is an orange supercar, 302 mph flat out. The speed limit is 55 mph.",
     tools: [
@@ -66,6 +66,7 @@ export const minds = {
       [phrase.nova("i wanna work in a pharmacy", walking), call("take_job", { role: "Cashier" })],
       [phrase.nova("is old town any good", parked), "Brick houses, red roofs, barely any traffic. Worth a slow lap at sunset."],
       [phrase.nova("i gotta get out of this car", rolling), call("car", { action: "get out" })],
+      [phrase.nova("i'm done for today, i wanna go to bed", rolling), call("drive_to", { place: "Home" })],
       [phrase.nova("who are you really", walking), "Nova. Great seat, great view, zero parking tickets."],
       [phrase.nova("damn it's dark, i can't see anything", parked), call("set_sky", { sky: "day" })],
       [phrase.nova("what should i do with my life", walking), "Start small. A shift, a coffee, then a sunset on Ocean Drive."],

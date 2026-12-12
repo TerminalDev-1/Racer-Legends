@@ -642,6 +642,20 @@ button:focus-visible {
   color: #121519;
   white-space: nowrap;
 }
+#crime {
+  position: fixed;
+  z-index: 2;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(24% + 56px);
+  background: #d8342b;
+  color: #fff;
+  white-space: nowrap;
+  box-shadow: 0 10px 32px #0d102843;
+}
+#crime.bail {
+  background: #111726e8;
+}
 #leaveRoom {
   right: 3%;
   top: 22%;
@@ -1275,9 +1289,15 @@ body:before {
 .custody #notice,
 .custody #enter,
 .custody #move,
-.custody #stop,
-.custody #interact {
+.custody #stop {
   display: none;
+}
+.custody:not(.jail) #interact,
+.custody:not(.jail) #crime {
+  display: none;
+}
+.jail #notice {
+  display: block;
 }
 /* Next to the officer rather than on top of them. */
 @media (min-width: 1000px) {

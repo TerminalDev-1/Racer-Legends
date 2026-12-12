@@ -1,5 +1,5 @@
 import { places, distance, bearing } from "./navigation.js";
-import { STEP } from "./explore.js";
+import { gait } from "./explore.js";
 
 // Search a pedestrian grid, keeping the car and building footprints solid.
 // A small heuristic weight favors progress along the long avenues.
@@ -76,7 +76,9 @@ export function footpath(
   }
 }
 export function followFootpath(w, nav, dt) {
-  nav.s = Math.min(nav.length, nav.s + STEP * dt * (w.run ? 3.4 : 1.85));
+  const { rate, stride } = gait(w);
+  const moved = Math.min(nav.length - nav.s, stride * rate * dt);
+  nav.s += moved;
   while (nav.index < nav.path.length - 1 && nav.path[nav.index].s < nav.s)
     nav.index++;
   const a = nav.path[nav.index - 1],
@@ -85,11 +87,13 @@ export function followFootpath(w, nav, dt) {
   w.x = a.x + (b.x - a.x) * t;
   w.z = a.z + (b.z - a.z) * t;
   w.yaw = bearing(a, b);
-  const steps = nav.s / STEP;
-  w.steps = w.startSteps + Math.floor(steps);
-  w.progress = steps % 1;
+  w.progress += moved / stride;
+  while (w.progress >= 1 - 1e-9) {
+    w.progress = Math.max(0, w.progress - 1);
+    w.steps++;
+  }
   w.bob = 0.021 * Math.sin(Math.PI * w.progress);
-  if (nav.s === nav.length) {
+  if (nav.length - nav.s < 1e-9) {
     w.stop();
     if (nav.name === "Garage") w.yaw = -Math.PI / 2;
     return "Arrived";

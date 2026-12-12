@@ -1,0 +1,44 @@
+RACER LEGENDS - PROPRIETARY LICENSE
+
+Copyright (c) 2026 Talmeez Ahmad. All rights reserved.
+
+This repository, including its source code, artwork, 3D models, sounds, text,
+design and documentation (the "Work"), is the property of Talmeez Ahmad (the
+"Owner"). The Work is NOT open source. It is published so that it can be looked
+at, and for no other purpose.
+
+1. No permission is granted. Without prior written permission from the Owner,
+   you may not, in whole or in part, for any purpose, commercial or not:
+
+   a. use, run, build, install, host or deploy the Work;
+   b. copy, reproduce, download, mirror or store the Work;
+   c. modify, adapt, translate or create derivative works of the Work;
+   d. distribute, publish, sublicense, sell, rent, lend or otherwise make the
+      Work available to anyone else;
+   e. use the Work, or anything produced from it, to train, fine-tune, evaluate
+      or otherwise develop machine learning models or datasets;
+   f. present the Work, or any part of it, as your own, or remove or change
+      this notice; or
+   g. use the name "Racer Legends" or the look of the game in a way that
+      suggests a connection with the Owner.
+
+2. Viewing on GitHub. The GitHub Terms of Service give GitHub users limited
+   rights to view and fork public repositories within GitHub. Nothing in this
+   license extends those rights. In particular, a fork may not be run, changed,
+   distributed or used outside of GitHub.
+
+3. No implied rights. Public availability of the Work is not a license, a
+   waiver or an offer. All rights not expressly granted are reserved.
+
+4. Third-party components. Software and data by other authors stay under their
+   own licenses, listed in THIRD_PARTY_NOTICES.md. This license does not
+   restrict any right those licenses give you in those components.
+
+5. Termination. Any breach of this license ends whatever permission you were
+   given. You must then stop all use and delete every copy of the Work.
+
+6. No warranty. THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+   EXPRESS OR IMPLIED. TO THE EXTENT PERMITTED BY LAW, THE OWNER IS NOT LIABLE
+   FOR ANY CLAIM, DAMAGE OR OTHER LIABILITY ARISING FROM THE WORK.
+
+Requests for permission: open an issue in this repository.

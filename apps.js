@@ -1,7 +1,7 @@
 import {tripReporter,routeRequest,meters,duration} from "./copilot.js";
 import {speechOrder,normalizedSpeech} from "./speech.js";
 import { shortcut, sky, compound, wishes } from "./intent.js";
-import { businesses } from "./career.js";
+import { HOME, businesses } from "./career.js";
 import { places } from "./navigation.js";
 import { command } from "./commands.js";
 
@@ -125,6 +125,10 @@ export function apps(act, life, api, show) {
       }
     });
   }
+  tools.set("go to home", () => {
+    close();
+    life.travel(HOME);
+  });
   function run(order) {
     if (order.mode === "Phone") {
       page("maps");
@@ -265,6 +269,12 @@ export function apps(act, life, api, show) {
         ? "Right here. " + meters(s.remaining) + " to " + s.route + "."
         : "Hey! Where to? Name a place, or ask for a job.";
     if (/^(?:thanks|thank you|nice|cool|good job|great|awesome)\b/.test(q)) return "Anytime!";
+    if (/\b(?:rob|robbery|steal|heist)\b/.test(q))
+      return police.robbed || life.heist.hot
+        ? "Little late to ask. Lose the police and the bag is yours."
+        : "Not recommending it, but every register opens, and Crown Jewelers keeps $350 in each display case. The alarm goes off every single time.";
+    if (/^where do (?:i|we) live|^what(?:'s| is) my address/.test(q))
+      return "Bayview Apartments, 12B. Say “take me home” and the car heads there.";
     if (/who are you|what are you|your name/.test(q))
       return "Nova, your co-pilot. Driving, jobs, weather and directions are all a sentence away.";
     if (/^(?:what can (?:i|you|we) do|what (?:is|'s) there to do|help me|what should (?:i|we) do|i'm bored)/.test(q)) {
@@ -339,7 +349,7 @@ export function apps(act, life, api, show) {
     const {weather, onFoot, speed, route, paused} = current;
     const hour = weather.split("·").map((v) => v.trim().toLowerCase());
     const snapshot = [
-      businesses[life.shop?.style] ? "inside " + businesses[life.shop.style].name : onFoot ? "on foot" : "in the car",
+      life.shop ? "inside " + (businesses[life.shop.style]?.name ?? "home") : onFoot ? "on foot" : "in the car",
       ...(onFoot ? [] : [speed ? speed + " mph" : "parked"]),
       ...hour,
       "$" + state.cash,

@@ -5,6 +5,12 @@ import { casebook } from "./casebook.js";
 export const speedLimit = 55;
 const repeatCharge = 18; // seconds over the limit before the next fine
 const MPH = 0.44704;
+// Nights in jail run faster than the street: two seconds an hour, and you can
+// sleep through them. The first one starts at 20:00, and 08:00 ends each.
+const HOUR = 2,
+  BOOKED = 20,
+  WAKE = 8;
+export const BAIL = 60; // dollars for every night that is left
 
 // A point given in a car's own frame: metres to its right and behind it.
 export const local = (car, right, back) => ({
@@ -48,8 +54,10 @@ export class Patrol {
     this.officers = [];
     this.scene = this.plan = this.strip = null;
     this.flat = this.deciding = this.ran = false;
-    this.chased = 0;
+    this.chased = this.siege = 0;
     this.dodged = [];
+    this.robbed = null;
+    this.site = false;
     this.message = "";
     this.messageTime = this.range = this.ids = this.mph = 0;
   }
@@ -78,6 +86,8 @@ export class Patrol {
   }
   record(car) {
     this.car = car;
+    // Cruisers at a robbery follow the street to the shop, not the car.
+    if (this.site) return;
     let tail = this.trail.at(-1);
     // Backing up rolls the trail back in, so cruisers stay behind the car.
     while (this.trail.length > 1 && relative(car, tail).ahead > 0.4 && distance(car, tail) < 3) {
@@ -122,7 +132,7 @@ export class Patrol {
     u.vertical = upright(u.yaw);
   }
   // `prior` is the ticket count before this stop, which is what a record shows.
-  start(reason, detail = reason, prior = this.ledger.state.tickets) {
+  start(reason, detail = reason, prior = this.ledger.state.tickets, gap = 34) {
     this.prior = prior;
     this.phase = "stop";
     this.reason = reason;
@@ -132,15 +142,54 @@ export class Patrol {
     this.dodged = [];
     this.cases.book.stops++;
     this.cases.save();
-    this.add(34, -3.1);
+    this.add(gap, -3.1);
     this.emit("siren");
   }
   pursue() {
     this.phase = "chase";
     this.slow = this.far = 0;
     this.next = 5;
-    if (this.units.length === 1) this.add(48, 3);
+    if (this.units.length === 1) this.add(this.robbed ? 108 : 48, 3);
     this.emit("chase");
+  }
+  // A robbery alarm. Two cruisers come for the shop if the robber is on foot
+  // there, and for the car if it is already on its way.
+  raid(crime, walker = null) {
+    if (this.custody) return;
+    this.robbed = crime;
+    const detail = "Robbing " + crime.name;
+    if (this.scene) {
+      this.scene.reason = this.reason = this.detail = detail;
+      return;
+    }
+    if (!this.unit) {
+      const { car } = this;
+      if (walker && distance(walker, car) > 40) this.approachShop(crime.shop);
+      this.start("Robbery", detail, undefined, 92);
+    } else this.reason = this.detail = detail;
+    if (this.phase !== "chase") this.pursue();
+  }
+  // Give the cruisers a straight run along the avenue, up to the door.
+  approachShop({ avenue, side, z }) {
+    const yaw = side < 0 ? 0 : Math.PI,
+      x = avenue - side * 3;
+    const end = { x, z: z + (side < 0 ? 5 : -5), yaw };
+    const far = { ...local(end, 0, 112), yaw };
+    this.site = true;
+    this.trail = [{ ...far, s: this.travel - 112 }, { ...end, s: this.travel }];
+  }
+  // Back behind the car after that, at a distance that makes sense.
+  regroup() {
+    const { car } = this;
+    this.site = false;
+    this.trail = [
+      { ...local(car, 0, 130), yaw: car.yaw, s: this.travel - 130 },
+      { x: car.x, z: car.z, yaw: car.yaw, s: this.travel },
+    ];
+    for (const u of this.units) {
+      u.s = this.travel - Math.min(110, Math.max(24, distance(u, car)));
+      u.free = false;
+    }
   }
   charge(amount, title) {
     const paid = this.ledger.ticket(amount, title);
@@ -323,14 +372,15 @@ export class Patrol {
       } else this.walk(o, post, dt, pace);
     }
     // Nobody stands at a window forever.
-    if (scene.t > 75) this.decide("let_go");
+    if (scene.t > 75) this.robbed ? this.arrest("robbery") : this.decide("let_go");
   }
   // ---- Under arrest ---------------------------------------------------------
   // cuff: hands behind the back. escort: the walk to the cruiser. ride: the
-  // screen goes dark. cell: questioning, until discharge() is called.
+  // screen goes dark. cell: questioning, until discharge() is called. booked:
+  // dark again. jail: the sentence. free: back to the street.
   get custody() {
     const stage = this.scene?.stage;
-    return ["cuff", "escort", "ride", "cell", "free"].includes(stage) ? stage : "";
+    return ["cuff", "escort", "ride", "cell", "booked", "jail", "free"].includes(stage) ? stage : "";
   }
   arrest(reason) {
     if (this.scene?.stage !== "talk") return;
@@ -393,20 +443,57 @@ export class Patrol {
       scene.stage = "cell";
       scene.t = 0;
       this.emit("cell", scene);
+    } else if (scene.stage === "booked" && scene.t > 3.2) {
+      Object.assign(scene, { stage: "jail", t: 0, hours: 0 });
+      this.emit("jail", scene);
+    } else if (scene.stage === "jail") {
+      scene.hours += dt / HOUR;
+      if (scene.hours >= this.term) this.unlock("Sentence served");
     } else if (scene.stage === "free" && scene.t > 2.2) {
-      const { amount } = scene;
+      const { amount, how } = scene,
+        hour = this.jailHour;
       this.finish();
       // They are long gone by the time the player is back on the street.
       this.leaving = [];
       this.cooldown = 45;
-      this.emit("free");
-      return "Released" + (amount ? this.charge(amount, "Police charges") : " · No charges");
+      this.emit("free", hour);
+      return how + (amount ? this.charge(amount, "Police charges") : " · No fine");
     }
   }
-  discharge(amount) {
+  // The interrogation is over: so much to pay, so many nights to serve.
+  discharge(amount, nights = 1) {
     if (this.scene?.stage !== "cell") return;
-    Object.assign(this.scene, { stage: "free", t: 0, amount });
-    this.emit("verdict", amount);
+    Object.assign(this.scene, { stage: "booked", t: 0, amount, nights });
+    this.emit("verdict", nights);
+  }
+  // Hours from booking until the morning of release.
+  get term() {
+    return 24 * (this.scene.nights - 1) + (24 - BOOKED) + WAKE;
+  }
+  get jailHour() {
+    return (BOOKED + (this.scene.hours ?? 0)) % 24;
+  }
+  // Mornings seen so far.
+  get served() {
+    return Math.floor(((this.scene.hours ?? 0) + BOOKED - WAKE) / 24);
+  }
+  get bail() {
+    return BAIL * (this.scene.nights - this.served);
+  }
+  // Skip ahead to the next morning.
+  sleepIn() {
+    const { scene } = this;
+    if (scene?.stage !== "jail") return;
+    scene.hours = 24 * (this.served + 1) - (BOOKED - WAKE);
+  }
+  postBail() {
+    if (this.scene?.stage !== "jail" || !this.ledger.pay("Bail", this.bail)) return false;
+    this.unlock("Out on bail");
+    return true;
+  }
+  unlock(how) {
+    Object.assign(this.scene, { stage: "free", t: 0, how });
+    this.emit("unlock", how);
   }
   // Everything an interview can check an answer against.
   get facts() {
@@ -416,7 +503,8 @@ export class Patrol {
       chased: this.chased > 0,
       seconds: Math.max(5, Math.round(this.chased)),
       // Half a minute of running, or any running on foot, means the station.
-      long: this.chased > 28 || this.ran,
+      long: this.chased > 28 || this.ran || !!this.robbed,
+      robbed: this.robbed,
       onFoot: this.ran,
       dodged: this.dodged.filter((name) => name === "spike_strip" || name === "roadblock"),
       record: this.history,
@@ -447,7 +535,9 @@ export class Patrol {
     this.release(4);
     this.officers = [];
     this.scene = this.plan = this.strip = null;
-    this.flat = false;
+    this.flat = this.site = false;
+    this.robbed = null;
+    this.siege = 0;
     this.phase = "clear";
     this.cooldown = 20;
     this.wait = 35 + this.random() * 55;
@@ -752,9 +842,11 @@ export class Patrol {
       this.range = Math.round(distance(this.unit, car));
       if (this.officers.length) return;
       // The chase resumes from where the cruisers stand.
+      if (this.site) this.regroup();
       for (const u of this.units)
         if (!u.free) u.s = Math.max(this.trail[0].s, this.travel - distance(u, car));
     }
+    if (this.site && !walker) this.regroup();
     if (this.phase === "chase") this.chased += dt;
     if (this.phase === "chase" && walker) return this.onFoot(dt, indoors);
     this.follow(dt, mph);
@@ -778,6 +870,9 @@ export class Patrol {
   // The driver bailed out, so the officers do too.
   onFoot(dt, indoors) {
     const { walker } = this;
+    // They know where a robber is, so hiding in that same shop does not work.
+    const trapped = indoors === "robbery",
+      hidden = indoors && !trapped;
     this.settle(false, true);
     if (!this.officers.length) {
       this.follow(dt, 0);
@@ -793,7 +888,7 @@ export class Patrol {
     for (const o of this.officers) {
       const away = distance(o, walker);
       gap = Math.min(gap, away);
-      if (indoors || away < 1.2) {
+      if (hidden || away < (trapped ? 2.2 : 1.2)) {
         o.remaining = 0;
         continue;
       }
@@ -803,11 +898,18 @@ export class Patrol {
         x: walker.x - Math.sin(walker.yaw) * lead,
         z: walker.z - Math.cos(walker.yaw) * lead,
       };
-      this.walk(o, aim, dt, 3.15);
+      // They can keep up with a sprint, but not catch it.
+      this.walk(o, aim, dt, walker.sprint && walker.remaining ? 5.2 : 3.15);
     }
     this.range = Math.round(gap);
-    this.far = gap > 45 || indoors ? this.far + dt : 0;
-    if (this.far > (indoors ? 14 : 4)) return this.escape();
+    this.siege = trapped && gap < 3 ? this.siege + dt : 0;
+    if (this.siege > 6) {
+      this.siege = 0;
+      this.emit("storm");
+      return;
+    }
+    this.far = gap > 45 || hidden ? this.far + dt : 0;
+    if (this.far > (hidden ? 14 : 4)) return this.escape();
     this.slow = !indoors && gap < 1.5 ? this.slow + dt : 0;
     if (this.slow > 0.35) return this.bust();
   }
@@ -842,7 +944,8 @@ export class Patrol {
     const gap =
       (this.range > 10 ? Math.round(this.range / 5) * 5 : this.range) + " m";
     if (this.phase === "stop") return this.reason + " · Pull over · " + gap;
-    if (this.walker) return "Foot chase · " + gap;
+    if (this.siege) return "Police at the door · " + Math.ceil(6 - this.siege) + "s";
+    if (this.walker) return (this.officers.length ? "Foot chase · " : "Police arriving · ") + gap;
     if (this.slow > 0) return "Hold still · " + Math.ceil(3 - this.slow) + "s";
     return (
       ({

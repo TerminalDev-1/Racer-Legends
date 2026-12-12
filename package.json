@@ -1,8 +1,10 @@
 {
-  "name": "hand-drive",
+  "name": "racer-legends",
   "version": "1.0.0",
   "description": "An open-world driving game with local voice control",
-  "main": "index.js",
+  "private": true,
+  "author": "Talmeez Ahmad",
+  "license": "UNLICENSED",
   "scripts": {
     "test": "node --test",
     "dev": "vite",

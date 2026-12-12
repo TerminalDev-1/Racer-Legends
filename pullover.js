@@ -1,6 +1,6 @@
 import { speechOrder } from "./speech.js";
 import { phrase } from "./minds.js";
-import { Interview, brief, closes, endings, fits } from "./interview.js";
+import { Interview, brief, closes, endings, fits, nightsIn } from "./interview.js";
 
 // Orders that still reach the car or the game while an officer is talking.
 const allowed = {
@@ -149,13 +149,15 @@ export function pullover({ police, speak, facts, cue }) {
   }
   async function finish(ending, react, { before, question, on }) {
     if (talk.place === "cell") {
-      const { amount, say: bill } = talk.verdict();
+      const { say: bill, ...result } = talk.verdict();
+      // With a lawyer there is nothing to add: no fine, only the arrest itself.
+      const { amount, nights } = ending === "lawyer" ? { amount: 0, nights: talk.sentence(true) } : result;
       await say(
-        ending === "lawyer" ? endings.lawyer : ending === "strikes" ? react + " " + endings.cellStrikes : react + " " + bill,
+        ending === "lawyer" ? endings.lawyer + " " + nightsIn(nights) + "." : ending === "strikes" ? react + " " + endings.cellStrikes : react + " " + bill,
       );
       if (!on()) return;
       close();
-      police.discharge(amount);
+      police.discharge(amount, nights);
       return;
     }
     if (ending !== "decide") {
@@ -200,7 +202,8 @@ export function pullover({ police, speak, facts, cue }) {
     },
     // Speech goes to the officer, apart from a few short orders.
     hear(text) {
-      if (!live()) return !!police.custody;
+      // In a cell there is nobody to talk to, but walking still works by voice.
+      if (!live()) return !!police.custody && police.custody !== "jail";
       const order = speechOrder(text);
       if (order && allowed[talk.place].includes(order.mode) && text.trim().split(/\s+/).length < 4) return false;
       answer(text);

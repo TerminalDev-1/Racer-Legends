@@ -4,7 +4,7 @@ import {resolve} from "node:path";
 import {existsSync} from "node:fs";
 
 export function speechServer(server){
-  const python=process.env.HAND_DRIVE_PYTHON || resolve(process.env.LOCALAPPDATA||".","HandDrive","whisper","Scripts","python.exe");
+  const python=process.env.RACER_LEGENDS_PYTHON || resolve(process.env.LOCALAPPDATA||".","HandDrive","whisper","Scripts","python.exe");
   let worker, ready, jobs=[], idle;
   function shutdown(){
     clearTimeout(idle);

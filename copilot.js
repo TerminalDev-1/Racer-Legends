@@ -28,7 +28,9 @@ export function routeRequest(text) {
     .replace(/\b(?:the )?bank\b/, "north bank")
     .replace("north north", "north")
     .replace(/\bdowntown\b/, "city center")
-    .replace("centre", "center");
+    .replace("centre", "center")
+    .replace(/\b(?:the |a )?(?:jewel(?:le)?ry (?:store|shop|stop)|jewel(?:l)?ers?)\b(?<!crown jewelers)/, "crown jewelers");
+  if (/\b(?:home|my (?:place|apartment|flat|room|crib)|bayview|the apartments?)\b/.test(term)) return { tool: "go to home" };
   const found = Object.keys(places).filter((name) =>
     term.includes(name.toLowerCase()),
   );
@@ -54,7 +56,7 @@ export function routeRequest(text) {
 export function tripReporter(report, scout = () => "") {
   let trip = null;
   const eligible = (plan) =>
-    plan && !plan.through && !/^(?:Parking|Stop sign)/.test(plan.name);
+    plan && !plan.through && !plan.board && !/^(?:Parking|Stop sign)/.test(plan.name);
   function start(state) {
     const speed = state.onFoot ? 2.5 : 14;
     trip = {

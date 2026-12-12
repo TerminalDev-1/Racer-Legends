@@ -192,6 +192,8 @@ export function station() {
   let slam = 0;
   return {
     scene,
+    reflections: 0.12,
+    allowed: () => false,
     get reyes() {
       return boss;
     },
@@ -199,7 +201,7 @@ export function station() {
     slam() {
       slam = 1;
     },
-    draw(cam, third, time, pitch, look) {
+    draw(w, cam, third, time, pitch, look) {
       slam = Math.max(0, slam - 0.018);
       boss.lean = slam;
       player(me, third, time);

@@ -2,17 +2,33 @@ import { snap } from "./navigation.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
+// The player's jacket. Every room draws its own copy of the player, so they
+// share this material and the wardrobe changes all of them at once.
+export const jackets = [
+  ["Orange", 0xca5321],
+  ["Black", 0x23262c],
+  ["Denim blue", 0x2f5f8f],
+  ["Forest green", 0x2f6b48],
+  ["Cream", 0xd9cdb4],
+  ["Red", 0xa32a2a],
+];
+const jacketCloth = new T.MeshStandardMaterial({ color: jackets[0][1], roughness: 0.86 });
+export const wear = (index) => jacketCloth.color.setHex(jackets[index % jackets.length][1]);
+
 export function pedestrian(scene, outfit = "") {
-  const police = outfit === "police";
+  const police = outfit === "police",
+    inmate = outfit === "inmate",
+    clerk = outfit === "clerk",
+    plain = inmate || clerk;
   const root = new T.Group();
   scene.add(root);
   const fabric = (color, roughness = 0.86) =>
     new T.MeshStandardMaterial({ color, roughness });
   const skin = fabric(0xb37651),
     hair = fabric(0x211813),
-    shirt = fabric(police ? 0x22365c : 0xca5321),
+    shirt = police ? fabric(0x22365c) : inmate ? fabric(0xe8741f) : clerk ? fabric(0xe9e6df) : jacketCloth,
     trim = fabric(0xffb25a),
-    denim = fabric(police ? 0x131a29 : 0x25344b),
+    denim = fabric(police ? 0x131a29 : inmate ? 0xe06a18 : 0x25344b),
     black = fabric(0x171d26),
     white = fabric(0xf0ece4),
     canvas = fabric(0x3c5154);
@@ -147,11 +163,37 @@ export function pedestrian(scene, outfit = "") {
     0,
   );
   jacket.scale.z = 0.72;
-  if (!police) oval(body, shirt, 0, 0.455, 0.094, 0.204, 0.093, 0.122);
+  if (!police && !plain) oval(body, shirt, 0, 0.455, 0.094, 0.204, 0.093, 0.122);
   oval(body, black, 0, 0.507, 0.049, 0.151, 0.055, 0.132);
   box(body, black, 0, 0.263, -0.141, 0.013, 0.423, 0.011);
   if (police) uniform();
-  else {
+  else if (inmate) {
+    // A number across the back and a pocket on the chest.
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 96;
+    const c = canvas.getContext("2d");
+    c.fillStyle = "#1d1a18";
+    c.font = "900 66px Arial";
+    c.textAlign = "center";
+    c.fillText("PC 2217", 128, 72, 240);
+    const map = new T.CanvasTexture(canvas);
+    map.colorSpace = T.SRGBColorSpace;
+    const word = part(
+      body,
+      new T.PlaneGeometry(0.26, 0.098),
+      new T.MeshStandardMaterial({ map, transparent: true, roughness: 0.85 }),
+      0,
+      0.33,
+      0.158,
+    );
+    word.castShadow = false;
+    box(body, denim, -0.085, 0.345, -0.142, 0.075, 0.08, 0.012, 0.006);
+  } else if (clerk) {
+    // Apron with a name tag.
+    box(body, black, 0, 0.2, -0.139, 0.25, 0.36, 0.016, 0.006);
+    box(body, trim, 0.06, 0.34, -0.15, 0.06, 0.024, 0.01, 0.004);
+  } else {
     box(body, canvas, 0, 0.255, 0.162, 0.304, 0.352, 0.146, 0.064);
     box(body, black, 0, 0.208, 0.232, 0.264, 0.165, 0.045, 0.022);
     box(body, trim, 0, 0.224, 0.257, 0.078, 0.025, 0.006);
@@ -171,8 +213,11 @@ export function pedestrian(scene, outfit = "") {
     box(head, hair, s * 0.044, 0.17, -0.119, 0.046, 0.009, 0.008);
   }
   oval(head, hair, 0, 0.067, -0.114, 0.029, 0.004, 0.006);
-  oval(head, denim, 0, 0.234, 0.008, 0.123, 0.099, 0.136);
-  oval(head, denim, 0, 0.203, -0.117, 0.117, 0.011, 0.101);
+  if (plain) oval(head, hair, 0, 0.222, 0.004, 0.113, 0.078, 0.118);
+  else {
+    oval(head, denim, 0, 0.234, 0.008, 0.123, 0.099, 0.136);
+    oval(head, denim, 0, 0.203, -0.117, 0.117, 0.011, 0.101);
+  }
   if (police) box(head, trim, 0, 0.246, -0.124, 0.034, 0.034, 0.012, 0.006);
   const limbs = [];
   for (const s of [-1, 1]) {
@@ -249,15 +294,23 @@ export function pedestrian(scene, outfit = "") {
     root.visible = !!w && show;
     if (!root.visible) return;
     const moving = !!w.remaining,
-      run = moving && w.run;
+      run = moving && w.run,
+      sprint = run && w.sprint;
     const phase = (w.steps + w.progress) * Math.PI;
     const curb =
       w.x < -9 ||
       Math.min(Math.abs(w.x - snap(w.x)), Math.abs(w.z - snap(w.z))) > 9;
     root.position.set(w.x, curb ? 0.12 : 0.01, w.z);
-    root.rotation.y = w.yaw + (moving ? w.offset : 0);
+    root.rotation.set(0, w.yaw + (moving ? w.offset : 0), 0);
+    if (w.pose === "asleep") {
+      // Flat on the back, with the head where the pillow is.
+      root.position.set(w.bed.x, w.bed.y, w.bed.z);
+      root.rotation.set(Math.PI / 2, w.bed.yaw, 0, "YXZ");
+    }
     let reach = 0;
-    body.rotation.x = run
+    body.rotation.x = sprint
+      ? -0.36
+      : run
       ? -0.21
       : moving
         ? -0.068
@@ -267,8 +320,8 @@ export function pedestrian(scene, outfit = "") {
     for (const { s, thigh, shin, foot, arm, forearm, cuff } of limbs) {
       const stride = moving ? s * Math.cos(phase) : 0;
       const flex = moving ? Math.max(0, s * Math.sin(phase)) : 0;
-      const knee = 0.095 + flex * (run ? 1.34 : 0.78);
-      thigh.rotation.x = 0.05 - stride * (run ? 0.69 : 0.425) + flex * 0.38;
+      const knee = 0.095 + flex * (sprint ? 1.72 : run ? 1.34 : 0.78);
+      thigh.rotation.x = 0.05 - stride * (sprint ? 0.95 : run ? 0.69 : 0.425) + flex * (sprint ? 0.62 : 0.38);
       shin.rotation.x = -knee;
       // Keep the planted sole on the pavement through the full stride.
       reach = Math.max(
@@ -277,8 +330,8 @@ export function pedestrian(scene, outfit = "") {
           0.417 * Math.cos(thigh.rotation.x - knee),
       );
       foot.rotation.x = knee - thigh.rotation.x - 0.44 * flex;
-      arm.rotation.x = stride * (run ? 0.84 : 0.46) - (run ? 0.52 : 0.16);
-      forearm.rotation.x = run ? 1.18 : 0.27 + flex * 0.18;
+      arm.rotation.x = stride * (sprint ? 1.15 : run ? 0.84 : 0.46) - (run ? 0.52 : 0.16);
+      forearm.rotation.x = sprint ? 1.5 : run ? 1.18 : 0.27 + flex * 0.18;
       arm.rotation.z = s * 0.105;
       forearm.rotation.z = 0;
       cuff.visible = w.pose === "cuffed" || w.pose === "table";
@@ -301,6 +354,27 @@ export function pedestrian(scene, outfit = "") {
         const lean = w.lean ?? 0;
         arm.rotation.set(0.62 + lean * 0.35, 0, s * (w.pose === "table" ? 0.02 : 0.2));
         forearm.rotation.set(0.93 - lean * 0.3, 0, -s * (w.pose === "table" ? 0.34 : 0.5));
+      } else if (w.pose === "surrender") {
+        // Hands up, and not quite steady.
+        const shake = 0.03 * Math.sin(time * 17 + s);
+        arm.rotation.set(2.55 + shake, 0, s * 0.42);
+        forearm.rotation.set(0.5, 0, s * 0.12);
+      } else if (w.pose === "bagging") {
+        // Both hands over the counter, one after the other into the bag.
+        const beat = Math.sin(time * 9 + s * 1.4);
+        arm.rotation.set(0.95 + 0.16 * beat, 0, -s * 0.05);
+        forearm.rotation.set(0.5 - 0.3 * beat, 0, -s * 0.22);
+      } else if (w.pose === "smash" && s > 0) {
+        // Elbow back, then through the glass.
+        const hit = Math.min(1, w.swing ?? 0);
+        arm.rotation.set(hit < 0.45 ? 1.9 : 0.75, 0, 0.06);
+        forearm.rotation.set(hit < 0.45 ? 1.5 : 0.35, 0, 0);
+      } else if (w.pose === "asleep") {
+        thigh.rotation.x = 0.02;
+        shin.rotation.x = -0.06;
+        foot.rotation.x = 0.3;
+        arm.rotation.set(0.05, 0, s * 0.16);
+        forearm.rotation.set(0.1, 0, -s * 0.12);
       } else if (w.pose === "waiting") {
         // Hands folded at the belt.
         arm.rotation.set(0.16, 0, s * 0.12);
@@ -326,7 +400,7 @@ export function pedestrian(scene, outfit = "") {
       body.rotation.x = -0.1 - 0.22 * (w.lean ?? 0) + 0.008 * Math.sin(time * 1.7);
       head.rotation.x = -body.rotation.x * 0.5 + (w.talking ? 0.035 * Math.sin(time * 6.1) : 0);
     } else if (w.talking && !moving) head.rotation.x += 0.045 * Math.sin(time * 5.3);
-    shade.visible = !seated;
+    shade.visible = !seated && w.pose !== "asleep";
     hip.position.y = seated
       ? 0.545
       : reach + 0.093 + (run ? 0.12 * Math.cos(phase) ** 2 : 0);

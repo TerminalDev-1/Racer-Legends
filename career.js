@@ -3,6 +3,7 @@ export const businesses = [
     name: "Pacific Coffee",
     role: "Barista",
     pay: 65,
+    till: 110,
     color: 0x155952,
     items: ["Latte", "Espresso", "Mocha"],
   },
@@ -10,6 +11,7 @@ export const businesses = [
     name: "North Bank",
     role: "Teller",
     pay: 90,
+    till: 640,
     color: 0x203664,
     items: ["Deposit", "Transfer", "Withdrawal"],
   },
@@ -17,6 +19,7 @@ export const businesses = [
     name: "Cedar Hotel",
     role: "Concierge",
     pay: 80,
+    till: 220,
     color: 0x79412c,
     items: ["Key card", "Wake-up call", "Taxi"],
   },
@@ -24,6 +27,7 @@ export const businesses = [
     name: "Fresh Market",
     role: "Grocer",
     pay: 55,
+    till: 170,
     color: 0x9e3826,
     items: ["Apples", "Bread", "Milk"],
   },
@@ -31,6 +35,7 @@ export const businesses = [
     name: "Atlas",
     role: "Stylist",
     pay: 70,
+    till: 190,
     color: 0x433d55,
     items: ["Jacket", "Jeans", "Scarf"],
   },
@@ -38,6 +43,7 @@ export const businesses = [
     name: "Bay Pharmacy",
     role: "Cashier",
     pay: 60,
+    till: 180,
     color: 0x157069,
     items: ["Soap", "Toothbrush", "Sunscreen"],
   },
@@ -45,6 +51,7 @@ export const businesses = [
     name: "Port Goods",
     role: "Dispatcher",
     pay: 85,
+    till: 260,
     color: 0x224373,
     items: ["Express", "Standard", "Overnight"],
   },
@@ -52,10 +59,24 @@ export const businesses = [
     name: "Kino",
     role: "Usher",
     pay: 60,
+    till: 150,
     color: 0x963248,
     items: ["Screen 1", "Screen 2", "Screen 3"],
   },
+  {
+    name: "Crown Jewelers",
+    role: "Jeweler",
+    pay: 100,
+    till: 0, // the money is in the display cases
+    color: 0x1d2b4a,
+    items: ["Ring", "Watch", "Necklace"],
+  },
 ];
+export const JEWELER = 8,
+  HOME = 9;
+// The apartment has a door like the shops do, but nobody works there.
+export const home = { name: "Bayview Apartments", short: "home" };
+export const venue = (style) => (style === HOME ? home : businesses[style]);
 
 export function economy(storage) {
   const key = "pacific-career-v1";
@@ -69,6 +90,7 @@ export function economy(storage) {
     tickets: 0,
     job: null,
     history: [],
+    jacket: 0,
     ...saved,
   };
   function save() {
@@ -84,6 +106,13 @@ export function economy(storage) {
   }
   return {
     state,
+    save,
+    earn: (title, amount) => transact(title, amount),
+    pay(title, amount) {
+      if (state.cash < amount) return false;
+      transact(title, -amount);
+      return true;
+    },
     accept(style) {
       if (!businesses[style]) return;
       state.job = style;
@@ -126,8 +155,12 @@ export function nearestShop(shops, pos, style) {
 // Repeat employers throughout the street grid, including negative coordinates.
 export function shopStyle(avenue, z, side) {
   if (avenue === 120 && z === 60) return side === 1 ? 0 : 2;
+  // Across from each other on the first block: home and the jeweler.
+  if (avenue === 120 && z === 30) return side === 1 ? HOME : JEWELER;
   const row =
     Math.floor(z / 120) * 3 + Math.round(((((z % 120) + 120) % 120) - 30) / 30);
+  // A few more jewelers, spread over the city.
+  if ((((row * 5 + (avenue / 120) * 3 + (side === 1 ? 2 : 0)) % 19) + 19) % 19 === 4) return JEWELER;
   return (
     (((row * 3 + Math.round(avenue / 120) * 5 + (side === 1 ? 4 : 0)) % 8) +
       8) %

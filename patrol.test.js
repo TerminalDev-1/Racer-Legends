@@ -235,11 +235,11 @@ test("no cruiser ever jumps, whatever the chase does", () => {
 });
 
 // Get stopped, then arrested, and play the walk to the cruiser.
-function custody(car, patrol, heard, walker) {
+function custody(car, patrol, heard, walker, nights = 1, jailed = () => {}) {
   const dt = 1 / 30,
     seen = [];
   let cell;
-  for (let t = 0; t < 60 && patrol.scene; t += dt) {
+  for (let t = 0; t < 180 && patrol.scene; t += dt) {
     const before = { x: walker.x, z: walker.z };
     const event = patrol.update(dt, car, 0, walker);
     for (const key of ["x", "z", "yaw", "offset", "progress", "steps"])
@@ -249,8 +249,9 @@ function custody(car, patrol, heard, walker) {
     if (patrol.custody && seen.at(-1) !== patrol.custody) seen.push(patrol.custody);
     if (patrol.custody === "cell" && !cell) {
       cell = true;
-      patrol.discharge(55);
+      patrol.discharge(55, nights);
     }
+    if (patrol.custody === "jail") jailed(patrol);
   }
   return seen;
 }
@@ -261,16 +262,86 @@ test("an arrest runs from the cuffs to the cell and back to the street", () => {
   const walker = new Walker(car.x - 2.6, car.z, 0);
   const cash = ledger.state.cash;
   const seen = custody(car, patrol, heard, walker);
-  assert.deepEqual(seen.slice(0, 5), ["cuff", "escort", "ride", "cell", "free"]);
-  assert.match(seen.at(-1), /^Released · −\$55/);
+  assert.deepEqual(seen.slice(0, 5), ["cuff", "escort", "ride", "cell", "booked"]);
+  assert.deepEqual(seen.slice(5, 7), ["jail", "free"]);
+  assert.match(seen.at(-1), /^Sentence served · −\$55/);
   assert.equal(walker.pose, "cuffed");
-  for (const cue of ["arrest", "cuffs", "ride", "cell", "verdict", "free"])
+  for (const cue of ["arrest", "cuffs", "ride", "cell", "verdict", "jail", "unlock", "free"])
     assert.equal(heard.filter((h) => h === cue).length, 1, cue);
   assert.equal(ledger.state.cash, Math.max(0, cash - 55));
   assert.equal(patrol.phase, "clear");
   assert.equal(patrol.officers.length, 0);
   // Nobody is stopped again the moment they are let go.
   assert.equal(drive(patrol, car, 10, 0).length, 0);
+});
+function jail(nights, jailed) {
+  const { ledger, patrol, car, heard } = setup();
+  drive(patrol, car, 20, stopping);
+  patrol.arrest("strikes");
+  let seconds = 0;
+  const seen = custody(car, patrol, heard, new Walker(car.x - 2.6, car.z, 0), nights, (p) => {
+    seconds += 1 / 30;
+    jailed?.(p, seconds);
+  });
+  return { ledger, patrol, seconds, end: seen.at(-1) };
+}
+test("every night in the cell lasts as long as it should", () => {
+  const one = jail(1),
+    three = jail(3);
+  assert.ok(Math.abs(one.seconds - 24) < 1, one.seconds + " s");
+  assert.ok(Math.abs(three.seconds - 120) < 1, three.seconds + " s");
+  assert.match(three.end, /^Sentence served/);
+});
+test("sleeping skips to the next morning and nothing further", () => {
+  const mornings = [];
+  const { seconds, end } = jail(3, (patrol, t) => {
+    if (Math.abs((t % 2) - 1) > 1 / 60) return;
+    patrol.sleepIn();
+    mornings.push([Math.round(patrol.jailHour), patrol.served]);
+  });
+  assert.deepEqual(mornings.slice(0, 3), [[8, 1], [8, 2], [8, 3]]);
+  assert.ok(seconds < 8);
+  assert.match(end, /^Sentence served/);
+});
+test("bail costs $60 for each night left and needs the money", () => {
+  let refused;
+  const broke = jail(1, (patrol) => {
+    patrol.ledger.state.cash = 59;
+    refused = patrol.postBail();
+  });
+  assert.equal(refused, false);
+  assert.match(broke.end, /^Sentence served/);
+  const { ledger, end, seconds } = jail(2, (patrol) => {
+    if (patrol.custody !== "jail") return;
+    patrol.ledger.state.cash = 500;
+    assert.equal(patrol.bail, 120);
+    assert.ok(patrol.postBail());
+  });
+  assert.ok(seconds < 1);
+  assert.match(end, /^Out on bail/);
+  assert.equal(ledger.state.cash, 500 - 120 - 55);
+});
+const shop = { avenue: 120, side: -1, style: 8, x: 137, z: 340 };
+test("a robbery brings two cruisers and ends in an arrest", () => {
+  const { patrol, car, heard } = setup();
+  drive(patrol, car, 2, 0);
+  patrol.raid({ name: "Crown Jewelers", amount: 1400, shop });
+  assert.equal(patrol.phase, "chase");
+  assert.equal(patrol.cruisers.length, 2);
+  const log = drive(patrol, car, 40, 0);
+  assert.ok(log.some((e) => /^Busted/.test(e)));
+  assert.ok(heard.includes("bust"));
+  assert.ok(patrol.facts.long);
+  assert.equal(patrol.facts.robbed.amount, 1400);
+});
+test("hiding in the shop that was just robbed does not shake them off", () => {
+  const { patrol, car, heard } = setup();
+  drive(patrol, car, 2, 0);
+  const walker = new Walker(shop.x, shop.z, 0);
+  patrol.raid({ name: "Crown Jewelers", amount: 350, shop }, walker);
+  drive(patrol, car, 45, 0, { walker, indoors: "robbery" });
+  assert.ok(heard.includes("storm"));
+  assert.ok(!heard.includes("lost"));
 });
 test("nobody can drive or walk out of handcuffs", () => {
   const { patrol, car } = setup();

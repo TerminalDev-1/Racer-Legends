@@ -1,9 +1,14 @@
-import {Patrol} from "./patrol.js";
-import {cops} from "./cops.js";
-import { businesses, economy, nearestShop } from "./career.js";
-import { distance, followRoad, places, streetNodes, snap } from "./navigation.js";
+import * as T from "three";
+import { Patrol } from "./patrol.js";
+import { cops } from "./cops.js";
+import { CASE_VALUE, Heist } from "./heist.js";
+import { HOME, JEWELER, businesses, economy, nearestShop, venue } from "./career.js";
+import { angle, bearing, distance, followRoad, places, streetNodes, snap } from "./navigation.js";
 import { footpath } from "./footpath.js";
 import { interior } from "./interior.js";
+import { jeweler } from "./jeweler.js";
+import { apartment } from "./home.js";
+import { jackets, wear } from "./pedestrian.js";
 import { traffic } from "./traffic.js";
 import { Walker } from "./explore.js";
 
@@ -19,7 +24,7 @@ export function shopRoute(vehicle, target) {
       x: target.avenue + Math.sign(from.z - curb.z) * 2.2,
       z: curb.z + Math.sign(from.z - curb.z) * 19,
     });
-  const plan = followRoad(businesses[style].name, [...nodes, curb]);
+  const plan = followRoad(venue(style).name, [...nodes, curb]);
   plan.destinationShop = target;
   return plan;
 }
@@ -38,8 +43,21 @@ export function cityLife(scene, town, vehicle, api) {
     const res=await fetch("/api/dispatch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(chase),signal:AbortSignal.timeout(4000)});
     return (await res.json()).tactic;
   }
-  const police=new Patrol(ledger,Math.random,{storage,choose,walkable:town.walkable,emit:(name,data)=>force.cue(name,data)});
+  const police=new Patrol(ledger,Math.random,{storage,choose,walkable:town.walkable,emit(name,data){
+    if(name==="bust"){
+      // Caught: the bag goes back, and the police know what was in it.
+      if(police.robbed)police.robbed.amount=heist.loot||police.robbed.amount;
+      heist.settle();
+      // Caught running means standing still, not climbing into the car.
+      if(api.walker()){api.interrupt();say("Busted")}
+    }
+    if(name==="lost")payoff=heist.settle();
+    force.cue(name,data);
+  }});
   const force=cops(scene,police,{...api,
+    // Nobody came out, so the officers go in.
+    storm(){leave();say("Police are inside")},
+    jailed({start}){api.setWalker(new Walker(start.x,start.z,start.yaw),false)},
     facts:()=>({
       trip:api.trip(),
       hour:api.hour(),
@@ -54,13 +72,27 @@ export function cityLife(scene, town, vehicle, api) {
     shop,
     outside,
     near,
-
+    fade = null, // a moment in the dark: the elevator, or a night's sleep
+    fleeing = false, // sprinting for the exit by itself
+    payoff = 0,
+    alarm = null,
     progress = 0,
     wanted = -1,
     patrol = false;
+  wear(state.jacket);
+  // Rooms are built the first time somebody walks in.
+  const rooms = {};
+  const roomFor = (style) => {
+    const [kind, build] =
+      style === HOME ? ["home", apartment] : style === JEWELER ? ["jeweler", jeweler] : ["shop", interior];
+    return (rooms[kind] ??= build());
+  };
   function leave() {
     if (!shop) return;
+    heist.interrupt();
     const w = outside;
+    // Step out facing the street.
+    w.yaw = (-shop.side * Math.PI) / 2;
     shop = null;
     $("orderDesk").hidden = true;
     progress = 0;
@@ -68,10 +100,88 @@ export function cityLife(scene, town, vehicle, api) {
     api.setWalker(w);
     say("Back on the street");
   }
+  // Dark for a moment. `then` runs while nobody can see it.
+  function dim(title, detail, seconds, then, after) {
+    force.blackout(title, detail);
+    fade = { t: 0, seconds, then, after };
+  }
+
+  // ---- Robbery --------------------------------------------------------------
+  const beacon = new T.Mesh(
+    new T.BoxGeometry(0.24, 0.34, 0.5),
+    new T.MeshBasicMaterial({ color: 0x300806 }),
+  );
+  beacon.visible = false;
+  scene.add(beacon);
+  const pleas = [
+    "Okay, okay! Take it, just take it!",
+    "Please, don't hurt me! The register's open!",
+    "It's yours! I don't get paid enough for this!",
+  ];
+  let plea = 0;
+  const heist = new Heist((name, data) => {
+    const w = api.walker();
+    if (name === "holdup") {
+      w.stop();
+      w.yaw = 0;
+      w.pose = "bagging";
+      force.sound?.register();
+      const line = pleas[plea++ % pleas.length];
+      say("Clerk: “" + line + "”");
+      api.speak(line, "clerk");
+      if (state.job === data.style) ledger.cancel();
+    } else if (name === "swing") {
+      w.stop();
+      w.yaw = w.x < 0 ? Math.PI / 2 : -Math.PI / 2;
+      w.pose = "smash";
+      if (state.job === JEWELER) ledger.cancel();
+    } else if (name === "glass") {
+      room.open(data);
+      force.sound?.glass();
+      w.pose = "";
+      say("+$" + CASE_VALUE + " in the bag");
+    } else if (name === "alarm") {
+      if (w) w.pose = "";
+      alarm?.();
+      alarm = force.sound?.alarm(() => (shop === data ? null : data));
+      beacon.position.set(data.x - data.side * 0.62, 4.55, data.z);
+      if (shop && shop.style !== JEWELER) bolt();
+    } else if (name === "cleared") bolt();
+    else if (name === "raid") police.raid({ ...data, amount: heist.loot }, shop ? outside : w);
+  });
+  // The alarm is ringing: run for the door and on to the car. Any movement key
+  // takes over.
+  function bolt() {
+    fleeing = true;
+    api.walker().start({ sprint: true });
+    say("Alarm! Run!");
+  }
+  function crime() {
+    if (api.paused() || fade) return;
+    if (police.custody === "jail") {
+      if (police.postBail()) return;
+      return say("Bail is $" + police.bail + " · You have $" + state.cash);
+    }
+    if (!shop || police.custody) return;
+    const spot = room.spot(api.walker());
+    $("orderDesk").hidden = true;
+    if (spot?.id === "case") heist.smash(shop, spot.index);
+    else if (spot?.id === "counter" && !heist.register(shop) && !heist.busy)
+      say(shop.style === JEWELER ? "The money is in the display cases" : "The register is empty");
+  }
+
+  // ---- Home and jail --------------------------------------------------------
+  function sleep(bed, title, then) {
+    const w = api.walker();
+    w.stop();
+    w.pose = "asleep";
+    w.bed = bed;
+    dim(title, "", 2.9, then, () => (w.pose = ""));
+  }
   function walkTo(target) {
     const w = api.walker();
     const dest = { x: target.x + target.side * 1.3, z: target.z };
-    const name = businesses[target.style].name;
+    const { name } = venue(target.style);
     w.stop();
     const plan = footpath(w, name, api.allowed, dest);
     if (plan) {
@@ -89,7 +199,7 @@ export function cityLife(scene, town, vehicle, api) {
   }
   function travel(style, close) {
     if (api.paused()) return say("Resume to travel");
-    if (shop?.style === style) return say("Walk up to the counter");
+    if (shop?.style === style) return say(style === HOME ? "You are home" : "Walk up to the counter");
     leave();
     api.interrupt();
     const w = api.walker();
@@ -114,6 +224,7 @@ export function cityLife(scene, town, vehicle, api) {
   function work() {
     if (!shop || api.paused()) return;
     const b = businesses[shop.style];
+    if (heist.closed(shop)) return say("You robbed this place. Nobody here will work with you");
     if (state.job !== shop.style) {
       if (state.job !== null)
         return say("Finish or leave your current job first");
@@ -151,23 +262,58 @@ export function cityLife(scene, town, vehicle, api) {
       $("choices").append(btn);
     });
   }
-  function interact() {
-    if (api.paused() || police.custody) return;
-    if (shop) {
-      if (api.walker().z < 0.5 && Math.abs(api.walker().x) < 4) work();
-      else leave();
-    } else if (near && api.walker()) {
-      api.interrupt();
-      shop = near;
+  function enter(target) {
+    api.interrupt();
+    const step = () => {
+      shop = target;
       outside = api.walker();
-      room ??= interior();
-      room.enter(shop.style);
+      room = roomFor(shop.style);
+      room.enter(shop, heist.broken(shop));
       api.setWalker(new Walker(0, 3.15, 0));
-      say(businesses[shop.style].name + " · Approach the counter");
-    } else if (!api.walker()) api.exitCar();
-    else say("Move closer to a shop door");
+      outside.stop();
+    };
+    if (target.style !== HOME) {
+      step();
+      return say(venue(shop.style).name + " · Approach the counter");
+    }
+    // Twelve floors up.
+    dim("Bayview Apartments", "12th floor", 1.5, () => {
+      step();
+      force.sound?.ding();
+      say("Home · Apartment 12B");
+    });
+  }
+  function interact() {
+    if (api.paused() || fade || heist.busy) return;
+    const w = api.walker();
+    if (police.custody === "jail") {
+      const { room: cell } = force;
+      if (cell.spot(w)) sleep(cell.bed, "Lights out", () => police.sleepIn());
+      return;
+    }
+    if (police.custody) return;
+    if (shop) {
+      const spot = room.spot(w)?.id;
+      if (spot === "counter") work();
+      else if (spot === "tv") say(room.tv() ? "TV on" : "TV off");
+      else if (spot === "wardrobe") {
+        state.jacket = (state.jacket + 1) % jackets.length;
+        ledger.save();
+        wear(state.jacket);
+        say("Jacket · " + jackets[state.jacket][0]);
+      } else if (spot === "bed") {
+        if (heist.hot || police.unit) return say("Not with the police after you");
+        sleep(room.bed, "Good night", () => {
+          api.setHour(8);
+          say("Good morning");
+        });
+      } else if (shop.style !== HOME || spot === "door") leave();
+    } else if (near && w) enter(near);
+    else if (!w) api.exitCar();
+    else say("Move closer to a door");
   }
   $("interact").onclick = interact;
+  $("crime").onclick = crime;
   $("leaveRoom").onclick = () => {
     if (!api.paused()) leave();
   };
@@ -183,7 +329,42 @@ export function cityLife(scene, town, vehicle, api) {
     travel,
     accept,
     interact,
+    crime,
     leave,
+    heist,
+    // The player picked up the controls again.
+    takeover() {
+      fleeing = false;
+    },
+    doors: town.shops,
+    get hot() {
+      return heist.hot;
+    },
+    // Everything said out loud that is not a driving command.
+    hear(text) {
+      if (force.hear(text)) return true;
+      const t = text.toLowerCase();
+      if (
+        shop && shop.style !== HOME &&
+        /\b(?:rob(?:bery)?|stick ?up|hold ?up|hands up|smash|empty the (?:register|till)|(?:give me|hand over|gimme) (?:all )?(?:the|your|of the) (?:money|cash))\b/.test(t)
+      ) {
+        crime();
+        return true;
+      }
+      if (police.custody === "jail") {
+        if (/\bbail\b/.test(t)) crime();
+        else if (!fade && /\b(?:sleep|nap|bed)\b/.test(t)) sleep(force.room.bed, "Lights out", () => police.sleepIn());
+        else return false;
+        return true;
+      }
+      return false;
+    },
+    reset() {
+      heist.reset();
+      fleeing = false;
+      fade = null;
+      payoff = 0;
+    },
     cancel() {
       ledger.cancel();
       progress = 0;
@@ -204,25 +385,90 @@ export function cityLife(scene, town, vehicle, api) {
       api.exitCar();
       walkTo(target);
     },
-    // The interrogation room, while the player is in it.
-    get cell() {
-      return force.room;
+    // The clock at the top of the screen. Time passes faster in a cell.
+    get clock() {
+      if (police.custody !== "jail") return "";
+      const hour = police.jailHour,
+        two = (n) => String(Math.floor(n)).padStart(2, "0");
+      return two(hour) + ":" + two(Math.floor((hour % 1) * 4) * 15) + "  ·  Cell block A";
+    },
+    // Where the player is when not on the street: a shop, home, the
+    // interrogation room or a cell.
+    get room() {
+      return force.room ?? (shop ? room : null);
     },
     draw(cam, third, time, pitch, look) {
-      if (force.room) {
-        force.room.draw(cam, third, time, pitch, look);
-        return force.room.scene;
-      }
-      room.draw(api.walker(), cam, third, time, pitch, look);
+      const { room } = this,
+        { day, warm, hour } = api.light();
+      const jailed = police.custody === "jail" || police.custody === "free";
+      room.draw(api.walker(), cam, third, time, pitch, look, {
+        day,
+        warmth: warm,
+        hour: jailed ? police.jailHour : hour,
+        served: jailed ? police.served : 0,
+        jacket: state.jacket,
+        alarm: heist.alarm === shop && !!shop,
+        scared: !!shop && heist.shop === shop && (heist.busy || heist.hot || !!heist.alarm),
+        bagging: heist.stage === "bagging" && heist.shop === shop ? heist.t / 2.8 : 0,
+      });
       return room.scene;
     },
     update(dt, time, mph, day) {
-      const w = api.walker();
-      const event=police.update(dt,vehicle,mph,shop?outside:w,!!shop);
+      let w = api.walker();
+      if (fade) {
+        w?.stop();
+        const before = fade.t;
+        fade.t += dt;
+        if (before <= 0.95 && fade.t > 0.95) fade.then?.();
+        if (fade && fade.t > fade.seconds) {
+          const { after } = fade;
+          fade = null;
+          after?.();
+          if (police.custody !== "free") force.blackout();
+        }
+        w = api.walker();
+      }
+      // Grabbing the money and walking away from it do not mix.
+      if (heist.busy && w) {
+        if (w.remaining) heist.interrupt();
+        w.swing = heist.t / 0.75;
+      }
+      heist.update(dt);
+      if (shop && heist.hot && !fade) {
+        if (fleeing) {
+          // Around the tables first, then straight for the door.
+          const goal = Math.abs(w.x) > 0.8 && w.z < 0.1 ? { x: 0, z: 0.3 } : { x: 0, z: 5.2 };
+          w.yaw += angle(bearing(w, goal) - w.yaw) * Math.min(1, dt * 9);
+          if (!w.remaining) fleeing = false;
+        }
+        if (w.z > 4.2 && Math.abs(w.x) < 1.3) {
+          const onward = fleeing;
+          fleeing = false;
+          leave();
+          if (onward) api.board();
+          w = api.walker();
+        }
+      }
+      if (!heist.alarm && alarm) {
+        alarm();
+        alarm = null;
+      }
+      beacon.visible = !!heist.alarm;
+      beacon.material.color.setRGB(...(Math.sin(time * 11) > 0 ? [6, 0.4, 0.2] : [0.25, 0.03, 0.02]));
+      let event=police.update(dt,vehicle,mph,shop?outside:w,shop?(heist.shop===shop&&heist.hot?"robbery":true):false);
+      if(payoff){
+        ledger.earn("Robbery",payoff);
+        event="Got away · +$"+payoff;
+        police.announce(event);
+        payoff=0;
+      }
+      w=api.walker();
       force.update(dt,time,!shop && !force.room);
       patrol=trafficSim.update(dt,time,vehicle,shop?null:w,day,police.cruisers);
       if(event){say(event);lastEvent=event}
-      const alert=$("patrolAlert"),message=police.instruction;
+      const alert=$("patrolAlert"),jailed=police.custody==="jail";
+      const left=jailed?police.scene.nights-police.served:0;
+      const message=jailed?left+(left===1?" night left":" nights left"):police.instruction||heist.instruction+(heist.alarm&&heist.response<Infinity?(w?" · Get to your car":" · Drive"):"");
       if(alert.textContent!==message)alert.textContent=message;
       alert.hidden=!message;
       // Clear an old police notice once its message has run out.
@@ -233,31 +479,44 @@ export function cityLife(scene, town, vehicle, api) {
       }
       document.body.classList.toggle("pursuit",!!police.unit && !force.room);
       near = null;
-      let hint = "";
-      if (shop) {
-        const counter = w.z < 0.5 && Math.abs(w.x) < 4;
-        hint = counter
-          ? "Work · " +
-            businesses[shop.style].role +
-            " · $" +
-            businesses[shop.style].pay
-          : "Leave " + businesses[shop.style].name;
-        if (!counter) $("orderDesk").hidden = true;
-      } else if (w && !police.custody) {
+      let hint = "",
+        offer = "";
+      if (jailed) {
+        hint = force.room.spot(w)?.hint ?? "";
+        offer = "Post bail · $" + police.bail;
+      } else if (shop) {
+        const spot = room.spot(w);
+        const b = businesses[shop.style];
+        if (shop.style === HOME) hint = spot?.hint ?? "";
+        else if (spot?.id === "counter" && !heist.closed(shop)) {
+          hint = "Work · " + b.role + " · $" + b.pay;
+          if (b.till) offer = "Rob the register";
+        } else {
+          hint = "Leave " + b.name;
+          if (spot?.id === "case" && !heist.broken(shop).includes(spot.index)) offer = "Smash the case";
+        }
+        if (spot?.id !== "counter") $("orderDesk").hidden = true;
+      } else if (w && !police.scene) {
         const n = nearestShop(town.shops, w);
         if (n && distance(n, w) < 5) {
           near = n;
-          hint = "Enter " + businesses[n.style].name;
+          hint = "Enter " + venue(n.style).name;
         }
       }
+      if (heist.busy || fade || fleeing) hint = offer = "";
+      const illegal = $("crime");
+      illegal.hidden = !offer || !$("orderDesk").hidden || !$("phone").hidden;
+      if (offer && illegal.textContent !== "X · " + offer) illegal.textContent = "X · " + offer;
+      illegal.classList.toggle("bail", jailed);
       const button = $("interact");
       button.hidden = !hint || !$("orderDesk").hidden || !$("phone").hidden;
       if (hint && button.textContent !== "F · " + hint)
         button.textContent = "F · " + hint;
-      $("leaveRoom").hidden = !shop || !$("phone").hidden;
+      $("leaveRoom").hidden = !shop || heist.busy || !!fade || !$("phone").hidden;
       const status =
         "$" +
         state.cash +
+        (heist.loot ? " · Bag $" + heist.loot : "") +
         (state.job === null ? "" : " · " + businesses[state.job].role) +
         (!w && patrol ? " · Patrol 55 mph" : "");
       if ($("cityStatus").textContent !== status)

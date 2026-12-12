@@ -1,4 +1,9 @@
 export const STEP = 0.74;
+// Steps per second and metres per step. A sprint takes longer strides, too.
+export const gait = (w) =>
+  w.sprint
+    ? { rate: 4.6, stride: STEP * 1.75 }
+    : { rate: w.run ? 3.4 : 1.85, stride: STEP };
 const phrases = {
   Exit: [
     "walk out",
@@ -129,10 +134,11 @@ export class Walker {
     this.progress = 0;
     this.bob = 0;
   }
-  start({ count = Infinity, direction = "forward", run = false }) {
+  start({ count = Infinity, direction = "forward", run = false, sprint = false }) {
     this.stop();
     this.remaining = count;
-    this.run = run;
+    this.run = this.jog = run || sprint;
+    this.sprint = sprint;
     this.offset = direction.startsWith("back")
       ? Math.PI
       : direction === "left"
@@ -143,12 +149,10 @@ export class Walker {
   }
   update(dt, allowed) {
     if (!this.remaining) return;
-    const delta = Math.min(
-      dt * (this.run ? 3.4 : 1.85),
-      this.remaining - this.progress,
-    );
-    const x = this.x - Math.sin(this.yaw + this.offset) * STEP * delta;
-    const z = this.z - Math.cos(this.yaw + this.offset) * STEP * delta;
+    const { rate, stride } = gait(this);
+    const delta = Math.min(dt * rate, this.remaining - this.progress);
+    const x = this.x - Math.sin(this.yaw + this.offset) * stride * delta;
+    const z = this.z - Math.cos(this.yaw + this.offset) * stride * delta;
     if (!allowed(x, z)) {
       this.stop();
       return "Path blocked";

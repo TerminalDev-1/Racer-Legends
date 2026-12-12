@@ -3,7 +3,8 @@ import { pedestrian } from "./pedestrian.js";
 import { pullover } from "./pullover.js";
 import { sirens } from "./sirens.js";
 import { station } from "./station.js";
-import { endings } from "./interview.js";
+import { jail } from "./jail.js";
+import { endings, nightsIn } from "./interview.js";
 
 // Radio traffic. Lines take turns instead of being drawn at random.
 const radio = {
@@ -28,6 +29,11 @@ const radio = {
   foot: ["Suspect bailed out. On foot, on foot!"],
   bust: ["Suspect stopped. Officers moving in."],
   arrest: ["One in custody. Bringing them in."],
+  robbery: [
+    "Robbery alarm. All units, suspect is armed with a duffel bag and bad ideas.",
+    "Two eleven in progress. Units responding.",
+    "Alarm confirmed. Suspect still in the area.",
+  ],
   lost: ["Lost visual. All units, stand down."],
 };
 
@@ -78,6 +84,7 @@ export function cops(scene, police, api) {
   const $ = (id) => document.getElementById(id);
   const dark = $("blackout");
   let room = null,
+    block = null,
     seated = null,
     rights = null,
     hum = null;
@@ -106,7 +113,7 @@ export function cops(scene, police, api) {
     hum?.();
     hum = null;
     blackout();
-    document.body.classList.remove("custody", "cell");
+    document.body.classList.remove("custody", "cell", "jail");
   }
   const cues = {
     door: (o) => sound?.door(o),
@@ -115,8 +122,9 @@ export function cops(scene, police, api) {
     siren: () => sound?.airhorn(police.unit),
     chase() {
       sound?.airhorn(police.unit);
-      transmit("chase");
+      transmit(police.robbed ? "robbery" : "chase");
     },
+    storm: () => api.storm(),
     tactic: transmit,
     failed: () => transmit("failed"),
     flat() {
@@ -167,13 +175,27 @@ export function cops(scene, police, api) {
       blackout();
       seated = next;
     },
-    verdict() {
+    verdict(nights) {
       sound?.cell();
-      blackout("Released", "Your car is where you left it");
+      blackout(nightsIn(nights) + " in jail", "Pacific Coast County · Cell block A");
+      // Nobody on the radio or at the table has anything left to say.
+      globalThis.speechSynthesis?.cancel();
     },
-    free() {
+    jail() {
+      block ??= jail();
+      document.body.classList.remove("cell");
+      document.body.classList.add("jail");
+      sound?.cell();
+      api.jailed(block);
+      blackout();
+    },
+    unlock(how) {
+      sound?.cell();
+      blackout(how, "Your car is where you left it");
+    },
+    free(hour) {
       leaveRoom();
-      api.freed();
+      api.freed(hour);
     },
     bust: () => transmit("bust"),
     lost: () => transmit("lost"),
@@ -181,6 +203,10 @@ export function cops(scene, police, api) {
   };
   return {
     cue: (name, data) => cues[name]?.(data),
+    blackout,
+    get sound() {
+      return sound;
+    },
     hear: talk.hear,
     silence() {
       sound?.update(api.ear(), [], { dt: 0, quiet: true });
@@ -190,7 +216,9 @@ export function cops(scene, police, api) {
       leaveRoom();
     },
     get room() {
-      return police.custody === "cell" || police.custody === "free" ? room : null;
+      const { custody } = police;
+      if (custody === "cell" || custody === "booked") return room;
+      return custody === "jail" || custody === "free" ? block : null;
     },
     update(dt, time, outdoors) {
       const ctx = api.audio();
@@ -202,7 +230,7 @@ export function cops(scene, police, api) {
         seated = null;
       }
       const siren = !police.unit || police.scene ? "" : police.phase;
-      sound?.update(api.ear(), room && police.custody === "cell" ? [] : police.cruisers, {
+      sound?.update(api.ear(), this.room ? [] : police.cruisers, {
         dt,
         siren,
         quiet: api.muted(),

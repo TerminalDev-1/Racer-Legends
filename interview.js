@@ -208,6 +208,27 @@ export const bank = {
         ? lie("You looked right at it. We have it on the dash camera.")
         : a.sorry || /wasn't thinking|stupid|no plan/i.test(a.said) ? admit : plain,
   },
+  heist: {
+    ask: (f) => "Let's talk about " + f.robbed.name + ". Whose idea was that?",
+    press: (f) => "You walked into " + f.robbed.name + " and walked out with a bag. Talk.",
+    chips: () => ["Mine. I needed the money", "I wasn't there", "Your mom's"],
+    judge: (a) =>
+      /wasn't (?:me|there)|not me|didn't|never|no idea|don't know|what robbery|wrong (?:guy|person)/i.test(a.said) || (a.no && !a.sorry)
+        ? lie("There are four cameras in there. You looked into every one of them.")
+        : a.sorry || a.yes || /mine|needed|broke|my idea|money|bills|rent/i.test(a.said) ? admit : plain,
+  },
+  bag: {
+    ask: () => "How much did you think was in the bag?",
+    press: () => "The bag. How much was in it?",
+    chips: (f) => ["About $" + f.robbed.amount, "What bag?", "Not enough"],
+    judge(a, f) {
+      if (/what (?:bag|money)|no bag|no idea|don't know|nothing|didn't take/i.test(a.said))
+        return lie("The one we took off you. " + f.robbed.amount + " dollars, all of it counted.");
+      return Number(a.said.replace(/,/g, "").match(/\d{2,5}/)?.[0]) === f.robbed.amount
+        ? honest("To the dollar. You counted it.")
+        : plain;
+    },
+  },
   foot: {
     ask: () => "Then you got out and ran. Where were you going on foot?",
     press: () => "Running down the street. What was that?",
@@ -359,7 +380,7 @@ export class Interview {
   constructor(facts, place = "road") {
     this.facts = {
       mph: 0, hour: 14, trip: "", job: "", record: "first stop, no tickets", seconds: 0, dodged: [],
-      onFoot: false, chased: false, long: false, rude: false, places: [], roles: [], reason: "Random check",
+      onFoot: false, chased: false, long: false, robbed: null, rude: false, places: [], roles: [], reason: "Random check",
       ...facts,
     };
     const f = this.facts;
@@ -374,11 +395,14 @@ export class Interview {
     this.plan =
       place === "cell"
         ? [
-            ...(f.chased ? ["run"] : ["attitude"]),
+            ...(f.robbed ? ["heist", "bag"] : []),
+            ...(f.chased ? ["run"] : f.robbed ? [] : ["attitude"]),
             ...(f.tactic ? ["dodge"] : []),
             ...(f.onFoot ? ["foot"] : []),
-            "trip", "work", "record", "alone", "own",
+            ...(f.robbed ? [] : ["trip"]), "work", "record", "alone", "own",
           ]
+        : f.robbed
+          ? ["heist", "bag", "record"]
         : f.chased
           ? ["run", "trip", "record"]
           : f.mph
@@ -411,9 +435,12 @@ export class Interview {
     const f = this.facts,
       first = this.next();
     if (this.place === "cell")
-      return (f.chased
+      return (f.robbed
+        ? "Take a seat. You're going to like this chair, you'll be in it a while. "
+        : f.chased
         ? "Comfortable? Good, because you and me are going to be here a while. Let's start at the beginning. "
         : "You had a lot to say out there. Now you get to say it on tape. ") + first;
+    if (f.robbed) return "Drop the bag! Hands where I can see them! " + first;
     if (f.chased)
       return (/wanted/i.test(f.reason)
         ? "Hands where I can see them! Your car matches one we're looking for. "
@@ -499,7 +526,9 @@ export class Interview {
     }
     // A long run ends in handcuffs whatever the story is. A short one does
     // when the driver makes it worse.
-    if (f.long && this.count >= 2) beat.ending = "pursuit";
+    if (f.robbed) {
+      if (this.count >= 2) beat.ending = "robbery";
+    } else if (f.long && this.count >= 2) beat.ending = "pursuit";
     else if (f.chased && (this.insults > 1 || this.lies > 1)) beat.ending = "pursuit";
     else if (this.lies >= 3) beat.ending = "lies";
     else if (!beat.next || (this.honesty >= 3 && !this.insults && !this.lies)) beat.ending = "decide";
@@ -525,6 +554,15 @@ export class Interview {
         ? "Lying to an officer"
         : "Refusing to cooperate";
   }
+  // Every arrest ends in a cell. Owning up keeps it to one night. A robbery,
+  // lies, insults and showing no remorse each make it longer.
+  sentence(quick = false) {
+    const { robbed } = this.facts;
+    const base = 1 + (robbed ? (robbed.amount >= 1000 ? 3 : 2) : 0);
+    if (quick) return base;
+    const extra = Math.min(2, this.lies) + Math.min(2, this.insults) + (this.denied ? 1 : 0);
+    return Math.max(1, Math.min(7, base + extra - (this.confessed && !this.lies ? 1 : 0)));
+  }
   // The bill after an interrogation, itemised so the player knows why.
   verdict() {
     const items = [];
@@ -533,19 +571,25 @@ export class Interview {
     if (this.denied) items.push(["no remorse", 25]);
     if (this.confessed && this.apologised && this.insults) items.push(["apology", -30]);
     const amount = Math.max(0, Math.min(150, items.reduce((n, [, cost]) => n + cost, 0)));
+    const nights = this.sentence(),
+      cell = nightsIn(nights);
     const say = !amount
       ? this.confessed
-        ? "You owned it and you were straight with me. Processing is done. Go home, and drive like a person."
-        : "That's everything I need. You're being released. Don't make me do this again."
+        ? "You owned it and you were straight with me, and that counts. " + cell + " in a cell, then you go home."
+        : "That's everything I need. " + cell + " in a cell. Think about it in there."
       : "Here's how it adds up. " +
         items.filter(([, c]) => c > 0).map(([what]) => what).join(", ").replace(/^./, (c) => c.toUpperCase()) +
-        ". That's " + amount + " dollars, and then you walk.";
-    return { amount, say };
+        ". That's " + amount + " dollars and " + cell.toLowerCase() + " in a cell.";
+    return { amount, nights, say };
   }
 }
 
+export const nightsIn = (n) =>
+  ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven"][n] + (n === 1 ? " night" : " nights");
+
 export const endings = {
   arrest: {
+    robbery: "Save the rest for the station. Step out of the car. You're under arrest for robbery.",
     strikes: "That's it, we're done here. Step out of the car. You're under arrest.",
     pursuit: "Yeah, we're not doing this on the street. Step out of the car. You're under arrest.",
     lies: "That's the third story in five minutes. Step out of the car. You're under arrest.",
@@ -558,8 +602,8 @@ export const endings = {
     give_warning: "Alright. I'm letting you off with a warning. Keep it under 55.",
     let_go: "Okay, that's all I needed. Drive safe.",
   },
-  lawyer: "And there it is. Interview's over. You'll be processed and released.",
-  cellStrikes: "We're done! Get this one out of my sight. Every word of that is going on the bill.",
+  lawyer: "And there it is. Interview's over. Your lawyer can find you in a cell.",
+  cellStrikes: "We're done! Put this one in a cell. Every word of that is going on the bill.",
 };
 // A closing line has to match what actually happens.
 export function closes(action, line) {

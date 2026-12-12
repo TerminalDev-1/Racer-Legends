@@ -1,0 +1,97 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { CASES, CASE_VALUE, Heist } from "./heist.js";
+import { HOME, JEWELER, businesses, economy, shopStyle, venue } from "./career.js";
+import { Walker } from "./explore.js";
+import { routeRequest } from "./copilot.js";
+
+const setup = () => {
+  const heard = [];
+  return { heard, heist: new Heist((name, data) => heard.push([name, data])) };
+};
+const run = (heist, seconds) => {
+  for (let t = 0; t < seconds; t += 1 / 30) heist.update(1 / 30);
+};
+const names = (heard) => heard.map(([name]) => name);
+
+test("every register pays what it holds, rings the alarm and brings the police", () => {
+  businesses.forEach(({ till }, style) => {
+    if (!till) return;
+    const { heard, heist } = setup(),
+      shop = { style };
+    assert.ok(heist.register(shop));
+    run(heist, 3);
+    assert.equal(heist.loot, till);
+    assert.equal(heist.alarm, shop);
+    assert.ok(heist.hot);
+    run(heist, 11);
+    assert.deepEqual(names(heard), ["holdup", "alarm", "raid"]);
+    assert.equal(heist.register(shop), false);
+    assert.equal(heist.settle(), till);
+    assert.equal(heist.hot, false);
+  });
+});
+test("running off early keeps part of the money and still rings the alarm", () => {
+  const { heard, heist } = setup();
+  heist.register({ style: 0 });
+  run(heist, 1.4);
+  heist.interrupt();
+  assert.ok(heist.loot > 0 && heist.loot < businesses[0].till);
+  assert.deepEqual(names(heard), ["holdup", "alarm"]);
+});
+test("four display cases, one alarm", () => {
+  const { heard, heist } = setup(),
+    shop = { style: JEWELER };
+  assert.equal(heist.register(shop), false);
+  for (let i = 0; i < CASES; i++) {
+    assert.ok(heist.smash(shop, i));
+    run(heist, 0.8);
+    assert.equal(heist.smash(shop, i), false);
+  }
+  assert.equal(heist.loot, CASES * CASE_VALUE);
+  assert.equal(names(heard).filter((n) => n === "alarm").length, 1);
+  assert.equal(names(heard).filter((n) => n === "cleared").length, 1);
+});
+test("a robbed shop opens again after five minutes", () => {
+  const { heist } = setup(),
+    shop = { style: 0 };
+  heist.register(shop);
+  run(heist, 3);
+  heist.settle();
+  run(heist, 290);
+  assert.ok(heist.closed(shop));
+  run(heist, 12);
+  assert.ok(heist.register(shop));
+});
+test("sprinting is faster than running, which is faster than walking", () => {
+  const speed = (options) => {
+    const w = new Walker(0, 0, 0);
+    w.start(options);
+    for (let i = 0; i < 60; i++) w.update(1 / 30, () => true);
+    return -w.z / 2;
+  };
+  const [walk, jog, sprint] = [speed({}), speed({ run: true }), speed({ sprint: true })];
+  assert.ok(walk < jog && jog < sprint, [walk, jog, sprint].join());
+  assert.ok(sprint > 5.2, "officers would catch up");
+});
+test("home and the jeweler are across the street from each other", () => {
+  assert.equal(venue(HOME).name, "Bayview Apartments");
+  assert.equal(venue(JEWELER).name, "Crown Jewelers");
+  assert.equal(shopStyle(120, 30, 1), HOME);
+  assert.equal(shopStyle(120, 30, -1), JEWELER);
+});
+test("asking to go home or to the jewelry store works in plain words", () => {
+  for (const t of ["take me home", "go home", "drive to my apartment", "bring me back to my place"])
+    assert.deepEqual(routeRequest(t), { tool: "go to home" }, t);
+  for (const t of ["go to the jewelry store", "take me to the jeweler", "drive to crown jewelers"])
+    assert.deepEqual(routeRequest(t), { tool: "go to crown jewelers" }, t);
+  assert.equal(routeRequest("go to the marina").order.destination, "Marina");
+});
+test("bail and fines come out of the same wallet", () => {
+  const ledger = economy();
+  ledger.state.cash = 100;
+  assert.equal(ledger.pay("Bail", 120), false);
+  assert.ok(ledger.pay("Bail", 60));
+  ledger.earn("Robbery", 350);
+  assert.equal(ledger.state.cash, 390);
+});
