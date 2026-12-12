@@ -64,7 +64,7 @@ export const minds = {
       [phrase.nova("hey what's up", parked), "Sunny out and the tank is full. Pick a direction."],
       [phrase.nova("i'm starving, find me some apples", parked), call("drive_to", { place: "Fresh Market" })],
       [phrase.nova("tell me a joke", rolling), "Why did the car take a nap? It was tired. All four of them."],
-      [phrase.nova("i could really use a coffee", rolling), call("drive_to", { place: "Pacific Coffee" })],
+      [phrase.nova("i could really use a coffee", rolling), call("drive_to", { place: businesses[0].name })],
       [phrase.nova("i need cash fast", walking), call("find_job", { sort: "best pay" })],
       [phrase.nova("i'm so tired", rolling), "Long day. The benches on the waterfront are a good place to do nothing for a while."],
       [phrase.nova("my eyes hurt, way too bright", parked), call("set_sky", { sky: "night" })],

@@ -44,7 +44,7 @@ test("relative stop then park resolves the building after the stop", () => {
   assert.equal(drive(car, nearby(car, order, buildings)), 0);
   assert.equal(car.z, 14);
   assert.equal(drive(car, nearby(car, chat.queue.shift(), buildings)), 0);
-  assert.equal(car.x, 127);
+  assert.equal(car.x, 127.55);
   assert.equal(car.z, -30);
   assert.equal(
     nearby(car, command("park next to that building on the right"), []),

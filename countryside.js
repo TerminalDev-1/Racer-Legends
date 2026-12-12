@@ -57,7 +57,6 @@ export function countryside(scene, group, random) {
       "#include <color_fragment>",
       `
       #include <color_fragment>
-      vec2 field=vViewPosition.xy;
       vec3 wp=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
       float grain=fract(sin(dot(floor(wp.xz*14.),vec2(43.,17.)))*4673.);
       diffuseColor.rgb*=.9+.11*sin(wp.x*.21+wp.z*.37)+.19*grain+.15*sin(wp.z*.045);

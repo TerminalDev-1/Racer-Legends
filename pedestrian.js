@@ -1,4 +1,4 @@
-import {world,region} from "./world.js";
+import { world, region } from "./world.js";
 import { snap } from "./navigation.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";

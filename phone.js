@@ -2,7 +2,7 @@ import { links } from "./network.js";
 import { world } from "./world.js";
 import { apps } from "./apps.js";
 import { HOME, JEWELER, nearestShop } from "./career.js";
-import { places, north, south, east, block } from "./navigation.js";
+import { places, parkAt, north, south, east, block } from "./navigation.js";
 export function phone(act, life, api) {
   const get = (id) => document.getElementById(id),
     panel = get("phone"),
@@ -102,7 +102,7 @@ export function phone(act, life, api) {
       for (let z = north; z < south; z += block) {
         if (X(x) > 520 || Z(z) > 700 || X(x + block) < 0 || Z(z + block) < 0)
           continue;
-        if (x === 360 && z === -360) {
+        if (parkAt(x+block/2,z+block/2)) {
           c.fillStyle = "#a2dcb5";
           c.fillRect(X(x), Z(z), block * scale, block * scale);
           continue;

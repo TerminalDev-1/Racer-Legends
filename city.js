@@ -3,9 +3,9 @@ import { region, world, laneSign } from "./world.js";
 import { board, countryside } from "./countryside.js";
 import { HOME, JEWELER, shopStyle } from "./career.js";
 import { crown as makeCrown, palm as makePalm } from "./greenery.js";
-import { garage, limits, signs } from "./landmarks.js";
+import { garage, limits, signs, skyline } from "./landmarks.js";
 import * as T from "three";
-import { block, east, north, south, places, inside } from "./navigation.js";
+import { block, east, north, south, places, parkAt, inside } from "./navigation.js";
 
 // Project metre-sized bays on each wall, independent of the tower dimensions.
 function facade(phase, sunDir) {
@@ -109,7 +109,7 @@ function facade(phase, sunDir) {
   return mat;
 }
 export function city(scene, pavement, phase, sunDir, clock) {
-  let seed = 37;
+  let seed = {uk:37,pk:89,in:54,us:173}[region];
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const street = new T.Mesh(
     new T.PlaneGeometry(east + 20, south - north + 20),
@@ -259,6 +259,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
     return { box, tree, palmTree, furniture, lamp, finish };
   }
   countryside(scene,group,random);
+  skyline(scene,group,round,region,board);
   if(region!=="in") {
     for(let z=north+60;z<south;z+=120){
       const bank=group(-180,z);
@@ -320,7 +321,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
     for (let x = 60; x < east; x += block) {
       const { box, tree, palmTree, furniture, lamp, finish } = group(x, z);
       const workshop = x === 180 && z === -60;
-      const park = x === 420 && z === -300;
+      const park = parkAt(x,z);
       box(0x958d83, 0, 0.01, 0, 102, 0.2, 102);
       for (let side of [-1, 1]) {
         for (let k = -40; k <= 40; k += 40) {
@@ -646,7 +647,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
   fascia.height = 1280;
   const pen = fascia.getContext("2d");
   const names = [
-    "PACIFIC  COFFEE",
+    "STATION  COFFEE",
     "N O R T H   B A N K",
     "CEDAR  HOTEL",
     "FRESH  MARKET",

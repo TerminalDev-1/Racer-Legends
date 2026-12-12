@@ -1,4 +1,4 @@
-import { laneSign, region, world, currency } from "./world.js";
+import { laneSign, currency } from "./world.js";
 import * as T from "three";
 import { Patrol } from "./patrol.js";
 import { cops } from "./cops.js";
@@ -15,9 +15,12 @@ import { Walker } from "./explore.js";
 
 export function shopRoute(vehicle, target) {
   const style = target.style;
-  const curb = { x: target.avenue + target.side * -6.95, z: target.z };
-  const turn = { x: target.avenue, z: snap(target.z) };
-  const same = Math.abs(vehicle.x - target.avenue) < 8;
+  const curb = { x: target.avenue + target.side * -7.55, z: target.z };
+  // Approach along the kerb on the local traffic side, then straighten before stopping.
+  const direction = target.side * laneSign;
+  const turn = { x: target.avenue, z: snap(target.z - direction * 60) };
+  const same = Math.abs(vehicle.x - target.avenue) < 8 &&
+    (target.z - vehicle.z) * direction >= 0;
   const nodes = same ? [vehicle] : streetNodes(vehicle, turn);
   const from = nodes.at(-1);
   if (Math.abs(from.z - curb.z) > 24)
@@ -25,6 +28,8 @@ export function shopRoute(vehicle, target) {
       x: target.avenue + Math.sign(from.z - curb.z) * laneSign * 2.2,
       z: curb.z + Math.sign(from.z - curb.z) * 19,
     });
+  if (Math.abs(from.z - curb.z)>12)
+    nodes.push({x:curb.x,z:curb.z-direction*6});
   const plan = followRoad(venue(style).name, [...nodes, curb]);
   plan.destinationShop = target;
   return plan;

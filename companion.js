@@ -1,4 +1,4 @@
-import { currency, world, region } from "./world.js";
+import { currency, world } from "./world.js";
 import { meters } from "./copilot.js";
 
 const FIRST = 16, // seconds until Nova says something for the first time

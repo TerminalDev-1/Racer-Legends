@@ -1,6 +1,6 @@
 # Racer Legends
 
-An open-world driving game on the Pacific Coast. Drive, walk, work shifts, rob the jeweler, do your time and talk to the car. Speech recognition and the in-game assistant run entirely on your own computer.
+An open-world driving game starting in Kingston upon Thames, with flights to Lahore, Mumbai and New York. Drive, walk, work shifts, rob the jeweler, do your time and talk to the car. Speech recognition and the in-game assistant run entirely on your own computer.
 
 Built with three.js, [Whisper](https://github.com/openai/whisper) (through faster-whisper) and [LFM3 1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF) (through node-llama-cpp).
 
@@ -38,6 +38,16 @@ npm run dev -- --host 127.0.0.1 --port 5182
 | T / Y | Change time / weather |
 | H | List of voice commands |
 
+## Travel
+
+Say “take me to the airport” to Nova, type it in chat, or choose **Airport** in the phone's Maps directory. The motorway leaves the east end of the city. The blue signs point to the airport and the outside slip roads lead to long country bends that rejoin the motorway.
+
+1. At Terminal 1 press **F** to get out. Walk straight through Departures to desk 01.
+2. Press **F** to buy a one-way ticket. Each costs 50 in the local currency. A police response blocks purchases and boarding.
+3. Follow the yellow lines to Gate A1 and press **F** to board. After landing, walk out through Arrivals and press **E** for your car. Return flights work the same way.
+
+Each city is a stylised game map built around the same street grid. Regional streetscapes, landmarks, weather, motorway bends and driving sides vary. New York drives on the right. The other three cities drive on the left. You keep the same car and wallet balance across cities, with prices in local units and no exchange rates. Your destination and any unspent boarding pass are saved with your career. Landing reloads the game to load one city at a time.
+
 ## Voice
 
 Turn on **Voice** and talk normally: "get out", "turn right, then speed up to 60", "take me to the marina". Whisper `base.en` transcribes each sentence on the CPU. Driving commands act at once and everything else goes to Nova. Audio never leaves the computer.
@@ -46,7 +56,7 @@ Turn on **Voice** and talk normally: "get out", "turn right, then speed up to 60
 
 Nova is the co-pilot. Ask for a place or a job and the car drives there by itself, with the phone closed. The **Nova** button at the top right (or **N**) opens the chat. During every trip Nova announces the distance and arrival time, checks the job board, counts down the last stretch and speaks up when the police get involved. Say "take that job" to accept the latest find.
 
-Nova also speaks up on her own. When nothing else is going on she brings up something that fits the moment about every 45 seconds, and every 15 to 20 at the wheel: an open shift, a sunset by the sea, the way home at night, a fresh payday. Most messages come with a button, and answering "yes" does the same. While you drive, also on a trip, every other message is a question. Just answer it, by voice or in the chat, and she picks it up from there. She stays quiet during police stops and robberies.
+Nova also speaks up on her own. When nothing else is going on she brings up something that fits the moment about every 45 seconds, and every 15 to 20 at the wheel: an open shift, a sunset by the water, the way home at night, a fresh payday. Most messages come with a button, and answering "yes" does the same. While you drive, also on a trip, every other message is a question. Just answer it, by voice or in the chat, and she picks it up from there. She stays quiet during police stops and robberies.
 
 Replies stream in word by word as the model writes them, and the chat shows the measured speed. Driving commands and distance updates are fixed lines, so they are instant.
 
@@ -56,27 +66,27 @@ The police work the same way. Rules in `interview.js` decide the questions, what
 
 ## Police
 
-- Every road has its own speed limit, on signs after each junction and next to your speed: 120 mph on Ocean Drive, 100 on the northern avenues, 80 on the other avenues, 60 on cross streets, 55 in City Center and 45 in Old Town. Saying "drive" follows the signs.
-- At or under the limit nobody stops you. Over it, Nova warns you, and after four seconds it costs $25, or $60 from 30 mph over, and a patrol car pulls you over. Where the limit drops you get a few extra seconds to slow down.
+- Every road has its own speed limit, on signs after each junction and next to your speed: 70 mph on the motorway, 60 on country roads, 50 on northern avenues, 40 by the waterfront, 30 on the other avenues, cross streets and airport approach, and 20 in City Center and Old Town. Saying "drive" follows the signs.
+- At or under the limit nobody stops you. Over it, Nova warns you, and after four seconds it costs £25, or £60 from 30 mph over, and a patrol car pulls you over. Where the limit drops you get a few extra seconds to slow down.
 - Pull over and Officer Reyes walks to your window and questions you. Answer by voice, by typing or with a button. A stop is several questions long, and Reyes remembers everything you said.
 - Answers are checked against the game: your speed, your GPS destination, your job and your record. Dodge a question and it gets asked again. Get caught lying and Reyes tells you how they know.
 - Every insult gets a reaction and more questions. The second one is the last warning, and the third means handcuffs. A threat skips straight to that. Swearing at nobody in particular only earns a remark unless you keep it up, and an apology takes one strike back.
 - Reyes listens to how you say it. Panic ("I got scared"), honest mistakes ("I didn't see the sign") and careful guesses are believed and met with kindness, and a lie can be taken back. Clear words are recognised by rules, and LFM3 judges the tone of everything else. Its verdict can only count in your favour.
 - An honest mistake up to 30 mph over gets the fine cancelled. Stopping late because you panicked is not treated as a getaway, as long as it was under 45 seconds, in the car, and you are straight about it.
-- Polite, honest drivers leave with a warning at most. Rude or lying ones get an extra $30 ticket.
+- Polite, honest drivers leave with a warning at most. Rude or lying ones get an extra £30 ticket.
 - Keep driving and it becomes a pursuit with a second cruiser. Dispatch picks between a spike strip, a roadblock, ramming and boxing you in. It remembers what worked on you, also after a restart, and drops tactics that keep failing.
 - Change lanes to miss the spikes, or take the gap beside a roadblock. Get out of the car and the officers chase you on foot. Hiding in a shop for about 15 seconds shakes them off.
-- Getting caught costs another $45. After a long chase (about half a minute, or any running on foot) you are questioned and then arrested, with short panic as the only exception.
-- Under arrest you are handcuffed, read your rights, walked to the cruiser and questioned again in the interrogation room. V switches between your chair and the security camera. Lies, insults and showing no remorse go on the bill, up to $150, and add nights in jail. Owning up and cooperating keeps it short, and asking for a lawyer ends the interview.
-- After the interrogation you go to a cell. The clock at the top shows jail time, at two seconds per hour. Walk around, sleep on the bunk with **F** to skip to the next morning, or post bail with **X** for $60 per night left. Then you are back next to your car.
+- Getting caught costs another £45. After a long chase (about half a minute, or any running on foot) you are questioned and then arrested, with short panic as the only exception.
+- Under arrest you are handcuffed, read your rights, walked to the cruiser and questioned again in the interrogation room. V switches between your chair and the security camera. Lies, insults and showing no remorse go on the bill, up to £150, and add nights in jail. Owning up and cooperating keeps it short, and asking for a lawyer ends the interview.
+- After the interrogation you go to a cell. The clock at the top shows jail time, at two seconds per hour. Walk around, sleep on the bunk with **F** to skip to the next morning, or post bail with **X** for £60 per night left. Then you are back next to your car.
 - Stay more than 170 m ahead and they lose you.
 - Sirens, radio chatter, doors, footsteps and impacts come from where they happen, and get quieter while someone talks or the microphone listens.
 
 ## Robbery
 
 - Press **X** at any counter, or say "this is a robbery", to empty the register. Each shop holds a fixed amount.
-- **Crown Jewelers** has four display cases with $350 each. There is one across the street from home and more all over the city.
-- The alarm always goes off and dispatch sends police after 60 seconds for jewellery or 30 seconds for a register. You break into a sprint for the door and on to your car by yourself. Press a movement key to take over, and **E** to sprint for the car again.
+- **Crown Jewelers** has four display cases with £350 each. There is one across the street from home and more all over the city.
+- The first broken case starts one 60-second countdown to police dispatch. Additional cases do not restart it. Registers give you 30 seconds. After clearing all four cases or emptying the till, you break into a sprint for the door and on to your car by yourself. Press a movement key to take over, and **E** to sprint for the car again.
 - The money is yours once the police lose you. Get caught and it is gone, the questions are about the robbery and you go to jail. Staying inside does not help: officers come in after a few seconds.
 - A robbed shop needs five minutes before there is anything to take again, and nobody there will hire you until then.
 

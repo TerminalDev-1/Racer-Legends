@@ -12,7 +12,7 @@ test("natural requests resolve to places and shops", () => {
   assert.equal(to("get me to the north pier"), "North Pier");
   assert.equal(to("take me to the bank"), "go to north bank");
   assert.equal(to("take me to north bank"), "go to north bank");
-  assert.equal(to("take me to a coffee shop"), "go to pacific coffee");
+  assert.equal(to("take me to a coffee shop"), "go to station coffee");
   assert.equal(to("the marina looks nice"), undefined);
 });
 test("Nova narrates a whole trip and looks for work on the way", () => {

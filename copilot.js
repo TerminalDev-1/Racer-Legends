@@ -23,7 +23,7 @@ export function routeRequest(text) {
   )
     return;
   const term = text.replace("ocean drive", world.river.toLowerCase())
-    .replace(/\b(?:the )?coffee shop\b|\bcaf[eé]\b/, "pacific coffee")
+    .replace(/\b(?:the )?coffee shop\b|\bcaf[eé]\b|\bpacific coffee\b/, "station coffee")
     .replace(/\b(?:the )?(?:beach|seaside|ocean|coast)\b(?! drive)/, world.river.toLowerCase())
     .replace(/\b(?:the )?(?:harbou?r|boats)\b/, "marina")
     .replace(/\b(?:the )?bank\b/, "north bank")

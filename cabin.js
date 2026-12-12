@@ -1,4 +1,4 @@
-import { laneSign, region, world } from "./world.js";
+import { laneSign } from "./world.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import * as T from "three";
 export function cockpit(scene) {

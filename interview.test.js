@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Gears } from "./gears.js";
 import { Interview, bank, brief, closes, comeback, endings, fits, read, spokenNumber } from "./interview.js";
 
-const places = ["Marina", "Old Town", "North Pier", "Pacific Coffee"],
+const places = ["Marina", "Old Town", "North Pier", "Station Coffee"],
   roles = ["Barista", "Teller"];
 const check = { reason: "Random check", places, roles };
 const speeding = { ...check, reason: "Speeding", mph: 78 };

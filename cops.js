@@ -1,4 +1,4 @@
-import { currency, world, region } from "./world.js";
+import { world } from "./world.js";
 import * as T from "three";
 import { pedestrian } from "./pedestrian.js";
 import { pullover } from "./pullover.js";

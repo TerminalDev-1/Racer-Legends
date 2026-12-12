@@ -1,4 +1,4 @@
-import { currency, world, region } from "./world.js";
+import { currency } from "./world.js";
 import { businesses } from "./career.js";
 
 const BAGGING = 2.8, // seconds to empty a register

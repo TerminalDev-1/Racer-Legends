@@ -1,5 +1,5 @@
 import {fare} from "./travel.js";
-import { currency, world, region, worlds } from "./world.js";
+import { currency, world, worlds } from "./world.js";
 import {tripReporter,routeRequest,meters,duration} from "./copilot.js";
 import {speechOrder,normalizedSpeech} from "./speech.js";
 import { shortcut, sky, compound, wishes } from "./intent.js";

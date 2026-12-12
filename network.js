@@ -60,7 +60,7 @@ export function expressNodes(start, goal) {
     }
   }
   const path = [start];
-  const lane = laneSign * dir * 6.2;
+  const lane = laneSign * dir * motorway.lanes[1];
   for (let x = start.x + dir * 20; (goal.x - x) * dir > 8; x += dir * 20) {
     const onBranch = branch?.dir && x >= branch.start && x <= branch.end;
     path.push({ x, z: onBranch ? branch.at(x) : motorway.at(x) + lane });

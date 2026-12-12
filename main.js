@@ -687,7 +687,7 @@ function perform(next) {
       walker.start({ sprint: true });
       say("Sprinting to your car");
     } else if (walker) {
-      if (chased()) life.force.cue("door", { ...vehicle });
+      if (chased()) { life.force.cue("door", { ...vehicle }); say("In car · Drive"); }
       seat(false);
       advance();
     } else {

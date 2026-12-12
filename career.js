@@ -1,6 +1,6 @@
 export const businesses = [
   {
-    name: "Pacific Coffee",
+    name: "Station Coffee",
     role: "Barista",
     pay: 65,
     till: 110,

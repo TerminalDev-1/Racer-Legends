@@ -20,7 +20,7 @@ export function fleet() {
       axis += block
     ) {
       for (const dir of [-1, 1]) {
-        const lane = axis + (vertical ? -dir : dir) * laneSign * 5.95;
+        const lane = axis + (vertical ? -dir : dir) * laneSign * 5.2;
         const stride = vertical ? 145 : 179;
         for (let i = 0; i < Math.floor((hi - lo) / stride); i++) {
           const s =
@@ -46,7 +46,7 @@ export function fleet() {
   }
   for (const edge of links) for (const dir of edge.dir?[edge.dir]:[-1,1]) {
     for (let x=edge.start+80; x<edge.end-80; x+=185) {
-      const id=cars.length, lane=dir*laneSign*(edge.dir?0:id%2?9.8:2.6);
+      const id=cars.length, lane=dir*laneSign*(edge.dir?0:edge.lanes[id%2?2:0]);
       cars.push({id,edge,dir,lane,s:x,speed:edge.dir?19:27,police:id%19===0});
     }
   }
@@ -70,9 +70,14 @@ export function advanceTraffic(cars, dt, time, player, walker) {
       let gap=100;
       for (const p of [player,walker]) if (p && (p.x-s)*dir>0 && Math.abs(p.z-edge.at(p.x)-lane)<2.3)
         gap=Math.min(gap,(p.x-s)*dir-6);
+      for(const other of lanes.get(lane+5000)){
+        if(other.edge!==edge || other.dir!==dir)continue;
+        const ahead=(other.s-s)*dir;
+        if(ahead>0)gap=Math.min(gap,ahead-6);
+      }
       const cruise=edge.dir?19:s>4080||s<860?13:27;
       c.speed=Math.min(cruise,c.speed+dt*3,Math.sqrt(10*Math.max(0,gap)));
-      c.s+=dir*c.speed*dt;
+      c.s+=dir*Math.min(Math.max(0,gap),c.speed*dt);
       if(c.s>edge.end-40)c.s=edge.start+40;
       if(c.s<edge.start+40)c.s=edge.end-40;
       if(c.police && Math.hypot(c.x-player.x,c.z-player.z)<58) patrol=true;
@@ -344,7 +349,7 @@ export function traffic(scene) {
         dummy.scale.setScalar(1);
         dummy.updateMatrix();
         root.copy(dummy.matrix);
-        stamp(model.body, c.police ? 0xffffff : colors[(c.id * 7) % colors.length]);
+        stamp(model.body, c.police ? 0xffffff : region==="us"&&c.id%4===0?0xffb71b: region==="pk"&&c.id%4===0?0xe8e7d8: colors[(c.id * 7) % colors.length]);
         stamp(model.glass);
         stamp(model.dark);
         c.spin = ((c.spin ?? 0) - (c.speed * dt) / 0.33) % (Math.PI * 2);

@@ -55,3 +55,22 @@ test("left lanes and slip roads support rerouting without crossing the median", 
       }
     }
 });
+
+import { nearby } from "./directions.js";
+import { shopRoute } from "./life.js";
+import { fleet } from "./traffic.js";
+test("turning onto the slip road and parking follow the bend", () => {
+  const car = { x: 950, z: motorway.at(950) - 6, yaw: -Math.PI / 2 };
+  const turn = nearby(car, { mode: "Turn", side: "left" }, [], 45);
+  assert.ok(turn.path.every((p) => road(p.x, p.z)));
+  assert.equal(limitAt(turn.goal), 60);
+  const stop = nearby({ ...turn.goal, yaw: car.yaw }, { mode: "Park", side: "left" }, [], 50);
+  assert.ok(stop.path.every((p) => road(p.x, p.z)));
+});
+test("parked getaway car faces with traffic and leaves room for passing cars", () => {
+  for (const side of [-1, 1]) {
+    const plan = shopRoute({ x: 117.8, z: 60, yaw: 0 }, { style: 8, avenue: 120, z: 30, side });
+    assert.equal(Math.sign(plan.goal.z - plan.path.at(-2).z), -side);
+    for (const car of fleet().filter((c) => c.vertical)) assert.ok(Math.abs(car.lane - plan.goal.x) > 2.2);
+  }
+});

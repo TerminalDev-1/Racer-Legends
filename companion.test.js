@@ -6,7 +6,7 @@ import { answers, grounded, spoken } from "./minds.js";
 const job = (role, name, pay, meters) => ({ role, name, pay, meters });
 const state = (extra = {}) => ({
   hour: 10, sky: "Sunny", onFoot: false, indoors: false, parked: true, cash: 250, tickets: 0, job: null,
-  jobs: [job("Barista", "Pacific Coffee", 65, 40), job("Teller", "North Bank", 95, 300)],
+  jobs: [job("Barista", "Station Coffee", 65, 40), job("Teller", "North Bank", 95, 300)],
   home: 120, jeweler: 60, robbed: false,
   places: { Marina: 700, "Old Town": 900, "River Thames": 400, Garage: 90 },
   seen: new Set(),

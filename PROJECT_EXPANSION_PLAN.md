@@ -1,6 +1,6 @@
 # Racer Legends: project expansion plan
 
-This is the spec for the next build session. It was written on 12 December 2026 from Talmeez's own description. Nothing in it has been built yet.
+This is the spec for the next build session. It was written on 12 December 2026 from Talmeez's own description. The original brief is retained below. The December build uses Kingston upon Thames in place of Pacific Coast, with Lahore first, then Mumbai and New York. See README.md for controls and travel. The cities share a stylised street grid. The motorway and its slip roads use sampled lanes.
 
 **For the agent picking this up:**
 

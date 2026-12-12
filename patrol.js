@@ -1,4 +1,5 @@
-import { laneSign, region, world, currency } from "./world.js";
+import {segment, motorway, divided} from "./network.js";
+import { laneSign, currency } from "./world.js";
 import { distance, angle, bearing, limitAt, road, snap } from "./navigation.js";
 import { STEP } from "./explore.js";
 import { casebook } from "./casebook.js";
@@ -129,7 +130,11 @@ export class Patrol {
       };
       // Past the end of the trail a cruiser is in front of the player.
       const beyond = Math.min(0, this.travel - u.s);
-      Object.assign(u, local(at, u.lane, beyond), { yaw: at.yaw });
+      let next=local(at,u.lane,beyond);
+      // Stay on the same carriageway when following a bend or a narrow slip road.
+      if(at.x>728 && (!road(next.x,next.z) || (divided(at.x) &&
+         (next.z-motorway.at(next.x))*(at.z-motorway.at(at.x))<0)))next={x:at.x,z:at.z};
+      Object.assign(u,next,{yaw:at.yaw});
     }
     u.vertical = upright(u.yaw);
   }
@@ -594,6 +599,15 @@ export class Patrol {
   // A clear stretch of road ahead in the direction of travel, mid-block.
   ahead(from, to) {
     const { car } = this;
+    if(car.x>728){
+      const edge=segment(car.x,car.z),dir=-Math.sign(Math.sin(car.yaw));
+      if(edge!==motorway || !dir || from>to)return;
+      const x=car.x+dir*from;
+      if(!divided(x) || !divided(car.x))return;
+      const z=edge.at(x)+dir*laneSign*edge.lanes[0];
+      return {x,z,yaw:Math.atan2(-dir,edge.at(x)-edge.at(x+dir)),
+        center:laneSign*edge.lanes[0]-(car.z-edge.at(car.x))*dir};
+    }
     const yaw = (Math.round(car.yaw / (Math.PI / 2)) * Math.PI) / 2;
     if (Math.abs(angle(car.yaw - yaw)) > 0.2) return;
     const straight = { x: car.x, z: car.z, yaw },
@@ -665,7 +679,7 @@ export class Patrol {
       this.strip = { ...local(p, -p.center, 0), yaw: p.yaw, half: 2.6 };
       this.props.push(
         this.cruiser({
-          ...local(p, 5.9, 9),
+          ...local(p, laneSign*5.9, 9),
           yaw: p.yaw,
           vertical: upright(p.yaw),
         }),
@@ -678,7 +692,7 @@ export class Patrol {
       for (const side of [5.1, 0.2])
         this.props.push(
           this.cruiser({
-            ...local(p, side, 0),
+            ...local(p, laneSign*side, 0),
             yaw,
             vertical: upright(yaw),
             turn: this.plan.at,

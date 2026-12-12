@@ -33,7 +33,7 @@ export function shortcut(text) {
       t,
     )
   )
-    return "go to pacific coffee";
+    return "go to station coffee";
   if (
     /^(?:i want to |i wanna |i'd like to |let me )?work (?:as |at |in )(?:a |an |the )?/.test(
       t,
