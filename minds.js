@@ -1,3 +1,4 @@
+import {worlds} from "./world.js";
 import { places } from "./navigation.js";
 import { businesses } from "./career.js";
 
@@ -9,7 +10,7 @@ const tool = (name, description, properties = {}) => ({
   parameters: { type: "object", properties, required: Object.keys(properties) },
 });
 const choice = (...options) => ({ type: "string", enum: options });
-export const spots = [...Object.keys(places), ...businesses.map((b) => b.name), "Home"];
+export const spots = [...new Set([...Object.keys(places), ...Object.values(worlds).flatMap(w=>[...w.sights,w.river]), ...businesses.map((b) => b.name), "Home"])];
 export const skies = ["rain", "sunny", "cloudy", "fog", "day", "sunset", "night"];
 
 // Examples are part of the cached prompt, so they cost nothing per question.
@@ -48,8 +49,8 @@ export const minds = {
       "When the player is quiet, speak first: turn the fact into a casual nudge, like a friend in the passenger seat. " +
       "When the fact is a question to ask, say a few words and then ask exactly that question.\n" +
       "Places: the Marina has sailboats and wooden docks. North Pier is a long pier at the far north end. Old Town has brick houses with red roofs. " +
-      "City Center has the tallest towers. Central Park is full of trees. Airport is the international terminal at the end of the motorway. Garage is where the car lives. Home is apartment 12B in the Bayview Apartments, with a view of the sea.\n" +
-      "Shops: " + businesses.map((b) => b.name + (b.name === "Kino" ? ", the movie theater," : "") + " has " + b.items.join(", ").toLowerCase() + ", job " + b.role + " $" + b.pay).join("; ") + ".\n" +
+      "City Center has the tallest towers. Central Park is full of trees. Airport is the international terminal at the end of the motorway. Garage is where the car lives. Home is apartment 12B in the Bayview Apartments, with a waterfront view.\n" +
+      "Shops: " + businesses.map((b) => b.name + (b.name === "Kino" ? ", the movie theater," : "") + " has " + b.items.join(", ").toLowerCase() + ", job " + b.role + " pays " + b.pay).join("; ") + ".\n" +
       "The car is an orange supercar, 302 mph flat out. Speed limits are on the signs: 70 mph on the motorway, 40 by the waterfront, 30 on the avenues, 50 up north, 30 on cross streets, 20 in City Center and Old Town.",
     tools: [
       tool("drive_to", "Take the player to a place or shop.", { place: choice(...spots) }),
@@ -80,7 +81,7 @@ export const minds = {
       [phrase.tell(parked, "North Bank is looking for a Teller. The shift pays $95 and is 310 m away."), "North Bank needs a Teller, 310 m from here. $95 for pushing paper around, not bad."],
       [phrase.nova("how much money do i have", walking, "You have $210, 2 finished shifts and 3 tickets."), "$210, 2 finished shifts and 3 tickets. Could be worse, could be 4 tickets."],
       [phrase.tell(rolling, "It is getting late. Home is 640 m away, and sleeping there skips to 8 in the morning."), "Getting late out there. Home is 640 m away, and a nap skips straight to 8 in the morning."],
-      [phrase.nova("hello", parked), "Hey! Sunny, parked and $120 to burn. Where to?"],
+      [phrase.nova("hello", parked), "Hey! Sunny, parked and 120 to burn. Where to?"],
       [phrase.tell(walking, "It is raining in town."), "Everything's soaked out here. Say the word and the sky clears up."],
       [phrase.tell("16:20, sunny", "You got away from the police with $180 from a robbery."), "Clean getaway, $180 in the bag. Maybe lay low for a while."],
       [phrase.tell("11:05, cloudy", "Central Park is 380 m away. It has trees everywhere."), "Central Park is only 380 m away. Trees everywhere and nobody in a hurry."],

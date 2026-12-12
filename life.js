@@ -30,6 +30,7 @@ export function shopRoute(vehicle, target) {
   return plan;
 }
 
+import {terminal} from "./terminal.js";
 export function cityLife(scene, town, vehicle, api) {
   const $ = (id) => document.getElementById(id);
   const trafficSim = traffic(scene);
@@ -275,7 +276,7 @@ export function cityLife(scene, town, vehicle, api) {
     };
     if (target.style !== HOME) {
       step();
-      return say(venue(shop.style).name + " · Approach the counter");
+      return say(venue(shop.style).name + (shop.style===JEWELER?" · X beside a case":" · Approach the counter"));
     }
     // Twelve floors up.
     dim("Bayview Apartments", "12th floor", 1.5, () => {
@@ -284,6 +285,7 @@ export function cityLife(scene, town, vehicle, api) {
       say("Home · Apartment 12B");
     });
   }
+  const hub=terminal(scene,ledger,()=>!!(police.unit || heist.hot || police.custody),say);
   function interact() {
     if (api.paused() || fade || heist.busy) return;
     const w = api.walker();
@@ -309,7 +311,8 @@ export function cityLife(scene, town, vehicle, api) {
           say("Good morning");
         });
       } else if (shop.style !== HOME || spot === "door") leave();
-    } else if (near && w) enter(near);
+    } else if (hub.interact(w)) return;
+    else if (near && w) enter(near);
     else if (!w) api.exitCar();
     else say("Move closer to a door");
   }
@@ -322,7 +325,7 @@ export function cityLife(scene, town, vehicle, api) {
     $("orderDesk").hidden = true;
   };
   return {
-    state,police,force,
+    state,police,force,hub,
     jobs(from){
       const pos=from??(shop?outside:api.walker()??vehicle);
       return businesses.map((b,style)=>({...b,style,meters:Math.round(distance(pos,nearestShop(town.shops,pos,style)))})).sort((a,b)=>a.meters-b.meters);
@@ -470,6 +473,8 @@ export function cityLife(scene, town, vehicle, api) {
       const alert=$("patrolAlert"),jailed=police.custody==="jail";
       const left=jailed?police.scene.nights-police.served:0;
       const message=jailed?left+(left===1?" night left":" nights left"):police.instruction||heist.instruction+(heist.response<Infinity && !(shop?.style===JEWELER && !fleeing)?(w?" · Get to your car":" · Drive"):"");
+      alert.classList.toggle("countdown",heist.response<Infinity && !police.instruction);
+      if(heist.response<Infinity)alert.style.setProperty("--remaining", (100*heist.response/heist.delay)+"%");
       if(alert.textContent!==message)alert.textContent=message;
       alert.hidden=!message;
       // Clear an old police notice once its message has run out.
@@ -504,6 +509,8 @@ export function cityLife(scene, town, vehicle, api) {
           hint = "Enter " + venue(n.style).name;
         }
       }
+      hub.update(w??vehicle,dt,heist.clock);
+      if(!shop && !police.scene && hub.spot(w)) hint=hub.spot(w);
       if (heist.busy || fade || fleeing) hint = offer = "";
       const illegal = $("crime");
       illegal.hidden = !offer || !$("orderDesk").hidden || !$("phone").hidden;

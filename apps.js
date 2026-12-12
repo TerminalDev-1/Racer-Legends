@@ -1,4 +1,5 @@
-import { currency, world, region } from "./world.js";
+import {fare} from "./travel.js";
+import { currency, world, region, worlds } from "./world.js";
 import {tripReporter,routeRequest,meters,duration} from "./copilot.js";
 import {speechOrder,normalizedSpeech} from "./speech.js";
 import { shortcut, sky, compound, wishes } from "./intent.js";
@@ -470,10 +471,14 @@ export function apps(act, life, api, show) {
   function answer(q) {
     const s = api.state();
     const police = life.police;
+    if (/\b(?:flights?|fly|planes?|airfare|boarding|airport tickets?)\b/.test(q)) {
+      const cities=Object.values(worlds).filter(w=>w!==world).map(w=>w.city);
+      return "From "+world.city+" you can fly to "+cities.join(", ")+". Tickets are "+currency+fare+" at desk 01. Say “take me to the airport”.";
+    }
     if (/\b(?:rob|robbery|steal|heist)\b/.test(q))
       return police.robbed || life.heist.hot
         ? "Little late to ask. Lose the police and the bag is yours."
-        : "Not recommending it, but every register opens, and Crown Jewelers keeps " + currency + "350 in each display case. The alarm goes off every single time.";
+        : "Not recommending it, but every register opens, and Crown Jewelers keeps " + currency + "350 in each display case. The alarm rings immediately. Police dispatch follows in 60 seconds.";
     if (/^where do (?:i|we) live|^what(?:'s| is) my address/.test(q))
       return "Bayview Apartments, 12B. Say “take me home” and the car heads there.";
     if (/^(?:what can (?:i|you|we) do|what (?:is|'s) there to do|help me|what should (?:i|we) do|i'm bored)/.test(q)) {
@@ -481,7 +486,7 @@ export function apps(act, life, api, show) {
       lastJob = best;
       return (
         "The best paid shift is " + best.role + " at " + best.name + ", " + currency + best.pay + ", " + meters(best.meters) +
-        " away. The Marina and Old Town are good rides too."
+        " away. Try "+world.sights[0]+" or ask for the airport."
       );
     }
     if (/^(?:how far|how much (?:further|longer)|how long|are we (?:there|close)|where are we (?:going|headed)|route status|eta)/.test(q))

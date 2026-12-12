@@ -11,6 +11,8 @@
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
+    <dialog id="departures" aria-label="Buy a ticket"></dialog>
+    <div id="boarding" hidden></div>
     <header>
       <div>
         <strong><i>///</i> RACER LEGENDS</strong
@@ -135,7 +137,7 @@
           </p>
           <button class="suggestion">What can I do in this city?</button>
           <button class="suggestion">Find me a job</button>
-          <button class="suggestion">Take me to the marina</button>
+          <button class="suggestion">Take me to the airport</button>
         </div>
         <button id="talk">
           <span class="orb"></span><span id="talkLabel">Tap to speak</span>
@@ -199,12 +201,17 @@
     <div id="guide" hidden>
       <h2>Voice commands</h2>
       <p>
+        <b>Flying</b> Ask Nova to take you to the airport. F exits the car.
+        Walk to desk 01, press F and buy a ticket for 50. Walk to Gate A1 and
+        press F to board. Travel is suspended during police activity.
+      </p>
+      <p>
         <b>City life</b> G opens the phone · Pick a shift in Jobs · F enters a
         storefront or works at the counter · Match three requests to earn your
         pay
       </p>
       <p>
-        <b>Nova</b> With Voice on, just ask: Take me to the marina · Find me a
+        <b>Nova</b> With Voice on, just ask: Take me to the airport · Find me a
         job · Take that job · How far is it · Where are we · Nova drives, keeps
         you posted and speaks up with ideas by herself · Say yes or tap the
         button to take one · N opens the chat

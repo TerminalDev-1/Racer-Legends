@@ -3,6 +3,7 @@ import { businesses } from "./career.js";
 
 const BAGGING = 2.8, // seconds to empty a register
   SMASH = 0.75, // and to break into a display case
+  JEWELLERY_RESPONSE = 60,
   RESPONSE = 30, // from the alarm until the police are on their way
   RINGING = 45,
   REFILL = 300; // until there is something to take again
@@ -75,7 +76,10 @@ export class Heist {
     this.ringing = RINGING;
     const record = this.robbed.get(this.shop);
     record.at = this.clock;
-    if (this.response === Infinity) this.response = record.cases.length ? 60 : RESPONSE;
+    if (this.response === Infinity) {
+      this.delay = record.cases.length ? JEWELLERY_RESPONSE : RESPONSE;
+      this.response = this.delay;
+    }
     this.emit("alarm", this.shop);
   }
   update(dt) {

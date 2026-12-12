@@ -27,7 +27,7 @@ export function pedestrian(scene, outfit = "") {
     new T.MeshStandardMaterial({ color, roughness });
   const skin = fabric(0xb37651),
     hair = fabric(0x211813),
-    shirt = police ? fabric(world.shirt) : inmate ? fabric(0xe8741f) : clerk ? fabric(0xe9e6df) : jacketCloth,
+    shirt = police ? fabric(world.shirt) : inmate ? fabric(0xe8741f) : clerk ? fabric(0xe9e6df) : outfit.startsWith("passenger") ? fabric(jackets[Number(outfit.slice(-1))%jackets.length][1]) : jacketCloth,
     trim = fabric(0xffb25a),
     denim = fabric(police ? 0x131a29 : inmate ? 0xe06a18 : 0x25344b),
     black = fabric(0x171d26),
@@ -299,7 +299,7 @@ export function pedestrian(scene, outfit = "") {
       sprint = run && w.sprint;
     const phase = (w.steps + w.progress) * Math.PI;
     const curb =
-      w.x < -9 ||
+      w.x < -9 || w.x < 720 &&
       Math.min(Math.abs(w.x - snap(w.x)), Math.abs(w.z - snap(w.z))) > 9;
     root.position.set(w.x, curb ? 0.12 : 0.01, w.z);
     root.rotation.set(0, w.yaw + (moving ? w.offset : 0), 0);

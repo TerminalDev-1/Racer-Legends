@@ -120,6 +120,19 @@ export function jeweler() {
       }
     }
   }
+  // A small diffraction star catches the light as the camera passes each display.
+  const glint=document.createElement("canvas");
+  glint.width=glint.height=128;
+  const pen=glint.getContext("2d");
+  pen.translate(64,64);
+  for(let i=0;i<4;i++){
+    const gradient=pen.createLinearGradient(0,0,60,0);
+    gradient.addColorStop(0,"#fff");gradient.addColorStop(1,"#ffefb900");
+    pen.fillStyle=gradient;
+    pen.beginPath();pen.moveTo(0,-4);pen.lineTo(60,0);pen.lineTo(0,4);pen.fill();
+    pen.rotate(Math.PI/2);
+  }
+  const sparkle=new T.CanvasTexture(glint);
   const cases = spots.map(([x, z], index) => {
     const root = new T.Group();
     root.position.set(x, 0, z);
@@ -132,6 +145,9 @@ export function jeweler() {
     make(velvet, 0, 0.885, 0, W - 0.04, 0.03, L - 0.04, cube, root);
     const jewels = new T.Group();
     root.add(jewels);
+    const star=new T.Sprite(new T.SpriteMaterial({map:sparkle,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+    star.position.set(-Math.sign(x)*.115,1.05,.7);
+    jewels.add(star);
     tray(jewels, L - 0.15, W, 0.9, index + 1);
     bust(0, 0.9, -L * 0.36, x < 0 ? Math.PI / 2 : -Math.PI / 2, index, jewels);
     bust(0, 0.9, L * 0.36, x < 0 ? Math.PI / 2 : -Math.PI / 2, index + 1, jewels);
@@ -169,7 +185,7 @@ export function jeweler() {
     }
     jagged.visible = false;
     root.add(jagged);
-    return { root, jewels, glass, jagged, x, z };
+    return { root, star, jewels, glass, jagged, x, z };
   });
   // Flying and fallen splinters, shared by all four cases.
   const shard = new T.MeshPhysicalMaterial({ color: 0xdff3fa, transparent: true, opacity: 0.55, roughness: 0.02, side: T.DoubleSide, emissive: 0x24404a });
@@ -279,6 +295,11 @@ export function jeweler() {
       clerk.z += ((scared ? -4.9 : -4.2) - clerk.z) * 0.08;
       staff(clerk, true, time);
       flash(alarm, time);
+      for(const [i,{star}] of cases.entries()){
+        const glimmer=Math.pow(Math.max(0,Math.cos(time*2.4+i*3.87+w.z*.6)),10);
+        star.scale.setScalar(.075+.21*glimmer);
+        star.material.rotation=time*.32+i;
+      }
       loot.show(false);
       for (const { o, v, spin } of pieces) {
         if (!o.visible || o.position.y <= 0.02) continue;

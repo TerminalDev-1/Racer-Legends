@@ -1622,3 +1622,44 @@ nav #novaButton.active {
   box-shadow: inset 0 0 0 5px #cb1926,0 4px 14px #0005;
 }
 .round-signs #limit span {display:none}
+#departures {
+  background: #0c2034;
+  border: 1px solid #54768f;
+  border-radius: 18px;
+  color: white;
+  width: min(410px,90vw);
+  padding: 20px 24px;
+}
+#departures::backdrop { background: #08152591; backdrop-filter: blur(5px); }
+#departures h2 { color: #ffce55; margin: 0 0 18px; }
+#departures button {
+  width: 100%;
+  background: #213950;
+  white-space: pre;
+  padding: 14px;
+  font-size: 16px;
+  border-radius: 9px;
+  margin-top: 7px;
+}
+#departures button:disabled {opacity:.5}
+#departures button:hover:enabled {background:#f7c349;color:#152435}
+#boarding {
+  position:absolute;
+  left:50%;
+  transform:translateX(-50%);
+  bottom:140px;
+  font-size:16px;
+  background:#0c2034ed;
+  color:#ffd770;
+  padding:12px 22px;
+  border-radius:8px;
+  white-space:pre;
+  pointer-events:none;
+}
+.flying > :not(canvas, #boarding) {display:none !important}
+.flying #boarding {bottom:7vh}
+#patrolAlert.countdown {
+  background: linear-gradient(90deg,#ffc456 var(--remaining),#ffffff24 var(--remaining)) bottom left/100% 3px no-repeat,#111d30ed;
+  font-variant-numeric: tabular-nums;
+  overflow:hidden;
+}

@@ -319,6 +319,7 @@ function interrupt() {
 const held = () => !!life.police.custody && life.police.custody !== "jail";
 const indoorsOnly = ["Walk", "Run", "Back", "Steps", "Stop", "Left", "Right", "Around", "Up", "Down", "Center", "Turn"];
 function act(next) {
+  if (life.hub.busy) return;
   if (
     life.police.custody &&
     !(life.police.custody === "jail" && indoorsOnly.includes(next.mode)) &&
@@ -845,6 +846,7 @@ $("sound").onclick = () => act({ mode: muted ? "Sound" : "Quiet" });
 $("help").onclick = () => act({ mode: $("guide").hidden ? "Help" : "Close" });
 $("close").onclick = () => act({ mode: "Close" });
 onkeydown = (e) => {
+  if (life.hub.busy) return;
   if (e.target.tagName === "INPUT") {
     if (e.code === "Escape") e.target.blur();
     return;
@@ -1040,14 +1042,14 @@ function draw() {
     // Like a film: from in front of the car, with the officer at the window
     // and the cruiser behind. Dragging looks around them.
     const slow = Math.min(1, life.police.scene.t / 25);
-    const turn = a + look - 0.22;
+    const turn = a + look - laneSign * 0.22;
     cam.position.set(
-      vehicle.x - 0.8 * cos - (5 - slow * 0.5) * Math.sin(turn),
+      vehicle.x - laneSign * 0.8 * cos - (5 - slow * 0.5) * Math.sin(turn),
       Math.max(0.5, 1.75 - pitch * 2),
-      vehicle.z + 0.8 * sin - (5 - slow * 0.5) * Math.cos(turn),
+      vehicle.z + laneSign * 0.8 * sin - (5 - slow * 0.5) * Math.cos(turn),
     );
     // The officer stands left of the middle, next to the conversation.
-    const aside = innerWidth < 1000 ? 1.5 : 2.5;
+    const aside = laneSign * (innerWidth < 1000 ? 1.5 : 2.5);
     cam.lookAt(vehicle.x - aside * cos, innerWidth < 1000 ? 0.7 : 1.05, vehicle.z + aside * sin);
   } else if (third) {
     // Ease back during a stop, so the cruisers are in the picture.
@@ -1122,6 +1124,11 @@ function draw() {
 function frame(now) {
   const dt = Math.min(0.18, (now - last) / 1000);
   last = now;
+  if(life.hub.boarding){
+    motor?.(0,false,true,false,0);
+    if(!life.hub.frame(dt,walker,renderer,sky.climate.seconds)) draw();
+    return;
+  }
   if (paused) {
     motor?.(0, false, true, false, 0);
     life.force.silence();
@@ -1392,6 +1399,13 @@ function frame(now) {
   light.color.multiplyScalar(action === "Brake" ? 6 : 2.2);
   draw();
 }
+if(globalThis.sessionStorage?.getItem("racer-arrival")){
+  sessionStorage.removeItem("racer-arrival");
+  Object.assign(vehicle,places.Airport,{yaw:Math.PI/2});
+  seat(true);
+  Object.assign(walker,{x:4353,z:laneSign*4.4,yaw:Math.PI/2});
+  say("Welcome to "+world.city+"  ·  Walk straight out to your car");
+}
 sky.update(0, water, pavement);
 relight(0);
 renderer.setAnimationLoop(frame);
@@ -1399,6 +1413,7 @@ renderer.setAnimationLoop(frame);
 if (import.meta.env.DEV)
   window.game = {
     act, life, gps, sky, vehicle, town, scene, cam, renderer,
+    get walker() {return walker;},
     get nav() { return nav; },
     get speed() { return speed / KM; },
   };

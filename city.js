@@ -1,3 +1,4 @@
+import {terminalFloor} from "./travel.js";
 import { region, world, laneSign } from "./world.js";
 import { board, countryside } from "./countryside.js";
 import { HOME, JEWELER, shopStyle } from "./career.js";
@@ -749,7 +750,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
     shops,
     buildings: obstacles,
     walkable: (x, z) =>
-      inside(Math.max(x, -8), z, 0.35) &&
+      x>=4320 ? terminalFloor(x,z) : inside(Math.max(x, -8), z, 0.35) &&
       x > -14.2 &&
       !lots
         .get(lot(x, z))
