@@ -132,6 +132,61 @@ export function sirens(ctx) {
       noise(to, { length: 0.07, level: 0.75, type: "lowpass", from: 900, until: 260 });
       pitch(to, { length: 0.05, level: 0.35, from: 110, until: 62 });
     },
+    // Two ratchets, left wrist and right.
+    cuffs() {
+      const to = place();
+      for (const start of [0, 0.62]) {
+        for (let i = 0; i < 9; i++)
+          noise(to, { at: start + i * 0.028, length: 0.02, level: 0.75, from: 5200 - i * 120, until: 3800, q: 5 });
+        pitch(to, { at: start + 0.27, length: 0.09, level: 0.28, from: 2900, until: 2100, type: "triangle" });
+        noise(to, { at: start + 0.27, length: 0.07, level: 0.9, from: 4200, until: 2000, q: 3 });
+      }
+    },
+    slam() {
+      const to = place();
+      pitch(to, { length: 0.26, level: 1, from: 150, until: 44 });
+      noise(to, { length: 0.12, level: 0.9, type: "lowpass", from: 2600, until: 200 });
+      for (const f of [612, 1480, 2310])
+        pitch(to, { at: 0.01, length: 0.5, level: 0.07, from: f, until: f * 0.985 });
+    },
+    paper() {
+      const to = place();
+      for (const at of [0, 0.16, 0.3])
+        noise(to, { at, length: 0.14, level: 0.08, type: "highpass", from: 2400, until: 5200, q: 0.6 });
+    },
+    // A heavy steel door with a long tail.
+    cell() {
+      const to = place();
+      pitch(to, { length: 0.5, level: 0.9, from: 96, until: 38 });
+      noise(to, { length: 0.22, level: 0.7, type: "lowpass", from: 1800, until: 160 });
+      for (const f of [233, 377, 540])
+        pitch(to, { at: 0.02, length: 1.4, level: 0.09, from: f, until: f * 0.97 });
+      noise(to, { at: 0.42, length: 0.05, level: 0.5, from: 3400, until: 1900, q: 4 });
+    },
+    // The fluorescent hum of the room, until the returned function is called.
+    hum() {
+      const to = place();
+      to.gain.value = 0;
+      to.gain.setTargetAtTime(1, ctx.currentTime, 0.8);
+      const parts = [
+        [120, 0.012],
+        [240, 0.005],
+        [361, 0.003],
+      ].map(([f, level]) => {
+        const osc = ctx.createOscillator(),
+          gain = ctx.createGain();
+        osc.frequency.value = f;
+        osc.type = "triangle";
+        gain.gain.value = level;
+        osc.connect(gain).connect(to);
+        osc.start();
+        return osc;
+      });
+      return () => {
+        to.gain.setTargetAtTime(0, ctx.currentTime, 0.2);
+        for (const osc of parts) osc.stop(ctx.currentTime + 1.5);
+      };
+    },
     // Squelch opening or closing around a radio message.
     radio(closing = false) {
       const to = place();

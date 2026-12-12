@@ -165,12 +165,12 @@
           <path d="M12 7.5l1.3 2.7 3 .4-2.2 2 .6 3-2.7-1.5-2.7 1.5.6-3-2.2-2 3-.4z" />
         </svg>
         <b>Officer Reyes</b>
+        <span id="officerPlace"></span>
       </div>
+      <p id="officerHeard"></p>
       <p id="officerLine" role="status"></p>
-      <div id="officerReply" hidden>
-        <button data-say="Sorry officer, my bad">Sorry, my bad</button>
-        <button data-say="What did I do wrong?">What did I do?</button>
-        <button data-say="I've got a clean record">Clean record</button>
+      <div id="officerReply">
+        <div id="officerChips"></div>
         <form id="officerForm">
           <input
             id="officerText"
@@ -181,6 +181,10 @@
           />
         </form>
       </div>
+    </div>
+    <div id="blackout" role="status">
+      <b id="blackoutTitle"></b>
+      <span id="blackoutDetail"></span>
     </div>
     <div id="novaLive" hidden role="status">
       <span class="orb"></span>
@@ -201,10 +205,11 @@
       </p>
       <p>
         <b>Police</b> Limit is 55 mph · $25 fine, $60 above 85 · Pull over and
-        an officer walks up: talk, type or pick an answer · Be nice, insults
-        cost $30 · Ignore them and they chase you with spikes, roadblocks and
-        rams · Get 170 m away to lose them · They can also stop you out of
-        nowhere
+        an officer questions you: talk, type or pick an answer · They check what
+        you say · Insult them three times and you get handcuffed · Ignore them
+        and they chase you with spikes, roadblocks and rams · A long chase ends
+        in the interrogation room · Get 170 m away to lose them · They can also
+        stop you out of nowhere
       </p>
       <p>
         <b>Queue</b> Boost, then turn right, then accelerate to 140 · Then take
@@ -241,7 +246,7 @@
         marina · Close GPS · Cancel route
       </p>
       <p>
-        <b>Keys</b> W drive · S brake · B reverse · A/D steer · G phone · E get
+        <b>Keys</b> W drive · S or ↓ brake, hold to reverse · A/D steer · G phone · E get
         in/out · V camera · Drag to look
       </p>
       <p>
@@ -302,7 +307,7 @@
         ><button id="help" aria-label="Voice command list">?</button>
       </div>
       <div id="tip">
-        W / S drive &amp; brake · A / D steer · G Phone · F Interact · V View
+        W drive · S brake &amp; reverse · A / D steer · G Phone · F Interact · V View
       </div>
     </footer>
     <script type="module" src="/main.js"></script>

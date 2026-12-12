@@ -1,7 +1,7 @@
 import {Patrol} from "./patrol.js";
 import {cops} from "./cops.js";
 import { businesses, economy, nearestShop } from "./career.js";
-import { distance, followRoad, streetNodes, snap } from "./navigation.js";
+import { distance, followRoad, places, streetNodes, snap } from "./navigation.js";
 import { footpath } from "./footpath.js";
 import { interior } from "./interior.js";
 import { traffic } from "./traffic.js";
@@ -39,7 +39,15 @@ export function cityLife(scene, town, vehicle, api) {
     return (await res.json()).tactic;
   }
   const police=new Patrol(ledger,Math.random,{storage,choose,walkable:town.walkable,emit:(name,data)=>force.cue(name,data)});
-  const force=cops(scene,police,api);
+  const force=cops(scene,police,{...api,
+    facts:()=>({
+      trip:api.trip(),
+      hour:api.hour(),
+      job:state.job===null?"":businesses[state.job].role,
+      places:[...Object.keys(places),...businesses.map(b=>b.name)],
+      roles:businesses.map(b=>b.role),
+    }),
+  });
   let lastEvent="";
   const { say } = api;
   let room,
@@ -144,7 +152,7 @@ export function cityLife(scene, town, vehicle, api) {
     });
   }
   function interact() {
-    if (api.paused()) return;
+    if (api.paused() || police.custody) return;
     if (shop) {
       if (api.walker().z < 0.5 && Math.abs(api.walker().x) < 4) work();
       else leave();
@@ -196,14 +204,22 @@ export function cityLife(scene, town, vehicle, api) {
       api.exitCar();
       walkTo(target);
     },
+    // The interrogation room, while the player is in it.
+    get cell() {
+      return force.room;
+    },
     draw(cam, third, time, pitch, look) {
+      if (force.room) {
+        force.room.draw(cam, third, time, pitch, look);
+        return force.room.scene;
+      }
       room.draw(api.walker(), cam, third, time, pitch, look);
       return room.scene;
     },
     update(dt, time, mph, day) {
       const w = api.walker();
       const event=police.update(dt,vehicle,mph,shop?outside:w,!!shop);
-      force.update(dt,time,!shop);
+      force.update(dt,time,!shop && !force.room);
       patrol=trafficSim.update(dt,time,vehicle,shop?null:w,day,police.cruisers);
       if(event){say(event);lastEvent=event}
       const alert=$("patrolAlert"),message=police.instruction;
@@ -215,7 +231,7 @@ export function cityLife(scene, town, vehicle, api) {
         if($("notice").textContent===lastEvent)say(route?"Driving to "+route:w?"On foot":"Free drive");
         lastEvent="";
       }
-      document.body.classList.toggle("pursuit",!!police.unit);
+      document.body.classList.toggle("pursuit",!!police.unit && !force.room);
       near = null;
       let hint = "";
       if (shop) {
@@ -227,7 +243,7 @@ export function cityLife(scene, town, vehicle, api) {
             businesses[shop.style].pay
           : "Leave " + businesses[shop.style].name;
         if (!counter) $("orderDesk").hidden = true;
-      } else if (w) {
+      } else if (w && !police.custody) {
         const n = nearestShop(town.shops, w);
         if (n && distance(n, w) < 5) {
           near = n;

@@ -1,176 +1,184 @@
 import { speechOrder } from "./speech.js";
+import { phrase } from "./minds.js";
+import { Interview, brief, closes, endings, fits } from "./interview.js";
 
-// The conversation at the car window. LFM3 writes the officer's lines and
-// picks a tool. Rules decide which outcomes are fair, so a stop never ends in
-// a ticket the driver did nothing to earn.
-// Swearing is fine here. Aiming it at the officer is not.
-const rude =
-  /\b(?:fuck(?:ing)? (?:you|off|yourself|pigs?|cops?|the (?:police|cops))|bull ?shit|bitch|asshole|dumbass|dickhead|pigs?|idiot|moron|loser|clown|stupid (?:ass )?(?:cop|pig)|shut (?:the fuck )?up|get lost|screw you|you (?:\w+ )?(?:suck|stink)|hate (?:you|cops)|bite me|piss off|(?:kill|punch|hit|fight) you)\b/i;
-const sorry =
-  /\b(?:sorry|apolog\w+|my bad|my fault|my mistake|won't happen|you're right|please|officer|sir|ma'am|thank|thanks|understood|slow down|didn't (?:mean|realize|notice|see))\b/i;
-const boast =
-  /\b(?:clean record|record is clean|never (?:been|got|had|gotten)|first time|no tickets|didn't do (?:anything|nothing|shit)|always drive)\b/i;
-
-export function temper(said) {
-  // "That was stupid, sorry" is an apology, not an insult.
-  if (rude.test(said) && !/\bsorry\b|\bmy bad\b/i.test(said)) return "rude";
-  if (boast.test(said)) return "boast";
-  return sorry.test(said) ? "polite" : "plain";
-}
-// What the officer may do about it.
-export function fair(said, { chased, record }) {
-  const mood = temper(said);
-  const marked = !/^first stop/.test(record);
-  if (mood === "rude") return ["write_ticket"];
-  if (mood === "boast" && marked) return ["write_ticket", "give_warning"];
-  return chased ? ["give_warning"] : ["give_warning", "let_go"];
-}
-const scripts = {
-  write_ticket: {
-    rude: "That mouth just got you another ticket. Have a nice day.",
-    boast: "The computer says otherwise. That's an extra ticket for lying.",
-  },
-  give_warning: {
-    chased: "You're lucky nobody got hurt. Next time, pull over.",
-    polite: "Appreciate the attitude. Consider this a warning.",
-    plain: "Consider this a warning. Keep it under 55.",
-  },
-  let_go: { plain: "All good here. Drive safe." },
+// Orders that still reach the car or the game while an officer is talking.
+const allowed = {
+  road: ["Drive", "Boost", "Pause", "Resume", "Quiet", "Sound", "Off"],
+  cell: ["Pause", "Resume", "Quiet", "Sound", "Off"],
 };
-// A claim about the past gets looked up before anything else.
-export function choices(said, stop) {
-  const mood = temper(said);
-  if (mood === "boast") return ["check_record", ...fair(said, stop)];
-  // Questions get an answer, not a lookup.
-  const asks = /\?|^(?:\(|what|why|who|how|am i|can i|did i|is )/i.test(said);
-  return mood === "plain" && !asks
-    ? ["check_record", ...fair(said, stop)]
-    : fair(said, stop);
-}
-export function script(action, said, chased) {
-  const set = scripts[action];
-  return (chased && set.chased) || set[temper(said)] || set.plain || Object.values(set)[0];
-}
-const charges = {
-  rude: "Disrespecting an officer",
-  boast: "Lying to an officer",
-};
-// A line has to match what actually happens to the driver.
-export function matches(action, say) {
-  if (!say || say.length > 190) return false;
-  // Orders to nobody, or the driver's own words repeated back.
-  if (/\b(?:write|note) (?:it|this|that|the ticket|a ticket)\b|^fuck/i.test(say)) return false;
-  const threat = /\b(?:tickets?|fined?|arrest\w*|jail|cuffs|station|lie|lying|liar)\b/i.test(say);
-  return action === "write_ticket" ? !/\b(?:warning|free to go|let you go)\b/i.test(say) : !threat;
-}
 
-// Before the lookup, an officer can't know what the computer will say.
-export const unsure = (say) =>
-  !!say &&
-  say.length < 150 &&
-  /\b(?:check|see|look|computer|record|system|run)\b/i.test(say) &&
-  !/\d|\b(?:one|two|three|four|five|stops?|tickets?|otherwise|warning)\b/i.test(say);
-
-export function pullover({ police, speak, mute }) {
+// Runs a conversation with the police, at the window or in the interrogation
+// room: shows it, speaks it, listens, and asks LFM3 for the officer's words.
+export function pullover({ police, speak, facts, cue }) {
   const $ = (id) => document.getElementById(id);
   const panel = $("officer"),
     line = $("officerLine"),
+    heard = $("officerHeard"),
     reply = $("officerReply"),
+    chips = $("officerChips"),
     field = $("officerText");
   let scene = null,
-    earlier = "",
-    timer,
-    busy = false,
-    turns = 0;
-  const live = () => scene && police.scene === scene;
+    talk = null,
+    turns = [],
+    asked = "",
+    quiet = 0,
+    waiting = false, // for the driver to answer
+    queued = "", // said while the officer was still talking
+    run = 0; // goes up whenever what is being said becomes outdated
+  const live = () =>
+    scene && police.scene === scene && ["talk", "cell"].includes(scene.stage);
+
   function close() {
-    scene = null;
-    busy = false;
-    clearTimeout(timer);
+    run++;
+    scene = talk = null;
+    waiting = false;
+    queued = "";
     panel.hidden = true;
+    field.value = "";
     field.blur();
   }
   async function say(text) {
     line.textContent = text;
     panel.hidden = false;
-    earlier = (earlier + ' You said: "' + text + '"').slice(-380).trim();
+    scene.t = 0;
     await speak(text, "officer");
   }
-  function listen() {
-    if (!live()) return close();
-    busy = false;
-    reply.hidden = false;
-    clearTimeout(timer);
-    timer = setTimeout(() => answer("(says nothing)"), 12000);
-  }
-  function opening() {
-    const { chased, reason } = scene;
-    const mph = reason.match(/(\d+) mph/)?.[1];
-    if (chased)
-      return /wanted/.test(reason)
-        ? "Hands where I can see them. Your car matches one we're looking for. Why did you run?"
-        : "Hands where I can see them. You want to tell me what that was about?";
-    if (mph)
-      return "Afternoon. " + mph + " in a 55. Where's the fire?";
-    return "Afternoon. Just a routine check. Anything I should know about?";
-  }
-  async function begin(next) {
-    close();
-    scene = next;
-    earlier = "";
-    turns = 0;
-    busy = true;
-    reply.hidden = true;
-    const mine = scene;
-    await say(opening());
-    if (scene === mine) listen();
-  }
-  async function answer(said) {
-    if (!live() || busy) return;
-    const mine = scene;
-    busy = true;
-    turns++;
-    clearTimeout(timer);
-    reply.hidden = true;
-    field.value = "";
-    line.textContent = said.startsWith("(") ? "…" : "“" + said + "”";
-    const { chased, reason } = mine,
-      record = police.history;
-    const allowed = fair(said, { chased, record });
-    let result = {};
+  async function ask(body) {
     try {
       const res = await fetch("/api/officer", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason, said: said.slice(0, 280), before: earlier, record, options: choices(said, { chased, record }) }),
-        signal: AbortSignal.timeout(9000),
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(7000),
       });
-      if (res.ok) result = await res.json();
+      if (res.ok) return await res.json();
     } catch {}
-    if (scene !== mine || !live()) return;
-    if (result.checked) {
-      // The officer really looks you up before making up their mind.
-      await say(unsure(result.first) ? result.first : "Let's see what the computer says.");
-      if (scene !== mine || !live()) return;
-      await speak("Record shows " + record + ".", "dispatch");
-      if (scene !== mine || !live()) return;
+    return {};
+  }
+  // A long talk forgets its oldest turns, except how it started.
+  const memory = () => (turns.length > 9 ? [turns[0], ...turns.slice(-8)] : turns);
+
+  function listen() {
+    if (!live()) return close();
+    waiting = true;
+    quiet = 0;
+    scene.t = 0;
+    chips.replaceChildren(
+      ...talk.chips().map((text) => {
+        const button = document.createElement("button");
+        button.textContent = text;
+        button.onclick = () => answer(text);
+        return button;
+      }),
+    );
+    reply.classList.remove("busy");
+    if (queued) {
+      const text = queued;
+      queued = "";
+      answer(text);
     }
-    // Keep talking once if the officer asked something back.
-    if (!result.action && !result.checked && turns < 2 && allowed[0] !== "write_ticket" && result.say?.endsWith("?")) {
-      await say(result.say);
-      if (scene === mine) listen();
+  }
+  async function begin(next) {
+    close();
+    scene = next;
+    talk = new Interview(facts(), next.stage === "cell" ? "cell" : "road");
+    turns = [];
+    heard.textContent = "";
+    $("officerPlace").textContent = next.stage === "cell" ? "Interrogation" : "";
+    reply.classList.add("busy");
+    chips.replaceChildren();
+    const mine = ++run;
+    asked = talk.open();
+    await say(asked);
+    if (run === mine) listen();
+  }
+  async function answer(said) {
+    if (!live()) return;
+    if (!waiting) {
+      queued = said;
+      field.value = "";
+      heard.textContent = "You: “" + said + "”";
       return;
     }
-    const action = allowed.includes(result.action) ? result.action : allowed[0];
-    const good = action === result.action && matches(action, result.say);
-    await say(good ? result.say : script(action, said, chased));
-    if (scene !== mine || !live()) return;
-    const event = police.decide(action, charges[temper(said)] ?? "Extra ticket");
-    close();
-    return event;
+    waiting = false;
+    const mine = ++run;
+    const on = () => run === mine && live();
+    reply.classList.add("busy");
+    field.value = "";
+    heard.textContent = said.startsWith("(") ? "You say nothing." : "You: “" + said + "”";
+    line.textContent = "…";
+    const beat = talk.hear(said);
+    if (beat.mood.startsWith("strike")) cue("strike");
+    if (beat.mood === "caught") cue("paper");
+
+    const question = {
+      open: turns.length ? undefined : talk.summary,
+      asked: asked.slice(-280),
+      said: said.slice(0, 280),
+      note: beat.note,
+    };
+    const before = memory();
+    if (beat.lookup) {
+      // The officer really looks you up, and you hear what comes back.
+      const cell = talk.place === "cell";
+      await say(cell ? "Let's see what your file says." : "Let's see what the computer says.");
+      if (!on()) return;
+      if (cell) cue("paper");
+      else {
+        cue("radio");
+        await speak("Record shows " + talk.facts.record + ".", "dispatch");
+        cue("radioOff");
+        if (!on()) return;
+      }
+    }
+    let react = beat.line;
+    if (!react && !["decide", "lawyer"].includes(beat.ending)) {
+      const { say: raw } = await ask({ turns: before, ...question });
+      if (!on()) return;
+      const short = brief(raw);
+      react = fits(short, beat.mood, said, talk.facts) ? short : talk.fallback(beat);
+    }
+    if (beat.ending) return finish(beat.ending, react, { before, question, on });
+    // Remember this turn, and let the model read it while the officer speaks.
+    turns.push([phrase.officer(question), react]);
+    asked = beat.next;
+    ask({ turns: memory(), ahead: true });
+    await say((react + " " + beat.next).trim());
+    if (on()) listen();
   }
-  for (const button of reply.querySelectorAll("button[data-say]"))
-    button.onclick = () => answer(button.dataset.say);
+  async function finish(ending, react, { before, question, on }) {
+    if (talk.place === "cell") {
+      const { amount, say: bill } = talk.verdict();
+      await say(
+        ending === "lawyer" ? endings.lawyer : ending === "strikes" ? react + " " + endings.cellStrikes : react + " " + bill,
+      );
+      if (!on()) return;
+      close();
+      police.discharge(amount);
+      return;
+    }
+    if (ending !== "decide") {
+      const text = endings.arrest[ending];
+      await say(react + " " + (police.walker ? endings.foot(text) : text));
+      if (!on()) return;
+      close();
+      police.arrest(ending);
+      return;
+    }
+    const options = talk.options();
+    const result = await ask({ turns: before, ...question, note: "The talk is over.", options });
+    if (!on()) return;
+    const action = options.includes(result.action) ? result.action : options[0];
+    const short = brief(result.say);
+    const good = action === result.action && closes(action, short);
+    await say(((react ?? "") + " " + (good ? short : endings.decide[action])).trim());
+    if (!on()) return;
+    const { charge } = talk;
+    close();
+    police.decide(action, charge);
+  }
+
   $("officerForm").onsubmit = (e) => {
     e.preventDefault();
     if (field.value.trim()) answer(field.value.trim());
@@ -181,13 +189,21 @@ export function pullover({ police, speak, mute }) {
     get open() {
       return !!live();
     },
-    // Speech goes to the officer, apart from short orders to the car itself.
+    // Counts game time, so pausing the game also pauses the officer.
+    tick(dt) {
+      if (!scene) return;
+      if (!live()) return close();
+      if (!waiting) return;
+      // Somebody typing is not ignoring the question.
+      quiet = field.value ? 0 : quiet + dt;
+      if (quiet > 16) answer("(says nothing)");
+    },
+    // Speech goes to the officer, apart from a few short orders.
     hear(text) {
-      if (!live()) return false;
+      if (!live()) return !!police.custody;
       const order = speechOrder(text);
-      const driving = order && text.trim().split(/\s+/).length < 4 && !/sorry|thank|officer/i.test(text);
-      if (driving) return false;
-      if (!busy) answer(text);
+      if (order && allowed[talk.place].includes(order.mode) && text.trim().split(/\s+/).length < 4) return false;
+      answer(text);
       return true;
     },
   };

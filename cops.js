@@ -2,6 +2,8 @@ import * as T from "three";
 import { pedestrian } from "./pedestrian.js";
 import { pullover } from "./pullover.js";
 import { sirens } from "./sirens.js";
+import { station } from "./station.js";
+import { endings } from "./interview.js";
 
 // Radio traffic. Lines take turns instead of being drawn at random.
 const radio = {
@@ -25,6 +27,7 @@ const radio = {
   flee: ["Suspect is driving off! Back in the cars."],
   foot: ["Suspect bailed out. On foot, on foot!"],
   bust: ["Suspect stopped. Officers moving in."],
+  arrest: ["One in custody. Bringing them in."],
   lost: ["Lost visual. All units, stand down."],
 };
 
@@ -72,7 +75,39 @@ export function cops(scene, police, api) {
       sound?.radio(true);
     });
   }
-  const talk = pullover({ police, speak: api.speak });
+  const $ = (id) => document.getElementById(id);
+  const dark = $("blackout");
+  let room = null,
+    seated = null,
+    rights = null,
+    hum = null;
+  // Fade to black with a caption, and back.
+  function blackout(title, detail = "") {
+    if (title) {
+      $("blackoutTitle").textContent = title;
+      $("blackoutDetail").textContent = detail;
+    }
+    dark.classList.toggle("on", !!title);
+  }
+  const officer = () => (police.custody === "cell" ? room?.reyes : police.officers[0]);
+  const talk = pullover({
+    police,
+    // The officer moves while speaking, at the window or behind the table.
+    async speak(text, who) {
+      const o = who === "officer" ? officer() : null;
+      if (o) o.talking = true;
+      await api.speak(text, who);
+      if (o) o.talking = false;
+    },
+    facts: () => ({ ...police.facts, ...api.facts() }),
+    cue: (name, data) => cues[name]?.(data),
+  });
+  function leaveRoom() {
+    hum?.();
+    hum = null;
+    blackout();
+    document.body.classList.remove("custody", "cell");
+  }
   const cues = {
     door: (o) => sound?.door(o),
     step: (o) => sound?.step(o),
@@ -98,6 +133,48 @@ export function cops(scene, police, api) {
       transmit("flee");
     },
     foot: () => transmit("foot"),
+    radio: () => sound?.radio(),
+    radioOff: () => sound?.radio(true),
+    paper: () => sound?.paper(),
+    caught: () => sound?.paper(),
+    // Insulting the officer gets a physical answer as well.
+    strike(count) {
+      if (police.custody === "cell") {
+        room.slam();
+        sound?.slam();
+      } else if (officer()) officer().point = 1.4;
+    },
+    arrest() {
+      document.body.classList.add("custody");
+      api.arrest();
+    },
+    cuffs() {
+      sound?.cuffs();
+      rights = api.speak(endings.rights, "officer");
+    },
+    ride() {
+      blackout("Under arrest", "Pacific Coast Police Station");
+      // Dispatch waits for the last word of the rights.
+      const { scene } = police;
+      Promise.resolve(rights).then(() => police.scene === scene && transmit("arrest"));
+    },
+    cell(next) {
+      room ??= station();
+      document.body.classList.add("cell");
+      api.seated();
+      sound?.cell();
+      hum = sound?.hum();
+      blackout();
+      seated = next;
+    },
+    verdict() {
+      sound?.cell();
+      blackout("Released", "Your car is where you left it");
+    },
+    free() {
+      leaveRoom();
+      api.freed();
+    },
     bust: () => transmit("bust"),
     lost: () => transmit("lost"),
     clear: () => talk.close(),
@@ -108,19 +185,31 @@ export function cops(scene, police, api) {
     silence() {
       sound?.update(api.ear(), [], { dt: 0, quiet: true });
     },
-    reset: () => talk.close(),
+    reset() {
+      talk.close();
+      leaveRoom();
+    },
+    get room() {
+      return police.custody === "cell" || police.custody === "free" ? room : null;
+    },
     update(dt, time, outdoors) {
       const ctx = api.audio();
       if (ctx && !sound) sound = sirens(ctx);
+      talk.tick(dt);
+      // The first question comes once the room can be seen.
+      if (seated && seated.t > 1.4) {
+        if (police.scene === seated) talk.begin(seated);
+        seated = null;
+      }
       const siren = !police.unit || police.scene ? "" : police.phase;
-      sound?.update(api.ear(), police.cruisers, {
+      sound?.update(api.ear(), room && police.custody === "cell" ? [] : police.cruisers, {
         dt,
         siren,
         quiet: api.muted(),
         // Make room for the microphone and for anyone speaking.
         duck:
           api.listening() ||
-          !outdoors ||
+          (!outdoors && !police.custody) ||
           !!globalThis.speechSynthesis?.speaking,
       });
       const { agents } = police;

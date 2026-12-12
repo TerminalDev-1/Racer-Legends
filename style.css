@@ -1158,8 +1158,7 @@ body:before {
   z-index: 3;
   animation: officerIn 0.28s ease-out;
 }
-#officer[hidden],
-#officerReply[hidden] {
+#officer[hidden] {
   display: none;
 }
 @keyframes officerIn {
@@ -1190,11 +1189,30 @@ body:before {
   font-weight: 600;
   line-height: 1.4;
 }
+#officerPlace {
+  color: #8391ad;
+}
+#officerHeard {
+  margin: 7px 0 0;
+  font-size: 13px;
+  color: #9fb0cf;
+}
+#officerHeard:empty {
+  display: none;
+}
 #officerReply {
+  margin-top: 12px;
+}
+#officerChips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 12px;
+  min-height: 40px;
+  margin-bottom: 8px;
+}
+#officerReply.busy #officerChips {
+  opacity: 0.35;
+  pointer-events: none;
 }
 #officerReply button {
   flex: 1 1 auto;
@@ -1224,5 +1242,54 @@ body:before {
   }
   #officerLine {
     font-size: 15px;
+  }
+}
+
+/* Arrest: the picture goes dark between the street and the station. */
+#blackout {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #04060a;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.9s ease;
+}
+#blackout.on {
+  opacity: 1;
+}
+#blackout b {
+  font-size: 38px;
+  letter-spacing: 0.01em;
+}
+#blackout span {
+  color: #93a2bd;
+}
+.custody #meter,
+.custody #tip,
+.custody #notice,
+.custody #enter,
+.custody #move,
+.custody #stop,
+.custody #interact {
+  display: none;
+}
+/* Next to the officer rather than on top of them. */
+@media (min-width: 1000px) {
+  #officer {
+    left: auto;
+    right: 48px;
+    bottom: 132px;
+    transform: none;
+    animation: none;
+    width: min(460px, 38vw);
+  }
+  .cell #officer {
+    bottom: 48px;
   }
 }

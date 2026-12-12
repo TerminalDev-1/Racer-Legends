@@ -121,6 +121,7 @@ export class Walker {
     this.z = z;
     this.yaw = angle;
     this.steps = 0;
+    this.offset = 0;
     this.stop();
   }
   stop() {

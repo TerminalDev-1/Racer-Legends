@@ -15,7 +15,7 @@ async function load() {
   const model = await llama.loadModel({ modelPath: path });
   const names = Object.keys(minds);
   const context = await model.createContext({
-    contextSize: 2048,
+    contextSize: 3072,
     sequences: names.length,
     threads: Math.min(6, llama.cpuMathCores),
     batchSize: 512,
@@ -25,7 +25,7 @@ async function load() {
   for (const token of model.tokenize("<think>", true)) bias.set(token, "never");
   const heads = {};
   for (const name of names) {
-    const sequence = context.getSequence({ checkpoints: { max: 4, interval: 100000 } });
+    const sequence = context.getSequence({ checkpoints: { max: 8, interval: 100000 } });
     const stamp = createHash("sha256").update(path + prefix(minds[name])).digest("hex").slice(0, 12);
     heads[name] = {
       name,
@@ -74,15 +74,27 @@ const boot = () =>
     throw e;
   }));
 
-export async function think(name, text, { temperature = 0.1, maxTokens = 90, start = "" } = {}) {
+const safe = (text) => text.replaceAll("<|", "").replaceAll("<tool", "");
+const ASK = "<|im_end|>\n<|im_start|>assistant\n<think></think>";
+// Earlier turns of a conversation, cut into tokens one turn at a time, so the
+// start of a later request always matches what was already read.
+function memory(model, turns) {
+  return turns.flatMap(([user, reply]) => [
+    ...model.tokenize(safe(user), false),
+    ...model.tokenize(ASK, true),
+    ...model.tokenize(safe(reply), false),
+    ...model.tokenize("<|im_end|>\n<|im_start|>user\n", true),
+  ]);
+}
+export async function think(name, text, { temperature = 0.1, maxTokens = 90, start = "", turns = [] } = {}) {
   const { model, heads, bias } = await boot();
   const head = heads[name];
   await ready(head);
-  const body = text.replaceAll("<|", "").replaceAll("<tool", "");
   const tokens = [
     ...head.tokens,
-    ...model.tokenize(body, false),
-    ...model.tokenize("<|im_end|>\n<|im_start|>assistant\n<think></think>" + start, true),
+    ...memory(model, turns),
+    ...model.tokenize(safe(text), false),
+    ...model.tokenize(ASK + start, true),
   ];
   const output = await head.completion.generateCompletion(tokens, {
     temperature,
@@ -94,6 +106,19 @@ export async function think(name, text, { temperature = 0.1, maxTokens = 90, sta
     signal: AbortSignal.timeout(25000),
   });
   return parse(minds[name], start + output);
+}
+// Read a conversation ahead of time, while the officer is still speaking. The
+// next answer then only costs its own words.
+async function recall(name, turns) {
+  const { model, heads } = await boot();
+  const head = heads[name],
+    { sequence } = head;
+  await ready(head);
+  const tokens = [...head.tokens, ...memory(model, turns)];
+  await sequence.adaptStateToTokens(tokens, false);
+  const rest = tokens.slice(sequence.nextTokenIndex);
+  if (rest.length) await sequence.evaluateWithoutGeneratingNewTokens(rest);
+  await sequence.takeCheckpoint();
 }
 
 const about = /\b(?:I|I['’]\w+|me|my|mine|myself)\b/i;
@@ -115,19 +140,22 @@ export async function nova({ text, state }) {
   }
   return { calls: [], reply: "" };
 }
-// The client says which outcomes are fair. The officer picks one, or looks
-// the driver up first and then decides with what the computer shows.
-export async function officer({ reason, said, before, record, options }) {
-  const ask = async (facts) => {
-    const start = "<tool_call>\n<function=";
-    const { calls, say } = await think("officer", phrase.officer({ reason, said, before, ...facts }), { start });
-    const call = calls.find((c) => facts.options.includes(c.name));
-    return { action: call?.name ?? "", say: call ? say : "" };
-  };
-  const first = await ask({ options });
-  if (first.action !== "check_record") return { checked: false, first: "", ...first };
-  const rest = options.filter((o) => o !== "check_record");
-  return { checked: true, first: first.say, ...(await ask({ options: rest, record })) };
+// One officer turn. `turns` holds the conversation so far as [message, reply]
+// pairs. With `options` the officer ends the talk by calling one of them.
+export async function officer({ turns = [], open, asked, said, note, options, ahead, temperature = 0.15 }) {
+  if (ahead) {
+    await recall("officer", turns);
+    return {};
+  }
+  const start = options ? "<tool_call>\n<function=" : "";
+  const { calls, say } = await think("officer", phrase.officer({ open, asked, said, note, options }), {
+    turns,
+    start,
+    temperature,
+    maxTokens: options ? 80 : 48,
+  });
+  const call = options && calls.find((c) => options.includes(c.name));
+  return { say: options && !call ? "" : say, action: call?.name ?? "" };
 }
 export async function dispatch(chase) {
   // The reply starts inside a tool call, so dispatch always picks a tactic.
@@ -142,8 +170,13 @@ const routes = {
     run: nova,
   },
   "/api/officer": {
-    valid: (b) => short(b.reason, 120) && short(b.said, 300) && short(b.before ?? "", 500) && short(b.record, 200) &&
-      Array.isArray(b.options) && b.options.length > 0 && b.options.length < 5 && b.options.every((t) => minds.officer.tools.some((s) => s.name === t)),
+    valid: (b) =>
+      Array.isArray(b.turns ?? []) && (b.turns ?? []).length < 13 &&
+      (b.turns ?? []).every((t) => Array.isArray(t) && t.length === 2 && short(t[0], 900) && short(t[1], 400)) &&
+      (b.ahead === true ||
+        (short(b.asked, 300) && short(b.said, 300) && short(b.note, 200) && short(b.open ?? "", 400) &&
+          (b.options === undefined ||
+            (Array.isArray(b.options) && b.options.length > 0 && b.options.length < 4 && b.options.every((t) => minds.officer.tools.some((s) => s.name === t)))))),
     run: officer,
   },
   "/api/dispatch": {
@@ -180,7 +213,7 @@ export function assistantServer(server) {
         req.setEncoding("utf8");
         for await (const part of req) {
           raw += part;
-          if (raw.length > 6000) return send(413, {});
+          if (raw.length > 14000) return send(413, {});
         }
         const body = JSON.parse(raw);
         if (!valid(body)) return send(400, {});

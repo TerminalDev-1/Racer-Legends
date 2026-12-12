@@ -47,7 +47,9 @@ export class Patrol {
     this.leaving = [];
     this.officers = [];
     this.scene = this.plan = this.strip = null;
-    this.flat = this.deciding = false;
+    this.flat = this.deciding = this.ran = false;
+    this.chased = 0;
+    this.dodged = [];
     this.message = "";
     this.messageTime = this.range = this.ids = this.mph = 0;
   }
@@ -76,7 +78,13 @@ export class Patrol {
   }
   record(car) {
     this.car = car;
-    const tail = this.trail.at(-1);
+    let tail = this.trail.at(-1);
+    // Backing up rolls the trail back in, so cruisers stay behind the car.
+    while (this.trail.length > 1 && relative(car, tail).ahead > 0.4 && distance(car, tail) < 3) {
+      this.trail.pop();
+      tail = this.trail.at(-1);
+      this.travel = tail.s;
+    }
     if (tail) {
       const delta = distance(car, tail);
       if (delta < 0.75) return;
@@ -87,6 +95,10 @@ export class Patrol {
       this.trail.shift();
   }
   add(gap, lane) {
+    // With no road behind the player yet, assume it is straight.
+    const [first] = this.trail;
+    if (this.travel - first.s < gap)
+      this.trail.unshift({ ...local(first, 0, gap), yaw: first.yaw, s: first.s - gap });
     const s = Math.max(this.trail[0].s, this.travel - gap);
     const u = this.cruiser({ lane, s, speed: 13 });
     this.units.push(u);
@@ -115,7 +127,9 @@ export class Patrol {
     this.phase = "stop";
     this.reason = reason;
     this.detail = detail;
-    this.elapsed = this.slow = this.far = 0;
+    this.elapsed = this.slow = this.far = this.chased = 0;
+    this.ran = false;
+    this.dodged = [];
     this.cases.book.stops++;
     this.cases.save();
     this.add(34, -3.1);
@@ -168,6 +182,8 @@ export class Patrol {
         Math.min(desired, u.speed + dt * 11),
       );
       u.s += Math.min(Math.max(0, gap - hold + 1), u.speed * dt);
+      // A player backing up pushes the cruiser behind them back as well.
+      if (!chase && this.travel - u.s < 6.6) u.s = this.travel - 6.6;
       u.lane +=
         (lane - u.lane) * Math.min(1, dt * 1.5) * Math.min(1, u.speed / 4);
       this.place(u);
@@ -209,13 +225,14 @@ export class Patrol {
       return true;
     }
     const step = Math.min(left, pace * dt);
+    const talking = this.scene && ["out", "talk"].includes(this.scene.stage);
     const clear = (x, z) => {
       if (!this.walkable(x, z)) return false;
       // Step around the person being talked to.
       const { walker } = this;
       if (
         walker &&
-        this.scene &&
+        talking &&
         Math.hypot(x - walker.x, z - walker.z) < Math.min(0.9, distance(o, walker))
       )
         return false;
@@ -250,8 +267,9 @@ export class Patrol {
         ...local(this.car, o.side * 1.5, 0.1),
         yaw: this.car.yaw + (o.side * Math.PI) / 2,
       };
-    // In front and to both sides, where the player can see them.
-    const a = this.scene.facing - o.side * 0.75;
+    // In front and to the left, where the player can see them both next to
+    // the conversation.
+    const a = this.scene.facing + (o.side < 0 ? 0.6 : 1.35);
     return {
       x: walker.x - Math.sin(a) * 1.7,
       z: walker.z - Math.cos(a) * 1.7,
@@ -306,6 +324,103 @@ export class Patrol {
     }
     // Nobody stands at a window forever.
     if (scene.t > 75) this.decide("let_go");
+  }
+  // ---- Under arrest ---------------------------------------------------------
+  // cuff: hands behind the back. escort: the walk to the cruiser. ride: the
+  // screen goes dark. cell: questioning, until discharge() is called.
+  get custody() {
+    const stage = this.scene?.stage;
+    return ["cuff", "escort", "ride", "cell", "free"].includes(stage) ? stage : "";
+  }
+  arrest(reason) {
+    if (this.scene?.stage !== "talk") return;
+    this.cases.book.busts += this.scene.chased ? 0 : 1;
+    this.cases.save();
+    Object.assign(this.scene, { stage: "cuff", t: 0, hold: 0, reason });
+    this.emit("arrest", reason);
+  }
+  detain(dt) {
+    const { scene, walker } = this,
+      [lead, partner] = this.officers;
+    scene.t += dt;
+    if (scene.stage === "cuff") {
+      if (!walker) return;
+      // Turn around, with the back to the officer.
+      if (!scene.hold)
+        walker.yaw += angle(bearing(lead, walker) - walker.yaw) * Math.min(1, dt * 6);
+      const behind = { ...local(walker, 0, 0.58), yaw: walker.yaw };
+      const there = scene.hold || this.walk(lead, behind, dt, 1.7) || distance(lead, behind) < 0.3 || scene.t > 7;
+      if (partner) {
+        const post = { ...local(walker, -1.5, 0.5), yaw: 0 };
+        post.yaw = bearing(partner, walker);
+        if (this.walk(partner, post, dt, 1.7)) this.face(partner, post, dt);
+      }
+      if (!there) return;
+      lead.remaining = 0;
+      lead.pose = "cuffing";
+      this.face(lead, behind, dt);
+      const before = scene.hold;
+      scene.hold += dt;
+      if (before <= 0.7 && scene.hold > 0.7) {
+        walker.pose = "cuffed";
+        this.emit("cuffs", walker);
+      }
+      if (scene.hold > 2.6) {
+        scene.stage = "escort";
+        scene.t = 0;
+        lead.pose = "escort";
+      }
+      return;
+    }
+    if (scene.stage === "escort") {
+      const door = local(lead.unit, -1.55, 0.75);
+      walker.offset = 0;
+      const there = this.walk(walker, door, dt, 1.35);
+      const beside = local(walker, -0.56, 0.2);
+      this.walk(lead, beside, dt, distance(lead, beside) > 1 ? 1.9 : 1.2);
+      if (partner && this.walk(partner, local(partner.unit, partner.side * 1.5, -0.2), dt, 1.6)) partner.remaining = 0;
+      // After a foot chase the cruiser can be far away. Nobody has to watch that.
+      if (there || scene.t > 10) {
+        walker.remaining = 0;
+        this.emit("door", lead);
+        scene.stage = "ride";
+        scene.t = 0;
+        this.emit("ride");
+      }
+      return;
+    }
+    if (scene.stage === "ride" && scene.t > 3.4) {
+      scene.stage = "cell";
+      scene.t = 0;
+      this.emit("cell", scene);
+    } else if (scene.stage === "free" && scene.t > 2.2) {
+      const { amount } = scene;
+      this.finish();
+      // They are long gone by the time the player is back on the street.
+      this.leaving = [];
+      this.cooldown = 45;
+      this.emit("free");
+      return "Released" + (amount ? this.charge(amount, "Police charges") : " · No charges");
+    }
+  }
+  discharge(amount) {
+    if (this.scene?.stage !== "cell") return;
+    Object.assign(this.scene, { stage: "free", t: 0, amount });
+    this.emit("verdict", amount);
+  }
+  // Everything an interview can check an answer against.
+  get facts() {
+    return {
+      reason: this.reason === "Wanted vehicle" ? "Wanted vehicle" : this.detail,
+      mph: Number(this.detail?.match(/(\d+) mph/)?.[1] ?? 0),
+      chased: this.chased > 0,
+      seconds: Math.max(5, Math.round(this.chased)),
+      // Half a minute of running, or any running on foot, means the station.
+      long: this.chased > 28 || this.ran,
+      onFoot: this.ran,
+      dodged: this.dodged.filter((name) => name === "spike_strip" || name === "roadblock"),
+      record: this.history,
+    };
   }
   // The officer's decision, from the language model or the fallback script.
   decide(action, reason = "Extra ticket") {
@@ -483,7 +598,10 @@ export class Patrol {
   settle(worked, cancelled = false) {
     const { plan } = this;
     if (!plan) return;
-    if (!cancelled) this.cases.note(plan.name, worked);
+    if (!cancelled) {
+      this.cases.note(plan.name, worked);
+      if (!this.dodged.includes(plan.name)) this.dodged.push(plan.name);
+    }
     for (const u of this.units) {
       delete u.hold;
       delete u.want;
@@ -556,6 +674,12 @@ export class Patrol {
   }
   update(dt, car, mph, walker = null, indoors = false) {
     this.walker = walker || null;
+    if (this.custody) {
+      this.messageTime = 0;
+      const event = this.detain(dt) ?? "";
+      if (event) this.announce(event);
+      return event;
+    }
     this.mph = mph;
     this.messageTime -= dt;
     this.cooldown = Math.max(0, this.cooldown - dt);
@@ -607,7 +731,9 @@ export class Patrol {
     if (scene) {
       const gone = walker
         ? distance(scene.at, walker) > 12
-        : distance(scene.at, car) > 7 && mph > 5;
+        : distance(scene.at, car) > 7 && mph > 5 ||
+          // There is a police car right behind.
+          relative({ ...scene.at, yaw: car.yaw }, car).ahead < -2.6;
       if (!gone) return void this.talk(dt);
       this.scene = null;
       this.detail = "Driving off during a stop";
@@ -629,6 +755,7 @@ export class Patrol {
       for (const u of this.units)
         if (!u.free) u.s = Math.max(this.trail[0].s, this.travel - distance(u, car));
     }
+    if (this.phase === "chase") this.chased += dt;
     if (this.phase === "chase" && walker) return this.onFoot(dt, indoors);
     this.follow(dt, mph);
     this.elapsed += dt;
@@ -659,6 +786,7 @@ export class Patrol {
         return;
       }
       this.units.forEach((u, i) => this.deploy(u, i ? 1 : -1));
+      this.ran = true;
       this.emit("foot");
     }
     let gap = Infinity;
@@ -705,6 +833,7 @@ export class Patrol {
   }
   get instruction() {
     if (!this.unit) return this.messageTime > 0 ? this.message : "";
+    if (this.custody) return "";
     if (this.scene?.stage === "talk") return "";
     if (this.messageTime > 2 && /^(?:Busted|Tyres)/.test(this.message))
       return this.message;

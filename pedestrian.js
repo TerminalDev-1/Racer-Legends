@@ -113,6 +113,11 @@ export function pedestrian(scene, outfit = "") {
     );
     word.castShadow = false;
   }
+  const steel = new T.MeshStandardMaterial({
+    color: 0xc9d0d6,
+    metalness: 0.85,
+    roughness: 0.28,
+  });
   const hip = joint(root, 0, 0.955, 0),
     body = joint(hip, 0, 0.025, 0);
   oval(hip, denim, 0, 0.002, 0, 0.182, 0.14, 0.134);
@@ -204,7 +209,24 @@ export function pedestrian(scene, outfit = "") {
     );
     oval(forearm, skin, 0, -0.313, -0.007, 0.044, 0.084, 0.052);
     oval(forearm, skin, -s * 0.026, -0.303, -0.048, 0.022, 0.043, 0.019);
-    limbs.push({ s, thigh, shin, foot, arm, forearm });
+    // Handcuffs, only there when the pose asks for them.
+    const cuff = new T.Group();
+    for (const y of [-0.262, -0.274]) {
+      const loop = new T.Mesh(new T.TorusGeometry(0.05, 0.008, 8, 24), steel);
+      loop.rotation.x = Math.PI / 2;
+      loop.position.y = y;
+      cuff.add(loop);
+    }
+    if (s > 0)
+      for (let j = 1; j < 5; j++) {
+        const link = new T.Mesh(new T.TorusGeometry(0.012, 0.0035, 6, 14), steel);
+        link.position.set(-0.05 - j * 0.017, -0.268, 0);
+        link.rotation.x = j % 2 ? 0 : Math.PI / 2;
+        cuff.add(link);
+      }
+    cuff.visible = false;
+    forearm.add(cuff);
+    limbs.push({ s, thigh, shin, foot, arm, forearm, cuff });
   }
   const shade = part(
     root,
@@ -242,7 +264,7 @@ export function pedestrian(scene, outfit = "") {
         : -0.016 + 0.009 * Math.sin(time * 2);
     body.rotation.y = moving ? 0.115 * Math.cos(phase) : 0;
     head.rotation.x = -body.rotation.x * 0.67;
-    for (const { s, thigh, shin, foot, arm, forearm } of limbs) {
+    for (const { s, thigh, shin, foot, arm, forearm, cuff } of limbs) {
       const stride = moving ? s * Math.cos(phase) : 0;
       const flex = moving ? Math.max(0, s * Math.sin(phase)) : 0;
       const knee = 0.095 + flex * (run ? 1.34 : 0.78);
@@ -257,7 +279,56 @@ export function pedestrian(scene, outfit = "") {
       foot.rotation.x = knee - thigh.rotation.x - 0.44 * flex;
       arm.rotation.x = stride * (run ? 0.84 : 0.46) - (run ? 0.52 : 0.16);
       forearm.rotation.x = run ? 1.18 : 0.27 + flex * 0.18;
+      arm.rotation.z = s * 0.105;
+      forearm.rotation.z = 0;
+      cuff.visible = w.pose === "cuffed" || w.pose === "table";
+      if (w.pose === "cuffed") {
+        // Wrists together behind the back.
+        arm.rotation.set(-0.6 - stride * 0.04, 0, s * 0.02);
+        forearm.rotation.set(-0.16, 0, -s * 0.74);
+      } else if (w.pose === "cuffing") {
+        // Both hands on the wrists of the person in front.
+        arm.rotation.set(0.5, 0, -s * 0.06);
+        forearm.rotation.set(0.62, 0, -s * 0.3);
+      } else if (w.pose === "escort" && s > 0) {
+        // A firm grip on their arm.
+        arm.rotation.set(0.28, 0, 0.34);
+        forearm.rotation.set(0.75, 0, 0.1);
+      } else if (w.pose === "table" || w.pose === "seated") {
+        thigh.rotation.x = 1.5;
+        shin.rotation.x = -1.45;
+        foot.rotation.x = -0.05;
+        const lean = w.lean ?? 0;
+        arm.rotation.set(0.62 + lean * 0.35, 0, s * (w.pose === "table" ? 0.02 : 0.2));
+        forearm.rotation.set(0.93 - lean * 0.3, 0, -s * (w.pose === "table" ? 0.34 : 0.5));
+      } else if (w.pose === "waiting") {
+        // Hands folded at the belt.
+        arm.rotation.set(0.16, 0, s * 0.12);
+        forearm.rotation.set(0.95, 0, -s * 0.85);
+      }
+      // Talk with the right hand. Point with it when insulted.
+      if (s > 0 && w.talking && !moving) {
+        const seated = w.pose === "seated";
+        arm.rotation.x += seated ? 0.05 : 0.25 + 0.06 * Math.sin(time * 3.1);
+        forearm.rotation.x = (seated ? 1.3 : 1.15) + 0.2 * Math.sin(time * 4.7);
+        forearm.rotation.z *= 0.4;
+      }
+      if (s > 0 && w.point > 0 && !moving) {
+        const up = Math.min(1, w.point * 2);
+        arm.rotation.x += (1.32 - arm.rotation.x) * up;
+        forearm.rotation.x += (0.16 - forearm.rotation.x) * up;
+        forearm.rotation.z *= 1 - up;
+      }
     }
-    hip.position.y = reach + 0.093 + (run ? 0.12 * Math.cos(phase) ** 2 : 0);
+    if (w.point > 0) w.point -= 1 / 90;
+    const seated = w.pose === "table" || w.pose === "seated";
+    if (seated) {
+      body.rotation.x = -0.1 - 0.22 * (w.lean ?? 0) + 0.008 * Math.sin(time * 1.7);
+      head.rotation.x = -body.rotation.x * 0.5 + (w.talking ? 0.035 * Math.sin(time * 6.1) : 0);
+    } else if (w.talking && !moving) head.rotation.x += 0.045 * Math.sin(time * 5.3);
+    shade.visible = !seated;
+    hip.position.y = seated
+      ? 0.545
+      : reach + 0.093 + (run ? 0.12 * Math.cos(phase) ** 2 : 0);
   };
 }

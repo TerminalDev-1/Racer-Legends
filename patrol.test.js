@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Patrol, local, relative } from "./patrol.js";
 import { economy } from "./career.js";
+import { Walker } from "./explore.js";
+import { distance } from "./navigation.js";
 
 // Drive straight up the avenue. `steer` may move the car sideways.
 function drive(patrol, car, seconds, mph, options = {}) {
@@ -229,5 +231,81 @@ test("no cruiser ever jumps, whatever the chase does", () => {
     drive(patrol, car, 3, 45, { steer });
     drive(patrol, car, 2, 0, { steer });
     drive(patrol, car, 12, (t) => Math.min(60, t * 12), { steer });
+  }
+});
+
+// Get stopped, then arrested, and play the walk to the cruiser.
+function custody(car, patrol, heard, walker) {
+  const dt = 1 / 30,
+    seen = [];
+  let cell;
+  for (let t = 0; t < 60 && patrol.scene; t += dt) {
+    const before = { x: walker.x, z: walker.z };
+    const event = patrol.update(dt, car, 0, walker);
+    for (const key of ["x", "z", "yaw", "offset", "progress", "steps"])
+      assert.ok(Number.isFinite(walker[key]), key);
+    assert.ok(Math.hypot(walker.x - before.x, walker.z - before.z) < 0.2, "no jumps");
+    if (event) seen.push(event);
+    if (patrol.custody && seen.at(-1) !== patrol.custody) seen.push(patrol.custody);
+    if (patrol.custody === "cell" && !cell) {
+      cell = true;
+      patrol.discharge(55);
+    }
+  }
+  return seen;
+}
+test("an arrest runs from the cuffs to the cell and back to the street", () => {
+  const { ledger, patrol, car, heard } = setup();
+  drive(patrol, car, 20, stopping);
+  patrol.arrest("strikes");
+  const walker = new Walker(car.x - 2.6, car.z, 0);
+  const cash = ledger.state.cash;
+  const seen = custody(car, patrol, heard, walker);
+  assert.deepEqual(seen.slice(0, 5), ["cuff", "escort", "ride", "cell", "free"]);
+  assert.match(seen.at(-1), /^Released · −\$55/);
+  assert.equal(walker.pose, "cuffed");
+  for (const cue of ["arrest", "cuffs", "ride", "cell", "verdict", "free"])
+    assert.equal(heard.filter((h) => h === cue).length, 1, cue);
+  assert.equal(ledger.state.cash, Math.max(0, cash - 55));
+  assert.equal(patrol.phase, "clear");
+  assert.equal(patrol.officers.length, 0);
+  // Nobody is stopped again the moment they are let go.
+  assert.equal(drive(patrol, car, 10, 0).length, 0);
+});
+test("nobody can drive or walk out of handcuffs", () => {
+  const { patrol, car } = setup();
+  drive(patrol, car, 20, stopping);
+  patrol.arrest("strikes");
+  patrol.arrest("strikes");
+  const walker = new Walker(car.x - 2.6, car.z, 0);
+  for (let i = 0; i < 30; i++) patrol.update(1 / 30, car, 0, walker);
+  walker.x += 40;
+  patrol.update(1 / 30, car, 60, walker);
+  assert.ok(patrol.custody);
+});
+test("the interview knows what the driver did", () => {
+  const { patrol, car } = setup();
+  drive(patrol, car, 20, stopping);
+  assert.equal(patrol.facts.chased, false);
+  assert.ok(patrol.facts.mph >= 60);
+  const runner = setup();
+  drive(runner.patrol, runner.car, 40, 70);
+  assert.ok(runner.patrol.facts.chased && runner.patrol.facts.seconds > 5);
+});
+test("a cruiser never parks inside the player's car", () => {
+  // Stopped before having driven anywhere.
+  const { patrol, car } = setup();
+  patrol.update(1 / 30, car, 0);
+  patrol.start("Random check");
+  drive(patrol, car, 12, 0);
+  assert.ok(relative(car, patrol.unit).ahead < -5);
+  // And backing up towards the police pushes them back too.
+  const other = setup();
+  drive(other.patrol, other.car, 8, (t) => (t < 3 ? 70 : 8));
+  drive(other.patrol, other.car, 0.6, 0);
+  for (let i = 0; i < 90; i++) {
+    other.car.z += 0.08;
+    other.patrol.update(1 / 30, other.car, 5);
+    assert.ok(distance(other.car, other.patrol.unit) > 4.8, "touching at " + i);
   }
 });
