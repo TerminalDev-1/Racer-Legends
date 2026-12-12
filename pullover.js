@@ -1,6 +1,6 @@
 import { speechOrder } from "./speech.js";
 import { phrase } from "./minds.js";
-import { Interview, brief, closes, endings, fits, nightsIn } from "./interview.js";
+import { Interview, brief, closes, endings, fits, nightsIn, read, unclear } from "./interview.js";
 
 // Orders that still reach the car or the game while an officer is talking.
 const allowed = {
@@ -25,6 +25,7 @@ export function pullover({ police, speak, facts, cue }) {
     quiet = 0,
     waiting = false, // for the driver to answer
     queued = "", // said while the officer was still talking
+    tone = "", // how the driver came across at the window
     run = 0; // goes up whenever what is being said becomes outdated
   const live = () =>
     scene && police.scene === scene && ["talk", "cell"].includes(scene.stage);
@@ -44,13 +45,13 @@ export function pullover({ police, speak, facts, cue }) {
     scene.t = 0;
     await speak(text, "officer");
   }
-  async function ask(body) {
+  async function ask(body, url = "/api/officer", patience = 7000) {
     try {
-      const res = await fetch("/api/officer", {
+      const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(7000),
+        signal: AbortSignal.timeout(patience),
       });
       if (res.ok) return await res.json();
     } catch {}
@@ -82,7 +83,8 @@ export function pullover({ police, speak, facts, cue }) {
   async function begin(next) {
     close();
     scene = next;
-    talk = new Interview(facts(), next.stage === "cell" ? "cell" : "road");
+    const cell = next.stage === "cell";
+    talk = new Interview({ ...facts(), tone: cell ? tone : "" }, cell ? "cell" : "road");
     turns = [];
     heard.textContent = "";
     $("officerPlace").textContent = next.stage === "cell" ? "Interrogation" : "";
@@ -108,7 +110,11 @@ export function pullover({ police, speak, facts, cue }) {
     field.value = "";
     heard.textContent = said.startsWith("(") ? "You say nothing." : "You: “" + said + "”";
     line.textContent = "…";
-    const beat = talk.hear(said);
+    // Words like “scared” speak for themselves. For the rest, the model listens.
+    const feeling = unclear(read(said)) ? (await ask({ asked: asked.slice(-280), said: said.slice(0, 280) }, "/api/tone", 3000)).tone : "";
+    if (!on()) return;
+    const beat = talk.hear(said, feeling);
+    tone = talk.gentle ? "gentle" : "";
     if (beat.mood.startsWith("strike")) cue("strike");
     if (beat.mood === "caught") cue("paper");
 
@@ -136,7 +142,7 @@ export function pullover({ police, speak, facts, cue }) {
     if (!react && !["decide", "lawyer"].includes(beat.ending)) {
       const { say: raw } = await ask({ turns: before, ...question });
       if (!on()) return;
-      const short = brief(raw);
+      const short = brief(raw, ["panic", "mistake"].includes(beat.mood) ? 2 : 1);
       react = fits(short, beat.mood, said, talk.facts) ? short : talk.fallback(beat);
     }
     if (beat.ending) return finish(beat.ending, react, { before, question, on });
@@ -169,6 +175,14 @@ export function pullover({ police, speak, facts, cue }) {
       return;
     }
     const options = talk.options();
+    if (talk.kindly) {
+      await say(((react ?? "") + " " + talk.kindly).trim());
+      if (!on()) return;
+      const { charge, forgives } = talk;
+      close();
+      police.decide(options.includes("give_warning") ? "give_warning" : options[0], charge, forgives);
+      return;
+    }
     const result = await ask({ turns: before, ...question, note: "The talk is over.", options });
     if (!on()) return;
     const action = options.includes(result.action) ? result.action : options[0];

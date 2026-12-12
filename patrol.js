@@ -1,9 +1,10 @@
-import { distance, angle, bearing, road, snap } from "./navigation.js";
+import { distance, angle, bearing, limitAt, road, snap } from "./navigation.js";
 import { STEP } from "./explore.js";
 import { casebook } from "./casebook.js";
 
-export const speedLimit = 55;
-const repeatCharge = 18; // seconds over the limit before the next fine
+const PATIENCE = 4, // seconds over the limit before anybody minds
+  EASING = 4, // extra seconds to slow down where the limit drops
+  repeatCharge = 18; // seconds over the limit before the next fine
 const MPH = 0.44704;
 // Nights in jail run faster than the street: two seconds an hour, and you can
 // sleep through them. The first one starts at 20:00, and 08:00 ends each.
@@ -25,27 +26,27 @@ export function relative(car, p) {
     s = Math.sin(car.yaw);
   return { right: dx * c - dz * s, ahead: -dx * s - dz * c };
 }
+// “a 55 zone”, “an 80 zone”
+const inZone = (limit) => (limit === 80 ? "an " : "a ") + limit + " zone";
 const upright = (yaw) => Math.abs(Math.cos(yaw)) > 0.7;
 
 // Cruisers follow the actual path taken around corners. Distance along the
 // trail is independent of the frame rate and the player's speed.
 export class Patrol {
-  // `random` only spreads out when the next stop arrives. Every fine, stop,
-  // tactic and pursuit is certain once its condition is met.
+  // Nothing here is random. Every fine, stop, tactic and pursuit is certain
+  // once its condition is met, and nobody under the limit gets stopped.
   constructor(
     ledger,
-    random = Math.random,
-    { storage, walkable = () => true, emit = () => {}, choose } = {},
+    { storage, walkable = () => true, emit = () => {}, choose, limit = limitAt, patience = PATIENCE } = {},
   ) {
-    Object.assign(this, { ledger, random, walkable, emit, choose });
+    Object.assign(this, { ledger, walkable, emit, choose, patience, posted: limit });
     this.cases = casebook(storage);
-    this.surprises = 0;
     this.reset();
   }
   reset() {
     this.phase = "clear";
     this.cooldown = this.over = this.slow = this.overTotal = 0;
-    this.wait = 30 + this.random() * 45;
+    this.limit = this.former = this.easing = 0;
     this.trail = [];
     this.travel = 0;
     this.units = [];
@@ -498,8 +499,9 @@ export class Patrol {
   // Everything an interview can check an answer against.
   get facts() {
     return {
-      reason: this.reason === "Wanted vehicle" ? "Wanted vehicle" : this.detail,
+      reason: this.detail,
       mph: Number(this.detail?.match(/(\d+) mph/)?.[1] ?? 0),
+      limit: Number(this.detail?.match(/(\d+) zone/)?.[1] ?? this.limit),
       chased: this.chased > 0,
       seconds: Math.max(5, Math.round(this.chased)),
       // Half a minute of running, or any running on foot, means the station.
@@ -511,13 +513,14 @@ export class Patrol {
     };
   }
   // The officer's decision, from the language model or the fallback script.
-  decide(action, reason = "Extra ticket") {
+  // `forgive` takes the speeding fine back as well.
+  decide(action, reason = "Extra ticket", forgive = false) {
     if (this.scene?.stage !== "talk") return;
     const event =
       action === "write_ticket"
         ? reason + this.charge(30, reason)
         : action === "give_warning"
-          ? "Warning given · Free to go"
+          ? (forgive && this.ledger.forgive() ? "Warning given · Fine cancelled" : "Warning given · Free to go")
           : "Check complete · Free to go";
     this.finish();
     this.announce(event);
@@ -540,7 +543,6 @@ export class Patrol {
     this.siege = 0;
     this.phase = "clear";
     this.cooldown = 20;
-    this.wait = 35 + this.random() * 55;
     this.emit("clear");
   }
   // Parked cruisers leave one after another, nearest to the left first.
@@ -776,40 +778,34 @@ export class Patrol {
     this.record(car);
     this.depart(dt, walker || car);
     let event = "";
-    if (mph <= speedLimit || walker) this.over = this.overTotal = 0;
+    const limit = this.posted(car);
+    if (limit < this.limit) {
+      this.former = this.easing > 0 ? Math.max(this.former, this.limit) : this.limit;
+      this.easing = EASING;
+    }
+    this.limit = limit;
+    this.easing -= dt;
+    // Judged by the number on the dashboard, so exactly at the limit is fine.
+    const allowed = this.easing > 0 ? Math.max(this.former, limit) : limit;
+    if (Math.round(mph) <= allowed || walker) this.over = this.overTotal = 0;
     else {
-      const first = this.overTotal < 1.25;
+      const first = this.overTotal < this.patience;
       this.overTotal += dt;
       this.over += dt;
-      if (first ? this.overTotal >= 1.25 : this.over >= repeatCharge) {
+      if (first ? this.overTotal >= this.patience : this.over >= repeatCharge) {
         this.over = 0;
         const reading = Math.round(mph) + " mph",
           prior = this.ledger.state.tickets;
         event =
           "Speeding · " +
           reading +
-          this.charge(mph > 85 ? 60 : 25, "Speeding fine");
+          this.charge(mph > limit + 30 ? 60 : 25, "Speeding fine");
         if (!this.unit && !this.cooldown)
           this.start(
             "Speeding",
-            "Speeding, " + reading + " in a 55 zone",
+            "Speeding, " + reading + " in " + inZone(limit),
             prior,
           );
-      }
-    }
-    if (!walker && !this.unit && !this.cooldown && mph > 12) {
-      this.wait -= dt;
-      if (this.wait <= 0 && this.travel >= 20) {
-        // Surprise stops alternate between a roadside check and an
-        // immediate pursuit, so both turn up in every session.
-        if (this.surprises++ % 2 === 0) {
-          this.start("Random check");
-          event = "Police behind you · Pull over";
-        } else {
-          this.start("Wanted vehicle", "Car matches a wanted vehicle");
-          this.pursue();
-          event = "Wanted vehicle · Police in pursuit";
-        }
       }
     }
     if (this.unit) event = this.enforce(dt, mph, indoors) || event;

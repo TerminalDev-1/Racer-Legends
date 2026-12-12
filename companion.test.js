@@ -80,3 +80,38 @@ test("numbers and places have to come from the game", () => {
   assert.ok(!answers("North Bank sells loans for $95.", shift));
   assert.ok(answers("North Bank needs a teller, $95.", shift));
 });
+test("at the wheel she talks a lot more, and asks things", () => {
+  const nova = companion(),
+    said = [];
+  const road = { parked: false, driving: true, zone: { name: "Ocean Drive", limit: 120 }, clean: 2300, shop: { name: "Kino", meters: 80, items: ["Screen 1"] } };
+  for (let t = 0; t < 300; t++)
+    if (nova.tick(1, true, [], 60)) {
+      const idea = nova.next(state(road));
+      if (idea) said.push(idea);
+    }
+  assert.ok(said.length >= 17, said.length + " messages in five minutes");
+  assert.equal(new Set(said.map((i) => i.key)).size, said.length);
+  assert.ok(said.filter((i) => i.key.startsWith("ask")).length >= 6);
+  for (let i = 1; i < 12; i++) assert.ok(!(said[i].key.startsWith("ask") && said[i - 1].key.startsWith("ask")), "two questions in a row");
+  // On a trip she never tries to send the car somewhere else.
+  assert.ok(ideas(state({ ...road, trip: "Marina" })).every((i) => !i.offer));
+});
+test("a new top speed gets a comment once, and a cancelled fine is no payday", () => {
+  const nova = companion();
+  nova.heard();
+  for (let i = 0; i < 5; i++) nova.tick(1, true, [], 104);
+  assert.match(nova.next(state()).fact, /100 mph/);
+  for (let i = 0; i < 8; i++) assert.equal(nova.tick(1, true, [], 120), false);
+  const pay = { title: "Barista", amount: 65 },
+    fine = { title: "Speeding fine", amount: -25 };
+  const other = companion();
+  other.tick(1, true, [fine, pay]);
+  other.heard();
+  for (let i = 0; i < 10; i++) assert.equal(other.tick(1, true, [pay]), false);
+});
+test("a conversation starter has to keep its question", () => {
+  const fact = "Ask: What would you buy first with a million dollars?";
+  assert.ok(answers("Sunny and rich. What would you buy first with a million dollars?", fact, true));
+  assert.ok(!answers("Million bucks?", fact, true));
+  assert.ok(!answers("A million dollars buys a lot.", fact, true));
+});

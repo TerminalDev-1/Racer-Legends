@@ -1,6 +1,6 @@
 import { HOME, JEWELER, shopStyle } from "./career.js";
 import { crown as makeCrown, palm as makePalm } from "./greenery.js";
-import { garage, signs } from "./landmarks.js";
+import { garage, limits, signs } from "./landmarks.js";
 import * as T from "three";
 import { block, east, north, south, places, inside } from "./navigation.js";
 
@@ -672,6 +672,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
   });
   scene.add(fronts);
   signs(scene);
+  limits(scene);
   for (const [name, { x, z }] of Object.entries(places)) {
     if (name === "Garage") continue;
     const canvas = document.createElement("canvas");

@@ -1,5 +1,5 @@
 import * as T from "three";
-import { east, north, south, block } from "./navigation.js";
+import { east, north, south, block, limitAt } from "./navigation.js";
 
 function paint(width, height, draw) {
   const canvas = document.createElement("canvas");
@@ -68,6 +68,60 @@ export function signs(scene) {
     sign.setMatrixAt(i, dummy.matrix);
   });
   scene.add(pole, sign);
+}
+// A speed limit sign after every junction, for each direction of travel.
+export function limits(scene) {
+  const faces = new Map(),
+    posts = [],
+    dummy = new T.Object3D();
+  for (let x = 0; x <= east; x += block)
+    for (let z = north; z <= south; z += block)
+      for (let i = 0; i < 4; i++) {
+        const yaw = (i * Math.PI) / 2,
+          u = -Math.round(Math.sin(yaw)),
+          v = -Math.round(Math.cos(yaw));
+        const next = { x: x + u * block, z: z + v * block };
+        if (next.x < 0 || next.x > east || next.z < north || next.z > south) continue;
+        // On the right-hand kerb, facing the cars that just came through.
+        const post = { x: x + u * 30 - v * 9.1, z: z + v * 30 + u * 9.1, yaw };
+        const limit = limitAt({ x: x + u * 30, z: z + v * 30, yaw });
+        if (!faces.has(limit)) faces.set(limit, []);
+        faces.get(limit).push(post);
+        posts.push(post);
+      }
+  const steel = new T.MeshStandardMaterial({ color: 0x818790 });
+  const pole = new T.InstancedMesh(new T.BoxGeometry(0.08, 3.2, 0.08), steel, posts.length),
+    back = new T.InstancedMesh(new T.BoxGeometry(1.2, 1.5, 0.04), steel, posts.length);
+  const put = (mesh, i, { x, z, yaw }, y, out) => {
+    dummy.rotation.y = yaw;
+    dummy.position.set(x, y, z);
+    dummy.translateZ(out);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+  };
+  posts.forEach((post, i) => {
+    put(pole, i, post, 1.6, 0);
+    put(back, i, post, 2.55, 0.06);
+  });
+  scene.add(pole, back);
+  for (const [limit, list] of faces) {
+    const face = paint(256, 320, (c) => {
+      c.fillStyle = "#f7f7f2";
+      c.fillRect(0, 0, 256, 320);
+      c.strokeStyle = c.fillStyle = "#15181c";
+      c.lineWidth = 8;
+      c.strokeRect(13, 13, 230, 294);
+      c.textAlign = "center";
+      c.font = "bold 50px Arial";
+      c.fillText("SPEED", 128, 70);
+      c.fillText("LIMIT", 128, 120);
+      c.font = "bold " + (limit > 99 ? 124 : 158) + "px Arial";
+      c.fillText(limit, 128, 270, 212);
+    });
+    const sign = new T.InstancedMesh(new T.PlaneGeometry(1.2, 1.5), face, list.length);
+    list.forEach((post, i) => put(sign, i, post, 2.55, 0.09));
+    scene.add(sign);
+  }
 }
 export function garage(scene, box, bulb) {
   // The forecourt faces west on the first avenue.

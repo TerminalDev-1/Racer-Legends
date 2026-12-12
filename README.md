@@ -19,7 +19,7 @@ npm run model
 npm run dev -- --host 127.0.0.1 --port 5182
 ```
 
-`npm run model` is optional. It downloads and verifies the official LFM3 1.7B GGUF (1.05 GB) from Liquid AI, which runs Nova, the police officers and dispatch on the CPU. The very first start reads each character's instructions once, which takes about 50 seconds in the background. Later starts take about four. Without the model, direct commands still work and the police follow a script. Voice and Nova need the local Vite server, so a static `dist` folder has neither.
+`npm run model` is optional. It downloads and verifies the official LFM3 1.7B GGUF (1.05 GB) from Liquid AI, which runs Nova, the police officers and dispatch on the CPU. The very first start reads each character's instructions once, which takes about a minute in the background. Later starts take about four. Without the model, direct commands still work and the police follow a script. Voice and Nova need the local Vite server, so a static `dist` folder has neither.
 
 ## Controls
 
@@ -48,7 +48,7 @@ Turn on **Voice** and talk normally: "get out", "turn right, then speed up to 60
 
 Nova is the co-pilot. Ask for a place or a job and the car drives there by itself, with the phone closed. The **Nova** button at the top right (or **N**) opens the chat. During every trip Nova announces the distance and arrival time, checks the job board, counts down the last stretch and speaks up when the police get involved. Say "take that job" to accept the latest find.
 
-Nova also speaks up on her own. When nothing else is going on she brings up something that fits the moment about every 45 seconds: an open shift, a sunset by the sea, the way home at night, a fresh payday. Most messages come with a button, and answering "yes" does the same. She stays quiet during trips, police stops and robberies.
+Nova also speaks up on her own. When nothing else is going on she brings up something that fits the moment about every 45 seconds, and every 15 to 20 at the wheel: an open shift, a sunset by the sea, the way home at night, a fresh payday. Most messages come with a button, and answering "yes" does the same. While you drive, also on a trip, every other message is a question. Just answer it, by voice or in the chat, and she picks it up from there. She stays quiet during police stops and robberies.
 
 Replies stream in word by word as the model writes them, and the chat shows the measured speed. Driving commands and distance updates are fixed lines, so they are instant.
 
@@ -58,18 +58,20 @@ The police work the same way. Rules in `interview.js` decide the questions, what
 
 ## Police
 
-- The limit is 55 mph. Speeding costs $25, or $60 above 85 mph, and a patrol car pulls you over.
+- Every road has its own speed limit, on signs after each junction and next to your speed: 120 mph on Ocean Drive, 100 on the northern avenues, 80 on the other avenues, 60 on cross streets, 55 in City Center and 45 in Old Town. Saying "drive" follows the signs.
+- At or under the limit nobody stops you. Over it, Nova warns you, and after four seconds it costs $25, or $60 from 30 mph over, and a patrol car pulls you over. Where the limit drops you get a few extra seconds to slow down.
 - Pull over and Officer Reyes walks to your window and questions you. Answer by voice, by typing or with a button. A stop is several questions long, and Reyes remembers everything you said.
 - Answers are checked against the game: your speed, your GPS destination, your job and your record. Dodge a question and it gets asked again. Get caught lying and Reyes tells you how they know.
 - Every insult gets a reaction and more questions. The second one is the last warning, and the third means handcuffs. A threat skips straight to that. Swearing at nobody in particular only earns a remark unless you keep it up, and an apology takes one strike back.
+- Reyes listens to how you say it. Panic ("I got scared"), honest mistakes ("I didn't see the sign") and careful guesses are believed and met with kindness, and a lie can be taken back. Clear words are recognised by rules, and LFM3 judges the tone of everything else. Its verdict can only count in your favour.
+- An honest mistake up to 30 mph over gets the fine cancelled. Stopping late because you panicked is not treated as a getaway, as long as it was under 45 seconds, in the car, and you are straight about it.
 - Polite, honest drivers leave with a warning at most. Rude or lying ones get an extra $30 ticket.
 - Keep driving and it becomes a pursuit with a second cruiser. Dispatch picks between a spike strip, a roadblock, ramming and boxing you in. It remembers what worked on you, also after a restart, and drops tactics that keep failing.
 - Change lanes to miss the spikes, or take the gap beside a roadblock. Get out of the car and the officers chase you on foot. Hiding in a shop for about 15 seconds shakes them off.
-- Getting caught costs another $45. After a long chase (about half a minute, or any running on foot) you are questioned and then always arrested.
+- Getting caught costs another $45. After a long chase (about half a minute, or any running on foot) you are questioned and then arrested, with short panic as the only exception.
 - Under arrest you are handcuffed, read your rights, walked to the cruiser and questioned again in the interrogation room. V switches between your chair and the security camera. Lies, insults and showing no remorse go on the bill, up to $150, and add nights in jail. Owning up and cooperating keeps it short, and asking for a lawyer ends the interview.
 - After the interrogation you go to a cell. The clock at the top shows jail time, at two seconds per hour. Walk around, sleep on the bunk with **F** to skip to the next morning, or post bail with **X** for $60 per night left. Then you are back next to your car.
 - Stay more than 170 m ahead and they lose you.
-- Patrols also show up unannounced, alternating between a random check and a mistaken-identity pursuit.
 - Sirens, radio chatter, doors, footsteps and impacts come from where they happen, and get quieter while someone talks or the microphone listens.
 
 ## Robbery

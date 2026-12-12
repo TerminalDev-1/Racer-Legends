@@ -129,6 +129,16 @@ export function economy(storage) {
       transact(businesses[style].role, businesses[style].pay);
       return true;
     },
+    // An officer took a speeding fine back, so it never happened.
+    forgive(title = "Speeding fine") {
+      const i = state.history.findIndex((h) => h.title === title);
+      if (i < 0) return false;
+      state.cash -= state.history[i].amount;
+      state.tickets = Math.max(0, state.tickets - 1);
+      state.history.splice(i, 1);
+      save();
+      return true;
+    },
     ticket(amount=25,title="Speeding fine") {
       state.tickets++;
       const fine = Math.min(state.cash, amount);

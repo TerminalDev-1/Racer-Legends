@@ -4,7 +4,7 @@ import { shortcut, sky, compound, wishes } from "./intent.js";
 import { HOME, JEWELER, businesses, nearestShop } from "./career.js";
 import { companion, hiring } from "./companion.js";
 import { phrase } from "./minds.js";
-import { places } from "./navigation.js";
+import { places, zone } from "./navigation.js";
 import { command } from "./commands.js";
 
 const $ = (id) => document.getElementById(id);
@@ -182,7 +182,10 @@ export function apps(act, life, api, show) {
   const live = $("novaLive");
   const agent = companion();
   const turns = []; // the last things said, so a "why?" makes sense to her
-  let hideTimer, lastJob, offer, request, engine = false, ticked = 0;
+  let hideTimer, lastJob, offer, request, engine = false, ticked = 0,
+    asked = 0, // until when an answer to Nova's question may come in
+    warned = 0,
+    clean = 0; // metres since the last ticket
   // One message from Nova, in the chat and in the caption on screen. `write`
   // shows the words as they come in, and the voice follows sentence by sentence.
   function line(aloud) {
@@ -222,6 +225,7 @@ export function apps(act, life, api, show) {
         write(text);
         if (aloud && text.length > told.length) api.speak(text.slice(told.length).trim(), "nova", { more: !!told });
         agent.heard();
+        asked = /\?\s*$/.test(text) ? performance.now() + 20000 : 0;
         offer = next;
         if (next) {
           $("novaOffer").textContent = next.label;
@@ -234,6 +238,8 @@ export function apps(act, life, api, show) {
     };
   }
   function announce(text, aloud = true, next) {
+    // Small talk makes room for anything that matters.
+    if (request?.tell) drop();
     line(aloud).end(text, next);
   }
   $("novaOffer").onclick = () => offer?.run();
@@ -285,8 +291,9 @@ export function apps(act, life, api, show) {
     const controller = (request = new AbortController()),
       said = tell ? null : line(aloud),
       timeout = setTimeout(() => controller.abort(), 35000),
-      now = tell ? snapshot().split(", ").filter((v) => /^\d+:|^(?:sunny|clear|cloudy|rain|fog)/.test(v)).join(", ") : snapshot();
+      now = tell ? snapshot().split(", ").filter((v) => /^\d+:|^(?:sunny|clear|cloudy|rain|fog)/.test(v)).join(", ") + (api.state().speed > 8 && !api.state().onFoot ? ", driving" : "") : snapshot();
     controller.el = said?.el;
+    controller.tell = tell;
     document.body.classList.add("novaThinking");
     let out = said;
     const write = (words) => {
@@ -330,11 +337,13 @@ export function apps(act, life, api, show) {
     el?.remove();
     document.body.classList.remove("novaThinking");
   }
-  // Nobody is busy, nothing is chasing anyone and no panel is in the way.
+  // Nobody is busy, nothing is chasing anyone and no panel is in the way. On a
+  // trip she keeps quiet for the last stretch, which has its own updates.
   function free() {
-    const { police, heist } = life;
+    const { police, heist } = life,
+      { paused, route, remaining } = api.state();
     return (
-      !waiting && !speaking && !api.state().paused && !api.state().route && !document.hidden &&
+      !waiting && !speaking && !paused && (!route || remaining > 90) && !document.hidden &&
       !police.unit && !police.scene && !police.custody && !heist.hot && !heist.busy && !police.instruction &&
       $("orderDesk").hidden && $("guide").hidden && !$("blackout").classList.contains("on") &&
       document.activeElement !== field && !globalThis.speechSynthesis?.speaking
@@ -349,6 +358,12 @@ export function apps(act, life, api, show) {
       sky: s.weather.split("·").at(-1).trim(),
       onFoot: s.onFoot,
       parked: !s.onFoot && !s.speed,
+      driving: !s.onFoot && s.speed > 8,
+      trip: s.route,
+      zone: zone(pos),
+      mph: s.speed,
+      clean,
+      shop: life.jobs().filter((j) => j.meters > 25 && j.meters < 160).map((j) => ({ ...j, items: businesses[j.style].items }))[0],
       indoors: !!life.shop,
       cash: state.cash,
       tickets: state.tickets,
@@ -478,7 +493,7 @@ export function apps(act, life, api, show) {
         ? "They're " + police.range + " m back. Stop for three seconds, or stay more than 170 m ahead until they lose you."
         : police.unit
           ? "They want you to pull over. Stop and hold still for three seconds."
-          : "The limit is 55 mph. Going over costs $25, or $60 above 85, and gets you pulled over.";
+          : "The limit on this road is " + police.limit + " mph. Going over it for four seconds costs $25, or $60 from 30 over, and gets you pulled over.";
     if (/^(?:what.*(?:weather|time)|is it (?:raining|sunny|dark)|how's the weather)/.test(q)) {
       const [time, kind] = s.weather.split("·").map((v) => v.trim());
       return "It's " + time + " and " + ({ Rain: "raining", Fog: "foggy" }[kind] ?? kind.toLowerCase()) + ".";
@@ -499,6 +514,16 @@ export function apps(act, life, api, show) {
       return state.job === null
         ? "No shift right now. Ask for a job to find one."
         : "You are on a " + businesses[state.job].role + " shift at " + businesses[state.job].name + ".";
+  }
+  // A word before it costs money: there are a few seconds left to slow down.
+  function heed(s, dt) {
+    const { police } = life;
+    if (s.onFoot || s.paused) return;
+    clean = police.overTotal > 3.9 || police.unit ? 0 : clean + s.speed * 0.447 * dt;
+    if (police.overTotal > 0.5 && !police.unit && performance.now() > warned) {
+      warned = performance.now() + 25000;
+      announce("It's " + police.limit + " here and you're doing " + s.speed + ". Ease off.");
+    }
   }
   async function submit(raw,spoken=false){
     const text=raw.trim().slice(0,300);
@@ -590,7 +615,7 @@ export function apps(act, life, api, show) {
       const t=normalizedSpeech(text);
       const addressed=/\bnova\b/i.test(text);
       const asks=/^(?:what|where|who|why|how|is|are|am|can|could|would|will|do|does|should|tell|find|show|get|give|take|drive|bring|go|let's|let|i want|i wish|i need|i wanna|i'd like|i'm|make|change|set|turn|start|accept|sign|yes|yeah|sure|thanks|thank|any)\b/.test(t);
-      if(!addressed&&!asks&&!routeRequest(t)&&!/\b(?:job|jobs|shift|work|police|cops?)\b/.test(t))return false;
+      if(!addressed&&!asks&&performance.now()>asked&&!routeRequest(t)&&!/\b(?:job|jobs|shift|work|police|cops?)\b/.test(t))return false;
       submit(text,true);
       return true;
     },
@@ -599,7 +624,8 @@ export function apps(act, life, api, show) {
       ticked=now;
       const s=api.state();
       reporter.tick({...s,indoors:!!life.shop},!!life.police.unit,dt);
-      if(!s.paused&&agent.tick(dt,free(),state.history))speakUp();
+      heed(s,dt);
+      if(!s.paused&&agent.tick(dt,free(),state.history,s.onFoot?0:s.speed))speakUp();
     },
     update() {
       const set = (id, text) => {

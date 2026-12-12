@@ -30,7 +30,7 @@ test("tool calls are read, checked and separated from speech", () => {
 });
 test("every example in the prompts uses a real tool correctly", () => {
   for (const mind of Object.values(minds)) {
-    assert.ok(prefix(mind).includes("<tools>"));
+    assert.equal(prefix(mind).includes("<tools>"), mind.tools.length > 0);
     for (const [, answer] of mind.examples) {
       const wanted = answer.split("<tool_call>").length - 1;
       assert.equal(parse(mind, answer).calls.length, wanted, answer);

@@ -29,6 +29,7 @@ export const phrase = {
     (open ? "New case. " + open + "\n" : "") +
     "Reyes asked: " + asked + "\nDriver: " + said + "\n[" + note +
     (options ? " Decide: " + options.join(" or ") + "." : "") + "]",
+  listener: ({ asked, said }) => "Officer: " + asked + "\nDriver: " + said,
   dispatch: ({ mph, range, available, results }) =>
     "Suspect at " + mph + " mph, cruiser " + range + " m behind.\nReady: " + available.join(", ") + ".\nResults so far: " + results,
 };
@@ -44,11 +45,12 @@ export const minds = {
       "When the player is just talking or asking, answer in one or two short, witty sentences and call nothing. " +
       "Never say I, me or my. Only state facts found here. " +
       "When a message holds a fact, tell the player that fact in a lively way and keep its names and numbers exactly as written. Add no other facts. " +
-      "When the player is quiet, speak first: turn the fact into a casual nudge, like a friend in the passenger seat.\n" +
+      "When the player is quiet, speak first: turn the fact into a casual nudge, like a friend in the passenger seat. " +
+      "When the fact is a question to ask, say a few words and then ask exactly that question.\n" +
       "Places: the Marina has sailboats and wooden docks. North Pier is a long pier at the far north end. Old Town has brick houses with red roofs. " +
       "City Center has the tallest towers. Central Park is full of trees. Ocean Drive follows the sea. Garage is where the car lives. Home is apartment 12B in the Bayview Apartments, with a view of the sea.\n" +
       "Shops: " + businesses.map((b) => b.name + (b.name === "Kino" ? ", the movie theater," : "") + " has " + b.items.join(", ").toLowerCase() + ", job " + b.role + " $" + b.pay).join("; ") + ".\n" +
-      "The car is an orange supercar, 302 mph flat out. The speed limit is 55 mph.",
+      "The car is an orange supercar, 302 mph flat out. Speed limits are on the signs: 120 mph on Ocean Drive, 80 on the avenues, 100 up north, 60 on cross streets, 55 in City Center, 45 in Old Town.",
     tools: [
       tool("drive_to", "Take the player to a place or shop.", { place: choice(...spots) }),
       tool("find_job", "Search open shifts when the player wants work or money.", { sort: choice("nearest", "best pay") }),
@@ -84,6 +86,11 @@ export const minds = {
       [phrase.tell("11:05, cloudy", "Central Park is 380 m away. It has trees everywhere."), "Central Park is only 380 m away. Trees everywhere and nobody in a hurry."],
       [phrase.tell("13:40, clear", "You just finished a Stylist shift and earned $75."), "Shift done, $75 earned. Stylist looks good on you."],
       [phrase.tell("19:12, sunny", "You have 4 tickets so far. Every ticket starts at $25."), "4 tickets already, and every one starts at $25. That right foot is expensive."],
+      [phrase.tell("17:30, sunny, driving", "Ask: What is your favorite season?"), "Sun's out and the road is empty. What's your favorite season?"],
+      [phrase.tell("22:15, clear, driving", "Ask: Do you like driving alone?"), "Quiet night out there. Do you like driving alone?"],
+      [phrase.tell("12:20, cloudy, driving", "This is Old Town. The limit here is 45 mph, and you are within it."), "Old Town, 45 mph around here and you're well behaved. Enjoy the bricks."],
+      [phrase.tell("15:05, sunny, driving", "You just went past 100 mph, and this road allows it."), "Past 100 mph, and totally legal here. Hold on to something."],
+      [phrase.nova("probably jazz", rolling), "Jazz and city lights, great taste. Anything with a saxophone works on this road."],
       [phrase.nova("what's the weather like", walking, "It's 14:02 and raining."), "Raining, and it's only 14:02. A good day for a roof."],
       [phrase.nova("are you a real person", walking), "Nope, an AI. LFM3, running right here on this computer. The bad jokes are homemade."],
       [phrase.nova("thanks", rolling), "Anytime. Eyes on the road."],
@@ -93,7 +100,8 @@ export const minds = {
   officer: {
     system:
       "You are Officer Reyes of the Pacific Coast police in a driving game. You are questioning a driver. " +
-      "You are calm, dry and direct. " +
+      "You are calm, dry and fair. You do not assume bad intent: people panic, get distracted and make mistakes. " +
+      "Be kind to drivers who are scared or sincere, and firm with rude ones. " +
       "Each message gives your last question, what the driver just said, and a note about it in brackets. Remember what was said earlier in the case. " +
       "Say one short, simple sentence back to the driver that makes sense as a reaction to their exact words. At most 12 words. " +
       "You are the officer, they are the driver. Never ask a question, the next one is added for you. Never mention tickets or handcuffs unless the note does. " +
@@ -104,8 +112,12 @@ export const minds = {
       tool("let_go", "End the stop, nothing wrong."),
     ],
     examples: [
-      [phrase.officer({ open: "Roadside, at the driver's window. Stopped for: Speeding.", asked: "Where's the fire?", said: "i'm late for my shift", note: "That was an ordinary answer. Acknowledge it in a few dry words." }), "Your boss can wait five minutes."],
-      [phrase.officer({ asked: "How fast do you think you were going?", said: "why does it matter", note: "That was a question for the officer. Answer it plainly from the case." }), "Because the limit is 55 and you were well over it."],
+      [phrase.officer({ open: "Roadside, at the driver's window. Stopped for: Speeding.", asked: "You were moving pretty quick back there. Everything okay?", said: "i'm late for my shift", note: "That was an ordinary answer. Acknowledge it in a few dry words." }), "Your boss can wait five minutes."],
+      [phrase.officer({ asked: "How fast do you think you were going?", said: "why does it matter", note: "That was a question for the officer. Answer it plainly from the case." }), "Because people cross this road, and you were well over the limit."],
+      [phrase.officer({ asked: "You were moving pretty quick back there. Everything okay?", said: "oh god i'm so sorry, i wasn't even looking at the speed", note: "That was an honest mistake, not bad intent. Believe them and be kind about it." }), "It's alright. Happens to everybody, just keep an eye on it."],
+      [phrase.officer({ asked: "Any idea how fast you were going? A guess is fine.", said: "i don't know, my hands are shaking", note: "That was fear, not bad intent. Believe them and calm them down, kindly." }), "That's okay. Take a breath, you're safe here."],
+      [phrase.officer({ asked: "Why didn't you stop for us?", said: "i saw the lights and i just panicked", note: "That was fear, not bad intent. Believe them and calm them down, kindly." }), "Lights can do that to you. You stopped, that's what counts."],
+      [phrase.officer({ asked: "Where are you headed?", said: "home, it's been a long day", note: "That was an ordinary answer. Acknowledge it in a few dry words. They have been honest and a little shaken, so be kind." }), "Sounds like home is the right place, then."],
       [phrase.officer({ asked: "Where are you headed?", said: "grabbing a pizza", note: "That was an ordinary answer. Acknowledge it in a few dry words." }), "The pizza will still be there if you drive slower."],
       [phrase.officer({ asked: "What do you do for work?", said: "i'm a nurse", note: "That was an ordinary answer. Acknowledge it in a few dry words." }), "A nurse. Then you know what a crash looks like."],
       [phrase.officer({ asked: "You talk to everybody like that, or just the police?", said: "sorry, i'm having a terrible day", note: "That was an apology. Warm up a little." }), "Thank you. We all have bad days."],
@@ -127,6 +139,38 @@ export const minds = {
       [phrase.officer({ asked: "Was anybody else in on this?", said: "can i make a phone call", note: "That was a question for the officer. Answer it plainly from the case." }), "You can make one when we're finished here."],
       [phrase.officer({ asked: "Was anybody else in on this?", said: "no, i was alone", note: "That was an ordinary answer. Acknowledge it in a few dry words." }), "Alone. Okay, I'm writing that down."],
     ],
+  },
+  // Hears how something is meant. One word per answer.
+  listener: {
+    system:
+      "You hear how a driver talks to a police officer and name the tone in one word. " +
+      "panic: scared, nervous, upset, overwhelmed or in an emergency. " +
+      "mistake: they did not mean to, did not notice, got distracted or misjudged it. " +
+      "calm: an ordinary answer. joking: a joke or sarcasm. rude: disrespect, bragging or not caring.",
+    tools: [],
+    examples: [
+      ["You were moving pretty quick back there. Everything okay?", "i just wanna get home man", "calm"],
+      ["You were moving pretty quick back there. Everything okay?", "my mind was somewhere else completely", "mistake"],
+      ["Why didn't you stop for us?", "my heart is going a hundred miles an hour right now", "panic"],
+      ["You were moving pretty quick back there. Everything okay?", "yeah it's a fast car, that's what it's for", "rude"],
+      ["How fast do you think you were going?", "warp speed", "joking"],
+      ["How fast do you think you were going?", "more than i should have, this pedal is so sensitive", "mistake"],
+      ["Where are you headed?", "to the marina with a friend", "calm"],
+      ["Why didn't you stop for us?", "because i'm faster than you", "rude"],
+      ["Why didn't you stop for us?", "i saw the lights and my brain just shut off", "panic"],
+      ["You were moving pretty quick back there. Everything okay?", "my mom called me crying and i need to get to her", "panic"],
+      ["What do you do for work?", "i work at the coffee place", "calm"],
+      ["You were moving pretty quick back there. Everything okay?", "oh wow, was i, my bad officer, so terrible of me", "joking"],
+      ["You were moving pretty quick back there. Everything okay?", "i'm still getting used to this car", "mistake"],
+      ["Ever been pulled over before?", "yeah once or twice", "calm"],
+      ["Where are you headed?", "i don't know, please, am i going to jail", "panic"],
+      ["How fast do you think you were going?", "fast enough to make you work for it", "rude"],
+      ["Why didn't you stop for us?", "i felt like racing you", "rude"],
+      ["You were moving pretty quick back there. Everything okay?", "bro i was singing along and never looked at the dash", "mistake"],
+      ["Why didn't you stop for us?", "music was blasting and i was in my own world", "mistake"],
+      ["Is this your car?", "please don't take it from me, please", "panic"],
+      ["Why didn't you stop for us?", "i couldn't move my foot, i was stuck", "panic"],
+    ].map(([asked, said, tone]) => [phrase.listener({ asked, said }), tone]),
   },
   dispatch: {
     system:
@@ -152,7 +196,7 @@ export const minds = {
 export function prefix(mind) {
   const turn = (role, body) => "<|im_start|>" + role + "\n" + body + "<|im_end|>\n";
   return (
-    turn("system", mind.system + "\n\n<tools>\n" + mind.tools.map((t) => JSON.stringify(t)).join("\n") + "\n</tools>") +
+    turn("system", mind.system + (mind.tools.length ? "\n\n<tools>\n" + mind.tools.map((t) => JSON.stringify(t)).join("\n") + "\n</tools>" : "")) +
     mind.examples.map(([q, a]) => turn("user", q) + turn("assistant", "<think></think>" + a)).join("") +
     "<|im_start|>user\n"
   );
@@ -203,8 +247,16 @@ export function grounded(say, source) {
   const known = new Set(numbers(source));
   return numbers(say).every((n) => known.has(n)) && spots.every((s) => s === "Home" || !say.includes(s) || source.includes(s));
 }
+// “Ask: …” is a conversation starter. Most of its words have to survive.
+export const question = (fact) => fact.match(/^Ask: (.+)/)?.[1] ?? "";
+const asks = (say, wanted) => {
+  const words = wanted.toLowerCase().match(/[a-z]{4,}/g),
+    last = say.toLowerCase().match(/[^.!?]*\?$/)?.[0] ?? "";
+  return words.filter((w) => last.includes(w)).length >= words.length * 0.6;
+};
 // An answer to a question with numbers has to contain one of them, and an open
 // shift has to be called by its name.
 export const answers = (say, fact, tell = false) =>
+  (!question(fact) || asks(say, question(fact))) &&
   (tell || !numbers(fact).length || numbers(say).some((n) => numbers(fact).includes(n))) &&
   (!fact.includes("looking for a ") || say.toLowerCase().includes(fact.match(/looking for a ([^.]+)/)[1].toLowerCase()));

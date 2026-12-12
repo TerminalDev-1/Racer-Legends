@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, unlinkSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { answers, grounded, minds, parse, phrase, prefix, spoken, spots } from "./minds.js";
+import { answers, grounded, minds, parse, phrase, prefix, question, spoken, spots } from "./minds.js";
 
 const path = resolve("data/models/LFM3-1.7B-QAD-Q4_0.gguf");
 const label = "LFM3 1.7B";
@@ -182,7 +182,7 @@ export async function nova({ text, state, fact, tell, turns = [] }, { signal, wr
     }
     if (shown) write("");
   }
-  return { calls: [], reply: fact ?? "" };
+  return { calls: [], reply: question(fact ?? "") || (fact ?? "") };
 }
 // One officer turn. `turns` holds the conversation so far as [message, reply]
 // pairs. With `options` the officer ends the talk by calling one of them.
@@ -200,6 +200,11 @@ export async function officer({ turns = [], open, asked, said, note, options, ah
   });
   const call = options && calls.find((c) => options.includes(c.name));
   return { say: options && !call ? "" : say, action: call?.name ?? "" };
+}
+// How an answer was meant: scared, a mistake, or anything else.
+export async function tone({ asked, said }) {
+  const { say } = await think("listener", phrase.listener({ asked, said }), { temperature: 0, maxTokens: 4 });
+  return { tone: say.toLowerCase().match(/panic|mistake|calm|joking|rude/)?.[0] ?? "" };
 }
 export async function dispatch(chase) {
   // The reply starts inside a tool call, so dispatch always picks a tactic.
@@ -228,6 +233,7 @@ const routes = {
             (Array.isArray(b.options) && b.options.length > 0 && b.options.length < 4 && b.options.every((t) => minds.officer.tools.some((s) => s.name === t)))))),
     run: officer,
   },
+  "/api/tone": { valid: (b) => short(b.asked, 300) && short(b.said, 300) && b.said.trim(), run: tone },
   "/api/dispatch": {
     valid: (b) =>
       Number.isFinite(b.mph) && Number.isFinite(b.range) && short(b.results, 300) && Array.isArray(b.available) &&

@@ -23,6 +23,19 @@ export function road(x, z) {
     Math.min(Math.abs(x - snap(x)), Math.abs(z - snap(z))) <= 7.7
   );
 }
+// The speed limit where a car is, and what people call that road. Signs along
+// the street, the police, Nova and the dashboard all read it from here.
+export function zone({ x, z, yaw = 0 }) {
+  const near = (n) => Math.abs(n - snap(n)) <= 7.7;
+  // At a junction the direction of travel decides which road counts.
+  const avenue = near(x) ? !near(z) || Math.abs(Math.cos(yaw)) > 0.7 : !near(z);
+  if (x > 472 && z > -8) return { limit: 45, name: "Old Town" };
+  if (x > 232 && x < 488 && z > -488 && z < -232) return { limit: 55, name: "City Center" };
+  if (!avenue) return { limit: 60, name: "the cross streets" };
+  if (x < 60) return { limit: 120, name: "Ocean Drive" };
+  return z < -1200 ? { limit: 100, name: "the northern avenues" } : { limit: 80, name: "the avenues" };
+}
+export const limitAt = (car) => zone(car).limit;
 export const distance = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
 const mix = (a, b, t) => ({
   x: a.x + (b.x - a.x) * t,

@@ -595,7 +595,8 @@ export function command(raw, final = true) {
   if (mph === undefined || mph > MAX_MPH) return;
   return { mode: "Target", mph, down: /\bdown\b/.test(text) };
 }
-export function stepVoice(speed, order, dt) {
+// Plain “drive” follows `limit`, the sign on the road the car is on.
+export function stepVoice(speed, order, dt, limit = 55) {
   const { mode, mph } = order;
   const target =
     mode === "Target"
@@ -604,7 +605,7 @@ export function stepVoice(speed, order, dt) {
         ? 0
         : mode === "Boost"
           ? MAX_SPEED
-          : 55 * KM;
+          : limit * KM;
   const delta = target - speed;
   // Soft braking ramps in, then tapers at the target. Clamp each step to prevent hunting.
   const braking =

@@ -1274,7 +1274,7 @@ function frame(now) {
         action = "Reverse";
       } else if (order) {
         order.elapsed += dt;
-        const step = stepVoice(speed, order, dt);
+        const step = stepVoice(speed, order, dt, life.police.limit || 55);
         speed = step.speed;
         action = step.action;
         // A queued maneuver follows a short burst, not a run to top speed.
@@ -1362,6 +1362,11 @@ function frame(now) {
   );
   $("speed").textContent = walker ? walker.steps : Math.round(speed / KM);
   $("action").textContent = action;
+  const { limit } = life.police,
+    sign = $("limit");
+  sign.hidden = !!walker || !limit;
+  if (sign.lastElementChild.textContent !== String(limit)) sign.lastElementChild.textContent = limit;
+  sign.classList.toggle("over", Math.round(speed / KM) > limit);
   $("rpm").style.width =
     (walker ? walker.progress * 100 : (speed / MAX_SPEED) * 100) + "%";
   pavement.userData.vehicle.value.set(

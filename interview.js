@@ -18,6 +18,13 @@ const curse =
   /\b(?:\w*fuck\w*|f[*#@]+\w*|\w*shit\w*|s[*#@]+t?|damn\w*|god ?damn\w*|ass|\w+ass|crap|wtf|what the hell|hell no|hell yeah|bitch\w*|bull ?shit)\b|\bf\*+|\bs\*+/i;
 const sorry =
   /\b(?:sorry|apolog\w+|my bad|my fault|my mistake|won't happen|you're right|you are right|i messed up|i screwed up|i was wrong|forgive)\b/i;
+// Somebody who is shaken up, and somebody who did not mean to do it.
+const panic =
+  /(?<!\b(?:not|n't|never|wasn't|isn't|ain't|no|don't|didn't) )(?<!\byou(?:'re| are|) )\b(?:panic\w*|scared|scary|scar(?:es|ing) me|afraid|terrified|frightened|freak(?:ed|ing) out|nervous|shaking|trembling|anxious|anxiety|stressed|overwhelmed|froze|frozen|crying|emergency|hospital|in labou?r|didn't know what to do|first time (?:being|getting) (?:stopped|pulled)|never been (?:stopped|pulled))\b/i;
+const mistake =
+  /\b(?:(?:didn't|did not|never|don't|wasn't|was not|weren't) (?:even |really |actually )?(?:mean|meant|intend\w*|try\w*|want|reali[sz]e\w*|notice\w*|know (?:i|it|the|that|how)|see (?:the|a|any|that) (?:sign|limit)\w*|think (?:i|it) was|aware|paying|watching|looking|thinking|on purpose)|(?:by|on|an?) (?:honest )?(?:accident|mistake)|accidental\w*|unintention\w*|not (?:on purpose|intentional\w*|paying attention)|lost track|never (?:even )?looked|forgot to (?:look|check)|(?:stopped|wasn't) (?:look|check)ing|distracted|carried away|daydreaming|got away from me|wasn't my intention|foot (?:slipped|got heavy)|spaced out|zoned out|honest mistake|thought (?:it|the limit|this) was|no idea i was|crept up)\b/i;
+const unsure = /\b(?:i think|i guess|maybe|not sure|roughly|around|about|probably|possibly|i believe|if i remember|don't think so|can't remember|don't remember)\b/i;
+const truth = /\b(?:i lied|that was a lie|(?:wasn't|was not) (?:being )?(?:honest|true)|the truth is|to be honest|honest with you|i'll be honest|come clean|okay fine,? i)\b/i;
 const thanks = /\b(?:officer|sir|ma'am|thank you|thanks|understood|appreciate)\b/i;
 const lawyer = /\b(?:lawyers?|attorney|legal (?:aid|counsel))\b/i;
 const refuse =
@@ -62,6 +69,10 @@ export function read(raw) {
     // "That was stupid, sorry" is an apology. "Sorry you're a pig" is not.
     rude: rude || threat.test(said),
     curse: curse.test(said),
+    panic: panic.test(said) && !rude,
+    mistake: mistake.test(said) && !rude,
+    unsure: unsure.test(said),
+    truth: truth.test(said),
     sorry: apology && !rude,
     polite: (apology || thanks.test(said)) && !rude,
     lawyer: lawyer.test(said),
@@ -80,15 +91,17 @@ const lie = (line) => ({ verdict: "lie", line }),
   plain = { verdict: "plain" },
   vague = { verdict: "vague" },
   admit = { verdict: "admit" };
+// “a 55”, “an 80”
+const an = (n) => (n === 80 ? "an " : "a ") + n;
 const mentions = (said, list) =>
   list.find((item) => said.toLowerCase().includes(item.toLowerCase()));
 const tactic = { spike_strip: "a spike strip", roadblock: "a roadblock", pit_maneuver: "a ram to the back end", box_in: "a cruiser across your nose" };
 
 export const bank = {
   hurry: {
-    ask: () => "Where's the fire?",
-    press: () => "I asked you something. What's the hurry?",
-    chips: () => ["Sorry, I wasn't paying attention", "I'm late for work", "Mind your own business"],
+    ask: () => "You were moving pretty quick back there. Everything okay?",
+    press: () => "Take your time. What was going on back there?",
+    chips: () => ["Sorry, I didn't notice the sign", "I'm late for work", "Mind your own business"],
     judge: (a) =>
       /wasn't speeding|not speeding|didn't speed/i.test(a.said)
         ? lie("The radar disagrees. So does everybody you passed.")
@@ -111,15 +124,19 @@ export const bank = {
   },
   speed: {
     ask: () => "How fast do you think you were going?",
+    soft: () => "Any idea how fast you were going? A guess is fine.",
     press: () => "Give me a number. How fast?",
-    chips: (f) => ["About " + f.mph, "I was doing 55", "Fast enough"],
+    chips: (f) => ["About " + f.mph, "I was doing " + f.limit, "Fast enough"],
     judge(a, f) {
       const n = spokenNumber(a.said);
       if (n === undefined) {
+        if (a.mistake || a.panic) return admit;
         if (/limit|legal|normal|not (?:that )?fast|slow|wasn't speeding/i.test(a.said))
-          return lie("I clocked you at " + f.mph + " in a 55.");
+          return lie("I clocked you at " + f.mph + " in " + an(f.limit) + ".");
         return /fast|speeding|over|too much/i.test(a.said) ? admit : vague;
       }
+      if (n < f.mph - 6 && (a.unsure || a.mistake || a.panic))
+        return { ...plain, line: "Radar says " + f.mph + ". But I can tell that was an honest guess." };
       if (n < f.mph - 6)
         return lie("Radar says " + f.mph + ". You're " + (f.mph - n) + " short.");
       return honest("That's about right. I've got you at " + f.mph + ".");
@@ -133,17 +150,18 @@ export const bank = {
       const place = mentions(a.said, f.places);
       if (f.trip) {
         if (place === f.trip) return honest("Matches the GPS on your dash.");
-        if (place || /nowhere|around|cruis|just driving|home|work/i.test(a.said))
+        if (!place && /nowhere|around|cruis|just driving|home|work/i.test(a.said))
+          return { ...plain, line: "Your GPS says " + f.trip + ", but alright." };
+        if (place)
           return lie("Your GPS says " + f.trip + ". I can read it from here.");
         return a.asks ? vague : plain;
       }
-      if (f.job && /\bhome\b|nowhere/i.test(a.said))
-        return lie("You've got an open " + f.job + " shift. Somebody's waiting on you.");
       return plain;
     },
   },
   record: {
     ask: () => "Ever been pulled over before?",
+    soft: () => "Have you been stopped before? It's fine if you have.",
     press: () => "Yes or no. Have we met before?",
     chips: (f) => [f.seen ? "Yeah, a few times" : "No, first time", f.seen ? "Never, I've got a clean record" : "Plenty of times", "Look it up yourself"],
     lookup: true,
@@ -151,6 +169,8 @@ export const bank = {
       const denies = a.no || /never|clean|first time|no tickets/i.test(a.said);
       const admits = a.yes || /\b(?:few|once|twice|times|couple|lots?|plenty|many|before)\b/i.test(a.said) || spokenNumber(a.said);
       if (!denies && !admits) return vague;
+      if (denies && f.seen && a.unsure)
+        return { ...plain, line: "Computer shows " + f.record + ". Easy to lose track, I suppose." };
       if (denies)
         return f.seen
           ? lie("Computer shows " + f.record + ". That's not clean.")
@@ -172,7 +192,7 @@ export const bank = {
           return lie("Your file says " + f.job + ".");
         return plain;
       }
-      return role ? lie("There's no " + role + " shift under your name.") : plain;
+      return role ? { ...plain, line: "Nothing under your name at the moment, but okay." } : plain;
     },
   },
   car: {
@@ -191,22 +211,28 @@ export const bank = {
     judge: (a) => (/kidding|jok|mine/i.test(a.said) ? admit : plain),
   },
   run: {
-    ask: () => "Why did you run?",
-    press: () => "You ran. I want to know why.",
+    ask: () => "Why didn't you stop for us?",
+    soft: () => "What happened when you saw the lights? Take your time.",
+    press: () => "You kept driving. Help me understand why.",
     chips: () => ["I panicked, I'm sorry", "I didn't see you", "Because you're slow"],
+    // In the first seconds anybody can miss a siren. After that, nobody does.
     judge: (a, f) =>
-      /didn't (?:run|see|hear|know|notice)|never (?:ran|saw)|wasn't running|not running|no idea/i.test(a.said) || (a.no && !a.sorry)
+      a.panic ? admit
+      : f.seconds < 15 && /didn't (?:see|hear|know|notice)|never saw|no idea/i.test(a.said)
+        ? { verdict: "admit", line: "It was only a few seconds. That happens." }
+      : /didn't (?:run|see|hear|know|notice)|never (?:ran|saw)|wasn't running|not running|no idea/i.test(a.said) || (a.no && !a.sorry)
         ? lie(f.seconds + " seconds of lights and sirens, two cruisers. You saw us.")
         : a.sorry || /scared|panic|afraid|nervous|freaked|ticket|stupid/i.test(a.said) ? admit : plain,
   },
   dodge: {
     ask: (f) => "We put down " + tactic[f.tactic] + " and you kept going. What was the plan?",
+    soft: (f) => "We put down " + tactic[f.tactic] + " and you kept going. Did you freeze up?",
     press: () => "What were you thinking out there?",
     chips: () => ["I wasn't thinking", "I never saw it", "It almost worked"],
     judge: (a) =>
       /didn't see|never saw|what (?:spike|road|cruiser)|no idea/i.test(a.said)
         ? lie("You looked right at it. We have it on the dash camera.")
-        : a.sorry || /wasn't thinking|stupid|no plan/i.test(a.said) ? admit : plain,
+        : a.sorry || a.panic || a.mistake || a.yes || /wasn't thinking|stupid|no plan/i.test(a.said) ? admit : plain,
   },
   heist: {
     ask: (f) => "Let's talk about " + f.robbed.name + ". Whose idea was that?",
@@ -231,12 +257,13 @@ export const bank = {
   },
   foot: {
     ask: () => "Then you got out and ran. Where were you going on foot?",
+    soft: () => "Then you got out and ran. Was that the panic too?",
     press: () => "Running down the street. What was that?",
     chips: () => ["I panicked", "I didn't run", "Cardio"],
     judge: (a) =>
       /didn't run|wasn't running|never ran/i.test(a.said)
         ? lie("My partner is still out of breath. You ran.")
-        : a.sorry || /panic|scared|stupid/i.test(a.said) ? admit : plain,
+        : a.sorry || a.yes || /panic|scared|stupid/i.test(a.said) ? admit : plain,
   },
   attitude: {
     ask: () => "You talk to everybody like that, or just the police?",
@@ -255,12 +282,13 @@ export const bank = {
   },
   own: {
     ask: () => "Last chance. Are you going to own what you did today?",
+    soft: () => "Last one. Do you understand why this was dangerous?",
     press: () => "Own it or don't. Which one is it?",
     chips: () => ["Yes. I did it, and I'm sorry", "No, I did nothing wrong", "Prove it"],
     judge: (a) =>
       a.no || /prove|nothing wrong|innocent|didn't do/i.test(a.said)
         ? { verdict: "deny", line: "Two cruisers and a dash camera say different." }
-        : a.yes || a.sorry || /i did|i own|my fault/i.test(a.said) ? { verdict: "confess", line: "There it is. That wasn't so hard." } : vague,
+        : a.yes || a.sorry || a.panic || a.mistake || /i did|i own|i do|my fault/i.test(a.said) ? { verdict: "confess", line: "There it is. That wasn't so hard." } : vague,
   },
 };
 
@@ -282,6 +310,20 @@ const reactions = {
     "Watch the language. I'm standing right here.",
     "Colorful. Try it again without the swearing.",
     "I've heard worse, but not from somebody in your position.",
+  ]],
+  panic: ["fear, not bad intent. Believe them and calm them down, kindly", [
+    "Okay. Breathe. Nobody's in trouble for being nervous.",
+    "I can see you're shaken up. Take a second.",
+    "Easy. I'd rather hear that than a story.",
+  ]],
+  mistake: ["an honest mistake, not bad intent. Believe them and be kind about it", [
+    "I believe you. It creeps up on people in a car like that.",
+    "Alright. A mistake is a mistake, I can tell the difference.",
+    "Okay. You didn't mean it, and I can hear that.",
+  ]],
+  truth: ["the driver taking back a lie. Respect that", [
+    "Thank you. That's all I wanted to hear.",
+    "Good. Now we're getting somewhere.",
   ]],
   sorry: ["an apology. Warm up a little", [
     "Alright. I appreciate that.",
@@ -342,17 +384,17 @@ function explain(said, f) {
     return f.chased
       ? "Because you ran from two cruisers for " + f.seconds + " seconds."
       : f.mph
-        ? "Because you did " + f.mph + " in a 55."
+        ? "Because you did " + f.mph + " in " + an(f.limit) + "."
         : "Nothing yet. It's a random check, and your number came up.";
 }
 // A small model makes its point first and then rambles. Keep the point: stop
 // after the first full sentence, where "Tacos." alone is not one yet.
-export function brief(line = "") {
+export function brief(line = "", sentences = 1) {
   const parts = line.match(/[^.!?]+[.!?]+["']?/g) ?? [];
   let out = "";
   for (const part of parts) {
     out += part;
-    if (!/\?["']?$/.test(part) && out.trim().split(/\s+/).length > 3) break;
+    if (!/\?["']?$/.test(part) && out.trim().split(/\s+/).length > 3 && --sentences <= 0) break;
   }
   return out.trim();
 }
@@ -363,6 +405,8 @@ export function fits(line, mood, said = "", facts = {}) {
   const words = (t) => t.toLowerCase().replace(/[^a-z' ]/g, "").trim();
   if (said.length > 5 && words(line).startsWith(words(said).slice(0, 24))) return false;
   if (/\d/.test(line) && mood !== "asks") return false;
+  // Believing somebody and blaming them do not go together.
+  if (["panic", "mistake"].includes(mood) && /\b(?:on you|your (?:own )?(?:fault|problem)|excuses?|not me|should have|should've|know better|lie|lying)\b/i.test(line)) return false;
   // Details that come from the examples in the prompt, not from this driver.
   for (const word of line.toLowerCase().match(/\b(?:nurse|pizza|gym|fries|girlfriend|shift|dad|boss|hospital|gift)\b/g) ?? [])
     if (!said.toLowerCase().includes(word)) return false;
@@ -379,7 +423,7 @@ const pick = (key, list) => list[(turns[key] = ((turns[key] ?? -1) + 1) % list.l
 export class Interview {
   constructor(facts, place = "road") {
     this.facts = {
-      mph: 0, hour: 14, trip: "", job: "", record: "first stop, no tickets", seconds: 0, dodged: [],
+      mph: 0, limit: 55, hour: 14, tone: "", trip: "", job: "", record: "first stop, no tickets", seconds: 0, dodged: [],
       onFoot: false, chased: false, long: false, robbed: null, rude: false, places: [], roles: [], reason: "Random check",
       ...facts,
     };
@@ -390,6 +434,8 @@ export class Interview {
     this.place = place;
     this.strikes = this.lies = this.curses = this.refusals = this.count = this.pressed = 0;
     this.insults = this.honesty = 0;
+    // Somebody who was shaken or sincere at the window still is at the station.
+    this.sincere = f.tone === "gentle" ? 1 : 0;
     this.apologised = this.confessed = this.denied = false;
     this.asked = [];
     this.plan =
@@ -426,7 +472,17 @@ export class Interview {
     this.topic = this.plan.shift();
     this.pressed = 0;
     if (this.topic) this.asked.push(this.topic);
-    return this.topic ? this.question.ask(this.facts) : "";
+    return this.topic ? ((this.gentle && this.question.soft) || this.question.ask)(this.facts) : "";
+  }
+  // The driver is scared, or sorry, or made a mistake, and has been straight
+  // about it. That changes how the officer asks and how the talk ends.
+  get gentle() {
+    return this.sincere > 0 && !this.lies && !this.insults;
+  }
+  // Panicking for a short while is not the same as running from the police.
+  get mercy() {
+    const f = this.facts;
+    return this.gentle && !f.robbed && !f.onFoot && f.seconds <= 45;
   }
   chips() {
     return this.topic ? this.question.chips(this.facts) : [];
@@ -437,23 +493,26 @@ export class Interview {
     if (this.place === "cell")
       return (f.robbed
         ? "Take a seat. You're going to like this chair, you'll be in it a while. "
+        : this.gentle
+        ? "Have a seat. You're okay. I just need to understand what happened. "
         : f.chased
-        ? "Comfortable? Good, because you and me are going to be here a while. Let's start at the beginning. "
+        ? "Take a seat. We'll go through it from the beginning. "
         : "You had a lot to say out there. Now you get to say it on tape. ") + first;
     if (f.robbed) return "Drop the bag! Hands where I can see them! " + first;
     if (f.chased)
-      return (/wanted/i.test(f.reason)
-        ? "Hands where I can see them! Your car matches one we're looking for. "
-        : "Hands where I can see them! ") + first;
+      return (f.seconds < 15 ? "Okay. You stopped, that's good. " : "Hands where I can see them! ") + first;
     const hello = f.hour < 5 || f.hour >= 18 ? "Evening. " : f.hour < 12 ? "Morning. " : "Afternoon. ";
-    return hello + (f.mph ? f.mph + " in a 55. " : "Just a routine check. ") + first;
+    return hello + (f.mph ? f.mph + " in " + an(f.limit) + ". " : "Just a routine check. ") + first;
   }
-  // Take an answer and work out how the officer responds to it.
-  hear(raw) {
+  // Take an answer and work out how the officer responds to it. `tone` is what
+  // the language model heard in it. It can only speak for the driver.
+  hear(raw, tone = "") {
     const a = read(raw),
       f = this.facts,
       { question } = this;
     this.count++;
+    if (["panic", "mistake"].includes(tone) && unclear(a)) a[tone] = true;
+    const meant = !a.panic && !a.mistake && !a.sorry;
     const beat = { a, mood: "plain", line: "", lookup: false, ending: "", again: false };
     let result = a.silent || a.lawyer || a.refuse ? vague : question.judge(a, f);
 
@@ -465,7 +524,7 @@ export class Interview {
       if (this.strikes === 1 && this.topic !== "own" && !this.asked.includes("attitude") && !this.plan.includes("attitude"))
         this.plan.unshift("attitude");
       if (a.threat || this.strikes >= 3) beat.ending = "strikes";
-    } else if (a.curse && ++this.curses % 3 === 0) {
+    } else if (a.curse && meant && !["true", "admit", "confess"].includes(result.verdict) && ++this.curses % 3 === 0) {
       this.strikes++;
       beat.mood = this.strikes > 1 ? "strike2" : "strike1";
       if (this.strikes >= 3) beat.ending = "strikes";
@@ -473,9 +532,15 @@ export class Interview {
     else if (a.silent) beat.mood = "silent";
     else if (a.refuse) beat.mood = "refuse";
     else if (result.verdict === "lie") beat.mood = "caught";
-    else if (a.curse) beat.mood = "curse";
+    else if (a.truth && this.lies) {
+      this.lies--;
+      beat.mood = "truth";
+    } else if (f.robbed && !meant) beat.mood = a.sorry ? "sorry" : "admit";
+    else if (a.panic) beat.mood = "panic";
+    else if (a.mistake) beat.mood = "mistake";
+    else if (a.curse && meant) beat.mood = "curse";
     else if (a.sorry) beat.mood = "sorry";
-    else if (a.asks && result.verdict !== "true") beat.mood = "asks";
+    else if (a.asks && result.verdict !== "true" && !result.line) beat.mood = "asks";
     else if (result.verdict === "vague") beat.mood = "vague";
     else if (result.verdict === "admit") beat.mood = "admit";
     else if (a.polite) beat.mood = "polite";
@@ -486,13 +551,14 @@ export class Interview {
       this.apologised = true;
       this.strikes--;
     }
+    if (!a.rude && result.verdict !== "lie" && (!meant || result.verdict === "admit")) this.sincere++;
     // A lie is still a lie when it comes with an insult.
     if (result.verdict === "lie") {
       this.lies++;
       if (!a.rude) beat.line = result.line;
       beat.evidence = result.line;
     } else if (result.line && !a.rude) beat.line = result.line;
-    if (["true", "admit", "confess"].includes(result.verdict)) this.honesty++;
+    if (["true", "admit", "confess"].includes(result.verdict) || (!a.rude && result.verdict === "plain" && !meant)) this.honesty++;
     if (result.verdict === "confess") this.confessed = true;
     if (result.verdict === "deny") this.denied = true;
     if (question.lookup && ["lie", "true"].includes(result.verdict)) beat.lookup = true;
@@ -514,7 +580,8 @@ export class Interview {
       beat.next = this.question.press(this.facts);
       return;
     }
-    if (open && (a.silent || a.refuse || result.verdict === "vague")) this.refusals++;
+    // Words can fail somebody who is scared.
+    if (open && !this.gentle && (a.silent || a.refuse || result.verdict === "vague")) this.refusals++;
     if (result.follow) this.plan.unshift(result.follow);
     beat.next = this.next();
   }
@@ -524,18 +591,19 @@ export class Interview {
       if (!beat.next) beat.ending = "verdict";
       return;
     }
-    // A long run ends in handcuffs whatever the story is. A short one does
-    // when the driver makes it worse.
+    // A long run ends in handcuffs, unless it was plain panic and the driver
+    // is honest about it. A short one does when the driver makes it worse.
     if (f.robbed) {
       if (this.count >= 2) beat.ending = "robbery";
-    } else if (f.long && this.count >= 2) beat.ending = "pursuit";
+    } else if (f.long && !this.mercy && this.count >= 2) beat.ending = "pursuit";
     else if (f.chased && (this.insults > 1 || this.lies > 1)) beat.ending = "pursuit";
     else if (this.lies >= 3) beat.ending = "lies";
     else if (!beat.next || (this.honesty >= 3 && !this.insults && !this.lies)) beat.ending = "decide";
   }
   note(beat) {
     if (beat.mood === "caught") return "a lie";
-    return "That was " + reactions[beat.mood][0] + ".";
+    const kind = this.gentle && !["panic", "mistake", "truth"].includes(beat.mood);
+    return "That was " + reactions[beat.mood][0] + "." + (kind ? " They have been honest and a little shaken, so be kind." : "");
   }
   fallback(beat) {
     return beat.lines.length ? pick(beat.mood, beat.lines) : "";
@@ -544,10 +612,24 @@ export class Interview {
   options() {
     if (this.insults && !this.apologised) return ["write_ticket"];
     if (this.lies || this.refusals > 1) return ["write_ticket"];
+    if (this.facts.long) return ["write_ticket"];
     if (this.facts.chased || this.insults) return ["give_warning"];
     return this.facts.mph ? ["give_warning"] : ["let_go", "give_warning"];
   }
+  // An honest mistake that was not wildly over the limit costs nothing at all.
+  get forgives() {
+    const { mph, limit, chased } = this.facts;
+    return this.gentle && !!mph && !chased && mph - limit <= 30;
+  }
+  // What the officer says at the end to somebody who was sincere.
+  get kindly() {
+    if (!this.gentle) return "";
+    if (this.facts.long) return "I believe you panicked. You still have to stop for us, so it's a ticket and nothing worse.";
+    if (this.forgives) return "You didn't mean it, and you were straight with me. I'm taking the fine back. Watch the signs.";
+    return "I don't think you meant any harm. This one's a warning. Take it easy out there.";
+  }
   get charge() {
+    if (!this.insults && !this.lies && this.facts.long) return "Failure to stop";
     return this.insults && !this.apologised
       ? "Disrespecting an officer"
       : this.lies
@@ -575,7 +657,7 @@ export class Interview {
       cell = nightsIn(nights);
     const say = !amount
       ? this.confessed
-        ? "You owned it and you were straight with me, and that counts. " + cell + " in a cell, then you go home."
+        ? (this.gentle && this.facts.chased ? "You panicked, and you told me the truth about it. " : "You owned it and you were straight with me. ") + "That counts. " + cell + " in a cell, then you go home."
         : "That's everything I need. " + cell + " in a cell. Think about it in there."
       : "Here's how it adds up. " +
         items.filter(([, c]) => c > 0).map(([what]) => what).join(", ").replace(/^./, (c) => c.toUpperCase()) +
@@ -583,6 +665,10 @@ export class Interview {
     return { amount, nights, say };
   }
 }
+
+// Answers where the words alone do not settle how the driver means it.
+export const unclear = (a) =>
+  !a.rude && !a.silent && !a.lawyer && !a.refuse && !a.panic && !a.mistake && !a.sorry && a.said.split(/\s+/).length > 2;
 
 export const nightsIn = (n) =>
   ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven"][n] + (n === 1 ? " night" : " nights");
@@ -599,7 +685,7 @@ export const endings = {
   rights: "You have the right to remain silent. Anything you say can and will be used against you. You have the right to an attorney.",
   decide: {
     write_ticket: "I gave you every chance to make this easy. That's an extra ticket.",
-    give_warning: "Alright. I'm letting you off with a warning. Keep it under 55.",
+    give_warning: "Alright. I'm letting you off with a warning. Watch the speed signs.",
     let_go: "Okay, that's all I needed. Drive safe.",
   },
   lawyer: "And there it is. Interview's over. Your lawyer can find you in a cell.",

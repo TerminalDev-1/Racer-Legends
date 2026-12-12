@@ -133,7 +133,7 @@ test("dodging a question gets it asked again before moving on", () => {
   assert.equal(talk.refusals, 1);
 });
 test("a long chase always ends in handcuffs after questioning", () => {
-  for (const reply of [nice, "no", "(says nothing)"]) {
+  for (const reply of ["i'm late for work", "no", "(says nothing)"]) {
     const { beats, ending } = play({ ...chase, long: true }, reply);
     assert.equal(ending, "pursuit");
     assert.ok(beats.length >= 2);
@@ -204,4 +204,79 @@ test("long model answers are cut to their opening", () => {
   assert.equal(brief("You didn't notice? That's on you. And another thing."), "You didn't notice? That's on you.");
   assert.equal(brief("Living with your mom. That's a lot."), "Living with your mom.");
   assert.equal(brief(""), "");
+});
+test("panic and honest mistakes are heard, and not mixed up with anything else", () => {
+  for (const said of [
+    "i panicked, i'm sorry", "oh my god i'm so nervous right now", "i got scared when i saw the lights", "i froze",
+    "my wife is in labor", "this is kind of scary honestly", "i've never been pulled over, i'm shaking", "i freaked out",
+  ])
+    assert.ok(read(said).panic, said);
+  for (const said of [
+    "i didn't mean to go that fast", "honestly i didn't see the sign", "it was an accident", "i wasn't paying attention",
+    "i didn't realize i was going that fast", "i lost track of my speed", "shit, i thought the limit was higher", "i did not intend to speed",
+    "it wasn't on purpose", "i was vibing to the music and never looked down",
+  ])
+    assert.ok(read(said).mistake, said);
+  for (const said of ["are you scared of me", "i'm not scared of you", "i did it on purpose", "i'm late for work", "don't panic officer", "fuck you, i panicked"])
+    assert.ok(!read(said).panic && !read(said).mistake, said);
+});
+test("an honest mistake is met with kindness and costs nothing", () => {
+  for (const said of ["i didn't mean to go that fast", "oh shit i'm so sorry, i didn't see the sign"]) {
+    const talk = new Interview({ ...speeding, limit: 60 });
+    talk.open();
+    const beat = talk.hear(said);
+    assert.equal(beat.mood, "mistake");
+    assert.equal(talk.strikes + talk.curses, 0);
+    assert.match(beat.next, /guess is fine/);
+    assert.ok(talk.forgives);
+  }
+  // Far over the limit is still a fine, but with a warning and no hard feelings.
+  const fast = new Interview({ ...speeding, limit: 60, mph: 140 });
+  fast.open();
+  fast.hear("i didn't realize how fast i was going");
+  assert.ok(!fast.forgives && /warning/.test(fast.kindly));
+});
+test("a wrong guess is not a lie, a flat claim is", () => {
+  const judge = (said) => bank.speed.judge(read(said), { ...speeding, limit: 60 }).verdict;
+  assert.equal(judge("i think maybe 60?"), "plain");
+  assert.equal(judge("i don't know, i wasn't looking"), "admit");
+  assert.equal(judge("i was doing 55"), "lie");
+  // An honest guess ends the question, also with a question mark.
+  const talk = new Interview({ ...speeding, limit: 80, mph: 97 });
+  assert.match(talk.open(), /97 in an 80/);
+  talk.hear("sorry, i didn't notice");
+  const guess = talk.hear("i think around 85 maybe?");
+  assert.ok(!guess.again && /honest guess/.test(guess.line));
+});
+test("short panic is not treated as running from the police", () => {
+  const panicked = play({ ...chase, long: true, seconds: 38 }, (t) => (t.topic === "run" ? "i panicked when i saw the lights" : t.chips()[0]));
+  assert.equal(panicked.ending, "decide");
+  assert.deepEqual(panicked.talk.options(), ["write_ticket"]);
+  assert.equal(panicked.talk.charge, "Failure to stop");
+  // Not after a long chase, on foot, with insults, or after a robbery.
+  for (const extra of [{ seconds: 90 }, { onFoot: true }, { robbed: { name: "Kino", amount: 150 } }])
+    assert.notEqual(play({ ...chase, long: true, seconds: 38, ...extra }, "i panicked").ending, "decide");
+  // A siren can be missed for a few seconds, not for a minute.
+  assert.equal(bank.run.judge(read("i didn't see you"), { seconds: 8 }).verdict, "admit");
+  assert.equal(bank.run.judge(read("i didn't see you"), { seconds: 60 }).verdict, "lie");
+});
+test("coming clean takes a lie back", () => {
+  const talk = new Interview({ ...speeding, limit: 60 });
+  talk.open();
+  talk.hear("i wasn't speeding");
+  assert.equal(talk.lies, 1);
+  assert.equal(talk.hear("okay, i lied, it was about 78").mood, "truth");
+  assert.equal(talk.lies, 0);
+});
+test("the model's ear can only speak for the driver", () => {
+  const hear = (said, tone) => {
+    const talk = new Interview(speeding);
+    talk.open();
+    return talk.hear(said, tone).mood;
+  };
+  assert.equal(hear("this thing just takes off under me", "mistake"), "mistake");
+  assert.equal(hear("my brain just shut off", "panic"), "panic");
+  assert.equal(hear("this thing just takes off", "rude"), "plain");
+  assert.equal(hear("fuck you", "panic"), "strike1");
+  assert.equal(hear("i wasn't speeding", "mistake"), "caught");
 });

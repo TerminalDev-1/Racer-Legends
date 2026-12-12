@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Patrol, local, relative } from "./patrol.js";
 import { economy } from "./career.js";
 import { Walker } from "./explore.js";
-import { distance } from "./navigation.js";
+import { distance, limitAt } from "./navigation.js";
 
 // Drive straight up the avenue. `steer` may move the car sideways.
 function drive(patrol, car, seconds, mph, options = {}) {
@@ -23,7 +23,9 @@ function drive(patrol, car, seconds, mph, options = {}) {
 const setup = (options) => {
   const ledger = economy(),
     heard = [];
-  const patrol = new Patrol(ledger, Math.random, {
+  const patrol = new Patrol(ledger, {
+    limit: () => 55,
+    patience: 1.25,
     emit: (name) => heard.push(name),
     ...options,
   });
@@ -163,19 +165,50 @@ test("bailing out leads to a foot chase, and hiding ends it", () => {
   const lost = drive(b.patrol, b.car, 30, 0, { walker: inside, indoors: true });
   assert.ok(lost.some((m) => m.startsWith("Police lost you")));
 });
-test("lawful driving meets a surprise check, then a surprise pursuit", () => {
-  for (let i = 0; i < 10; i++) {
-    const { patrol, car } = setup();
-    const seen = [];
-    for (let t = 0; t < 600 && seen.length < 2; t++) {
-      const before = patrol.phase;
-      drive(patrol, car, 1, patrol.unit ? 0 : 40);
-      if (patrol.scene?.stage === "talk") patrol.decide("let_go");
-      if (before === "clear" && patrol.phase !== "clear")
-        seen.push(patrol.phase);
+test("nobody at or under the limit is ever stopped or fined", () => {
+  for (const mph of [40, 54.6, 55, 55.4]) {
+    const { ledger, patrol, car } = setup();
+    for (let t = 0; t < 1200; t += 60) {
+      drive(patrol, car, 60, mph);
+      assert.equal(patrol.phase, "clear", mph + " mph");
     }
-    assert.deepEqual(seen, ["stop", "chase"]);
+    assert.equal(ledger.state.tickets, 0);
   }
+});
+test("there are four seconds to notice, and more where the limit drops", () => {
+  const fined = (limit, mph, options) => {
+    const { ledger, patrol, car } = setup({ limit, patience: undefined, ...options });
+    for (let t = 0; t < 20; t += 0.1) {
+      drive(patrol, car, 0.1, typeof mph === "function" ? mph(t) : mph);
+      if (ledger.state.tickets) return t;
+    }
+  };
+  const steady = fined(() => 80, 95);
+  assert.ok(steady > 3.8 && steady < 4.4, "after " + steady);
+  // From 120 into a 60 zone at z = 250, keeping the old speed or braking.
+  const drop = (car) => (car.z > 250 ? 120 : 60);
+  assert.ok(fined(drop, 118) > 9);
+  assert.equal(fined(drop, (t) => Math.max(58, 118 - Math.max(0, t - 3) * 10)), undefined);
+});
+test("the whole map has a limit, the same for signs, police and dashboard", () => {
+  assert.equal(limitAt({ x: -2, z: -900, yaw: 0 }), 120);
+  assert.equal(limitAt({ x: 122, z: 60, yaw: 0 }), 80);
+  assert.equal(limitAt({ x: 122, z: -1500, yaw: Math.PI }), 100);
+  assert.equal(limitAt({ x: 180, z: 2, yaw: Math.PI / 2 }), 60);
+  assert.equal(limitAt({ x: 360, z: -360, yaw: 0 }), 55);
+  assert.equal(limitAt({ x: 600, z: 120, yaw: 0 }), 45);
+  // At a junction the direction of travel decides.
+  assert.equal(limitAt({ x: 120, z: 0, yaw: 0 }), 80);
+  assert.equal(limitAt({ x: 120, z: 0, yaw: Math.PI / 2 }), 60);
+});
+test("an officer can take an honest mistake's fine back", () => {
+  const { ledger, patrol, car } = setup();
+  drive(patrol, car, 20, stopping);
+  assert.equal(ledger.state.cash, 95);
+  assert.match(patrol.decide("give_warning", undefined, true), /Fine cancelled/);
+  assert.equal(ledger.state.cash, 120);
+  assert.equal(ledger.state.tickets, 0);
+  assert.equal(ledger.state.history.length, 0);
 });
 test("a fast enough car can lose the police", () => {
   const { patrol, car, ledger } = setup();

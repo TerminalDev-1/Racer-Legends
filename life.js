@@ -43,7 +43,7 @@ export function cityLife(scene, town, vehicle, api) {
     const res=await fetch("/api/dispatch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(chase),signal:AbortSignal.timeout(4000)});
     return (await res.json()).tactic;
   }
-  const police=new Patrol(ledger,Math.random,{storage,choose,walkable:town.walkable,emit(name,data){
+  const police=new Patrol(ledger,{storage,choose,walkable:town.walkable,emit(name,data){
     if(name==="bust"){
       // Caught: the bag goes back, and the police know what was in it.
       if(police.robbed)police.robbed.amount=heist.loot||police.robbed.amount;
@@ -518,7 +518,7 @@ export function cityLife(scene, town, vehicle, api) {
         state.cash +
         (heist.loot ? " · Bag $" + heist.loot : "") +
         (state.job === null ? "" : " · " + businesses[state.job].role) +
-        (!w && patrol ? " · Patrol 55 mph" : "");
+        (!w && patrol ? " · Patrol nearby" : "");
       if ($("cityStatus").textContent !== status)
         $("cityStatus").textContent = status;
     },
