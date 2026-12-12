@@ -1,0 +1,1147 @@
+import { cityLife } from "./life.js";
+import { cinema } from "./cinema.js";
+import { pedestrian } from "./pedestrian.js";
+import { footpath, followFootpath } from "./footpath.js";
+import { atmosphere } from "./weather.js";
+import { crowd } from "./crowd.js";
+import { skylight } from "./environment.js";
+import { engine } from "./engine.js";
+import { lights, asphalt } from "./effects";
+import * as T from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { makeCar } from "./car";
+import { city } from "./city.js";
+import { Conversation, nearby, describe } from "./directions.js";
+import { road, autopilot, route, angle } from "./navigation.js";
+import { phone } from "./phone.js";
+const renderer = new T.WebGLRenderer({ antialias: false });
+renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+document.body.prepend(renderer.domElement);
+const scene = new T.Scene(),
+  cam = new T.PerspectiveCamera(54, 1, 0.09, 1500);
+function resize() {
+  renderer.setPixelRatio(
+    Math.min(
+      devicePixelRatio,
+      1.5,
+      Math.sqrt(2304000 / (innerWidth * innerHeight)),
+    ),
+  );
+  renderer.setSize(innerWidth, innerHeight);
+  cam.aspect = innerWidth / innerHeight;
+  cam.updateProjectionMatrix();
+}
+onresize = resize;
+resize();
+scene.fog = new T.FogExp2(0xffbc97, 0.0057);
+const ambient = new T.HemisphereLight(0xd5e7ff, 0xc29d85, 1.05);
+scene.add(ambient);
+const sun = new T.DirectionalLight(0xffdfba, 2.3);
+sun.position.set(-9, 6, -4);
+scene.add(sun, sun.target);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFShadowMap;
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {
+  left: -58,
+  right: 58,
+  top: 58,
+  bottom: -58,
+  near: 1,
+  far: 260,
+});
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.normalBias = 0.028;
+sun.shadow.bias = -0.00016;
+sun.shadow.radius = 2;
+const sky = atmosphere(scene, sun, ambient);
+const relight = skylight(renderer, scene, sky.uniforms, sky.material);
+const { car, light, roll } = makeCar(renderer, scene);
+car.traverse((o) => {
+  if (o.isMesh && !o.material.transparent) {
+    o.castShadow = true;
+    o.receiveShadow = true;
+  }
+});
+const shine = lights(car),
+  pavement = asphalt();
+const town = city(scene, pavement, sky.uniforms.phase, sky.uniforms.sunDir, sky.uniforms.time);
+const people = crowd(scene);
+const avatar = pedestrian(scene);
+let footThird = true;
+const vehicle = { x: 122.2, z: 60, yaw: 0 };
+let nav,
+  steer = 0,
+  reverse = false;
+
+import { cockpit, ocean } from "./cabin.js";
+import { Walker } from "./explore.js";
+import { hand, resetHand, stopCamera } from "./camera.js";
+import { KM, MAX_SPEED, MAX_MPH, stepVoice } from "./commands.js";
+import { microphone } from "./microphone.js";
+const cabin = cockpit(scene),
+  water = ocean(scene);
+const renderFrame = cinema(renderer, scene, cam, town.street, cabin, car, sky);
+const lamp = new T.SpotLight(0xffefca, 0, 65, 0.56, 0.62, 1.2);
+scene.add(lamp, lamp.target);
+const $ = (id) => document.getElementById(id);
+let speed = 0,
+  order,
+  walker,
+  paused = false,
+  exit = false,
+  pending,
+  third = true,
+  look = 0,
+  chase = 0,
+  pitch = 0,
+  last = 0,
+  lightsOn = null,
+  muted = false,
+  ctx,
+  motor;
+const keys = new Set();
+const conversation = new Conversation();
+const mic = microphone(act, () => {
+  if (!paused) act({ mode: "Pause" });
+}, (text) => gps.hear(text));
+const life = cityLife(scene, town, vehicle, {
+  walker: () => walker,
+  paused: () => paused,
+  stopped: () => speed < 0.2,
+  siren:(frequency)=>{if(!mic.active())tone(frequency,.48)},
+  allowed,
+  say,
+  interrupt() {
+    interrupt();
+    conversation.clear();
+    keys.clear();
+  },
+  route(plan) {
+    nav = plan;
+    look = pitch = 0;
+    order = null;
+    reverse = false;
+  },
+  exitCar() {
+    seat(true);
+  },
+  heading: () => nav?.name,
+  setWalker(w) {
+    walker = w;
+    walker.stop();
+    look = pitch = 0;
+    keys.clear();
+    nav = null;
+    conversation.clear();
+  },
+});
+const gps = phone(act, life, {
+  mic,
+  say,
+  position: () => (life.shop ? vehicle : walker || vehicle),
+  state: () => ({
+    onFoot: !!walker,
+    speed: Math.round(speed / KM),
+    weather: sky.climate.label,
+    route: nav?.name,
+    remaining:nav?Math.max(0,Math.ceil(nav.length-nav.s)):0,
+    progress:nav?.s??0,
+    routeId:nav,
+    notice:$("notice").textContent,
+    autopilot:!!nav&&!nav.foot,
+    muted,
+    paused,
+  }),
+});
+function say(message) {
+  if ($("notice").textContent !== message) $("notice").textContent = message;
+  mic.feedback(message);
+}
+function audio() {
+  if (!ctx) {
+    ctx = new AudioContext();
+    motor = engine(ctx);
+  }
+  if (ctx.state !== "running")
+    ctx.resume().catch(() => say("Tap to enable audio"));
+}
+addEventListener("pointerdown", audio);
+function tone(frequency, length) {
+  if (!ctx || muted) return;
+  const osc = ctx.createOscillator(),
+    g = ctx.createGain();
+  osc.frequency.value = frequency;
+  osc.connect(g).connect(ctx.destination);
+  g.gain.value = 0.085;
+  g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + length);
+  osc.start();
+  osc.stop(ctx.currentTime + length);
+}
+function heading() {
+  return vehicle.yaw;
+}
+function seat(out) {
+  nav = null;
+  reverse = false;
+  steer = 0;
+  speed = 0;
+  order = null;
+  exit = false;
+  look = pitch = 0;
+  keys.clear();
+  resetHand();
+  if (out) {
+    footThird = true;
+    const a = heading();
+    for (const side of Math.abs(vehicle.x - 127) < 1 &&
+    Math.abs(vehicle.z + 60) < 2
+      ? [2.6, -2.6]
+      : [-2.6, 2.6]) {
+      const x = vehicle.x + side * Math.cos(a),
+        z = vehicle.z - side * Math.sin(a);
+      if (town.walkable(x, z)) {
+        walker = new Walker(x, z, a);
+        break;
+      }
+    }
+    if (!walker)
+      walker = new Walker(
+        vehicle.x - 3 * Math.sin(a),
+        vehicle.z - 3 * Math.cos(a),
+        a,
+      );
+    stopCamera();
+  } else walker = null;
+  document.body.classList.toggle("walking", out);
+  $("enter").textContent = out ? "Get in" : "Get out";
+  $("move").textContent = out ? "Walk" : "Drive";
+  $("unit").textContent = out ? "STEPS" : "MPH";
+  say(out ? "On foot · say walk 15 steps" : "In car · say accelerate");
+  if (out && pending) {
+    const command = pending;
+    pending = null;
+    perform(command);
+  } else pending = null;
+}
+function interrupt() {
+  nav = null;
+  exit = false;
+  pending = null;
+  order = null;
+  walker?.stop();
+}
+function act(next) {
+  if (
+    paused &&
+    ![
+      "Stop",
+      "Clear",
+      "Cancel",
+      "Restart",
+      "Pause",
+      "Resume",
+      "Help",
+      "Close",
+      "Phone",
+      "Hide",
+      "QueueStatus",
+      "UndoQueue",
+      "ClearQueue",
+    ].includes(next.mode)
+  ) {
+    say("Paused · say resume");
+    return;
+  }
+  const busy = !!(
+    nav ||
+    walker?.remaining ||
+    exit ||
+    (order && !order.reported)
+  );
+  if (next.mode === "Replace" && !paused) interrupt();
+  const action = conversation.resolve(next, busy);
+  if (action.mode === "Queued") {
+    say("Queued · " + describe(conversation.queue.at(-1)));
+    return;
+  }
+  if (action.mode === "Phone" && walker && !nav)
+    conversation.question = { topic: "destination", travel: "walk" };
+  execute(
+    action,
+    next.mode === "Sequence" || next.mode === "Then" || next.mode === "Replace",
+  );
+}
+// Instant actions (e.g. headlights) do not have an arrival callback.
+const immediate = new Set([
+  "Horn",
+  "Lights",
+  "Dark",
+  "Day",
+  "Dawn",
+  "Evening",
+  "Night",
+  "Rain",
+  "Sunny",
+  "Cloudy",
+  "Fog",
+  "First",
+  "Third",
+  "Quiet",
+  "Sound",
+  "Left",
+  "Right",
+  "Forward",
+  "Up",
+  "Down",
+  "Around",
+  "Center",
+  "Car",
+  "Sea",
+  "SpeedStatus",
+  "TripStatus",
+  "Conditions",
+  "QueueStatus",
+]);
+function execute(action, chain) {
+  while (action) {
+    perform(action);
+    if (!chain || paused || !immediate.has(action.mode)) return;
+    action = conversation.next();
+  }
+}
+function advance() {
+  execute(conversation.next(), true);
+}
+function showQueue() {
+  const list = conversation.queue;
+  const label = list.length
+    ? "Up next   ·   " +
+      list.slice(0, 3).map(describe).join("   →   ") +
+      (list.length > 3 ? "  +" + (list.length - 3) : "")
+    : "";
+  const el = $("backlog");
+  if (el.textContent !== label) el.textContent = label;
+  el.hidden = !label;
+}
+function perform(next) {
+  const { mode } = next;
+  if (
+    life.shop &&
+    ["Navigate", "Enter", "Restart", "Park", "Landmark"].includes(mode)
+  )
+    life.leave();
+  if (mode === "QueueStatus")
+    return say(
+      conversation.queue.length
+        ? "Next · " +
+            describe(conversation.queue[0]) +
+            " (" +
+            conversation.queue.length +
+            " queued)"
+        : "Nothing queued",
+    );
+  if (mode === "SpeedStatus") return say(Math.round(speed / KM) + " mph");
+  if (mode === "UndoQueue") {
+    const removed = conversation.queue.pop();
+    return say(removed ? "Removed · " + describe(removed) : "Nothing queued");
+  }
+  if (mode === "ClearQueue") {
+    conversation.clear();
+    return say("Queue cleared");
+  }
+  if (mode === "Skip") {
+    if (!conversation.queue.length) return say("Nothing queued");
+    if (paused) return say("Paused · say resume");
+    interrupt();
+    advance();
+    return;
+  }
+  if (mode === "Unconfirmed") return say("Say accelerate to a speed");
+  if (mode === "Adjust") {
+    const mph = T.MathUtils.clamp(
+      Math.round(speed / KM) + next.delta,
+      0,
+      MAX_MPH,
+    );
+    return perform({ mode: "Target", mph });
+  }
+  if (mode === "Ask" && next.topic === "speed") {
+    conversation.question = next;
+    return say("How fast? Say a number up to 302 mph");
+  }
+  if (
+    [
+      "Stop",
+      "Clear",
+      "Exit",
+      "Drive",
+      "Target",
+      "Hold",
+      "Boost",
+      "Cancel",
+    ].includes(mode) &&
+    !(mode === "Target" && next.mph > 0)
+  )
+    nav = null;
+  if (mode === "Phone" || mode === "Hide") {
+    gps.show(mode === "Phone");
+    if (!nav && !exit && !walker?.remaining && conversation.queue.length)
+      advance();
+    else if (mode === "Hide" && !nav)
+      say(walker ? "On foot" : third ? "Chase camera" : "Driver’s seat");
+    return;
+  }
+  if (mode === "Cancel") {
+    act({ mode: "Stop" });
+    return;
+  }
+  if (mode === "Clear") {
+    order = null;
+    exit = false;
+    pending = null;
+    walker?.stop();
+    return;
+  }
+  if (mode === "Help" || mode === "Close") {
+    $("guide").hidden = mode === "Close";
+    return;
+  }
+  if (mode === "Restart") {
+    life.police.reset();
+    conversation.last = null;
+    Object.assign(vehicle, { x: 122.2, z: 60, yaw: 0 });
+    gps.show(false);
+    nav = null;
+    third = true;
+    seat(false);
+    act({ mode: "Resume" });
+    return;
+  }
+  if (mode === "Pause" || mode === "Resume") {
+    paused = mode === "Pause";
+    keys.clear();
+    resetHand();
+    $("pause").textContent = paused ? "▶" : "Ⅱ";
+    $("banner").hidden = !paused;
+    $("banner").textContent = "Paused";
+    say(paused ? "Paused · say resume" : "Exploring");
+    return;
+  }
+  if (paused) {
+    if (mode === "Stop") {
+      speed = 0;
+      order = null;
+      walker?.stop();
+      exit = false;
+      pending = null;
+    }
+    say("Paused · say resume");
+    return;
+  }
+  if (mode === "TripStatus") {
+    if (!nav)
+      return say(
+        conversation.last
+          ? "Last destination · " + conversation.last
+          : "No active route",
+      );
+    return say(
+      (nav.foot ? "Walking to " : "Driving to ") +
+        nav.name +
+        " · " +
+        Math.ceil(nav.length - nav.s) +
+        " m left",
+    );
+  }
+  if (mode === "Conditions") return say(sky.climate.label);
+  if (mode === "Ask" && next.topic === "destination") {
+    gps.show(true, "maps");
+    conversation.question = next;
+    return say("Where to? Say garage, marina or city center");
+  }
+  if (mode === "Ask" || (mode === "Park" && !next.side)) {
+    conversation.question = mode === "Ask" ? { mode: "Turn" } : next;
+    return say(
+      mode === "Ask" ? "Turn left or right?" : "Park on the left or right?",
+    );
+  }
+  if (
+    nav?.foot &&
+    [
+      "Walk",
+      "Run",
+      "Steps",
+      "Back",
+      "Turn",
+      "Enter",
+      "Left",
+      "Right",
+      "Around",
+      "Forward",
+    ].includes(mode)
+  ) {
+    nav = null;
+    walker.stop();
+  }
+  if (
+    mode === "Navigate" &&
+    (next.travel === "walk" ||
+      next.travel === "run" ||
+      (next.travel === "auto" && walker))
+  ) {
+    if (!walker) {
+      conversation.queue.unshift(next);
+      perform({ mode: "Exit" });
+      return;
+    }
+    walker.stop();
+    nav = null;
+    conversation.last = next.destination;
+    gps.show(true, "maps");
+    const plan = footpath(walker, next.destination, allowed);
+    if (!plan) {
+      say("Already near " + next.destination + " or path blocked");
+      conversation.clear();
+      return;
+    }
+    nav = plan;
+    walker.startSteps = walker.steps;
+    walker.start({ run: next.travel === "run" });
+    look = pitch = 0;
+    say((walker.run ? "Running to " : "Walking to ") + nav.name);
+    return;
+  }
+  if (mode === "Turn" && walker) {
+    perform({ mode: next.side === "right" ? "Right" : "Left" });
+    advance();
+    return;
+  }
+  if (["Navigate", "Landmark", "Park", "Turn"].includes(mode)) {
+    const plan =
+      mode === "Navigate"
+        ? route(vehicle, next.destination)
+        : nearby(vehicle, next, town.buildings, speed);
+    if (!plan) {
+      conversation.clear();
+      if (mode === "Park") conversation.question = next;
+      return say(
+        mode === "Park"
+          ? "No space there · Try the other side"
+          : mode === "Turn"
+            ? "No turn there · Try the other direction"
+            : "No stop sign ahead",
+      );
+    }
+    if (walker) seat(false);
+    if (mode === "Navigate") conversation.last = next.destination;
+    pending = null;
+    exit = false;
+    order = null;
+    keys.clear();
+    reverse = false;
+    look = pitch = 0;
+    nav = plan;
+    if (mode === "Navigate") gps.show(true, "maps");
+    say(
+      (mode === "Navigate" ? "Driving to " : "") +
+        nav.name +
+        (conversation.queue[0]?.mode === "Exit" ? " · then get out" : ""),
+    );
+    return;
+  }
+  if (mode === "Target" && nav && !nav.foot && next.mph > 0) {
+    nav.limit = (next.mph * KM) / 3.6;
+    say("Route speed · " + next.mph + " mph");
+    return;
+  }
+  if (mode === "Exit") {
+    if (walker) {
+      walker.stop();
+      say("Already on foot");
+      advance();
+      return;
+    }
+    if (speed > 0.01) {
+      exit = true;
+      order = { mode: "Stop", elapsed: 0 };
+      say("Stopping to get out");
+    } else {
+      seat(true);
+      advance();
+    }
+    return;
+  }
+  if (mode === "Enter") {
+    if (walker) {
+      seat(false);
+      advance();
+    } else {
+      exit = false;
+      pending = null;
+      say("In car");
+      advance();
+    }
+    return;
+  }
+  if (mode === "Quiet" || mode === "Sound") {
+    muted = mode === "Quiet";
+    $("sound").classList.toggle("off", muted);
+    say(muted ? "Muted" : "Sound on");
+    return;
+  }
+  if (mode === "Horn") {
+    tone(365, 0.65);
+    tone(453, 0.65);
+    say("Horn");
+    return;
+  }
+  if (
+    [
+      "Day",
+      "Night",
+      "Evening",
+      "Dawn",
+      "Rain",
+      "Fog",
+      "Sunny",
+      "Cloudy",
+    ].includes(mode)
+  ) {
+    sky.climate.set(mode);
+    lightsOn = null;
+    say(mode === "Evening" ? "Sunset" : mode);
+    return;
+  }
+  if (mode === "Lights" || mode === "Dark") {
+    lightsOn = mode === "Lights";
+    say(lightsOn ? "Headlights on" : "Headlights off");
+    return;
+  }
+  if (mode === "First" || mode === "Third") {
+    if (walker) {
+      footThird = mode === "Third";
+      look = pitch = 0;
+      say(footThird ? "Follow camera" : "First person");
+      return;
+    }
+    third = mode === "Third";
+    look = pitch = 0;
+    say(third ? "Outside view" : "Driver’s seat");
+    return;
+  }
+  if (
+    [
+      "Left",
+      "Right",
+      "Around",
+      "Forward",
+      "Up",
+      "Down",
+      "Center",
+      "Car",
+      "Sea",
+    ].includes(mode)
+  ) {
+    let a = walker ? walker.yaw : heading() + look;
+    if (mode === "Left" || mode === "Right")
+      a += ((mode === "Left" ? 1 : -1) * (next.degrees || 90) * Math.PI) / 180;
+    if (mode === "Around") a += Math.PI;
+    if (mode === "Forward") a = heading();
+    if (mode === "Sea") a = Math.PI / 2;
+    if (mode === "Car" && walker)
+      a = Math.atan2(walker.x - vehicle.x, walker.z - vehicle.z);
+    pitch =
+      mode === "Up"
+        ? 0.44
+        : mode === "Down"
+          ? -0.64
+          : mode === "Car" && walker
+            ? -0.32
+            : 0;
+    if (walker) {
+      walker.yaw = a;
+      look = 0;
+    } else look = a - heading();
+    say(mode === "Car" ? "Car in view" : "Looking " + mode.toLowerCase());
+    return;
+  }
+  if (["Steps", "Walk", "Back", "Run"].includes(mode)) {
+    if (!walker) {
+      pending = next;
+      perform({ mode: "Exit" });
+      return;
+    }
+    look = 0;
+    walker.startSteps = walker.steps;
+    walker.start({
+      ...next,
+      direction: mode === "Back" ? "back" : next.direction,
+      run: mode === "Run" || next.run,
+    });
+    say(
+      next.count
+        ? "Moving " + next.count + " steps"
+        : walker.run
+          ? "Running"
+          : "Walking",
+    );
+    return;
+  }
+  if (walker) {
+    if (mode === "Stop") {
+      walker.stop();
+      say("Standing");
+      advance();
+    } else if (mode === "Drive" || mode === "Boost")
+      perform({ mode: mode === "Drive" ? "Walk" : "Run" });
+    else {
+      conversation.clear();
+      say("Say get in to drive");
+    }
+    return;
+  }
+  if (!["Drive", "Boost", "Target", "Stop", "Hold"].includes(mode)) return;
+  if (mode === "Drive" || mode === "Boost" || mode === "Target")
+    look = pitch = 0;
+  if (mode === "Hold" || (next.down && next.mph * KM > speed))
+    next = { mode: "Target", mph: speed / KM };
+  pending = null;
+  exit = false;
+  order = { ...next, elapsed: 0 };
+  say(
+    order.mode === "Target"
+      ? "Target " + Math.round(order.mph) + " mph"
+      : mode === "Stop"
+        ? "Stopping"
+        : mode === "Boost"
+          ? "Full acceleration"
+          : "Driving",
+  );
+}
+$("enter").onclick = () => act({ mode: walker ? "Enter" : "Exit" });
+$("move").onclick = () => act(walker ? { mode: "Walk" } : { mode: "Drive" });
+$("stop").onclick = () => act({ mode: "Stop" });
+$("pause").onclick = () => act({ mode: paused ? "Resume" : "Pause" });
+$("restart").onclick = () => act({ mode: "Restart" });
+$("sound").onclick = () => act({ mode: muted ? "Sound" : "Quiet" });
+$("help").onclick = () => act({ mode: $("guide").hidden ? "Help" : "Close" });
+$("close").onclick = () => act({ mode: "Close" });
+onkeydown = (e) => {
+  if (e.target.tagName === "INPUT") {
+    if (e.code === "Escape") e.target.blur();
+    return;
+  }
+  if (e.repeat) return;
+  if (e.code === "KeyF" && $("phone").hidden) {
+    life.interact();
+    return;
+  }
+  audio();
+  keys.add(e.code);
+  const mode = {
+    KeyT:
+      sky.climate.hour < 6
+        ? "Dawn"
+        : sky.climate.hour < 12
+          ? "Evening"
+          : sky.climate.hour < 18
+            ? "Night"
+            : "Day",
+    KeyY: ["Cloudy", "Rain", "Fog", "Sunny", "Sunny"][sky.climate.index],
+    KeyG: $("phone").hidden ? "Phone" : "Hide",
+    KeyE: walker ? "Enter" : "Exit",
+    KeyV: (walker ? footThird : third) ? "First" : "Third",
+    KeyP: paused ? "Resume" : "Pause",
+    KeyR: "Restart",
+    KeyH: "Help",
+    KeyA: walker ? "Left" : null,
+    KeyD: walker ? "Right" : null,
+    ArrowLeft: walker ? "Left" : null,
+    ArrowRight: walker ? "Right" : null,
+    Escape: !$("phone").hidden
+      ? "Hide"
+      : $("guide").hidden
+        ? paused
+          ? "Resume"
+          : "Pause"
+        : "Close",
+  }[e.code];
+  if (mode) act({ mode });
+  if (walker && ["KeyW", "ArrowUp", "KeyS", "ArrowDown"].includes(e.code))
+    act({ mode: ["KeyW", "ArrowUp"].includes(e.code) ? "Walk" : "Back" });
+};
+onkeyup = (e) => {
+  if (e.target.tagName === "INPUT") return;
+  keys.delete(e.code);
+  if (walker && ["KeyW", "KeyS", "ArrowUp", "ArrowDown"].includes(e.code))
+    walker.stop();
+};
+onblur = () => {
+  keys.clear();
+  if (!paused && (speed || nav || order || walker?.remaining))
+    act({ mode: "Pause" });
+};
+renderer.domElement.onpointermove = (e) => {
+  if (!e.buttons) return;
+  if (walker && (!footThird || walker.remaining))
+    walker.yaw -= e.movementX * 0.005;
+  else look -= e.movementX * 0.005;
+  pitch = T.MathUtils.clamp(pitch - e.movementY * 0.005, -1.25, 1.25);
+};
+function allowed(x, z) {
+  if (life.shop)
+    return (
+      Math.abs(x) < 5.08 &&
+      z > -1.44 &&
+      z < 4.93 &&
+      !(Math.abs(x) > 2.52 && z > 0.19)
+    );
+  const dx = x - vehicle.x,
+    dz = z - vehicle.z,
+    c = Math.cos(heading()),
+    s = Math.sin(heading());
+  return (
+    town.walkable(x, z) &&
+    (Math.abs(dx * c - dz * s) > 1.4 || Math.abs(dx * s + dz * c) > 2.67)
+  );
+}
+function draw() {
+  if (life.shop) {
+    const room = life.draw(cam, footThird, sky.climate.seconds, pitch, look);
+    if (!room.environment) {
+      const studio = new T.PMREMGenerator(renderer);
+      room.environment = studio.fromScene(new RoomEnvironment(), 0.04).texture;
+      room.environmentIntensity = 0.45;
+      studio.dispose();
+    }
+    gps.update(vehicle, null);
+    showQueue();
+    renderFrame(room);
+    return;
+  }
+  const a = heading(),
+    sin = Math.sin(a),
+    cos = Math.cos(a);
+  car.position.set(vehicle.x, 0, vehicle.z);
+  car.rotation.y = a;
+  car.visible = !!walker || third;
+  cabin.root.visible = !car.visible;
+  cabin.root.position.set(vehicle.x - 0.31 * cos, 1.12, vehicle.z + 0.31 * sin);
+  cabin.root.rotation.y = a;
+  avatar(walker, footThird, sky.climate.seconds);
+  if (walker && footThird) {
+    const yaw = walker.yaw + look;
+    const offset = T.MathUtils.clamp(pitch, -0.6, 0.65);
+    let range = 0;
+    for (let r = 0.2; r <= 3.7; r += 0.2) {
+      if (
+        !town.walkable(
+          walker.x + r * Math.sin(yaw),
+          walker.z + r * Math.cos(yaw),
+        )
+      )
+        break;
+      range = r;
+    }
+    range = Math.max(1, range);
+    cam.position.set(
+      walker.x + range * Math.sin(yaw),
+      Math.max(0.6, 2.02 - offset * 2) + walker.bob * 0.24,
+      walker.z + range * Math.cos(yaw),
+    );
+    cam.rotation.set(offset * 0.65 - 0.21, yaw, 0, "YXZ");
+  } else if (walker) {
+    cam.position.set(walker.x, 1.67 + walker.bob, walker.z);
+    cam.rotation.set(pitch - 0.08, walker.yaw, 0, "YXZ");
+  } else if (third) {
+    // Ease back during a stop, so the cruisers are in the picture.
+    chase += ((life.police.unit ? 1 : 0) - chase) * 0.035;
+    const range = 6.5 + chase * 5;
+    cam.position.set(
+      vehicle.x + range * Math.sin(a + look),
+      2.45 + chase * 1.35,
+      vehicle.z + range * Math.cos(a + look),
+    );
+    cam.rotation.set(pitch - 0.19 - chase * 0.045, a + look, 0, "YXZ");
+  } else {
+    cam.position.copy(cabin.root.position);
+    cam.rotation.set(
+      pitch - 0.035,
+      a + look,
+      -steer * Math.min(0.028, speed * 0.00045),
+      "YXZ",
+    );
+    cabin.update(Math.round(speed / KM), steer * 0.55);
+  }
+  cam.fov = walker
+    ? footThird
+      ? 55
+      : 74
+    : (third ? 58 : 74) + Math.min(10, speed * 0.025);
+  if (import.meta.env.DEV && window.shot) {
+    const [x, y, z, u, v, w, fov] = window.shot;
+    cam.position.set(x, y, z);
+    cam.lookAt(u, v, w);
+    if (fov) cam.fov = fov;
+  }
+  cam.updateProjectionMatrix();
+  lamp.intensity =
+    (lightsOn ??
+    (sky.climate.day < 0.43 ||
+      sky.climate.fog > 0.45 ||
+      sky.climate.rain > 0.45))
+      ? 620
+      : 0;
+  lamp.position.set(vehicle.x - 2.45 * sin, 0.72, vehicle.z - 2.45 * cos);
+  lamp.target.position.set(vehicle.x - 14 * sin, 0, vehicle.z - 14 * cos);
+  sky.position(cam.position);
+  showQueue();
+  town.update(cam.position, renderer.userDataLowPower);
+  people(cam.position, sky.climate.seconds, walker, sky.climate.day * (1 - sky.climate.rain * 0.7));
+  gps.update(walker || vehicle, nav);
+  renderFrame(null,life.police.unit);
+}
+function frame(now) {
+  const dt = Math.min(0.18, (now - last) / 1000);
+  last = now;
+  if (paused) {
+    motor?.(0, false, true, false, 0);
+    draw();
+    return;
+  }
+  water.clock.value += dt;
+  sky.update(dt, water, pavement);
+  relight(sky.climate.seconds);
+  life.update(dt, sky.climate.seconds, speed / KM, sky.climate.day);
+  if ($("conditions").textContent !== sky.climate.label)
+    $("conditions").textContent = sky.climate.label;
+  let action = "Parked";
+  if (walker) {
+    const old = walker.steps;
+    const result = nav?.foot
+      ? followFootpath(walker, nav, dt)
+      : walker.update(dt, allowed);
+    if (old !== walker.steps) tone(82, 0.13);
+
+    if (result === "Arrived") {
+      say(nav.door ? "F · Enter " + nav.name : "Arrived on foot · " + nav.name);
+      pitch = nav.name === "Garage" ? 0.19 : 0;
+      look = 0;
+      nav = null;
+    } else if (result && walker)
+      say(
+        result === "Standing"
+          ? "Walked " + (walker.steps - walker.startSteps) + " steps"
+          : result,
+      );
+    action = walker.remaining
+      ? walker.run
+        ? "Running"
+        : "Walking"
+      : "On foot";
+    if (result === "Standing" || result === "Arrived") advance();
+    else if (
+      !nav &&
+      walker.remaining === Infinity &&
+      conversation.queue.length &&
+      walker.steps - walker.startSteps >= 2
+    ) {
+      walker.stop();
+      advance();
+    } else if (result) conversation.clear();
+  } else {
+    const gesture = mic.active() ? "Coast" : hand(now);
+    const turn =
+      Number(keys.has("KeyA") || keys.has("ArrowLeft")) -
+      Number(keys.has("KeyD") || keys.has("ArrowRight"));
+    const back = keys.has("KeyB");
+    const input =
+      keys.has("KeyS") || keys.has("ArrowDown")
+        ? "Brake"
+        : keys.has("KeyW") || keys.has("ArrowUp")
+          ? "Drive"
+          : gesture;
+    if (speed === 0 && (back || input === "Drive")) look = pitch = 0;
+    if (nav && (turn || back || input !== "Coast")) {
+      nav = null;
+      conversation.clear();
+      say("Manual driving");
+    }
+    if (!exit && (back || input !== "Coast")) {
+      order = null;
+      conversation.clear();
+    }
+    if (nav) {
+      const priorSpeed = speed;
+      const oldYaw = vehicle.yaw;
+      // A Nova trip yields to a stop and resumes the same route once cleared.
+      const limit=nav.limit;
+      if(life.police.unit)nav.limit=0;
+      speed = autopilot(vehicle, nav, speed, dt);
+      nav.limit=limit;
+      steer = T.MathUtils.clamp(
+        angle(vehicle.yaw - oldYaw) / Math.max(dt, 0.001),
+        -1,
+        1,
+      );
+      action = priorSpeed > speed ? "Brake" : "GPS";
+      if (nav.s >= nav.length) {
+        const done = nav;
+        nav = null;
+        if (done.through) {
+          steer = 0;
+          order = { mode: "Target", mph: (done.limit * 3.6) / KM, elapsed: 0 };
+          say("Turn complete");
+        } else {
+          say(
+            done.name.startsWith("Parking")
+              ? done.name.replace("Parking", "Parked")
+              : "Arrived · " + done.name,
+          );
+          action = "Parked";
+          tone(660, 0.3);
+        }
+        if (done.destinationShop) life.arrived(done.destinationShop);
+        else advance();
+        if (done.name === "Garage" && !nav && !walker?.remaining) {
+          gps.show(false);
+          if (walker) {
+            walker.yaw = -Math.PI / 2;
+            pitch = 0.09;
+          } else look = -Math.PI / 2 - heading();
+          say(walker ? "Garage · On foot" : "Parked at garage");
+        }
+      }
+    } else {
+      if (speed === 0) reverse = back && !order && input !== "Brake";
+      if (
+        (reverse && (order || input === "Drive" || input === "Boost")) ||
+        (back && !reverse && !exit)
+      ) {
+        speed = Math.max(0, speed - 35 * dt);
+        action = "Brake";
+      } else if (reverse && back && !exit && input !== "Brake") {
+        speed = Math.min(22, speed + 11 * dt);
+        action = "Reverse";
+      } else if (order) {
+        order.elapsed += dt;
+        const step = stepVoice(speed, order, dt);
+        speed = step.speed;
+        action = step.action;
+        // A queued maneuver follows a short burst, not a run to top speed.
+        if (
+          order.mode === "Boost" &&
+          order.elapsed >= 1.5 &&
+          conversation.queue.length
+        ) {
+          order = {
+            mode: "Target",
+            mph: speed / KM,
+            elapsed: 0,
+            reported: true,
+          };
+          advance();
+        } else if (speed === 0 && exit) {
+          seat(true);
+          if (!walker?.remaining) advance();
+        } else if (action === "Stopped") {
+          order = null;
+          say("Parked · say get out");
+          advance();
+        } else if (action === "Cruise" && !order.reported) {
+          order.reported = true;
+          say("Cruising at " + Math.round(speed / KM) + " mph");
+          advance();
+        }
+      } else {
+        action = input === "Coast" && !speed ? "Parked" : input;
+        speed = T.MathUtils.clamp(
+          speed +
+            dt *
+              (input === "Brake"
+                ? -35
+                : input === "Boost"
+                  ? 32
+                  : input === "Drive"
+                    ? 18
+                    : -7),
+          0,
+          MAX_SPEED,
+        );
+      }
+      if (!nav && !walker) {
+        steer += (turn - steer) * (1 - Math.exp(-9 * dt));
+        const meters = ((speed * dt) / 3.6) * (reverse ? -1 : 1);
+        const slices = Math.max(1, Math.ceil(Math.abs(meters)));
+        for (let i = 0; i < slices; i++) {
+          const delta = meters / slices;
+          const yaw =
+            vehicle.yaw + (steer * delta * 0.19) / (1 + (speed / 38) ** 2);
+          const x = vehicle.x - Math.sin(yaw) * delta,
+            z = vehicle.z - Math.cos(yaw) * delta;
+          if (life.blocked(x, z) && !life.blocked(vehicle.x, vehicle.z)) {
+            speed = 0;
+            order = null;
+            action = "Brake";
+            say("Traffic · lane blocked");
+            break;
+          }
+          if (!road(x, z)) {
+            speed = 0;
+            order = null;
+            action = "Parked";
+            if (exit) seat(true);
+            else {
+              conversation.clear();
+              say("Road edge · B to reverse");
+            }
+            break;
+          }
+          Object.assign(vehicle, { x, z, yaw });
+        }
+      }
+    }
+  }
+  motor?.(
+    speed,
+    action === "Drive" || action === "Boost",
+    muted,
+    mic.active(),
+    walker ? Math.hypot(walker.x - vehicle.x, walker.z - vehicle.z) : 0,
+  );
+  $("speed").textContent = walker ? walker.steps : Math.round(speed / KM);
+  $("action").textContent = action;
+  $("rpm").style.width =
+    (walker ? walker.progress * 100 : (speed / MAX_SPEED) * 100) + "%";
+  pavement.userData.vehicle.value.set(
+    vehicle.x,
+    vehicle.z,
+    heading(),
+    action === "Brake" ? 2.6 : 0.64,
+  );
+  const unit = life.police.unit;
+  pavement.userData.beacon.value.set(
+    unit?.x ?? 0,
+    unit?.z ?? 0,
+    sky.climate.seconds,
+    unit ? 1.7 : 0,
+  );
+  roll(((speed * dt) / 3.6) * (reverse ? -1 : 1), steer);
+  shine(action);
+  light.color.set(action === "Brake" ? 0xffabb0 : 0xff2034);
+  light.color.multiplyScalar(action === "Brake" ? 6 : 2.2);
+  draw();
+}
+sky.update(0, water, pavement);
+relight(0);
+renderer.setAnimationLoop(frame);
+// Development handle for visual and behaviour checks; stripped from builds.
+if (import.meta.env.DEV)
+  window.game = {
+    act, life, gps, sky, vehicle, town, scene, cam, renderer,
+    get nav() { return nav; },
+    get speed() { return speed / KM; },
+  };

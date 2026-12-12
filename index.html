@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,user-scalable=no"
+    />
+    <link rel="icon" href="data:," />
+    <title>HAND DRIVE • Pacific Coast</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <strong><i>///</i> HAND DRIVE</strong
+        ><small id="conditions">10:00 · Sunny</small>
+        <div id="cityStatus"></div>
+      </div>
+
+      <nav>
+        <button id="gps" title="Phone (G)" aria-label="Open phone">
+          <svg viewBox="0 0 24 24">
+            <rect x="5" y="1" width="14" height="22" rx="3" />
+            <path d="M10 19h4M9 13l6-6-2 8-1-3z" />
+          </svg>
+        </button>
+        <button
+          id="sound"
+          title="Toggle engine audio"
+          aria-label="Engine sound"
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14" />
+          </svg>
+        </button>
+        <button id="restart" title="Restart (R)" aria-label="Restart">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 12a8 8 0 1 1 2 5M4 4v8h8" />
+          </svg>
+        </button>
+        <button id="pause" title="Pause (P)" aria-label="Pause">Ⅱ</button>
+      </nav>
+    </header>
+    <div id="notice" role="status">Chase camera</div>
+    <div id="phone" hidden>
+      <div class="phoneHead">
+        <time id="localTime"></time><span></span
+        ><svg viewBox="0 0 46 15">
+          <path d="M2 13V10 M6 13V8 M10 13V5 M14 13V2" />
+          <rect x="22" y="3" width="19" height="10" rx="2" />
+          <path d="M44 6v4M25 8h13" />
+        </svg>
+      </div>
+      <div class="osBar">
+        <button id="goHome" aria-label="Phone home">‹</button>
+        <b id="pageTitle">Pacific</b>
+        <button id="hidePhone" aria-label="Close phone">×</button>
+      </div>
+      <div class="appScreen" id="home">
+        <div id="lockClock">10:00</div>
+        <div id="forecast"></div>
+        <button id="balanceCard" data-page="wallet">
+          <span>Available balance</span><b id="homeCash"></b
+          ><span id="homeShift"></span>
+        </button>
+        <div class="apps">
+          <button data-page="maps">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16" /></svg
+            >Maps
+          </button>
+          <button data-page="nova">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z"
+              /></svg
+            >Nova
+          </button>
+          <button data-page="jobs">
+            <svg viewBox="0 0 24 24">
+              <rect x="2" y="7" width="20" height="14" rx="3" />
+              <path d="M8 7V4h8v3M2 12l10 2 10-2M12 12v4" /></svg
+            >Jobs
+          </button>
+          <button data-page="wallet">
+            <svg viewBox="0 0 24 24">
+              <rect x="2" y="4" width="20" height="16" rx="3" />
+              <path d="M2 9h20M6 15h6" /></svg
+            >Wallet
+          </button>
+        </div>
+        <button class="novaLaunch" data-page="nova">
+          <span class="orb"></span> Ask Nova <span>›</span>
+        </button>
+      </div>
+      <div class="appScreen" id="maps" hidden>
+        <canvas
+          id="map"
+          width="520"
+          height="700"
+          aria-label="Pacific Coast navigation map"
+        ></canvas>
+
+        <div id="sheet">
+          <div class="tripRow">
+            <div>
+              <div id="trip">Where to?</div>
+              <div id="distance"></div>
+            </div>
+            <button id="speak" aria-label="Toggle voice control">
+              <svg viewBox="0 0 24 24">
+                <rect x="9" y="2" width="6" height="13" rx="3" />
+                <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" />
+              </svg>
+            </button>
+          </div>
+          <details id="directory">
+            <summary>Explore places</summary>
+            <div id="places"></div>
+          </details>
+          <button id="cancelRoute" hidden>End trip</button>
+        </div>
+      </div>
+      <div class="appScreen scrollApp" id="jobs" hidden></div>
+      <div class="appScreen scrollApp" id="wallet" hidden></div>
+      <div class="appScreen" id="nova" hidden>
+        <div id="novaEngine">Qwen3 · Whisper</div>
+        <div id="messages" role="log" aria-live="polite">
+          <p>
+            Where to? Ask for a ride, nearby jobs or a weather change.
+          </p>
+          <button class="suggestion">What can I do in this city?</button>
+          <button class="suggestion">Find me a job</button>
+          <button class="suggestion">Take me to the marina</button>
+        </div>
+        <button id="talk">
+          <span class="orb"></span><span id="talkLabel">Tap to speak</span>
+        </button>
+        <form id="askForm">
+          <input
+            id="askText"
+            autocomplete="off"
+            placeholder="Ask Nova…"
+            maxlength="300"
+            aria-label="Ask Nova"
+          /><button aria-label="Send to Nova">↑</button>
+        </form>
+      </div>
+      <button id="homeLine" aria-label="Home screen"></button>
+    </div>
+    <button hidden id="interact"></button>
+    <button hidden id="leaveRoom">Exit building</button>
+    <div id="orderDesk" hidden>
+      <button id="endOrder" aria-label="Leave counter">×</button>
+      <small>CUSTOMER REQUEST</small>
+      <h3 id="request"></h3>
+      <div id="choices"></div>
+    </div>
+    <div id="patrolAlert" hidden role="status"></div>
+    <div id="novaLive" hidden role="status">
+      <span class="orb"></span>
+      <div><b>Nova</b><span id="novaLiveText"></span></div>
+    </div>
+    <div id="backlog" role="status" hidden></div>
+    <div id="guide" hidden>
+      <h2>Voice commands</h2>
+      <p>
+        <b>City life</b> G opens the phone · Pick a shift in Jobs · F enters a
+        storefront or works at the counter · Match three requests to earn your
+        pay
+      </p>
+      <p>
+        <b>Nova</b> With Voice on, just ask: Take me to the marina · Find me a
+        job · Take that job · How far is it · Where are we · Nova drives, keeps
+        you posted and looks for work on the way
+      </p>
+      <p>
+        <b>Police</b> Limit is 55 mph · $25 fine, $60 above 85 · Pull over and
+        hold still for 3 seconds · Ignore them and they chase you · Get 170 m
+        away to lose them · They can also stop you out of nowhere
+      </p>
+      <p>
+        <b>Queue</b> Boost, then turn right, then accelerate to 140 · Then take
+        the next left · What's next? · Skip this · Remove the last command ·
+        Clear the queue
+      </p>
+      <p>
+        <b>Change plans</b> Oh, actually turn right · Make that 65 · Go faster ·
+        Slow down by 10 · How fast are we going?
+      </p>
+      <p>
+        <b>Weather</b> T changes time · Y changes weather · Make it rain · Clear
+        skies · Cloudy · Fog · Sunrise · Day · Sunset · Night
+      </p>
+      <p>
+        <b>On foot</b> Walk out and open your phone to get to the garage · Walk
+        there · How far is it · Run there · First person · Third person
+      </p>
+      <p>
+        <b>Drive</b> Turn right · Turn left · Speed up to about 40 miles per
+        hour · Top speed (302 mph) · Hold speed · Stop · Get out
+      </p>
+      <p>
+        <b>Explore</b> Walk · Walk 15 steps · Take five steps back · Run · Stop
+        · Get in
+      </p>
+      <p>
+        <b>Directions</b> Go to garage and then get out · Drive to that stop and
+        park next to that building on the right · Park by that building, then
+        answer “left” or “right”
+      </p>
+      <p>
+        <b>GPS</b> Open GPS and drive to the city center · Navigate to the
+        marina · Close GPS · Cancel route
+      </p>
+      <p>
+        <b>Keys</b> W drive · S brake · B reverse · A/D steer · G phone · E get
+        in/out · V camera · Drag to look
+      </p>
+      <p>
+        <b>Look</b> Look left · Turn right 45 degrees · Turn around · Look up ·
+        Look down · Look forward · Look at the car · Look at the sea
+      </p>
+      <p>
+        <b>View</b> First person · Third person · Daytime · Sunset · Night ·
+        Lights on · Lights off · Horn
+      </p>
+      <p>
+        <b>Controls</b> Pause · Resume · Restart · Mute · Sound on · Microphone
+        off
+      </p>
+      <button id="close">Close</button>
+    </div>
+    <div id="tracking">
+      <video hidden muted playsinline id="video"></video
+      ><canvas hidden id="view"></canvas>
+      <div id="info"></div>
+    </div>
+    <div id="banner" hidden></div>
+    <div id="meter">
+      <span id="action">READY</span>
+      <div id="speed">000</div>
+      <b id="unit">MPH</b>
+      <aside><div id="rpm"></div></aside>
+    </div>
+    <footer>
+      <div id="voiceReadout" hidden>
+        <div role="status" id="voiceStatus"></div>
+        <div id="heard"></div>
+        <div id="level"></div>
+      </div>
+      <div class="controls">
+        <button
+          id="voice"
+          aria-pressed="false"
+          title="Enable or disable voice driving"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="9" y="2" width="6" height="13" rx="3" />
+            <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" />
+          </svg>
+          <span>Voice</span>
+        </button>
+        <button
+          id="camera"
+          aria-label="Hand controls"
+          title="Use right-hand controls"
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M2 6h13v12H2zM15 10l7-4v12l-7-4z" /></svg
+          ><span>Camera</span>
+        </button>
+        <button id="enter">Get out</button><button id="move">Drive</button
+        ><button id="stop">Stop</button
+        ><button id="help" aria-label="Voice command list">?</button>
+      </div>
+      <div id="tip">
+        W / S drive &amp; brake · A / D steer · G Phone · F Interact · V View
+      </div>
+    </footer>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>

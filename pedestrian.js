@@ -1,0 +1,195 @@
+import { snap } from "./navigation.js";
+import * as T from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+
+export function pedestrian(scene) {
+  const root = new T.Group();
+  scene.add(root);
+  const fabric = (color, roughness = 0.86) =>
+    new T.MeshStandardMaterial({ color, roughness });
+  const skin = fabric(0xb37651),
+    hair = fabric(0x211813),
+    shirt = fabric(0xca5321),
+    trim = fabric(0xffb25a),
+    denim = fabric(0x25344b),
+    black = fabric(0x171d26),
+    white = fabric(0xf0ece4),
+    canvas = fabric(0x3c5154);
+  function joint(parent, x, y, z) {
+    const obj = new T.Group();
+    obj.position.set(x, y, z);
+    parent.add(obj);
+    return obj;
+  }
+  function part(parent, shape, mat, x, y, z) {
+    const mesh = new T.Mesh(shape, mat);
+    parent.add(mesh);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  }
+  function oval(parent, mat, x, y, z, w, h, d) {
+    const m = part(parent, new T.SphereGeometry(1, 20, 14), mat, x, y, z);
+    m.scale.set(w, h, d);
+    return m;
+  }
+  function box(parent, mat, x, y, z, w, h, d, r = 0.02) {
+    return part(parent, new RoundedBoxGeometry(w, h, d, 3, r), mat, x, y, z);
+  }
+  function limb(parent, mat, length, top, bottom, depth = 1) {
+    const m = part(
+      parent,
+      new T.CylinderGeometry(top, bottom, length, 18),
+      mat,
+      0,
+      -length / 2,
+      0,
+    );
+    m.scale.z = depth;
+    oval(parent, mat, 0, 0, 0, top, top, top * depth);
+    oval(parent, mat, 0, -length, 0, bottom, bottom, bottom * depth);
+  }
+  const hip = joint(root, 0, 0.955, 0),
+    body = joint(hip, 0, 0.025, 0);
+  oval(hip, denim, 0, 0.002, 0, 0.182, 0.14, 0.134);
+  // Contoured bomber jacket with ribbed waist and a folded hood.
+  const contour = [
+    [0.147, 0],
+    [0.173, 0.02],
+    [0.176, 0.073],
+    [0.195, 0.11],
+    [0.188, 0.2],
+    [0.205, 0.34],
+    [0.222, 0.423],
+    [0.214, 0.467],
+    [0.16, 0.51],
+    [0.093, 0.54],
+    [0, 0.54],
+  ];
+  const jacket = part(
+    body,
+    new T.LatheGeometry(
+      contour.map(([x, y]) => new T.Vector2(x, y)),
+      32,
+    ),
+    shirt,
+    0,
+    0,
+    0,
+  );
+  jacket.scale.z = 0.72;
+  oval(body, shirt, 0, 0.455, 0.094, 0.204, 0.093, 0.122);
+  oval(body, black, 0, 0.507, 0.049, 0.151, 0.055, 0.132);
+  box(body, black, 0, 0.263, -0.141, 0.013, 0.423, 0.011);
+  box(body, canvas, 0, 0.255, 0.162, 0.304, 0.352, 0.146, 0.064);
+  box(body, black, 0, 0.208, 0.232, 0.264, 0.165, 0.045, 0.022);
+  box(body, trim, 0, 0.224, 0.257, 0.078, 0.025, 0.006);
+  for (const s of [-1, 1])
+    box(body, canvas, s * 0.141, 0.333, -0.097, 0.05, 0.335, 0.059).rotation.z =
+      -s * 0.09;
+  const head = joint(body, 0, 0.528, -0.018);
+  oval(head, skin, 0, 0.027, 0, 0.072, 0.113, 0.073);
+  oval(head, skin, 0, 0.146, -0.015, 0.109, 0.149, 0.116);
+  oval(head, skin, 0, 0.112, -0.125, 0.019, 0.031, 0.028);
+  oval(head, hair, 0, 0.194, 0.02, 0.115, 0.127, 0.116);
+  oval(head, hair, 0, 0.121, 0.067, 0.099, 0.075, 0.065);
+  for (const s of [-1, 1]) {
+    oval(head, skin, s * 0.104, 0.124, 0.002, 0.021, 0.033, 0.022);
+    oval(head, hair, s * 0.044, 0.151, -0.118, 0.012, 0.009, 0.008);
+    box(head, hair, s * 0.044, 0.17, -0.119, 0.046, 0.009, 0.008);
+  }
+  oval(head, hair, 0, 0.067, -0.114, 0.029, 0.004, 0.006);
+  oval(head, denim, 0, 0.234, 0.008, 0.123, 0.099, 0.136);
+  oval(head, denim, 0, 0.203, -0.117, 0.117, 0.011, 0.101);
+  const limbs = [];
+  for (const s of [-1, 1]) {
+    const thigh = joint(hip, s * 0.094, 0, 0);
+    limb(thigh, denim, 0.43, 0.096, 0.073, 1.14);
+    const shin = joint(thigh, 0, -0.43, 0);
+    limb(shin, denim, 0.417, 0.074, 0.054, 1.06);
+    const foot = joint(shin, 0, -0.417, 0);
+    box(foot, black, 0, -0.013, -0.038, 0.137, 0.13, 0.259, 0.058);
+    box(foot, white, 0, -0.077, -0.043, 0.145, 0.042, 0.274, 0.017);
+    for (let j = 0; j < 3; j++)
+      box(
+        foot,
+        white,
+        0,
+        0.037 - j * 0.008,
+        -0.058 - j * 0.023,
+        0.094,
+        0.01,
+        0.012,
+      );
+    const arm = joint(body, s * 0.218, 0.422, 0);
+    limb(arm, shirt, 0.292, 0.086, 0.062);
+    arm.rotation.z = s * 0.105;
+    const forearm = joint(arm, 0, -0.292, 0);
+    limb(forearm, shirt, 0.235, 0.065, 0.048);
+    part(
+      forearm,
+      new T.CylinderGeometry(0.051, 0.049, 0.058, 16),
+      black,
+      0,
+      -0.23,
+      0,
+    );
+    oval(forearm, skin, 0, -0.313, -0.007, 0.044, 0.084, 0.052);
+    oval(forearm, skin, -s * 0.026, -0.303, -0.048, 0.022, 0.043, 0.019);
+    limbs.push({ s, thigh, shin, foot, arm, forearm });
+  }
+  const shade = part(
+    root,
+    new T.PlaneGeometry(1.04, 1.34),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader:
+        "varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader:
+        "varying vec2 st;void main(){float d=length(st-.5);gl_FragColor=vec4(.015,.02,.035,.46*(1.-smoothstep(.0,.5,d)));}",
+    }),
+    0,
+    0.013,
+    0,
+  );
+  shade.castShadow = false;
+  shade.rotation.x = -Math.PI / 2;
+  return (w, show, time) => {
+    root.visible = !!w && show;
+    if (!root.visible) return;
+    const moving = !!w.remaining,
+      run = moving && w.run;
+    const phase = (w.steps + w.progress) * Math.PI;
+    const curb =
+      w.x < -9 ||
+      Math.min(Math.abs(w.x - snap(w.x)), Math.abs(w.z - snap(w.z))) > 9;
+    root.position.set(w.x, curb ? 0.12 : 0.01, w.z);
+    root.rotation.y = w.yaw + (moving ? w.offset : 0);
+    let reach = 0;
+    body.rotation.x = run
+      ? -0.21
+      : moving
+        ? -0.068
+        : -0.016 + 0.009 * Math.sin(time * 2);
+    body.rotation.y = moving ? 0.115 * Math.cos(phase) : 0;
+    head.rotation.x = -body.rotation.x * 0.67;
+    for (const { s, thigh, shin, foot, arm, forearm } of limbs) {
+      const stride = moving ? s * Math.cos(phase) : 0;
+      const flex = moving ? Math.max(0, s * Math.sin(phase)) : 0;
+      const knee = 0.095 + flex * (run ? 1.34 : 0.78);
+      thigh.rotation.x = 0.05 - stride * (run ? 0.69 : 0.425) + flex * 0.38;
+      shin.rotation.x = -knee;
+      // Keep the planted sole on the pavement through the full stride.
+      reach = Math.max(
+        reach,
+        0.43 * Math.cos(thigh.rotation.x) +
+          0.417 * Math.cos(thigh.rotation.x - knee),
+      );
+      foot.rotation.x = knee - thigh.rotation.x - 0.44 * flex;
+      arm.rotation.x = stride * (run ? 0.84 : 0.46) - (run ? 0.52 : 0.16);
+      forearm.rotation.x = run ? 1.18 : 0.27 + flex * 0.18;
+    }
+    hip.position.y = reach + 0.093 + (run ? 0.12 * Math.cos(phase) ** 2 : 0);
+  };
+}

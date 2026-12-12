@@ -1,0 +1,467 @@
+import * as T from "three";
+
+// Keep light in linear space through the scene passes. Only the final
+// full-screen triangle applies the display curve and output color space.
+export function cinema(renderer, scene, camera, street, cabin, car, sky) {
+  const hdr = renderer.extensions.has("EXT_color_buffer_float");
+  const type = hdr ? T.HalfFloatType : T.UnsignedByteType;
+  const frame = new T.WebGLRenderTarget(1, 1, {
+    type,
+    samples: hdr ? 2 : 0,
+    depthTexture: new T.DepthTexture(1, 1),
+  });
+  // Five shrinking copies carry the glow. Together they cost a third of the
+  // pixels of one full-size pass.
+  const down = Array.from({ length: 5 }, () => new T.WebGLRenderTarget(1, 1, { type }));
+  const up = Array.from({ length: 4 }, () => new T.WebGLRenderTarget(1, 1, { type }));
+  const shafts = new T.WebGLRenderTarget(1, 1, { type });
+  const finished = new T.WebGLRenderTarget(1, 1),
+    corners = new T.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  const mirror = new T.PerspectiveCamera();
+  const road = new T.WebGLRenderTarget(1, 1, { type });
+  const reflected = street.material.userData;
+  reflected.reflection.value = road.texture;
+
+  const size = new T.Vector2();
+  const direction = new T.Vector3();
+  const screen = new T.Scene();
+  const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3),
+  );
+  const vertexShader = `
+    varying vec2 st;
+    void main(){st=position.xy*.5+.5;gl_Position=vec4(position,1.);}
+  `;
+  const pass = (uniforms, fragmentShader) =>
+    new T.ShaderMaterial({
+      depthTest: false,
+      depthWrite: false,
+      uniforms,
+      vertexShader,
+      fragmentShader: "varying vec2 st;\n" + fragmentShader,
+    });
+  const shrink = pass(
+    { src: { value: null }, texel: { value: new T.Vector2() }, first: { value: 0 } },
+    `
+      uniform sampler2D src;uniform vec2 texel;uniform float first;
+      // Weight by brightness, so one hot pixel cannot make the glow flicker.
+      vec4 tap(vec2 o){
+        vec3 c=max(texture2D(src,st+o*texel).rgb,0.);
+        if(first<.5)return vec4(c,1.);
+        float l=max(c.r,max(c.g,c.b));
+        c*=smoothstep(.75,1.9,l);
+        return vec4(c,1.)/(1.+l);
+      }
+      void main(){
+        vec4 c=tap(vec2(0.))*4.+tap(vec2(-1.,-1.))+tap(vec2(1.,-1.))+tap(vec2(-1.,1.))+tap(vec2(1.,1.));
+        gl_FragColor=vec4(c.rgb/c.a,1.);
+      }`,
+  );
+  const grow = pass(
+    { src: { value: null }, base: { value: null }, texel: { value: new T.Vector2() } },
+    `
+      uniform sampler2D src,base;uniform vec2 texel;
+      vec3 tap(float x,float y){return texture2D(src,st+vec2(x,y)*texel).rgb;}
+      void main(){
+        vec3 c=tap(-1.,-1.)+tap(1.,-1.)+tap(-1.,1.)+tap(1.,1.)+2.*(tap(-1.,0.)+tap(1.,0.)+tap(0.,-1.)+tap(0.,1.))+4.*tap(0.,0.);
+        gl_FragColor=vec4(texture2D(base,st).rgb+c*(.95/16.),1.);
+      }`,
+  );
+  const ray = pass(
+    { zBuffer: { value: frame.depthTexture }, sun: { value: new T.Vector3() }, aspect: { value: 1 } },
+    `
+      uniform sampler2D zBuffer;uniform vec3 sun;uniform float aspect;
+      void main(){
+        vec2 stride=(sun.xy-st)/15.;
+        float dither=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+        vec2 uv=st+stride*dither;
+        float light=0.,weight=1.;
+        for(int i=0;i<14;i++){
+          float open=step(.99995,texture2D(zBuffer,uv).r);
+          vec2 d=(uv-sun.xy)*vec2(aspect,1.);
+          light+=open*weight*exp(-5.5*dot(d,d));
+          weight*=.93;uv+=stride;
+        }
+        gl_FragColor=vec4(vec3(light/9.*sun.z),1.);
+      }`,
+  );
+  // Contact shadows at half resolution. The sample pattern repeats every four
+  // pixels, so the four-tap read in the grade averages it out completely.
+  const contact = pass(
+    { zBuffer: { value: frame.depthTexture }, pixels: { value: size }, zRange: { value: new T.Vector2(camera.near, camera.far) } },
+    `
+      uniform sampler2D zBuffer;uniform vec2 pixels,zRange;
+      float depthAt(vec2 uv){
+        float d=texture2D(zBuffer,uv).r;
+        return zRange.x*zRange.y/(zRange.y-d*(zRange.y-zRange.x));
+      }
+      void main(){
+        float z=depthAt(st);
+        if(z>90.){gl_FragColor=vec4(1.);return;}
+        vec2 cell=mod(floor(gl_FragCoord.xy),4.);
+        float noise=fract((cell.x+cell.y*4.)*.4375+.03);
+        float range=.07+z*.045;
+        float a=noise*1.047;
+        vec2 dir=vec2(cos(a),sin(a));
+        float total=0.;
+        for(int i=0;i<6;i++){
+          float radius=clamp(pixels.y*(.12+.46*fract(noise*.9+float(i)*.618))/z,2.,48.);
+          vec2 d=dir*radius/pixels;
+          // Opposed samples cancel planar depth slopes while keeping corners.
+          vec2 delta=(z-vec2(depthAt(st+d),depthAt(st-d)))/range;
+          vec2 weight=1.-smoothstep(.6,2.6,abs(delta));
+          total+=clamp(dot(delta,weight)-.06,0.,.85);
+          dir=mat2(.5,.866,-.866,.5)*dir;
+        }
+        gl_FragColor=vec4(vec3(mix(1.-.15*total,1.,smoothstep(50.,90.,z))),1.);
+      }`,
+  );
+  const grade = pass(
+    {
+      colorBuffer: { value: frame.texture },
+      zBuffer: { value: frame.depthTexture },
+      bloomMap: { value: up[0].texture },
+      shaftMap: { value: shafts.texture },
+      shaftColor: { value: new T.Vector3() },
+      exposure: { value: 1 },
+      pixels: { value: size },
+      zRange: { value: new T.Vector2(camera.near, camera.far) },
+      day: sky.uniforms.day,
+      warm: sky.uniforms.warm,
+      clock: sky.uniforms.time,
+      windshield: { value: 0 },
+      aoMap: { value: corners.texture },
+    },
+    `
+      uniform sampler2D colorBuffer,zBuffer,bloomMap,shaftMap,aoMap;
+      uniform vec2 pixels,zRange;
+      uniform vec3 shaftColor;
+      uniform float day,warm,clock,windshield,exposure;
+      float depthAt(vec2 uv){
+        float d=texture2D(zBuffer,uv).r;
+        return zRange.x*zRange.y/(zRange.y-d*(zRange.y-zRange.x));
+      }
+      // Refract the view through beads of rain on the windshield. A
+      // per-column speed keeps the droplets from moving as a single sheet.
+      vec3 beads(vec2 coord, float scale){
+        vec2 uv=coord*scale;
+        float column=fract(sin(floor(uv.x)*13.73)*921.71);
+        uv.y+=clock*(.18+1.2*column);
+        vec2 id=floor(uv);
+        float seed=fract(sin(dot(id,vec2(23.21,73.3)))*1291.45);
+        vec2 q=fract(uv)-.23-.54*vec2(seed,fract(seed*7.1));
+        q.x+=sin(uv.y*2.4)*.035;
+        q.y*=.83;
+        float size=.025+.088*seed;
+        float d=length(q)/size;
+        float mask=(1.-smoothstep(.63,1.06,d))*step(.58,seed);
+        return vec3(q*mask,mask);
+      }
+      vec3 filmic(vec3 c){
+        c*=exposure/.6;
+        c=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*c;
+        c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.4329510)+.238081);
+        c=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*c;
+        return clamp(c,0.,1.);
+      }
+      void main(){
+        vec3 col=texture2D(colorBuffer,st).rgb;
+        float z=depthAt(st);
+        vec2 t=2./pixels;
+        col*=.25*(texture2D(aoMap,st+t).r+texture2D(aoMap,st-t).r+texture2D(aoMap,st+vec2(t.x,-t.y)).r+texture2D(aoMap,st+vec2(-t.x,t.y)).r);
+        if(windshield>.05&&z>2.&&st.y>.38){
+          vec2 uv=st*pixels/pixels.y;
+          vec3 drops=beads(uv,18.)+beads(uv+7.1,39.);
+          float amount=windshield*min(1.,drops.z);
+          vec3 lens=texture2D(colorBuffer,st-drops.xy*.18).rgb;
+          col=mix(col,lens*.78+max(0.,-drops.y)*vec3(.74,.86,1.14),amount);
+        }
+        col+=texture2D(bloomMap,st).rgb*mix(.15,.055,day);
+        col+=texture2D(shaftMap,st).r*shaftColor;
+        vec2 p=st*2.-1.;
+        col*=1.-.2*smoothstep(.45,2.,dot(p,p));
+        col*=mix(vec3(.95,.99,1.1),vec3(1.03,1.005,.975),day);
+        col=filmic(col);
+        // Cool shadows against warm light, strongest at golden hour.
+        float l=dot(col,vec3(.2126,.7152,.0722));
+        col=mix(vec3(l),col,1.13);
+        col+=mix(vec3(-.006,.001,.016),vec3(.016,.004,-.016),smoothstep(.12,.72,l))*(.8+warm);
+        col=max(col,0.);
+        col=mix(12.92*col,1.055*pow(col,vec3(.41667))-.055,step(.0031308,col));
+        gl_FragColor=vec4(mix(col,col*col*(3.-2.*col),.2),1.);
+      }`,
+  );
+  // Anti-alias along edges, restore crispness after upscaling, then dither.
+  const present = pass(
+    { src: { value: finished.texture }, texel: { value: new T.Vector2() }, sharp: { value: 0.5 }, clock: sky.uniforms.time },
+    `
+      uniform sampler2D src;uniform vec2 texel;uniform float sharp,clock;
+      float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}
+      void main(){
+        vec3 m=texture2D(src,st).rgb;
+        vec3 n=texture2D(src,st+vec2(0.,texel.y)).rgb,s=texture2D(src,st-vec2(0.,texel.y)).rgb;
+        vec3 e=texture2D(src,st+vec2(texel.x,0.)).rgb,w=texture2D(src,st-vec2(texel.x,0.)).rgb;
+        float lm=lum(m),ln=lum(n),ls=lum(s),le=lum(e),lw=lum(w);
+        float lo=min(lm,min(min(ln,ls),min(le,lw))),hi=max(lm,max(max(ln,ls),max(le,lw)));
+        float contrast=hi-lo;
+        vec3 col=m;
+        if(contrast>max(.045,hi*.11)){
+          vec2 dir=vec2(ls-ln,le-lw);
+          dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+.02),-5.,5.)*texel;
+          vec3 a=.5*(texture2D(src,st+dir*(1./6.)).rgb+texture2D(src,st-dir*(1./6.)).rgb);
+          vec3 b=.5*a+.25*(texture2D(src,st+dir*.5).rgb+texture2D(src,st-dir*.5).rgb);
+          float lb=lum(b);
+          col=lb<lo||lb>hi?a:b;
+        }else{
+          vec3 soft=min(m,min(min(n,s),min(e,w))),hard=max(m,max(max(n,s),max(e,w)));
+          vec3 amp=sqrt(clamp(min(soft,1.-hard)/max(hard,.001),0.,1.));
+          vec3 k=amp*(-.125-.075*sharp);
+          col=clamp((m+(n+s+e+w)*k)/(1.+4.*k),0.,1.);
+        }
+        float grain=fract(sin(dot(gl_FragCoord.xy+fract(clock)*61.,vec2(12.9898,78.233)))*43758.5453)-.5;
+        gl_FragColor=vec4(col+grain*.012,1.);
+      }`,
+  );
+  const triangle = new T.Mesh(geometry, grade);
+  triangle.frustumCulled = false;
+  screen.add(triangle);
+  function draw(material, target) {
+    triangle.material = material;
+    renderer.setRenderTarget(target);
+    renderer.render(screen, flat);
+  }
+  const sunView = new T.Vector3(),
+    black = new T.Color(0);
+  function develop(room) {
+    let src = frame;
+    down.forEach((target, i) => {
+      shrink.uniforms.src.value = src.texture;
+      shrink.uniforms.texel.value.set(1 / src.width, 1 / src.height);
+      shrink.uniforms.first.value = i ? 0 : 1;
+      draw(shrink, target);
+      src = target;
+    });
+    for (let i = 3; i >= 0; i--) {
+      grow.uniforms.src.value = src.texture;
+      grow.uniforms.base.value = down[i].texture;
+      grow.uniforms.texel.value.set(1 / src.width, 1 / src.height);
+      draw(grow, up[i]);
+      src = up[i];
+    }
+    // Light shafts fade in as the sun nears the view and hide behind cloud.
+    const u = sky.uniforms;
+    sunView.copy(u.sunDir.value).multiplyScalar(500).add(camera.position).project(camera);
+    camera.getWorldDirection(direction);
+    const ahead = direction.dot(u.sunDir.value);
+    const strength =
+      room || u.sunDir.value.y < -0.06
+        ? 0
+        : T.MathUtils.smoothstep(ahead, 0.35, 0.85) *
+          (1 - u.cover.value * 0.85) *
+          (1 - u.mist.value) * u.day.value;
+    if (strength > 0.01) {
+      ray.uniforms.sun.value.set(sunView.x * 0.5 + 0.5, sunView.y * 0.5 + 0.5, strength);
+      ray.uniforms.aspect.value = camera.aspect;
+      draw(ray, shafts);
+    } else {
+      renderer.setRenderTarget(shafts);
+      renderer.setClearColor(black);
+      renderer.clear();
+    }
+    grade.uniforms.shaftColor.value.set(
+      0.62 + 0.5 * u.warm.value,
+      0.5 + 0.06 * u.warm.value,
+      0.36 - 0.14 * u.warm.value,
+    );
+    grade.uniforms.exposure.value = renderer.toneMappingExposure;
+    draw(contact, corners);
+    draw(grade, finished);
+    draw(present, null);
+  }
+
+  // A low-resolution street probe for the clearcoat and rear glass. Refresh
+  // only when the exterior is in view and the surroundings have changed.
+  const cube = new T.WebGLCubeRenderTarget(128, {
+    type,
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter,
+  });
+  const probe = new T.CubeCamera(0.25, 500, cube);
+  const last = new T.Vector3(Infinity, 0, 0);
+  let lastTime = -100,
+    lastDay = -1;
+  const finish = new Set();
+  car.traverse((o) => {
+    if (o.material?.isMeshPhysicalMaterial) finish.add(o.material);
+  });
+  function updateProbe() {
+    if (!car.visible || car.position.distanceTo(camera.position) > 30) return;
+    const { seconds, day } = sky.climate;
+    if (seconds - lastTime < 0.45 && Math.abs(day - lastDay) < 0.25) return;
+    if (
+      last.distanceTo(car.position) < 18 &&
+      seconds - lastTime < 6 &&
+      Math.abs(day - lastDay) < 0.1
+    )
+      return;
+    lastTime = seconds;
+    lastDay = day;
+    last.copy(car.position);
+    probe.position.copy(car.position);
+    probe.position.y = 1.18;
+    car.visible = false;
+    probe.update(renderer, scene);
+    car.visible = true;
+    for (const m of finish) {
+      if (!m.envMap) {
+        m.envMap = cube.texture;
+        m.envMapIntensity = 1.1;
+        m.needsUpdate = true;
+      }
+    }
+  }
+  let missed = 0,
+    shadowFrame = 0;
+  let scale = 1,
+    frameCount = 0,
+    slow = 0,
+    fast = 0;
+  let then = performance.now(),
+    lastReflection = -100;
+  const previousView = new T.Matrix4();
+  let hidden;
+  // Where the browser exposes GPU timing, quality follows the real cost of a
+  // frame. A capped or background window then keeps full quality.
+  const gl = renderer.getContext(),
+    timer = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+  let query,
+    cost = 0,
+    ticks = 0;
+  function measure(work) {
+    if (query && gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) {
+      const ms = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6;
+      if (!gl.getParameter(timer.GPU_DISJOINT_EXT) && ms < 200)
+        cost = cost ? cost + (ms - cost) * 0.12 : ms;
+      gl.deleteQuery(query);
+      query = null;
+    }
+    if (!timer || query || ++ticks % 6) return work();
+    const q = gl.createQuery();
+    gl.beginQuery(timer.TIME_ELAPSED_EXT, q);
+    work();
+    gl.endQuery(timer.TIME_ELAPSED_EXT);
+    query = q;
+  }
+  return (room = null) => measure(() => render(room));
+  function render(room) {
+    // Avoid resolution changes for isolated compilation or tab-switch spikes.
+    const now = performance.now(),
+      elapsed = now - then;
+    then = now;
+    if (!room && !document.hidden && elapsed < 2000) {
+      const late = cost ? cost > 27 : elapsed > 58;
+      missed = Math.max(0, Math.min(24, missed + (late ? 1 : -0.25)));
+      if (missed >= 10) renderer.userDataLowPower = true;
+      if (missed === 0) renderer.userDataLowPower = false;
+    }
+    if (elapsed < 150 && !document.hidden) {
+      slow += (cost ? cost > 15.5 : elapsed > 28) ? 1 : 0;
+      fast += (cost ? cost < 11.5 : elapsed < 19) ? 1 : 0;
+      if (++frameCount >= 90) {
+        const next =
+          slow > 62
+            ? Math.max(0.72, scale - 0.14)
+            : fast > 85
+              ? Math.min(1, scale + 0.14)
+              : scale;
+        if (next !== scale) {
+          scale = next;
+          size.set(0, 0);
+        }
+        frameCount = slow = fast = 0;
+      }
+    }
+    grade.uniforms.windshield.value =
+      !room && cabin.root.visible ? sky.climate.rain : 0;
+    const lean = renderer.userDataLowPower && !room;
+    const resolution = lean
+      ? 0.66
+      : renderer.domElement.height > 720
+        ? 0.86 * scale
+        : 1;
+    const width = Math.round(renderer.domElement.width * resolution);
+    const height = Math.round(renderer.domElement.height * resolution);
+    if (width !== size.x || height !== size.y) {
+      size.set(width, height);
+      lastReflection = -100;
+      frame.setSize(size.x, size.y);
+      road.setSize(
+        Math.max(1, Math.round(size.x * 0.4)),
+        Math.max(1, Math.round(size.y * 0.4)),
+      );
+      finished.setSize(size.x, size.y);
+      present.uniforms.texel.value.set(1 / size.x, 1 / size.y);
+      corners.setSize(size.x >> 1, size.y >> 1);
+      shafts.setSize(Math.ceil(size.x / 4), Math.ceil(size.y / 4));
+      down.forEach((target, i) => {
+        const w = Math.max(2, size.x >> (i + 1)),
+          h = Math.max(2, size.y >> (i + 1));
+        target.setSize(w, h);
+        up[i]?.setSize(w, h);
+      });
+    }
+    if (room) {
+      renderer.setRenderTarget(frame);
+      renderer.render(room, camera);
+      develop(true);
+      return;
+    }
+    reflected.rain.value = sky.climate.rain;
+    camera.updateMatrixWorld();
+    const update = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
+    if (!lean || lastTime < 0) updateProbe();
+    // Reflect the camera across the road. The projective texture coordinates
+    // also handle head movement, camera roll and the speed-dependent FOV.
+    if (
+      (!lean && !previousView.equals(camera.matrixWorld)) ||
+      now - lastReflection > (lean ? 360 : 100) ||
+      !mirror.projectionMatrix.equals(camera.projectionMatrix)
+    ) {
+      previousView.copy(camera.matrixWorld);
+      lastReflection = now;
+      mirror.position.copy(camera.position);
+      mirror.position.y *= -1;
+      camera.getWorldDirection(direction);
+      direction.y *= -1;
+      mirror.up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+      mirror.up.y *= -1;
+      mirror.lookAt(direction.add(mirror.position));
+      mirror.projectionMatrix.copy(camera.projectionMatrix);
+      mirror.updateMatrixWorld();
+      reflected.project.value.multiplyMatrices(
+        mirror.projectionMatrix,
+        mirror.matrixWorldInverse,
+      );
+      const inside = cabin.root.visible;
+      cabin.root.visible = false;
+      street.visible = false;
+      hidden ??= scene.children.filter((o) => o.userData.noReflection);
+      for (const o of hidden) o.visible = false;
+      renderer.setRenderTarget(road);
+      renderer.render(scene, mirror);
+      for (const o of hidden) o.visible = true;
+      street.visible = true;
+      cabin.root.visible = inside;
+    }
+    renderer.shadowMap.autoUpdate =
+      update && (!lean || shadowFrame++ % 4 === 0);
+    renderer.setRenderTarget(frame);
+    renderer.render(scene, camera);
+    renderer.shadowMap.autoUpdate = update;
+    develop(false);
+  }
+}

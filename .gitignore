@@ -1,0 +1,9 @@
+node_modules/
+dist/
+/data/recordings/
+__pycache__/
+/data/voice.local.json
+/data/models/
+# Old Vosk voice model, no longer used
+/public/drive-en.tar.gz
+.claude/
