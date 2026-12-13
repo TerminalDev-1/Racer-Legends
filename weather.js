@@ -134,7 +134,7 @@ void main(){
  radiance+=mix(vec3(1.,.95,.84),vec3(1.,.5,.17),warm)*(face*mix(30.,13.,warm)+corona*(1.-.35*cirrus))*through;
  gl_FragColor=vec4(radiance,1.);
 }`;
-export function atmosphere(scene, sun, ambient) {
+export function atmosphere(scene, sun, ambient, follow) {
   const climate = new Climate();
   const data = new Uint8Array(256 * 256);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 256;
@@ -231,13 +231,15 @@ export function atmosphere(scene, sun, ambient) {
       .lerp(gray, day * cover * 0.42)
       .multiplyScalar(1 - 0.5 * cover * (1 - day))
       .lerp(dusk.copy(scene.fog.color).multiply(murk), climate.storm);
-    scene.fog.density = 0.00335 + fog * 0.017 + climate.rain * 0.003;
+    scene.fog.density = 0.0023 + cover * 0.0011 + fog * 0.017 + climate.rain * 0.003;
     ambient.color.setRGB(0.8, 0.86, 0.96).lerp(gray, cover * 0.44);
     ambient.groundColor.setRGB(0.33, 0.245, 0.19);
-    ambient.intensity = 0.5 + day * (0.38 + 0.24 * cover);
+    // Sunny days are all contrast: strong light, deep blue shade. Cloud evens
+    // it out again.
+    ambient.intensity = 0.46 + day * (0.14 + 0.48 * cover);
     sun.color.copy(moon).lerp(white, day).lerp(gold, warm);
-    sun.intensity = (0.5 + 6.6 * day) * (1 - Math.max(0, cover - 0.1) * 0.86) * (1 - 0.5 * climate.storm);
-    scene.environmentIntensity = 0.75 + day * 0.3;
+    sun.intensity = (0.5 + 8.3 * day) * (1 - Math.max(0, cover - 0.1) * 0.86) * (1 - 0.5 * climate.storm);
+    scene.environmentIntensity = 0.75 + day * (0.06 + 0.26 * cover);
     pavement.userData.tint.value.set(
       0.045 + day * 0.77,
       0.065 + day * 0.96,
@@ -259,27 +261,10 @@ export function atmosphere(scene, sun, ambient) {
       geometry.attributes.position.needsUpdate = true;
     }
   }
-  const grid = new T.Matrix4(),
-    inverse = new T.Matrix4(),
-    origin = new T.Vector3(),
-    upward = new T.Vector3(0, 1, 0),
-    snapped = new T.Vector3();
   function position(camera) {
     sky.position.copy(camera);
     rain.position.copy(camera);
-    sun.target.position.set(camera.x, 0, camera.z);
-    sun.position.copy(dir).multiplyScalar(dir.y < 0 ? -1 : 1);
-    sun.position.y = Math.max(0.15, sun.position.y);
-    sun.position.normalize();
-    // Move the shadow map in whole texels, so edges hold still while driving.
-    const texel = 116 / 2048;
-    grid.lookAt(sun.position, origin, upward);
-    inverse.copy(grid).invert();
-    snapped.copy(sun.target.position).applyMatrix4(inverse);
-    snapped.x = Math.round(snapped.x / texel) * texel;
-    snapped.y = Math.round(snapped.y / texel) * texel;
-    sun.target.position.copy(snapped.applyMatrix4(grid));
-    sun.position.multiplyScalar(120).add(sun.target.position);
+    follow(camera, dir);
   }
   return { climate, uniforms, update, position, material: sky.material };
 }

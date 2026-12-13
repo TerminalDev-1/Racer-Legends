@@ -161,6 +161,8 @@ export function asphalt() {
     surface*=1.-.2*driven*exp(-wheel*wheel*5.)*smoothstep(-.35,.5,lie.a);
     surface=mix(surface,vec3(.011,.011,.013),tar*.9);
     surface*=1.-.78*crack;
+    // Dry tarmac bleaches in the sun. Rain turns it black again.
+    surface*=mix(1.75,1.,rainAmount);
     // The joint between two passes of the paver.
     float joint=highway?0.:(1.-smoothstep(.012,.02+aa,abs(across-4.36)))*step(13.,along)*close;
     surface*=1.-.5*joint;
@@ -225,7 +227,7 @@ export function asphalt() {
       float patches=-9.*lie.z+1.5*tracks+.5*lie.a;
       float pool=smoothstep(-.5,1.1,patches);
       // Tyres polish the stones in the wheel tracks, and bitumen always shines.
-      float wetness=mix(.3+.16*tracks+.22*tar-.1*bare*close,.6+.4*pool,rainAmount);
+      float wetness=mix(.2+.16*tracks+.22*tar-.1*bare*close,.6+.4*pool,rainAmount);
       float curbShade=highway?1.:1.-.3*smoothstep(7.3,9.,across)*smoothstep(8.,11.,along);
       outgoingLight*=curbShade;
       if(!highway) outgoingLight+=lampGlow(streetPos)*(diffuseColor.rgb*6.+.03)*(1.-smoothstep(.05,.9,roadTint.r));

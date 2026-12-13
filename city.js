@@ -4,6 +4,7 @@ import { region, world, laneSign } from "./world.js";
 import { board, countryside } from "./countryside.js";
 import { HOME, JEWELER, shopStyle } from "./career.js";
 import { crown as makeCrown, palm as makePalm } from "./greenery.js";
+import { grass } from "./grass.js";
 import { garage, limits, signs, skyline } from "./landmarks.js";
 import { facade, hip, masonry } from "./facade.js";
 import * as T from "three";
@@ -32,6 +33,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
     round = new T.CylinderGeometry(0.5, 0.5, 1, 14);
   const shops = [];
   const chunks = [],
+    lawns = [],
     obstacles = [],
     dummy = new T.Object3D();
   const palette = [0xa89985, 0x7b868f, 0xaaa698, 0x465667, 0xb48368, 0x687b85];
@@ -298,7 +300,10 @@ export function city(scene, pavement, phase, sunDir, clock) {
         buildSite(site,box,round,(u,v,w,l)=>obstacles.push({x:x+u,z:z+v,w:w/2+.3,l:l/2+.3}));
       } else if (park) {
         for (let u of [-23, 23])
-          for (let v of [-23, 23]) box(0x5c7140, u, 0.12, v, 43, 0.05, 43);
+          for (let v of [-23, 23]) {
+            box(0x3d4f26, u, 0.12, v, 43, 0.05, 43);
+            lawns.push({ x: x + u, z: z + v, w: 43, l: 43, y: 0.145 });
+          }
         for (let j = 0; j < 48; j++)
           tree(random() * 84 - 42, random() * 84 - 42);
       } else {
@@ -694,6 +699,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
     pole.position.set(x + laneSign * 9.6, 2.5, z - 10);
     scene.add(pole);
   }
+  const blades = grass(scene, lawns, clock);
   const lots = new Map();
   const lot = (x, z) => Math.floor(x / block) * 1000 + Math.floor(z / block);
   for (const b of obstacles) {
@@ -713,6 +719,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
         .get(lot(x, z))
         ?.some((b) => Math.abs(x - b.x) < b.w && Math.abs(z - b.z) < b.l),
     update: (camera, economy = false, hour=10) => {
+      blades(camera, !economy);
       updateTower?.(camera,hour,economy);
       bulb.color.setScalar(1.1 + Math.max(0, -phase.value) * 3.25);
       lettering.color.setScalar(0.8 + Math.max(0, -phase.value) * 0.56);
@@ -721,13 +728,14 @@ export function city(scene, pavement, phase, sunDir, clock) {
           root.position.x - camera.x,
           root.position.z - camera.z,
         );
-        root.visible = distance < (economy ? 264 : 410);
+        root.visible = distance < (economy ? 264 : 540);
         if (!root.visible) continue;
         for (const batch of root.children) {
           batch.visible =
             !batch.userData.detail ||
             distance < (economy ? 154 : batch.userData.small ? 240 : 290);
-          batch.castShadow = batch.material !== bulb && distance < 128;
+          // Small things only throw a shadow in the sharp layer near the camera.
+          batch.castShadow = batch.material !== bulb && distance < (batch.userData.detail ? (batch.userData.small ? 210 : 128) : 330);
         }
       }
     },

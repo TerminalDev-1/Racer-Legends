@@ -131,7 +131,7 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
           total+=clamp(dot(delta,weight)-.06,0.,.85);
           dir=mat2(.5,.866,-.866,.5)*dir;
         }
-        gl_FragColor=vec4(vec3(mix(1.-.15*total,1.,smoothstep(50.,90.,z))),1.);
+        gl_FragColor=vec4(vec3(mix(1.-.21*total,1.,smoothstep(50.,90.,z))),1.);
       }`,
   );
   const grade = pass(
@@ -151,8 +151,12 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
       aoMap: { value: corners.texture },
       sunAt: { value: new T.Vector4() },
       sunTint: { value: new T.Vector3() },
+      corner: { value: [new T.Vector3(), new T.Vector3(), new T.Vector3()] },
+      sunRay: sky.uniforms.sunDir,
+      air: { value: new T.Vector3() },
     },
     `
+      uniform vec3 corner[3],sunRay,air;
       uniform sampler2D colorBuffer,zBuffer,bloomMap,shaftMap,aoMap;
       uniform vec2 pixels,zRange;
       uniform vec3 shaftColor;
@@ -211,6 +215,15 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
         float z=depthAt(st);
         vec2 t=2./pixels;
         col*=.25*(texture2D(aoMap,st+t).r+texture2D(aoMap,st-t).r+texture2D(aoMap,st+vec2(t.x,-t.y)).r+texture2D(aoMap,st+vec2(-t.x,t.y)).r);
+        // Air lit by the sun. Looking towards it, the far end of a street sinks
+        // into warm haze; looking away, it stays clear and a little blue.
+        if(z<1200.){
+          vec3 eye=corner[0]+corner[1]*(st.x*2.-1.)+corner[2]*(st.y*2.-1.);
+          float far=z*length(eye),facing=dot(normalize(eye),sunRay);
+          float amount=1.-exp(-max(far-12.,0.)*.0042);
+          float lobe=.05+.95*pow(max(facing,0.)*.5+.5,7.)*smoothstep(-.1,.6,facing);
+          col+=air*amount*lobe;
+        }
         if(windshield>.05&&z>2.&&st.y>.38){
           vec2 uv=st*pixels/pixels.y;
           vec3 drops=beads(uv,18.)+beads(uv+7.1,39.);
@@ -344,6 +357,14 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
       0.22 - 0.06 * u.warm.value,
     );
     grade.uniforms.exposure.value = renderer.toneMappingExposure;
+    // The view ray of any pixel, one metre deep.
+    const slant = Math.tan((camera.fov * Math.PI) / 360),
+      [middle, right, top] = grade.uniforms.corner.value;
+    right.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(slant * camera.aspect);
+    top.setFromMatrixColumn(camera.matrixWorld, 1).multiplyScalar(slant);
+    middle.copy(direction);
+    const haze = room ? 0 : u.day.value * (1 - 0.8 * u.cover.value) * (1 - u.mist.value) * T.MathUtils.smoothstep(u.sunDir.value.y, -0.02, 0.12);
+    grade.uniforms.air.value.set(1, 0.86 - 0.36 * u.warm.value, 0.66 - 0.5 * u.warm.value).multiplyScalar(haze * (0.3 + 0.5 * u.warm.value));
     draw(contact, corners);
     draw(grade, finished);
     draw(present, null);
@@ -393,6 +414,7 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
       gl.deleteQuery(query);
       query = null;
     }
+    renderer.userDataCost = cost;
     if (!timer || query || ++ticks % 6) return work();
     const q = gl.createQuery();
     gl.beginQuery(timer.TIME_ELAPSED_EXT, q);

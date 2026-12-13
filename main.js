@@ -12,6 +12,7 @@ import { pedestrian } from "./pedestrian.js";
 import { footpath, followFootpath } from "./footpath.js";
 import { atmosphere, climates } from "./weather.js";
 import { crowd } from "./crowd.js";
+import { sunlight } from "./sunlight.js";
 import { skylight } from "./environment.js";
 import { clouds } from "./clouds.js";
 import { tornado, roar, stages, CORE } from "./tornado.js";
@@ -51,26 +52,11 @@ resize();
 scene.fog = new T.FogExp2(0xffbc97, 0.0057);
 const ambient = new T.HemisphereLight(0xd5e7ff, 0xc29d85, 1.05);
 scene.add(ambient);
-const sun = new T.DirectionalLight(0xffdfba, 2.3);
-sun.position.set(-9, 6, -4);
-scene.add(sun, sun.target);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, {
-  left: -58,
-  right: 58,
-  top: 58,
-  bottom: -58,
-  near: 1,
-  far: 260,
-});
-sun.shadow.camera.updateProjectionMatrix();
-sun.shadow.normalBias = 0.028;
-sun.shadow.bias = -0.00016;
-sun.shadow.radius = 2;
-const sky = atmosphere(scene, sun, ambient);
+const daylight = sunlight(scene),
+  { sun } = daylight;
+const sky = atmosphere(scene, sun, ambient, daylight.follow);
 sky.climate.set(world.sky);
 const paintClouds = clouds(renderer, sky.uniforms);
 const relight = skylight(renderer, scene, sky.uniforms, sky.material);
