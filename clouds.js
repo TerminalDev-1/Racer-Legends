@@ -215,6 +215,7 @@ export function clouds(renderer, uniforms) {
   });
   let [before, after, next] = skies,
     tile = 0,
+    beat = 0,
     cut = true;
   const drift = new T.Vector2(),
     light = new T.Vector3();
@@ -257,7 +258,8 @@ export function clouds(renderer, uniforms) {
       begin(seconds);
       cut = true;
     } else {
-      work(1);
+      // Every other frame. The street capture takes the ones in between.
+      if (++beat % 2) work(1);
       if (tile >= TILES) {
         turn();
         begin(seconds);

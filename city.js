@@ -21,7 +21,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
   pavement.map.repeat.set((east + 20) / 16, (south - north + 20) / 16);
   street.receiveShadow = true;
   scene.add(street);
-  const walls = facade(phase, sunDir),
+  const walls = facade(phase, sunDir, clock),
     stone = masonry(phase, sunDir),
     roof = hip(),
     bulb = new T.MeshBasicMaterial(),

@@ -1,6 +1,7 @@
 import { region } from "./world.js";
 import { grids } from "./navigation.js";
 import * as T from "three";
+import { mirrorUniforms, streetMirror } from "./mirrors.js";
 
 const num = (n) => n.toFixed(2);
 // Light from the street lamps at any point in town. The lamps stand on the
@@ -26,11 +27,13 @@ const noise = `
 
 // Every wall is divided into whole bays. A view ray is followed through each
 // opening: past the reveal, onto the frame and glass, then into a room.
-export function facade(phase, sunDir) {
+export function facade(phase, sunDir, clock) {
   const mat = new T.MeshStandardMaterial({ roughness: 0.82 });
   mat.onBeforeCompile = (s) => {
     s.uniforms.phase = phase;
     s.uniforms.sunDir = sunDir;
+    s.uniforms.clock = clock;
+    Object.assign(s.uniforms, mirrorUniforms);
     s.vertexShader =
       "varying vec3 world,wallAt;flat varying vec3 wallSize;flat varying vec2 wallSeed;\n" +
       s.vertexShader.replace(
@@ -44,8 +47,8 @@ export function facade(phase, sunDir) {
       );
     s.fragmentShader =
       `varying vec3 world,wallAt;flat varying vec3 wallSize;flat varying vec2 wallSeed;
- uniform float phase;uniform vec3 sunDir;
- ${noise}${lampLight}
+ uniform float phase,clock;uniform vec3 sunDir;
+ ${noise}${lampLight}${streetMirror}
  // Coverage of a line of half width w, steady at any distance.
  float line(float a,float w,float px){return clamp((w-abs(a))/px+.5,0.,1.)*min(1.,2.*w/px);}
  float within(vec2 p,vec2 c,vec2 r,float px){vec2 d=abs(p-c)-r;return clamp(.5-max(d.x,d.y)/px,0.,1.);}
@@ -79,6 +82,22 @@ export function facade(phase, sunDir) {
   float deep=shop?.14:curtain?.05:sash?.17:.24;
   vec2 c=vec2(0.,(low+high)*.5),p=vec2(fx,fy)-c;
 
+  // Who is in, and the colour of their light. It spills over the wall outside.
+  float lit=shop?mix(step(.14,fract(house*7.7)),1.,daylight):step(mix(.46,.94,daylight),rnd.x);
+  vec3 warmth=mix(vec3(1.,.63,.32),vec3(.86,.93,1.),shop||!brick?step(.55,house):step(.92,rnd.y));
+  // Somebody watches television in the dark: cold light that jumps about.
+  bool telly=!shop&&brick&&lit<.5&&rnd.y>.74;
+  if(telly){
+   float cut=floor(clock*(1.1+rnd.x)+rnd.z*40.);
+   lit=dark*(.3+.45*randCell(vec2(cut,rnd.w*90.))+.08*sin(clock*11.+rnd.x*50.));
+   warmth=mix(vec3(.3,.5,1.),vec3(.75,.7,.95),randCell(vec2(cut,7.)));
+  }
+  vec3 V=normalize(world-cameraPosition);
+  float vn=max(.045,-dot(V,N)),sunny=max(dot(sunDir,N),0.)*step(0.,phase);
+
+  // Street lamps beside the camera have no business on the twentieth floor.
+  float aloft=1.-.88*dark*smoothstep(8.,17.,y);
+
   // Masonry: brick in stretcher bond, or cast panels with open joints.
   vec3 wall=outgoingLight;
   vec2 at=vec2(u,y);
@@ -86,14 +105,26 @@ export function facade(phase, sunDir) {
    vec2 q=at*vec2(4.44,13.33);q.x+=.5*step(1.,mod(q.y,2.));
    vec2 j=.5-abs(fract(q)-.5);
    float mortar=1.-smoothstep(.03,.09,min(j.x*.34,j.y));
+   // Joints are raked back, so one edge of every brick catches the sun and
+   // the edge opposite throws a thin shadow into the joint.
+   vec2 raked=.5-abs(fract(q+vec2(lateral?sunDir.z:sunDir.x,sunDir.y)*vec2(.09,.2)/max(.35,sunny))-.5);
+   float lip=1.-smoothstep(.03,.09,min(raked.x*.34,raked.y));
+   float bevel=(lip-mortar)*near*smoothstep(.02,.3,sunny);
    float tone=randCell(floor(q)+wallSeed);
    vec3 burnt=mix(vec3(1.),vec3(.62,.6,.66),step(.86,tone));
    wall*=mix(vec3(1.),(.8+.4*tone)*burnt,near*${region === "in" ? ".15" : "1."});
    wall=mix(wall,wallLight*vec3(.42,.38,.33),mortar*near*.5);
+   wall*=1.-.5*max(-bevel,0.)+.4*max(bevel,0.)*(1.-mortar);
+   // Pits and grit in the face of the brick.
+   wall*=1.+near*.22*(blot(at*vec2(95.,120.))-.5);
   }else{
    vec2 j=abs(fract(vec2(u+W*.5,y)/vec2(bw*.5,H*.5))-.5);
    wall*=1.-.22*clear*smoothstep(.49,.498,max(j.x,j.y));
    wall*=.95+.1*randCell(floor(vec2(u+W*.5,y)/vec2(bw*.5,H*.5)));
+   // Cloudy concrete, with the four tie holes left by its shuttering.
+   wall*=.9+.2*blot(at*vec2(1.1,.8)+wallSeed)+near*.12*(blot(at*70.)-.5);
+   vec2 tie=abs(abs(fract(vec2(u+W*.5,y)/vec2(bw*.5,H*.5))-.5)-.3)*vec2(bw*.5,H*.5);
+   wall*=1.-.55*near*(1.-smoothstep(.016,.028+px,length(tie)));
   }
   // Rain streaks below the sills, soot at the foot and under the eaves.
   float streak=blot(vec2(u*3.1,y*.16)+wallSeed);
@@ -128,19 +159,27 @@ export function facade(phase, sunDir) {
   }else{
    // Back-painted glass between the floors of a curtain wall.
    wall=wallLight*mix(vec3(.045,.065,.08),diffuseColor.rgb*.5,step(.72,house));
+   wall=mix(wall,aloft*streetMirror(world,reflect(V,normalize(N+(rnd.xyz-.5)*.012)),clamp(log2(px*26.),0.,3.)),.34+.6*pow(1.-vn,5.));
    joinery=vec3(.16,.17,.18);
+  }
+  // Sun on the pavement bounces back up the lower walls.
+  wall*=1.+vec3(.16,.13,.09)*daylight*exp(-y*.3);
+  // A lit window glows on the brick around it, and strongest on its own sill.
+  if(!shop&&dark>0.){
+   vec2 gap=max(abs(p)-hs,0.);
+   float halo=exp(-length(gap)*(p.y<0.?3.4:5.5))*lit*dark;
+   wall+=diffuseColor.rgb*warmth*halo*(telly?.25:.42);
   }
 
   float open=clamp(.5-max(abs(p.x)-hs.x,abs(p.y)-hs.y)/px,0.,1.)*step(abs(u),W*.5-.5);
-  vec3 V=normalize(world-cameraPosition);
   vec2 vt=vec2(lateral?V.z:V.x,V.y);
-  float vn=max(.045,-dot(V,N));
   vec2 q=p+vt/vn*deep*clear;
   vec3 pane;
   if(any(greaterThan(abs(q),hs+px))){
    // The side of the opening itself.
    bool top=abs(q.y)-hs.y>abs(q.x)-hs.x;
    pane=(shop?wallLight*joinery:sash?trim:wall)*(top?(q.y>0.?.3:.95):.6);
+   pane+=joinery*warmth*lit*dark*(shop?.5:.32);
   }else{
    vec3 ray=vec3(vt,vn);
    float ry=q.y+c.y,D=shop?5.2:brick?3.8:6.;
@@ -174,13 +213,19 @@ export function facade(phase, sunDir) {
      lamp=brick&&!shop?smoothstep(.26,.1,length(vec2(hit.x,hit.z-1.7))):step(abs(fract(hit.z*.6)-.5),.07)*step(shop?abs(fract(hit.x*.4)-.5):abs(hit.x),shop?.38:bw*.32);
     }else paint=shop?vec3(.34,.3,.25)*(.8+.2*step(.5,fract((hit.x+mid)*1.6+floor(hit.z*1.6)*.5))):vec3(.24,.16,.1);
    }else paint*=.8;
-   float lit=shop?mix(step(.14,fract(house*7.7)),1.,daylight):step(mix(.46,.94,daylight),rnd.x);
-   vec3 warmth=mix(vec3(1.,.63,.32),vec3(.86,.93,1.),shop||!brick?step(.55,house):step(.92,rnd.y));
    float fall=1.1/(1.+.16*dot(hit-vec3(0.,H-.5,1.7),hit-vec3(0.,H-.5,1.7)));
-   vec3 sky=wallLight*.16;
+   vec3 sky=wallLight*.27;
    vec3 room=paint*(sky*exp(-hit.z*.5)*(1.-.4*step(2.2,hit.y))+lit*warmth*fall*mix(shop?1.5:1.15,.34,daylight));
    room+=lit*lamp*warmth*mix(3.4,1.1,daylight);
    room=mix(paint*(sky*.4+lit*warmth*mix(.75,.32,daylight)),room,deepView);
+   // Now and then somebody stands at the window or walks past it.
+   if(!shop&&!telly&&rnd.z>.6&&lit>.5&&deepView>.1){
+    float stroll=sin(clock*.23*(.6+rnd.w)+rnd.x*40.);
+    vec2 at2=q+ray.xy/ray.z*1.1-vec2(stroll*bw*.42,0.);
+    float body=max(abs(at2.x)-.2+.07*smoothstep(.5,1.5,at2.y+c.y),at2.y+c.y-1.48);
+    float head=length(vec2(at2.x,(at2.y+c.y-1.64)*.85))-.1;
+    room*=1.-.82*deepView*(1.-smoothstep(-.02,.03,min(body,head)));
+   }
 
    if(sash&&!shop){
     // Curtains to the sides, some drawn, and roller blinds half way down.
@@ -200,14 +245,13 @@ export function facade(phase, sunDir) {
 
    // Old glass is never quite flat, so every pane catches its own bit of sky.
    vec3 tilt=normalize(normal+(rnd.xyz-.5)*(brick?.035:.014)+.006*sin(vec3(q*5.+rnd.xy*6.,0.))*clear);
-   float fresnel=.1+.9*pow(1.-vn,5.);
-   vec3 mirrored=vec3(0.);
-   #ifdef USE_ENVMAP
-   mirrored=getIBLRadiance(normalize(vViewPosition),tilt,.03);
-   #endif
+   // Coated office glass mirrors far more than an old sash window.
+   float polish=shop?.15:sash?.24:curtain?.5:.4;
+   float fresnel=polish+(1.-polish)*pow(1.-vn,5.);
    vec3 bounce=reflect(V,normalize((vec4(tilt,0.)*viewMatrix).xyz));
+   vec3 mirrored=aloft*streetMirror(world,bounce,clamp(log2(px*26.),0.,3.));
    vec3 glint=vec3(1.,.8,.55)*pow(max(dot(bounce,sunDir),0.),900.)*9.*step(0.,phase);
-   pane=room*vec3(.86,.9,.88)*(1.-fresnel)+mirrored*fresnel*1.35+glint;
+   pane=room*vec3(.86,.9,.88)*(1.-fresnel)+mirrored*fresnel*1.3+glint;
 
    // Sun over the reveal: the head and one jamb shade the top of the glass.
    float sn=dot(sunDir,N);

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { liveStreet, polish } from "./mirrors.js";
 
 // Keep light in linear space through the scene passes. Only the final
 // full-screen triangle applies the display curve and output color space.
@@ -348,49 +349,29 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
     draw(present, null);
   }
 
-  // A low-resolution street probe for the clearcoat and rear glass. Refresh
-  // only when the exterior is in view and the surroundings have changed.
-  const cube = new T.WebGLCubeRenderTarget(128, {
-    type,
-    generateMipmaps: true,
-    minFilter: T.LinearMipmapLinearFilter,
-  });
-  const probe = new T.CubeCamera(0.25, 500, cube);
-  const last = new T.Vector3(Infinity, 0, 0);
-  let lastTime = -100,
-    lastDay = -1;
-  const finish = new Set();
+  // Everything shiny reflects a live picture of the street around the car, or
+  // around the camera when the car is elsewhere.
+  const capture = liveStreet(renderer, scene),
+    around = new T.Vector3(),
+    finish = new Set();
+  let captures = 1;
   car.traverse((o) => {
     if (o.material?.isMeshPhysicalMaterial) finish.add(o.material);
   });
-  function updateProbe() {
-    if (car.position.distanceTo(camera.position) > 30) return;
-    const { seconds, day } = sky.climate;
-    if (seconds - lastTime < 0.45 && Math.abs(day - lastDay) < 0.25) return;
-    if (
-      last.distanceTo(car.position) < 18 &&
-      seconds - lastTime < 6 &&
-      Math.abs(day - lastDay) < 0.1
-    )
-      return;
-    lastTime = seconds;
-    lastDay = day;
-    last.copy(car.position);
-    probe.position.copy(car.position);
-    probe.position.y = 1.18;
+  for (const m of finish) polish(m, m.color.getHex() === 0x05070b ? { gain: 2.6, coat: 1.5 } : { gain: 1.25, coat: 2, flakes: true });
+  function updateProbe(lean) {
+    if (captures++ % (lean ? 4 : 2)) return;
+    around.copy(car.position.distanceTo(camera.position) < 25 ? car.position : camera.position);
+    around.y = Math.max(1.18, car.position.distanceTo(camera.position) < 25 ? 1.18 : camera.position.y);
     const outside = car.visible,
       inside = cabin.root.visible;
     car.visible = cabin.root.visible = false;
-    probe.update(renderer, scene);
+    hidden ??= scene.children.filter((o) => o.userData.noReflection);
+    for (const o of hidden) o.visible = false;
+    capture(around);
+    for (const o of hidden) o.visible = true;
     car.visible = outside;
     cabin.root.visible = inside;
-    for (const m of finish) {
-      if (!m.envMap) {
-        m.envMap = cube.texture;
-        m.envMapIntensity = 1.1;
-        m.needsUpdate = true;
-      }
-    }
   }
   let missed = 0,
     shadowFrame = 0;
@@ -493,7 +474,7 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
     camera.updateMatrixWorld();
     const update = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
-    if (!lean || lastTime < 0) updateProbe();
+    updateProbe(lean);
     // Reflect the camera across the road. The projective texture coordinates
     // also handle head movement, camera roll and the speed-dependent FOV.
     if (

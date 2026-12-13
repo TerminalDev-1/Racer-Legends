@@ -1,5 +1,6 @@
 import {sweep,pose,clearance,slide} from "./collisions.js";
 import {dentable} from "./wreck.js";
+import {polish} from "./mirrors.js";
 import {interceptor,policePaint,fittings,rearDoor} from "./interceptor.js";
 import { links } from "./network.js";
 import { laneSign, region } from "./world.js";
@@ -245,11 +246,13 @@ export function traffic(scene) {
   dentable(paint,{instanced:true});
   const glass = new T.MeshStandardMaterial({
     color: 0x0a0f14,
-    metalness: 0.55,
+    metalness: 0,
     roughness: 0.07,
     side: T.DoubleSide,
   });
   dentable(glass,{instanced:true,glass:true});
+  for (const m of [paint, livery]) polish(m, { gain: 1.2, coat: 1.9 });
+  polish(glass, { gain: 2.4 });
   const trim = new T.MeshStandardMaterial({ color: 0x0d0f12, roughness: 0.7 });
   const skirt=dentable(trim.clone(),{instanced:true});
   const alloy = new T.MeshStandardMaterial({

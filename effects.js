@@ -224,7 +224,8 @@ export function asphalt() {
       // Water gathers in the dips and the ruts. A dry road hardly mirrors.
       float patches=-9.*lie.z+1.5*tracks+.5*lie.a;
       float pool=smoothstep(-.5,1.1,patches);
-      float wetness=mix(.035+.03*tar,.6+.4*pool,rainAmount);
+      // Tyres polish the stones in the wheel tracks, and bitumen always shines.
+      float wetness=mix(.3+.16*tracks+.22*tar-.1*bare*close,.6+.4*pool,rainAmount);
       float curbShade=highway?1.:1.-.3*smoothstep(7.3,9.,across)*smoothstep(8.,11.,along);
       outgoingLight*=curbShade;
       if(!highway) outgoingLight+=lampGlow(streetPos)*(diffuseColor.rgb*6.+.03)*(1.-smoothstep(.05,.9,roadTint.r));
@@ -234,12 +235,12 @@ export function asphalt() {
       vec2 ripple=(level.xz*2.+worldN.xz*.12)*vec2(.022,.044);
       ripple.y+=.002*patches;
       uv+=ripple*(1.-.65*wetness);
-      vec2 spread=vec2(.001,.013)*(1.1-wetness);
+      vec2 spread=vec2(.0012,.017)*(1.1-wetness);
       vec3 reflectedColor=.4*texture2D(mirrorMap,uv).rgb;
       reflectedColor+=.2*(texture2D(mirrorMap,uv+spread).rgb+texture2D(mirrorMap,uv-spread).rgb);
       reflectedColor+=.1*(texture2D(mirrorMap,uv+2.4*spread).rgb+texture2D(mirrorMap,uv-2.4*spread).rgb);
       float film=(.045+.69*horizon)*wetness*(1.-.64*paint)*smoothstep(.02,.14,uv.y);
-      outgoingLight*=1.-.35*wetness;
+      outgoingLight*=1.-.35*wetness*rainAmount-.1*wetness;
       outgoingLight=mix(outgoingLight,reflectedColor,film);
       vec2 rel=streetPos.xz-tailLight.xy;
       vec2 back=vec2(sin(tailLight.z),cos(tailLight.z));
