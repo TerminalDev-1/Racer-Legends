@@ -1,5 +1,5 @@
 import * as T from "three";
-import { links, motorway, divided } from "./network.js";
+import { bypasses, links, motorway, divided } from "./network.js";
 import { world, laneSign, region } from "./world.js";
 
 // Reusable enamel signs, lit like the rest of the street.
@@ -28,7 +28,7 @@ export function board(parent, text, x, y, z, width, height, yaw, color = "#16488
   return sign;
 }
 
-export function countryside(scene, group, random) {
+export function countryside(scene, group, random, street) {
   const grass = new T.Mesh(
     new T.PlaneGeometry(5200, 5200),
     new T.MeshStandardMaterial({ color: region === "pk" ? 0x948c52 : 0x678044 }),
@@ -41,7 +41,7 @@ export function countryside(scene, group, random) {
   const hills = new T.InstancedMesh(new T.SphereGeometry(1, 18, 12), new T.MeshLambertMaterial(), 160);
   const stamp = new T.Object3D();
   for (let i = 0; i < 160; i++) {
-    const x = 850 + random() * 3600,
+    const x = 850 + random() * (region==="uk"?3180:3600),
       sign = i % 2 ? -1 : 1;
     const outer = links.find((edge) => edge.dir === laneSign * sign);
     const z = (x > 1100 && x < 3640 ? outer : motorway).at(x);
@@ -66,19 +66,31 @@ export function countryside(scene, group, random) {
   for (const edge of links) {
     // Shared vertices on each cross section keep the tarmac closed on bends.
     const xyz = [],
+      uv = [],
       idx = [];
     edge.nodes.forEach(({ x, z }, i) => {
-      for (const side of [-1, 1]) xyz.push(x, edge.dir ? -0.018 : -0.006, z + side * edge.width);
+      for (const side of [-1, 1]) {
+        xyz.push(
+          x - street.position.x,
+          street.position.z - z - side * edge.width,
+          edge.dir ? -0.018 : -0.006,
+        );
+        uv.push(
+          (side * edge.width) / street.geometry.parameters.width,
+          x / street.geometry.parameters.height,
+        );
+      }
       const k = 2 * i;
       if (i) idx.push(k - 2, k - 1, k, k, k - 1, k + 1);
     });
     const geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
+    geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    const surface = new T.Mesh(geo, new T.MeshStandardMaterial({ color: 0x42464a, roughness: 0.81 }));
+    const surface = new T.Mesh(geo, street.material);
     surface.receiveShadow = true;
-    scene.add(surface);
+    street.add(surface);
     for (let n = 0; n < edge.nodes.length - 1; n += 6) {
       const origin = edge.nodes[n],
         lot = group(origin.x, origin.z);
@@ -93,7 +105,7 @@ export function countryside(scene, group, random) {
         function strip(color, offset, y, h, w, len = length + 0.05) {
           lot.box(color, u, y, v + offset, len, h, w, undefined, undefined, yaw);
         }
-        if (!edge.dir && divided(x)) {
+        if (!edge.dir && divided(x, edge)) {
           strip(0xa8adb1, 0, 0.38, 0.76, 0.55);
           strip(0xe6e1d4, 0, 0.81, 0.1, 0.6);
           strip(0xffc04b, 0, 0.58, 0.14, 0.61, 0.4);
@@ -105,7 +117,15 @@ export function countryside(scene, group, random) {
           if (edge.dir && Math.abs(edge.at(x) - motorway.at(x)) < 19) continue;
           if (!merge) strip(0xf5f2da, s * (edge.width - 0.45), 0.008, 0.012, 0.14);
           if (!edge.dir) for (const d of [4.4, 8]) strip(0xf5f4e9, s * d, 0.009, 0.012, 0.14, 6);
-          if (x > 4260) continue;
+          if (x > edge.end - 40 || x < edge.start + 40) continue;
+          if (!edge.dir && !merge && divided(x, edge)) {
+            strip(0x97a3ab, s * 12.7, 0.72, 0.24, 0.12);
+            for (const d of [-5, 5]) {
+              const dz = ((b.z - a.z) * d) / 20;
+              lot.box(0x55616a, u + d, 0.41, v + dz + s * 12.7, 0.12, 0.82, 0.15);
+              lot.box(0xf9fbde, u + d, 0.014, v + dz + s * 11.23, 0.18, 0.04, 0.11);
+            }
+          }
           const at = v + s * (edge.width + 3 + random() * 6);
           if (
             links.some(
@@ -117,6 +137,7 @@ export function countryside(scene, group, random) {
             )
           )
             continue;
+          if (edge.name && Math.abs(x - (edge.name.startsWith("A") ? 1560 : 1780)) < 25) continue;
           if (j % 3 === 0 && !edge.dir) lot.lamp(u, v + s * 14, -s);
           else if (region === "in") lot.palmTree(u, at);
           else lot.tree(u, at);
@@ -140,10 +161,33 @@ export function countryside(scene, group, random) {
       lot.finish();
     }
   }
+  for (const edge of bypasses) {
+    crossing(edge, group);
+    for (const dir of [1, -1]) {
+      const x = dir > 0 ? 800 : 2320,
+        z = edge.at(x),
+        g = group(x, z);
+      for (const side of [-1, 1]) g.box(0x566169, 0, 3.3, side * 13, 0.32, 6.6, 0.32);
+      g.box(0x455260, 0, 6.6, 0, 0.35, 0.42, 26);
+      g.finish();
+      const label = dir < 0 ? "Kingston" : edge.west.z === -960 ? "Hampton Court" : "Twickenham";
+      board(
+        scene,
+        edge.name + "   •   " + label + "  ↑",
+        x - dir * 0.24,
+        6.6,
+        z - dir * 6,
+        12,
+        2,
+        (-dir * Math.PI) / 2,
+        edge.name.startsWith("A") ? "#006249" : "#124687",
+      );
+    }
+  }
   for (const [x, dir, label] of [
-    [800, 1, world.road + "    ✈  Airport   ↑"],
-    [1080, 1, (laneSign < 0 ? "↖" : "↗") + "  Country Road     |     ✈  ↑"],
-    [3880, 1, "✈   " + world.code + "   •   Terminal 1"],
+    [800, 1, world.road + (region==="uk"?"    Hounslow   ↑":"    ✈  Airport   ↑")],
+    [1080, 1, (laneSign < 0 ? "↖" : "↗") + (region==="uk"?"  Country Road   |   Hounslow ↑":"  Country Road     |     ✈  ↑")],
+    [3880, 1, region==="uk"?"Hounslow    •    High Street ↑":"✈   " + world.code + "   •   Terminal 1"],
     [4000, -1, world.road + "    " + world.city + "  ↑"],
     [3660, -1, (laneSign < 0 ? "↖" : "↗") + "  Country Road     |     City   ↑"],
     [895, -1, "City Center   ↑"],
@@ -155,4 +199,51 @@ export function countryside(scene, group, random) {
     gantry.finish();
     board(scene, label, x - dir * 0.25, 6.6, z + dir * laneSign * 6, 12, 2, (-dir * Math.PI) / 2);
   }
+}
+
+// The A3 passes below the railway. A bowstring footbridge spans the M3.
+function crossing(edge, group) {
+  const rail = edge.name.startsWith("A");
+  const x = rail ? 1560 : 1780;
+  const g = group(x, edge.at(x)),
+    { box } = g;
+  const steel = 0x384955,
+    concrete = 0xa89f8f;
+  for (const s of [-1, 1]) {
+    for (const z of [17, 38, 59]) box(concrete, 0, 3.6, s * z, rail ? 6 : 3, 7.2, 1.6);
+  }
+  if (rail) {
+    box(steel, 0, 7, 0, 7, 1.5, 156);
+    for (const side of [-1, 1]) {
+      box(concrete, side * 3.5, 7.7, 0, 0.4, 0.55, 156);
+      for (let i = 0; i < 9; i++) box(0x826952, 0, 3.7, side * (78 + i * 6), 9, 7.4 - i * 0.8, 6);
+    }
+    for (let i = -3; i <= 3; i++) {
+      const z = i * 19;
+      box(0x273748, 0, 8.24, z, 2.65, 0.95, 18.8);
+      box(0xf0ece5, 0, 10, z, 3.1, 3.14, 18.6);
+      box(0x203854, 0, 10.4, z, 3.15, 1.21, 18.65);
+      box(0x268693, 0, 9.01, z, 3.18, 0.61, 18.7);
+      for (const end of [-1, 1]) box(0xd77839, 0, 9.9, z + end * 6.5, 3.21, 2.87, 1.8);
+      for (let j = -2; j <= 2; j++) box(0xeae8df, 0, 10.4, z + j * 2.2, 3.18, 1.23, 0.13);
+    }
+  } else {
+    box(steel, 0, 7.1, 0, 4, 0.76, 122);
+    for (const side of [-1, 1]) {
+      for (const h of [8, 8.6]) box(0xdee8e3, side * 1.9, h, 0, 0.1, 0.12, 122);
+      for (let j = -30; j <= 30; j++) box(steel, side * 1.9, 8, j * 2, 0.1, 1.16, 0.1);
+      // Suspend the deck from the parabolic arch.
+      for (let j = -18; j <= 18; j++) {
+        const h = 9 * (1 - (j / 19) ** 2);
+        box(steel, side * 2, 7.4 + h / 2, j, 0.11, h, 0.11);
+      }
+      for (let j = 0; j < 38; j++) box(concrete, 0, 7.3 - j * 0.19, side * (61 + j * 0.35), 4, 0.29, 0.38);
+    }
+    const arch = new T.CatmullRomCurve3(
+      Array.from({ length: 39 }, (_, i) => new T.Vector3(0, 16.4 - 9 * ((i - 19) / 19) ** 2, i - 19)),
+    );
+    const beam = new T.TubeGeometry(arch, 48, 0.34, 8, false);
+    for (const side of [-1, 1]) box(0x267e79, side * 2, 0, 0, 1, 1, 1, undefined, beam);
+  }
+  g.finish();
 }

@@ -143,6 +143,24 @@ export const bank = {
       return honest("That's about right. I've got you at " + f.mph + ".");
     },
   },
+  hurt: {
+    ask: () => "First things first. Are you hurt?",
+    press: () => "Look at me. Any pain, any dizziness?",
+    chips: () => ["I'm okay, thanks", "Just shaken up", "My neck. I'm suing somebody"],
+    judge: (a) => (a.panic || /shak|shock|okay|fine|all good|i'm good/i.test(a.said) ? plain : a.said.length < 3 ? vague : plain),
+  },
+  crash: {
+    ask: (f) => (f.crash.police ? "You hit a police car. How did you manage that?" : f.crash.car ? "So how did you end up in the other car?" : "So how did you end up off the road?"),
+    soft: () => "Take your time. What happened just before the crash?",
+    press: () => "There's a crash behind me with your name on it. What happened?",
+    chips: () => ["I wasn't paying attention, sorry", "They came out of nowhere", "What crash?"],
+    judge: (a, f) =>
+      /what crash|no crash|didn't (?:hit|crash)|never (?:hit|crashed)|wasn't me|didn't do anything/i.test(a.said)
+        ? lie("There's glass all over the road, and half of it is yours.")
+        : /(?:they|he|she|other (?:car|driver)|someone|somebody|it) (?:just )?(?:hit|came|pulled|cut|swerved|crashed|ran|jumped|drove)|their fault|his fault|her fault/i.test(a.said) && !a.sorry
+          ? lie("The damage says you drove into " + (f.crash.car ? "them" : "it") + ", at about " + f.crash.impact + ".")
+          : a.sorry || a.mistake || a.panic || a.yes || /phone|fast|brake|looking|steer|late|lost (?:it|control)/i.test(a.said) ? admit : plain,
+  },
   trip: {
     ask: (f) => (f.cell ? "Where were you headed?" : "Where are you headed?"),
     press: () => "It's not a trick question. Where are you going?",
@@ -381,9 +399,12 @@ function explain(said, f) {
   if (/\b(?:water|drink|bathroom|toilet|pee|smoke|cigarette|food|eat)\b/i.test(said)) return "When we're finished. The faster you talk, the faster that happens.";
   if (/\b(?:cuffs?|handcuffs)\b/i.test(said) && f.cell) return "The cuffs stay on until I'm done.";
   if (/your name|badge|who are you/i.test(said)) return (region==="uk"?"PC Reyes":"Officer Reyes") + ", badge 2217. Write it down if you like.";
+  if (f.crash && /\b(?:other (?:car|driver|guy)|they|them|anyone|anybody|everyone)\b.*\b(?:ok\w*|alright|fine|hurt)\b/i.test(said)) return "Everybody's on their feet. You got lucky today.";
   if (/^(?:what|why|for what|how come|did i)\b/i.test(said) && /\b(?:stop\w*|pull\w*|do|did|wrong|problem|about|here|for|want)\b/i.test(said))
     return f.chased
       ? "Because you ran from two cruisers for " + f.seconds + " seconds."
+      : f.crash
+        ? f.crash.police ? "Because you drove into a police car." : f.crash.car ? "Because you drove into somebody." : "Because you put your car into the kerb at " + f.crash.impact + "."
       : f.mph
         ? "Because you did " + f.mph + " in " + an(f.limit) + "."
         : "Nothing yet. It's a random check, and your number came up.";
@@ -425,7 +446,7 @@ export class Interview {
   constructor(facts, place = "road") {
     this.facts = {
       mph: 0, limit: 55, hour: 14, tone: "", trip: "", job: "", record: "first stop, no tickets", seconds: 0, dodged: [],
-      onFoot: false, chased: false, long: false, robbed: null, rude: false, places: [], roles: [], reason: "Random check",
+      onFoot: false, crash: null, chased: false, long: false, robbed: null, rude: false, places: [], roles: [], reason: "Random check",
       ...facts,
     };
     const f = this.facts;
@@ -443,6 +464,7 @@ export class Interview {
       place === "cell"
         ? [
             ...(f.robbed ? ["heist", "bag"] : []),
+            ...(f.crash ? ["crash"] : []),
             ...(f.chased ? ["run"] : f.robbed ? [] : ["attitude"]),
             ...(f.tactic ? ["dodge"] : []),
             ...(f.onFoot ? ["foot"] : []),
@@ -450,6 +472,8 @@ export class Interview {
           ]
         : f.robbed
           ? ["heist", "bag", "record"]
+        : f.crash && !f.chased
+          ? ["hurt", "crash", "trip", "record"]
         : f.chased
           ? ["run", "trip", "record"]
           : f.mph
@@ -502,6 +526,7 @@ export class Interview {
     if (f.robbed) return "Drop the bag! Hands where I can see them! " + first;
     if (f.chased)
       return (f.seconds < 15 ? "Okay. You stopped, that's good. " : "Hands where I can see them! ") + first;
+    if (f.crash) return (f.crash.impact > 30 ? "Turn the engine off for me. That was a big one. " : "Engine off for me, please. ") + first;
     const hello = f.hour < 5 || f.hour >= 18 ? "Evening. " : f.hour < 12 ? "Morning. " : "Afternoon. ";
     return hello + (f.mph ? f.mph + " in " + an(f.limit) + ". " : "Just a routine check. ") + first;
   }
@@ -614,7 +639,7 @@ export class Interview {
     if (this.insults && !this.apologised) return ["write_ticket"];
     if (this.lies || this.refusals > 1) return ["write_ticket"];
     if (this.facts.long) return ["write_ticket"];
-    if (this.facts.chased || this.insults) return ["give_warning"];
+    if (this.facts.chased || this.insults || this.facts.crash) return ["give_warning"];
     return this.facts.mph ? ["give_warning"] : ["let_go", "give_warning"];
   }
   // An honest mistake that was not wildly over the limit costs nothing at all.
@@ -626,6 +651,7 @@ export class Interview {
   get kindly() {
     if (!this.gentle) return "";
     if (this.facts.long) return "I believe you panicked. You still have to stop for us, so it's a ticket and nothing worse.";
+    if (this.facts.crash) return "I can see it was an accident. The fine stands, but that's the end of it. Get that car to a garage.";
     if (this.forgives) return "You didn't mean it, and you were straight with me. I'm taking the fine back. Watch the signs.";
     return "I don't think you meant any harm. This one's a warning. Take it easy out there.";
   }
@@ -689,6 +715,7 @@ export const endings = {
     give_warning: "Alright. I'm letting you off with a warning. Watch the speed signs.",
     let_go: "Okay, that's all I needed. Drive safe.",
   },
+  crash: "Alright. The fine stands, and you can go. Get that car to a garage.",
   lawyer: "And there it is. Interview's over. Your lawyer can find you in a cell.",
   cellStrikes: "We're done! Put this one in a cell. Every word of that is going on the bill.",
 };

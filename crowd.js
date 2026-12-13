@@ -1,5 +1,5 @@
 import * as T from "three";
-import { block, east, north, south } from "./navigation.js";
+import { grids, block, north, south } from "./navigation.js";
 import { merge } from "./bodywork.js";
 
 // People walk laps of their block. Positions are a pure function of time, so
@@ -129,7 +129,7 @@ export function crowd(scene) {
       n++;
       person(x, z, yaw, id, pace, time, 0.94 + hash(id + 2) * 0.13);
     };
-    for (let bx = 60; bx < east; bx += block) {
+    for (const {west,east,north,south} of grids) for (let bx = west+60; bx < east; bx += block) {
       if (Math.abs(bx - camera.x) > 150) continue;
       for (let bz = north + 60; bz < south; bz += block) {
         if (Math.abs(bz - camera.z) > 150) continue;

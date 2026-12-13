@@ -5,7 +5,7 @@ export function casebook(storage) {
   try {
     saved = JSON.parse(storage?.getItem(key));
   } catch {}
-  const book = { stops: 0, escapes: 0, busts: 0, tactics: {}, ...saved };
+  const book = { stops: 0, alarms: 0, escapes: 0, busts: 0, crashes: 0, tactics: {}, ...saved };
   const tally = (name) => book.tactics[name] ?? [0, 0];
   return {
     book,
@@ -13,6 +13,9 @@ export function casebook(storage) {
       try {
         storage?.setItem(key, JSON.stringify(book));
       } catch {}
+    },
+    known(tickets) {
+      return !!(tickets || book.stops || book.alarms || book.escapes || book.busts);
     },
     note(tactic, worked) {
       const t = (book.tactics[tactic] ??= [0, 0]);
@@ -48,12 +51,13 @@ export function casebook(storage) {
         .join(", ");
     },
     history(tickets) {
-      const { stops, escapes, busts } = book;
+      const { stops, escapes, busts, crashes } = book;
       if (stops <= 1 && !tickets) return "first stop, no tickets";
       const count = (n, word) => n + " " + word + (n === 1 ? "" : "s");
       return [
         count(stops, "stop"),
         count(tickets, "ticket"),
+        crashes && crashes + (crashes === 1 ? " crash" : " crashes"),
         busts && count(busts, "arrest"),
         escapes && count(escapes, "escape"),
       ]

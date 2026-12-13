@@ -122,6 +122,7 @@ export function makeCar(renderer, scene) {
   block(dark, 0, 0.148, 2.17, 2.07, 0.06, 0.28);
   block(paint, 0, 0.863, 2.109, 1.99, 0.046, 0.175);
   block(dark, 0, 0.887, 2.163, 2.05, 0.023, 0.09);
+  const beams = [];
   const wheels = [],
     tyre = wheel(0.373, 0.32, 10),
     yellow = new T.MeshStandardMaterial({ color: 0xffc400, roughness: 0.4 });
@@ -141,6 +142,7 @@ export function makeCar(renderer, scene) {
       wheels.push(assembly);
     }
     const beam = new T.MeshBasicMaterial({ color: new T.Color(2.6, 2.5, 2.3) });
+    beams.push(beam);
     // Swept headlamps laid flush into the falling bonnet.
     for (const [m, lift, from, to, depth] of [
       [dark, 0.003, 0.42, 0.85, 0.15],
@@ -265,5 +267,6 @@ export function makeCar(renderer, scene) {
       if (wheel.position.z < 0) wheel.rotation.y = steering * 0.41;
     }
   }
-  return { car, light, roll };
+  car.userData.paint = paint.color.getHex();
+  return { car, light, roll, wheels, beams };
 }

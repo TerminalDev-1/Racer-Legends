@@ -188,7 +188,7 @@ export function pullover({ police, speak, facts, cue }) {
     const action = options.includes(result.action) ? result.action : options[0];
     const short = brief(result.say);
     const good = action === result.action && closes(action, short);
-    await say(((react ?? "") + " " + (good ? short : endings.decide[action])).trim());
+    await say(((react ?? "") + " " + (good ? short : talk.facts.crash && action === "give_warning" ? endings.crash : endings.decide[action])).trim());
     if (!on()) return;
     const { charge } = talk;
     close();

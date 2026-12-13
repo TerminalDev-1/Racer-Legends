@@ -1,7 +1,8 @@
 import { laneSign, world, region } from "./world.js";
 
 export const junction = { x: 720, z: 0 },
-  airport = { x: 4320, z: laneSign * 7 };
+  motorwayEnd = { x: 4320, z: 0 },
+  airport = region === "uk" ? { x: 487, z: 540 } : { x: motorwayEnd.x, z: laneSign * 7 };
 const variant = { uk: 1, pk: -1.2, in: 0.63, us: -0.83 }[region];
 const wave = (x) => Math.sin(Math.PI * Math.max(0, Math.min(1, x))) ** 2;
 const spine = (x) => variant * (118 * wave((x - 880) / 1440) - 86 * wave((x - 2380) / 1560));
@@ -18,7 +19,27 @@ function link(start, end, dir, width, lanes, curve) {
   }
   return { start, end, dir, width, lanes, nodes, at };
 }
-export const motorway = link(720, 4320, 0, 12, [2.6, 6.2, 9.8], spine);
+export const motorway = link(720, motorwayEnd.x, 0, 12, [2.6, 6.2, 9.8], spine);
+// Both bypasses meet the outer district at grade, with room to turn before the divider.
+export const bypasses =
+  region === "uk"
+    ? [
+        ["A3 Kingston Bypass", -960, -125],
+        ["M3 Richmond Link", -1920, 165],
+      ].map(([name, z, bend]) => ({
+        ...link(
+          720,
+          2400,
+          0,
+          12,
+          motorway.lanes,
+          (x) => z + bend * wave((x - 840) / 1440) + 42 * wave((x - 880) / 680),
+        ),
+        name,
+        west: { x: 720, z },
+        east: { x: 2400, z },
+      }))
+    : [];
 export const links = [
   motorway,
   ...[1, -1].map((dir) =>
@@ -31,39 +52,44 @@ export const links = [
       (x) => spine(x) + dir * laneSign * (10 + 245 * wave((x - 1080) / 2580) + 58 * wave((x - 1480) / 900)),
     ),
   ),
+  ...bypasses,
 ];
-export const divided = (x) => x > 860 && x < 4080;
+export const divided = (x, edge = motorway) => x > 860 && x < (edge.name ? edge.end - 140 : 4080);
 export function segment(x, z, margin = 0) {
   for (const edge of links) {
     if (x < edge.start || x > edge.end + (!edge.dir ? 6 : 0)) continue;
     const offset = z - edge.at(x);
     if (Math.abs(offset) > edge.width - margin) continue;
-    if (!edge.dir && divided(x) && Math.abs(offset) < 0.38 + margin) continue;
+    if (!edge.dir && divided(x, edge) && Math.abs(offset) < 0.38 + margin) continue;
     return edge;
   }
 }
 export function roadInfo(x, z) {
   const edge = segment(x, z);
   if (edge?.dir) return { name: "Country Road", limit: 60 };
-  return divided(x) ? { name: world.road, limit: 70 } : { name: "Airport Approach", limit: 30 };
+  if (edge?.name) return { name: edge.name, limit: divided(x, edge) ? 70 : 30 };
+  return divided(x)
+    ? { name: world.road, limit: 70 }
+    : { name: region === "uk" ? "M25 Approach" : "Airport Approach", limit: 30 };
 }
-export function expressNodes(start, goal) {
+export function expressNodes(start, goal, trunk = motorway) {
   const dir = Math.sign(goal.x - start.x);
   if (!dir) return [start, goal];
   const branch = segment(start.x, start.z);
   // A route change on a divided stretch must reach a break in the median.
-  if (divided(start.x)) {
-    const heading = branch?.dir || Math.sign(start.z - motorway.at(start.x)) * laneSign;
+  if (divided(start.x, trunk)) {
+    const heading = branch?.dir || Math.sign(start.z - trunk.at(start.x)) * laneSign;
     if (heading && heading !== dir) {
-      const turn = { x: heading > 0 ? 4120 : 820, z: heading * laneSign * 6 };
-      return [...expressNodes(start, turn), ...expressNodes(turn, goal).slice(1)];
+      const x = heading > 0 ? trunk.end - (trunk.name ? 100 : 200) : 820;
+      const turn = { x, z: trunk.at(x) + heading * laneSign * 6 };
+      return [...expressNodes(start, turn, trunk), ...expressNodes(turn, goal, trunk).slice(1)];
     }
   }
   const path = [start];
   const lane = laneSign * dir * motorway.lanes[1];
   for (let x = start.x + dir * 20; (goal.x - x) * dir > 8; x += dir * 20) {
     const onBranch = branch?.dir && x >= branch.start && x <= branch.end;
-    path.push({ x, z: onBranch ? branch.at(x) : motorway.at(x) + lane });
+    path.push({ x, z: onBranch ? branch.at(x) : trunk.at(x) + lane });
   }
   path.push(goal);
   return path;

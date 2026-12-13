@@ -1,3 +1,9 @@
+import { accident, contact, pose, rebound, slide, velocity } from "./collisions.js";
+import { Damage, bend, dentOn } from "./damage.js";
+import { aftermath, bodyshop } from "./wreck.js";
+import { gap } from "./detour.js";
+import { knock } from "./traffic.js";
+import {aisle, entrance, gate, desk} from "./travel.js";
 import { MovementKeys, isMovementKey } from "./movement.js";
 import { laneSign, region, world } from "./world.js";
 import { cityLife } from "./life.js";
@@ -64,7 +70,8 @@ sun.shadow.radius = 2;
 const sky = atmosphere(scene, sun, ambient);
 sky.climate.set(world.sky);
 const relight = skylight(renderer, scene, sky.uniforms, sky.material);
-const { car, light, roll } = makeCar(renderer, scene);
+const { car, light, roll, wheels, beams } = makeCar(renderer, scene);
+const bodywork = bodyshop(car, wheels);
 car.traverse((o) => {
   if (o.isMesh && !o.material.transparent) {
     o.castShadow = true;
@@ -119,6 +126,205 @@ let lastTrip = "",
   custodyCam = null,
   custodyTime = 0,
   custodyCut = "";
+let recovery = 0,
+  impactTimer = 0;
+const hazards=new T.Group();
+car.add(hazards);
+for(const x of [-.78,.78])for(const z of [-2.385,2.285]){
+  const lamp=new T.Mesh(new T.BoxGeometry(.14,.066,.048),new T.MeshBasicMaterial({color:new T.Color(6,1.6,.02)}));
+  lamp.position.set(x,z<0 ? .434:.68,z);
+  hazards.add(lamp);
+}
+hazards.visible=false;
+// ---- Crashes ----------------------------------------------------------------
+// Dents, marks on the road and whatever the crash knocked loose.
+let savedDents;
+try {
+  savedDents = localStorage;
+} catch {}
+const damage = new Damage(savedDents),
+  scars = aftermath(scene);
+let motion = null, // sliding after a hit, until the tyres grip again
+  smoking = 0,
+  repairing = 0;
+const beamLight = beams[0].color.clone();
+function showDamage() {
+  bodywork(damage.dents);
+  // A lamp goes out when the corner it sits in is crushed.
+  lampsLeft = 2;
+  for (const [i, side] of [-1, 1].entries()) {
+    const gone = damage.dents.some((d) => d.power > 0.2 && Math.hypot(d.x - side * 0.64, d.z + 2.3) < 0.6 + 0.6 * d.power);
+    beams[i].color.copy(gone ? new T.Color(0.03, 0.03, 0.035) : beamLight);
+    if (gone) lampsLeft--;
+  }
+  // Indicators move with the metal they sit in, or break with it.
+  for (const lamp of hazards.children) {
+    const { x, z, y } = (lamp.userData.home ??= lamp.position.clone());
+    const p = bend({ x, y, z }, damage.dents);
+    lamp.position.set(p.x, p.y, p.z);
+    lamp.visible = Math.hypot(p.x - x, p.z - z) < 0.12;
+  }
+  const { zones, percent } = damage;
+  $("wear").hidden = !percent;
+  $("wear").setAttribute("aria-label", "Damage " + percent + "%");
+  $("wear").querySelector("span").textContent = percent + "%";
+  for (const path of $("wear").querySelectorAll("path")) {
+    const bad = zones[path.dataset.zone];
+    path.style.fill = bad ? `hsl(${Math.round(48 - 48 * bad)} 100% 54%)` : "";
+  }
+}
+let lampsLeft = 2;
+// Which way the kerb pushes back: towards wherever there still is road.
+function kerb({ x, z, yaw }) {
+  let nx = 0,
+    nz = 0;
+  for (let i = 0; i < 24; i++) {
+    const a = (i * Math.PI) / 12;
+    if (!road(x + Math.cos(a) * 0.9, z + Math.sin(a) * 0.9)) continue;
+    nx += Math.cos(a);
+    nz += Math.sin(a);
+  }
+  const l = Math.hypot(nx, nz) || 1,
+    normal = { x: nx / l, z: nz / l };
+  // The corner that reaches furthest over the edge.
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  const corners = [-1, 1].flatMap((r) => [-1, 1].map((b) => ({ x: x + r * 1.05 * c + b * 2.35 * s, z: z - r * 1.05 * s + b * 2.35 * c })));
+  const depth = (p) => -(p.x - x) * normal.x - (p.z - z) * normal.z;
+  const most = Math.max(...corners.map(depth)),
+    touching = corners.filter((p) => depth(p) > most - 0.3);
+  return {
+    normal,
+    at: { x: touching.reduce((n, p) => n + p.x, 0) / touching.length, z: touching.reduce((n, p) => n + p.z, 0) / touching.length },
+  };
+}
+function impact(other, touch) {
+  const way = reverse ? -1 : 1,
+    going = motion ? { x: motion.vx, z: motion.vz } : velocity(vehicle.yaw, (speed / 3.6) * way);
+  const theirs = other ? velocity(other.yaw, other.speed || 0) : { x: 0, z: 0 };
+  const hit = rebound(vehicle, other, going, theirs, touch, other ? 0.5 : 1);
+  const { closing } = hit,
+    result = accident(speed, vehicle, other, reverse, touch.normal);
+  const mph = speed / KM,
+    ahead = { x: -Math.sin(vehicle.yaw) * way, z: -Math.cos(vehicle.yaw) * way };
+  const along = (v) => v.x * ahead.x + v.z * ahead.z;
+
+  // Brushing along something costs paint and speed, not control of the car.
+  if (closing < 2.5) {
+    const left = { x: going.x + touch.normal.x * closing, z: going.z + touch.normal.z * closing };
+    const was = speed;
+    speed = motion ? 0 : Math.max(0, Math.min(speed, along(left) * 3.6 * 0.985));
+    if (motion) motion = null;
+    if (was > 14 && !motion) {
+      scars.scrape(touch.at, touch.normal, 3, speed / 14);
+      shake = Math.max(shake, 0.14);
+      if (!damage.dents.some((d) => Math.hypot(d.x - dentOn(vehicle, touch, 2).x, d.z - dentOn(vehicle, touch, 2).z) < 0.9)) {
+        damage.hit(vehicle, touch, 2.6);
+        showDamage();
+        if (!muted) life.force.sound?.scrape();
+      }
+    }
+    if (speed < 2) {
+      speed = 0;
+      order = null;
+      conversation.clear();
+      if (!impactTimer) say(other ? "Traffic · lane blocked" : "Road edge · S to reverse");
+    }
+    return false;
+  }
+
+  order = null;
+  if (nav) nav = null;
+  conversation.clear();
+  damage.hit(vehicle, touch, other ? closing : closing * 0.8);
+  showDamage();
+  scars.burst(touch, closing, other ? [car.userData.paint, life.paintOf(other)] : [car.userData.paint, 0x8a8782]);
+  if (other) {
+    const back = { at: touch.at, normal: { x: -touch.normal.x, z: -touch.normal.z } },
+      dent = dentOn(other, back, closing);
+    if (other.id >= 0) knock(other, hit.b, dent);
+    else if (dent.power > (other.dent?.power ?? 0)) other.dent = dent;
+    if (other.police) other.active = true;
+    other.speed = 0;
+  }
+  shake = Math.max(shake, Math.min(1, closing / 14));
+  if (!muted) {
+    life.force.sound?.crash(Math.min(1, closing / 14));
+    if (closing > 6) life.force.sound?.glass();
+  }
+  // A light hit leaves the driver in control. A hard one does not.
+  const rest = along({ x: hit.a.vx, z: hit.a.vz });
+  if (!motion && closing < 5 && rest > 5) speed = Math.min(speed, rest * 3.6);
+  else {
+    motion = { ...hit.a };
+    speed = 0;
+    reverse = false;
+    gears.clear();
+  }
+  impactTimer = Math.max(impactTimer, closing > 7 ? 9 : 4);
+  const what = other?.police ? "Police car" : other ? "Traffic" : "Road edge";
+  say((result?.label ?? "Collision") + " · " + what);
+  // Being hit while standing still is not the player's fault.
+  if (result?.reported && mph > 5) {
+    const event = life.police.collision({ other, mph, closing, at: touch.at });
+    if (event) say(event);
+  }
+  return true;
+}
+// The car slides until the tyres grip, leaving rubber on the road.
+function skidding(dt) {
+  const tyres = (p) =>
+    wheels.map(({ position: { x, z } }) => ({
+      x: p.x + x * Math.cos(p.yaw) + z * Math.sin(p.yaw),
+      z: p.z - x * Math.sin(p.yaw) + z * Math.cos(p.yaw),
+    }));
+  const before = tyres(vehicle),
+    to = slide(vehicle, motion, dt),
+    hit = life.contact(vehicle, to);
+  if (hit) {
+    if (road(hit.at.x, hit.at.z)) Object.assign(vehicle, hit.at);
+    impact(hit.other, contact(vehicle, hit.other));
+  } else if (!road(to.x, to.z)) {
+    const edge = kerb(vehicle),
+      into = -(motion.vx * edge.normal.x + motion.vz * edge.normal.z);
+    if (into > 2.5) impact(null, edge);
+    else if (motion) {
+      motion.vx += edge.normal.x * into;
+      motion.vz += edge.normal.z * into;
+      motion.spin *= 0.6;
+      if (Math.hypot(motion.vx, motion.vz) < 0.4) motion = null;
+    }
+  } else Object.assign(vehicle, to);
+  const after = tyres(vehicle);
+  before.forEach((p, i) => scars.skid(p, after[i], 0.62));
+  if (motion?.still) motion = null;
+  if (!motion) recovery = Math.max(recovery, 0.5);
+}
+// Smoke from a ruined engine bay, and the Garage puts everything right.
+function wearAndTear(dt) {
+  const { front } = damage.zones;
+  smoking -= dt;
+  if (damage.total > 0.3 && front > 0.5 && smoking <= 0 && !life.room) {
+    const bad = damage.total > 0.55,
+      s = Math.sin(vehicle.yaw),
+      c = Math.cos(vehicle.yaw),
+      x = (Math.random() - 0.5) * 0.7;
+    smoking = bad ? 0.09 : 0.2;
+    scars.puff({ x: vehicle.x + x * c - 1.6 * s, y: 0.85, z: vehicle.z - x * s - 1.6 * c }, bad ? 0.12 : 0.85, bad ? 0.42 : 0.2);
+  }
+  const here = !walker && damage.percent && speed === 0 && !motion && !life.police.unit && places.Garage && distance(vehicle, places.Garage) < 9;
+  repairing = here ? repairing + dt : 0;
+  if (repairing > 1.4) {
+    repairing = 0;
+    const paid = life.repair(damage.cost);
+    damage.repair();
+    showDamage();
+    tone(520, 0.2);
+    tone(780, 0.35);
+    say("Garage · Repaired" + (paid ? " · −" + world.money + paid : " · On the house"));
+  }
+  scars.update(dt, sky.climate.day);
+}
 let shake = 0,
   slew = 0,
   stage,
@@ -137,6 +343,9 @@ const life = cityLife(scene, town, vehicle, {
   muted: () => muted,
   listening: () => mic.active(),
   ear: () => ({ x: cam.position.x, z: cam.position.z, yaw: cam.rotation.y }),
+  onTrafficImpact(other) {
+    if(!walker && !nav && !held() && !impactTimer && !life.police.scene)impact(other, contact(vehicle, other));
+  },
   shake: (amount) => (shake = Math.max(shake, amount)),
   // A cruiser hits the rear corner: the car slews round and loses its speed.
   spin() {
@@ -211,6 +420,10 @@ const life = cityLife(scene, town, vehicle, {
   },
 });
 const gps = phone(act, life, {
+  clock() {
+    const minutes = Math.floor(sky.climate.hour * 60) % 1440;
+    return String(Math.floor(minutes / 60)).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0");
+  },
   mic,
   speak,
   say,
@@ -302,6 +515,8 @@ function seat(out) {
         vehicle.z - 3 * Math.cos(a),
         a,
       );
+    if(region==="uk" && distance(vehicle,places.Airport)<.15)
+      walker=new Walker(entrance-5.4,aisle,-Math.PI/2);
   } else walker = null;
   document.body.classList.toggle("walking", out);
   $("enter").querySelector("span").textContent = out ? "Get in" : "Get out";
@@ -506,6 +721,12 @@ function perform(next) {
     return;
   }
   if (mode === "Restart") {
+    recovery=impactTimer=0;
+    motion=null;
+    hazards.visible=false;
+    damage.repair();
+    showDamage();
+    scars.clear();
     life.police.reset();
     life.force.reset();
     life.reset();
@@ -599,7 +820,8 @@ function perform(next) {
     nav = null;
     conversation.last = next.destination;
     gps.show(true, "maps");
-    const plan = footpath(walker, next.destination, allowed);
+    const walkToDesk = region==="uk" && next.destination==="Airport";
+    const plan = footpath(walker, next.destination, allowed, walkToDesk ? {x:desk,z:aisle} : undefined);
     if (!plan) {
       say("Already near " + next.destination + " or path blocked");
       conversation.clear();
@@ -922,6 +1144,7 @@ function attend(dt) {
     stage = now;
   }
   if (lookGoal === null) return;
+  if(!stage && (nav || walker || speed>0)){lookGoal=null;look=pitch=0;return;}
   const ease = Math.min(1, dt * 2.6);
   look += (lookGoal[0] - look) * ease;
   pitch += (lookGoal[1] - pitch) * ease;
@@ -965,7 +1188,9 @@ function allowed(x, z) {
     (Math.abs(dx * c - dz * s) > 1.4 || Math.abs(dx * s + dz * c) > 2.67)
   );
 }
+let unseen = false; // set by the development stepper to skip the rendering
 function draw() {
+  if (unseen) return;
   if (life.room) {
     const room = life.draw(cam, footThird, sky.climate.seconds, pitch, look);
     if (!room.environment) {
@@ -1004,7 +1229,7 @@ function draw() {
       z: walker.z + 3.1 * Math.cos(walker.yaw + turn),
     });
     const { x, z } =
-      angles.map(spot).find((p) => town.walkable(p.x, p.z)) ?? spot(angles[0]);
+      [...angles, 2.2, -2.2, 0].map(spot).find((p) => town.walkable(p.x, p.z) && life.police.blockers.every((c) => gap(c, p) > 0.4)) ?? spot(angles[0]);
     const goal = new T.Vector3(x, 1.7, z);
     const time = sky.climate.seconds;
     custodyCam = custodyCam
@@ -1103,6 +1328,7 @@ function draw() {
     if (ahead > 2 && Math.abs(right) < ahead * 0.65 + 1)
       glare = Math.min(glare, Math.max(45, 8 * (ahead - 1.5) ** 1.2));
   }
+  glare *= [0.03, 0.55, 1][lampsLeft];
   lamp.intensity = beams
     ? lamp.intensity + (glare - lamp.intensity) * 0.12
     : 0;
@@ -1117,7 +1343,7 @@ function draw() {
   }
   sky.position(cam.position);
   showQueue();
-  town.update(cam.position, renderer.userDataLowPower);
+  town.update(cam.position, renderer.userDataLowPower,sky.climate.hour);
   people(cam.position, sky.climate.seconds, walker, sky.climate.day * (1 - sky.climate.rain * 0.7));
   gps.update(walker || vehicle, nav);
   renderFrame(null,life.police.unit);
@@ -1136,6 +1362,9 @@ function frame(now) {
     draw();
     return;
   }
+  recovery=Math.max(0,recovery-dt);
+  impactTimer=Math.max(0,impactTimer-dt);
+  hazards.visible=impactTimer>0 && Math.sin(now*.009)>0;
   water.clock.value += dt;
   sky.update(dt, water, pavement);
   relight(sky.climate.seconds);
@@ -1154,7 +1383,9 @@ function frame(now) {
   attend(dt);
   shake *= Math.exp(-3.2 * dt);
   if (slew) {
-    vehicle.yaw += slew * dt;
+    const rotated={...vehicle,yaw:vehicle.yaw+slew*dt};
+    if(!life.contact(vehicle,rotated))vehicle.yaw=rotated.yaw;
+    else slew=0;
     slew *= Math.exp(-3.6 * dt);
     if (Math.abs(slew) < 0.05) slew = 0;
   }
@@ -1223,7 +1454,10 @@ function frame(now) {
     );
     const back = pedal === "Reverse";
     const input = back ? "Coast" : pedal || "Coast";
-    if (speed === 0 && (back || input === "Drive")) look = pitch = 0;
+    if (speed === 0 && (back || input === "Drive" || input === "Boost")) {
+      lookGoal=null;
+      look=pitch=0;
+    }
     if (nav && (turn || back || input !== "Coast")) {
       nav = null;
       conversation.clear();
@@ -1233,20 +1467,32 @@ function frame(now) {
       order = null;
       conversation.clear();
     }
-    if (nav) {
+    if(motion || recovery>0){
+      speed=0;
+      action="Impact";
+      if(motion)skidding(dt);
+    }else if (nav) {
       const priorSpeed = speed;
       const oldYaw = vehicle.yaw;
       // A Nova trip yields to a stop and resumes the same route once cleared.
       const limit=nav.limit;
       if(life.police.unit)nav.limit=0;
+      const before=pose(vehicle),progress=nav.s;
       speed = autopilot(vehicle, nav, speed, dt);
+      // Yield without consuming any route distance. Resume once the lane clears.
+      const obstruction=life.yieldAtJunction(before,vehicle)||life.contact(before,vehicle);
+      if(obstruction){
+        Object.assign(vehicle,before);
+        nav.s=progress;
+        speed=0;
+      }
       nav.limit=limit;
       steer = T.MathUtils.clamp(
         angle(vehicle.yaw - oldYaw) / Math.max(dt, 0.001),
         -1,
         1,
       );
-      action = priorSpeed > speed ? "Brake" : "GPS";
+      action = obstruction ? "Yield" : priorSpeed > speed ? "Brake" : "GPS";
       if (nav.s >= nav.length) {
         const done = nav;
         nav = null;
@@ -1262,6 +1508,10 @@ function frame(now) {
           );
           action = "Parked";
           tone(660, 0.3);
+        }
+        if(done.name==="Big Ben" && !life.police.unit && !conversation.queue.length){
+          gps.show(false);
+          lookGoal=[angle(Math.atan2(vehicle.x-90,vehicle.z+30)-heading()),third ? .9 : .8];
         }
         if(done.name==="Airport") {
           gps.show(false);
@@ -1332,9 +1582,11 @@ function frame(now) {
           MAX_SPEED,
         );
       }
+      // A bent car is slower and wants to go its own way.
+      if (damage.pace < 1) speed = Math.min(speed, MAX_SPEED * damage.pace * damage.pace);
       if (!nav && !walker) {
         const pull =
-          life.police.flat && speed > 8 ? 0.11 * Math.sin(now / 700) : 0;
+          (life.police.flat && speed > 8 ? 0.11 * Math.sin(now / 700) : 0) + (speed > 8 ? damage.pull : 0);
         steer += (turn + pull - steer) * (1 - Math.exp(-9 * dt));
         const meters = ((speed * dt) / 3.6) * (reverse ? -1 : 1);
         const slices = Math.max(1, Math.ceil(Math.abs(meters)));
@@ -1344,22 +1596,36 @@ function frame(now) {
             vehicle.yaw + (steer * delta * 0.19) / (1 + (speed / 38) ** 2);
           const x = vehicle.x - Math.sin(yaw) * delta,
             z = vehicle.z - Math.cos(yaw) * delta;
-          if (life.blocked(x, z) && !life.blocked(vehicle.x, vehicle.z)) {
-            speed = 0;
-            order = null;
-            action = "Brake";
-            say("Traffic · lane blocked");
+          const hit=life.contact(vehicle,{x,z,yaw});
+          if(hit){
+            if(road(hit.at.x,hit.at.z))Object.assign(vehicle,hit.at);
+            if(impact(hit.other,contact(vehicle,hit.other)))action="Impact";
+            else if(speed){
+              // Slide off along the side of it.
+              const {normal}=contact(vehicle,hit.other);
+              const off={x:vehicle.x+normal.x*.04,z:vehicle.z+normal.z*.04,yaw:vehicle.yaw};
+              off.yaw+=angle(Math.atan2(-normal.x,-normal.z)+Math.sign(angle(vehicle.yaw-Math.atan2(-normal.x,-normal.z))||1)*Math.PI/2-vehicle.yaw)*Math.min(1,dt*5);
+              if(road(off.x,off.z)&&!life.contact(vehicle,off))Object.assign(vehicle,off);
+            }
             break;
           }
           if (!road(x, z)) {
-            speed = 0;
-            order = null;
-            action = "Parked";
-            if (exit) seat(true);
-            else {
-              conversation.clear();
-              say("Road edge · S to reverse");
-            }
+            const edge = kerb(vehicle);
+            if (impact(null, edge)) action = "Impact";
+            else if (speed) {
+              // Along the kerb, and the kerb turns the wheels with it.
+              const face = Math.atan2(-edge.normal.x, -edge.normal.z) + (reverse ? Math.PI : 0),
+                side = Math.sign(angle(vehicle.yaw - face)) || 1;
+              const run = face + (side * Math.PI) / 2,
+                step = Math.abs(delta) * (reverse ? -1 : 1);
+              const to = {
+                x: vehicle.x - Math.sin(run) * step + edge.normal.x * 0.02,
+                z: vehicle.z - Math.cos(run) * step + edge.normal.z * 0.02,
+                yaw: vehicle.yaw + angle(run - vehicle.yaw) * Math.min(1, dt * 4),
+              };
+              if (road(to.x, to.z) && !life.contact(vehicle, to)) Object.assign(vehicle, to);
+            } else action = "Parked";
+            if (exit && !speed && !motion) seat(true);
             break;
           }
           Object.assign(vehicle, { x, z, yaw });
@@ -1396,6 +1662,7 @@ function frame(now) {
     sky.climate.seconds,
     unit ? 1.7 : 0,
   );
+  wearAndTear(dt);
   roll(((speed * dt) / 3.6) * (reverse ? -1 : 1), steer);
   shine(action);
   light.color.set(action === "Brake" ? 0xffabb0 : 0xff2034);
@@ -1404,19 +1671,35 @@ function frame(now) {
 }
 if(globalThis.sessionStorage?.getItem("racer-arrival")){
   sessionStorage.removeItem("racer-arrival");
-  Object.assign(vehicle,places.Airport,{yaw:Math.PI/2});
+  Object.assign(vehicle,places.Airport,{yaw:region==="uk"?Math.PI:Math.PI/2});
   seat(true);
-  Object.assign(walker,{x:4353,z:laneSign*4.4,yaw:Math.PI/2});
+  Object.assign(walker,{x:gate-3,z:aisle,yaw:Math.PI/2});
   say("Welcome to "+world.city+"  ·  Walk straight out to your car");
 }
+showDamage();
 sky.update(0, water, pavement);
 relight(0);
 renderer.setAnimationLoop(frame);
 // Development handle for visual and behaviour checks; stripped from builds.
 if (import.meta.env.DEV)
   window.game = {
-    act, life, gps, sky, vehicle, town, scene, cam, renderer,
+    act, life, gps, sky, vehicle, town, scene, cam, renderer, damage,
+    get motion() { return motion; },
     get walker() {return walker;},
     get nav() { return nav; },
     get speed() { return speed / KM; },
+    // Run the game by hand, frame by frame. Only the last frame is drawn.
+    step(seconds, rate = 30) {
+      renderer.setAnimationLoop(null);
+      const frames = Math.max(1, Math.round(seconds * rate));
+      for (let i = 1; i <= frames; i++) {
+        unseen = i < frames - 2;
+        frame(last + 1000 / rate);
+      }
+      unseen = false;
+    },
+    play() {
+      last = performance.now();
+      renderer.setAnimationLoop(frame);
+    },
   };

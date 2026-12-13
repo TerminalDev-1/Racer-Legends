@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { economy } from "./career.js";
-import { departures, fare, terminalFloor, aisle } from "./travel.js";
+import { departures, fare, terminalFloor, aisle, entrance, desk, gate } from "./travel.js";
 import { links, motorway } from "./network.js";
-import { route, road, limitAt } from "./navigation.js";
+import { places, route, road, limitAt } from "./navigation.js";
 import { routeRequest } from "./copilot.js";
 import { command } from "./commands.js";
 
@@ -30,9 +30,9 @@ test("ticket purchase, boarding, and arrival share a single charge across saves"
   assert.equal(economy(store).state.history.length, 1);
 });
 test("walk straight to Gate A1 and back to the car", () => {
-  for (let x = 4320; x < 4359; x += 0.1) assert.ok(terminalFloor(x, aisle));
-  assert.ok(!terminalFloor(4340, aisle - 2));
-  assert.ok(!terminalFloor(4361, aisle));
+  for (let x = places.Airport.x; x < gate + 3; x += 0.1) assert.ok(terminalFloor(x, aisle));
+  assert.ok(!terminalFloor(desk, aisle - 2));
+  assert.ok(!terminalFloor(gate + 5, aisle));
 });
 test("Nova and voice driving know the terminal", () => {
   assert.equal(routeRequest("take me to the airport").order.destination, "Airport");
@@ -41,7 +41,8 @@ test("Nova and voice driving know the terminal", () => {
 });
 test("left lanes and slip roads support rerouting without crossing the median", () => {
   const start = { x: 117.8, z: 60, yaw: 0 };
-  const trip = route(start, "Airport");
+  const trip = route(start, "Hounslow");
+  assert.ok(trip.path.some((p) => p.x > 3500));
   assert.ok(trip.path.filter((p) => p.x > 880 && p.x < 4050).every((p) => p.z < motorway.at(p.x)));
   for (const edge of links)
     for (const dir of edge.dir ? [edge.dir] : [-1, 1]) {
@@ -73,4 +74,20 @@ test("parked getaway car faces with traffic and leaves room for passing cars", (
     assert.equal(Math.sign(plan.goal.z - plan.path.at(-2).z), -side);
     for (const car of fleet().filter((c) => c.vertical)) assert.ok(Math.abs(car.lane - plan.goal.x) > 2.2);
   }
+});
+
+test("Terminal Way continues beyond the airport in both directions", () => {
+  for (const start of [
+    places.Garage,
+    places["City Center"],
+    places["Aviation Museum"],
+    places["South Station"],
+  ]) {
+    const r = route({ ...start, yaw: 0 }, "Airport");
+    assert.ok(r.path.every((p) => p.x <= 720 && road(p.x, p.z)));
+    assert.equal(r.goal.x, entrance - 8);
+    assert.equal(r.goal.z, aisle);
+  }
+  for (let z = 360; z <= 960; z++) assert.ok(road(480, z));
+  assert.ok(route({ x: 117.8, z: 60, yaw: 0 }, "Airport").length < 950);
 });

@@ -1,12 +1,22 @@
-import { airport, junction, segment, expressNodes, roadInfo } from "./network.js";
+import { motorwayEnd, bypasses, airport, junction, segment, expressNodes, roadInfo } from "./network.js";
 import { laneSign, world, region } from "./world.js";
 export const block = 120,
   east = 720,
   north = -2400,
-  south = 360;
+  south = region === "uk" ? 960 : 360;
+export const grids = [{ west: 0, east, north, south }];
+if (region === "uk") grids.push({ west: 2400, east: 3000, north: -2040, south: -840 });
+if (region === "uk") grids.push({ west: motorwayEnd.x, east: 4680, north: -240, south: 240 });
+export const district = (x, z, r = 0) =>
+  grids.find(
+    (g) => x >= g.west - 9 + r && x <= g.east + 9 - r && z >= g.north - 9 + r && z <= g.south + 9 - r,
+  );
 // Block centres, shared by the city mesh and the phone.
 export function parkAt(x, z) {
   return (
+    (region === "uk" &&
+      ((x === 180 && z === 660) || (x === 420 && z === 780) || (x === 4500 && z === -60))) ||
+    (region === "uk" && x >= 2400 && (x === 2700 || z === -1500)) ||
     (x === 420 && z === -300) ||
     (region === "pk" && x === 180 && z === -420) ||
     (region === "in" && x === 300 && z === -660) ||
@@ -15,6 +25,36 @@ export function parkAt(x, z) {
 }
 export const places = {
   Airport: airport,
+  ...(region === "uk"
+    ? {
+        "Big Ben": { x: 117.8, z: -25 },
+        "Airport Hotel": { x: 360, z: 600 },
+        "South Station": { x: 240, z: 480 },
+        "Riverside Gardens": { x: 120, z: 720 },
+        "Aviation Museum": { x: 600, z: 840 },
+        Hounslow: { x: 4440, z: 0 },
+        "Hounslow Heath": { x: 4560, z: -120 },
+        "West End Market": { x: 4560, z: 120 },
+        "Hampton Court": { x: 2520, z: -960 },
+        "Bushy Park": { x: 2640, z: -1440 },
+        "Twickenham Stadium": { x: 2760, z: -1920 },
+        Surbiton: { x: 2880, z: -1080 },
+        "Richmond Green": { x: 2520, z: -1800 },
+        "New Malden": { x: 2880, z: -1560 },
+        "Kingston University": { x: 360, z: 240 },
+        Chessington: { x: 600, z: -2040 },
+      }
+    : region === "pk"
+      ? {
+          "Minar e Pakistan": { x: 240, z: -240 },
+          "Badshahi Mosque": { x: 480, z: -600 },
+        }
+      : region === "in"
+        ? {
+            "Taj Mahal Palace": { x: 120, z: -240 },
+            "Rajabai Clock Tower": { x: 360, z: -480 },
+          }
+        : {}),
   [world.sights[0]]: { x: 240, z: 0 },
   [world.sights[1]]: { x: 0, z: -360 },
   [world.sights[2]]: { x: 360, z: -240 },
@@ -30,16 +70,56 @@ export const places = {
 };
 export const snap = (n) => Math.round(n / block) * block;
 export function inside(x, z, r = 0) {
-  if (x > east + 8 && segment(x, z, r)) return true;
-  return x >= -9 + r && x <= east + 9 - r && z >= north - 9 + r && z <= south + 9 - r;
+  if (x > east && segment(x, z, r)) return true;
+  return !!district(x, z, r);
 }
 export function road(x, z) {
   if (x > east + 7.6 && segment(x, z, 1.05)) return true;
-  return inside(x, z, 1.2) && Math.min(Math.abs(x - snap(x)), Math.abs(z - snap(z))) <= 7.7;
+  return !!district(x, z, 1.2) && Math.min(Math.abs(x - snap(x)), Math.abs(z - snap(z))) <= 7.7;
 }
 // The speed limit where a car is, and what people call that road. Signs along
 // the street, the police, Nova and the dashboard all read it from here.
 export function zone({ x, z, yaw = 0 }) {
+  if (region === "uk" && district(x, z) === grids[2])
+    return { name: Math.abs(z) < 8 ? "Hounslow High Street" : "Bath Road", limit: 30 };
+  if (region === "uk" && x <= east + 8 && z > 360) {
+    const vertical = Math.abs(x - snap(x)) < Math.abs(z - snap(z));
+    const name = vertical
+      ? [
+          "Thames Walk",
+          "Garden Lane",
+          "Station Road",
+          "Hotel Drive",
+          "Terminal Way",
+          "Hangar Lane",
+          "South Circular",
+        ][snap(x) / block]
+      : ["South Road", "Airport Road", "Arrivals Drive", "Riverside Road", "Museum Way", "Southern Avenue"][
+          snap(z) / block - 3
+        ];
+    return { name, limit: 30 };
+  }
+  if (grids[1] && district(x, z) === grids[1]) {
+    const avenue = Math.abs(x - snap(x)) < Math.abs(z - snap(z));
+    const name = avenue
+      ? ["Palace Road", "Station Road", "Park Lane", "Queens Road", "High Road", "London Road"][
+          (snap(x) - 2400) / 120
+        ]
+      : [
+          "Whitton Road",
+          "Rugby Road",
+          "Richmond Road",
+          "Manor Road",
+          "Broad Street",
+          "Park Road",
+          "Chestnut Avenue",
+          "Victoria Road",
+          "Claremont Road",
+          "Portsmouth Road",
+          "South Lane",
+        ][(snap(z) + 2040) / 120];
+    return { name, limit: 30 };
+  }
   if (x > east + 8) return roadInfo(x, z);
   const near = (n) => Math.abs(n - snap(n)) <= 7.7;
   // At a junction the direction of travel decides which road counts.
@@ -61,36 +141,65 @@ export const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Join the nearest street, then round the corners of the two-axis route.
 export function route(start, name) {
-  if (start.x > east + 8 && name !== "Airport") {
-    const local = route({ ...junction, yaw: Math.PI / 2 }, name);
-    return followRoad(name, [...expressNodes(start, junction), ...local.nodes]);
-  }
-  if (name === "Garage") {
-    const goal = places.Garage;
+  if (name === "Big Ben" || name === "Garage" || (region === "uk" && name === "Airport")) {
+    const goal = places[name],
+      avenue = snap(goal.x);
     if (distance(start, goal) < 0.01) return followRoad(name, [start]);
-    const entry = { x: 120, z: start.z < goal.z ? -120 : 0 };
-    const direct = Math.abs(start.x - 120) <= 7.7;
+    const entry = { x: avenue, z: (start.z < goal.z ? Math.floor(goal.z/block) : Math.ceil(goal.z/block))*block };
+    const direct = Math.abs(start.x - avenue) <= 7.7;
     const points = direct ? [start] : streetNodes(start, entry);
     const from = points.at(-1);
     if (Math.abs(from.z - goal.z) > 25)
       points.push({
-        x: 120 + laneSign * Math.sign(from.z - goal.z) * 2.2,
+        x: avenue + laneSign * Math.sign(from.z - goal.z) * 2.2,
         z: goal.z + Math.sign(from.z - goal.z) * 20,
       });
+    // Straighten along the kerb before stopping at the departures doors.
+    if (name === "Airport" && Math.abs(from.z - goal.z) > 25)
+      points.push({ x: goal.x, z: goal.z + Math.sign(from.z - goal.z) * 6 });
     return followRoad(name, [...points, goal]);
   }
   return followRoad(name, streetNodes(start, places[name]));
 }
 export function streetNodes(start, goal) {
-  if (goal === airport) {
-    if (start.x > east + 8) return expressNodes(start, goal);
-    return [...streetNodes(start, junction), ...expressNodes(junction, goal).slice(1)];
-  }
-  if (start.x > east + 8)
+  const from = district(start.x, start.z),
+    to = district(goal.x, goal.z);
+  if (!from) {
+    const edge = segment(start.x, start.z);
+    if (!edge?.name && region !== "uk" && goal === airport) return expressNodes(start, goal);
+    const exit = edge?.name
+      ? to === grids[1]
+        ? edge.east
+        : edge.west
+      : grids[2] && to === grids[2]
+        ? motorwayEnd
+        : junction;
     return [
-      ...expressNodes(start, junction),
-      ...streetNodes({ ...junction, yaw: Math.PI / 2 }, goal).slice(1),
+      ...expressNodes(start, exit, edge?.name ? edge : undefined),
+      ...streetNodes({ ...exit, yaw: Math.PI / 2 }, goal).slice(1),
     ];
+  }
+  if (region !== "uk" && goal === airport)
+    return [...streetNodes(start, junction), ...expressNodes(junction, goal).slice(1)];
+  if (from !== to && to) {
+    if (grids[2] && (from === grids[2] || to === grids[2])) {
+      const [entry, exit] = from === grids[2] ? [motorwayEnd, junction] : [junction, motorwayEnd];
+      return [
+        ...streetNodes(start, entry),
+        ...expressNodes(entry, exit).slice(1),
+        ...streetNodes({ ...exit, yaw: Math.PI / 2 }, goal).slice(1),
+      ];
+    }
+    // Break equal-distance ties in favour of the road nearest the destination.
+    const cost = (e) => Math.abs(start.z - e.west.z) + 1.01 * Math.abs(goal.z - e.west.z);
+    const edge = bypasses.reduce((a, b) => (cost(a) <= cost(b) ? a : b));
+    const [entry, exit] = from === grids[0] ? [edge.west, edge.east] : [edge.east, edge.west];
+    return [
+      ...streetNodes(start, entry),
+      ...expressNodes(entry, exit, edge).slice(1),
+      ...streetNodes({ ...exit, yaw: Math.PI / 2 }, goal).slice(1),
+    ];
+  }
   const x = snap(start.x),
     z = snap(start.z);
   const dx = goal.x - start.x,
@@ -136,7 +245,9 @@ export function followRoad(name, waypoints) {
     const a = nodes[i - 1],
       b = nodes[i],
       c = nodes[i + 1];
-    const radius = Math.min(13, distance(a, b) * 0.48, distance(b, c) * 0.48);
+    // Start turning inside the junction, clear of the stopped outer lane.
+    const corner = district(b.x,b.z) && Math.abs(b.x-snap(b.x))<8 && Math.abs(b.z-snap(b.z))<8;
+    const radius = Math.min(corner?6:13, distance(a, b) * 0.48, distance(b, c) * 0.48);
     const p = mix(b, a, radius / distance(a, b)),
       q = mix(b, c, radius / distance(b, c));
     for (let j = 0; j <= 12; j++) {
@@ -167,7 +278,8 @@ export function followRoad(name, waypoints) {
     .slice(1, -1)
     .filter(
       (p, i) =>
-        Math.abs(angle(bearing(path[i], p) - bearing(p, path[i + 2]))) > (p.x <= east + 15 ? 0.01 : 0.13),
+        Math.abs(angle(bearing(path[i], p) - bearing(p, path[i + 2]))) >
+        (district(p.x, p.z, -6) ? 0.01 : 0.13),
     );
   return { name, goal: path.at(-1), nodes, path, length, s: 0, at, bends };
 }

@@ -5,7 +5,7 @@ import { Walker } from "./explore.js";
 import { command } from "./commands.js";
 import { Conversation } from "./directions.js";
 import { footpath, followFootpath } from "./footpath.js";
-import { places, distance } from "./navigation.js";
+import { grids, places, distance, south } from "./navigation.js";
 
 test("daylight start, automatic weather, night and daylight return", () => {
   const sky = new Climate();
@@ -60,9 +60,9 @@ test("walking requests preserve action order and destination", () => {
 test("pedestrian paths clear obstacles, animate steps and leave the car behind", () => {
   const allowed = (x, z) =>
     x >= -10 &&
-    x < 4360 &&
+    x < Math.max(...grids.map(g=>g.east))+10 &&
     z > -2400 &&
-    z < 360 &&
+    z < south+10 &&
     !(x > 116 && x < 134 && z < 43 && z > 18);
   for (const name in places) {
     const w = new Walker(119.6, 60, 0);

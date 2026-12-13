@@ -2,14 +2,14 @@ import * as T from "three";
 import { board } from "./countryside.js";
 import { pedestrian } from "./pedestrian.js";
 import { region, world, worlds, currency } from "./world.js";
-import { departures, fare, desk, gate, aisle } from "./travel.js";
+import { departures, fare, desk, gate, aisle, entrance } from "./travel.js";
 import { makeFlight, jet } from "./flight.js";
 
 export function terminal(scene, ledger, wanted, say) {
   const flights = departures(ledger);
   const hall = new T.Group();
   scene.add(hall);
-  hall.position.set(4328, 0, aisle);
+  hall.position.set(entrance, region === "uk" ? 0.085 : 0, aisle);
   const cube = new T.BoxGeometry();
   const materials = new Map();
   function box(color, x, y, z, w, h, l) {
@@ -26,7 +26,7 @@ export function terminal(scene, ledger, wanted, say) {
     chalk = 0xe5e9e6,
     amber = 0xffb543;
   const face = -Math.PI / 2;
-  box(0xb0bbc1, 14, -0.08, 0, 48, 0.18, 49);
+  box(0xb0bbc1, region === "uk" ? 16 : 14, -0.08, 0, region === "uk" ? 44 : 48, 0.18, 49);
   box(steel, 12, 7, 0, 42, 0.65, 41);
   box(chalk, 12, 6.55, 0, 42, 0.32, 41);
   box(steel, -0.1, 5.25, 0, 0.5, 2.6, 40);
@@ -75,7 +75,14 @@ export function terminal(scene, ledger, wanted, say) {
   const plane = jet();
   plane.position.set(54, 3, -2);
   hall.add(plane);
-  box(0x747d84, 65, -0.14, 0, 70, 0.22, 170);
+  if (region !== "uk") box(0x747d84, 65, -0.14, 0, 70, 0.22, 170);
+  else {
+    const exhibit = plane.clone();
+    exhibit.scale.setScalar(0.8);
+    exhibit.rotation.y = 1.15;
+    exhibit.position.set(660, 4.2, 806);
+    scene.add(exhibit);
+  }
   const people = Array.from({ length: 7 }, (_, i) =>
     pedestrian(hall, i === 0 ? "clerk" : i === 1 ? "" : "passenger" + i),
   );
@@ -109,7 +116,7 @@ export function terminal(scene, ledger, wanted, say) {
     modal.showModal();
   }
   function spot(w) {
-    if (!w || w.x < 4327 || Math.abs(w.z - aisle) > 6) return "";
+    if (!w || w.x < entrance - 1 || w.x > entrance + 31 || Math.abs(w.z - aisle) > 6) return "";
     if (flights.destination) return w.x > gate - 3 ? "Board for " + flights.destination.city : "";
     if (w.x >= desk - 4 && w.x <= desk + 4) return "Buy a ticket";
     return "";
@@ -149,10 +156,10 @@ export function terminal(scene, ledger, wanted, say) {
       return true;
     },
     update(pos, dt, time) {
-      hall.visible = pos.x > 3890;
+      hall.visible = Math.hypot(pos.x - entrance, pos.z - aisle) < 425;
       if (hall.visible) passengers(time);
       if (!boarded) {
-        ribbon.hidden = pos.x < 4300 || modal.open || !!spot(pos);
+        ribbon.hidden = Math.hypot(pos.x - entrance, pos.z - aisle) > 36 || modal.open || !!spot(pos);
         const ticket = flights.destination;
         ribbon.textContent = ticket
           ? world.code + " → " + ticket.code + "    /    Gate A1    ·    Seat 4A"

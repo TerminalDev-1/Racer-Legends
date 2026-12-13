@@ -26,6 +26,7 @@ export class Heist {
     this.loot = 0;
     this.t = this.ringing = 0;
     this.response = Infinity;
+    this.repeat = false;
   }
   // The register or the cases were emptied a short while ago.
   closed(shop) {
@@ -82,6 +83,11 @@ export class Heist {
     }
     this.emit("alarm", this.shop);
   }
+  dispatch(recognized=false) {
+    if(this.response===Infinity)return;
+    this.response=Infinity;
+    this.emit("raid",{name:businesses[this.shop.style].name,shop:this.shop,recognized});
+  }
   update(dt) {
     this.clock += dt;
     this.ringing = Math.max(0, this.ringing - dt);
@@ -104,8 +110,7 @@ export class Heist {
       }
     }
     if (pending && (this.response -= dt) <= 1e-9) {
-      this.response = Infinity;
-      this.emit("raid", { name: businesses[this.shop.style].name, shop: this.shop });
+      this.dispatch();
     }
   }
   // Away clean, or caught with the bag. Returns what was in it.

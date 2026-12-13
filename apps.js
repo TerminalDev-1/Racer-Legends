@@ -478,7 +478,7 @@ export function apps(act, life, api, show) {
     if (/\b(?:rob|robbery|steal|heist)\b/.test(q))
       return police.robbed || life.heist.hot
         ? "Little late to ask. Lose the police and the bag is yours."
-        : "Not recommending it, but every register opens, and Crown Jewelers keeps " + currency + "350 in each display case. The alarm rings immediately. Police dispatch follows in 60 seconds.";
+        : "Not recommending it, but every register opens, and Crown Jewelers keeps " + currency + "350 in each display case. The alarm rings immediately. Jewellery alarms normally give you 60 seconds. Nearby patrols recognise repeat offenders.";
     if (/^where do (?:i|we) live|^what(?:'s| is) my address/.test(q))
       return "Bayview Apartments, 12B. Say “take me home” and the car heads there.";
     if (/^(?:what can (?:i|you|we) do|what (?:is|'s) there to do|help me|what should (?:i|we) do|i'm bored)/.test(q)) {
@@ -500,7 +500,7 @@ export function apps(act, life, api, show) {
         ? "They're " + police.range + " m back. Stop for three seconds, or stay more than 170 m ahead until they lose you."
         : police.unit
           ? "They want you to pull over. Stop and hold still for three seconds."
-          : "The limit on this road is " + police.limit + " mph. Going over it for four seconds costs " + currency + "25, or " + currency + "60 from 30 over, and gets you pulled over.";
+          : "The limit on this road is " + police.limit + " mph. Four seconds over costs " + currency + "25, or " + currency + "60 from 30 over. " + (police.known ? "A nearby patrol will recognise you immediately." : "A patrol will pull you over.");
     if (/^(?:what.*(?:weather|time)|is it (?:raining|sunny|dark)|how's the weather)/.test(q)) {
       const [time, kind] = s.weather.split("·").map((v) => v.trim());
       return "It's " + time + " and " + ({ Rain: "raining", Fog: "foggy" }[kind] ?? kind.toLowerCase()) + ".";

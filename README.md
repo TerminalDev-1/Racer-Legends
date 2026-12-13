@@ -40,7 +40,7 @@ npm run dev -- --host 127.0.0.1 --port 5182
 
 ## Travel
 
-Say “take me to the airport” to Nova, type it in chat, or choose **Airport** in the phone's Maps directory. The motorway leaves the east end of the city. The blue signs point to the airport and the outside slip roads lead to long country bends that rejoin the motorway.
+Say “take me to the airport” to Nova, type it in chat, or choose **Airport** in the phone's Maps directory. Kingston’s Terminal 1 is on Terminal Way, opposite Airport Hotel. Use Airport Road or Arrivals Drive from town. The M25 leads to Hounslow. Other cities still have their original motorway terminals.
 
 1. At Terminal 1 press **F** to get out. Walk straight through Departures to desk 01.
 2. Press **F** to buy a one-way ticket. Each costs 50 in the local currency. A police response blocks purchases and boarding.
@@ -64,10 +64,25 @@ Facts about trips, jobs, money, police and weather come straight from the game s
 
 The police work the same way. Rules in `interview.js` decide the questions, what counts as a lie and how a talk ends, so nothing depends on chance. LFM3 writes the reactions and picks between the outcomes that are fair, and a scripted line steps in when its answer does not fit.
 
+## Clock Court and collisions
+
+Choose **Big Ben** in Kingston Maps for the clock tower near High Street. Its four dials are modelled in full, with raised numerals and moving hands that tick over with every minute of the game clock. After dark the opal glass and the lantern above the belfry are lit.
+
+Every car is solid, yours included. A crash is judged by how hard the two bodies meet:
+
+- **Damage.** Bodywork crumples where it was hit, on your car and on theirs. Paint scrapes off, glass cracks, lamps break, parts and skid marks stay on the road. The diagram beside the speedometer shows which side took it and how much. A damaged car is slower and pulls to one side, and from heavy damage the engine smokes. Damage is saved with your career.
+- **Repair.** Stop at the **Garage** for a moment, with no police around, and pay for what is broken.
+- **Police.** Hitting another car at about 11 mph or more, any police car at all, or a wall at about 22 mph is always reported. It costs £40, or £80 for a police car, and a patrol comes to the scene. The crash is marked on the phone's map. Officers ask whether you are hurt and what happened, and check your answers against the crash.
+- **Stay there.** Drive more than 60 m away and it becomes a hit and run: another £60 and a pursuit.
+
+Reverse to clear a blocked lane. GPS waits for space and resumes the route.
+
 ## Police
 
+- Look for officers with handheld speed meters beside parked estates. Passing a check over the limit triggers a response immediately, even before the usual four-second grace period. The officer runs back to the car and follows you. Returning drivers with a record go straight into pursuit.
+
 - Every road has its own speed limit, on signs after each junction and next to your speed: 70 mph on the motorway, 60 on country roads, 50 on northern avenues, 40 by the waterfront, 30 on the other avenues, cross streets and airport approach, and 20 in City Center and Old Town. Saying "drive" follows the signs.
-- At or under the limit nobody stops you. Over it, Nova warns you, and after four seconds it costs £25, or £60 from 30 mph over, and a patrol car pulls you over. Where the limit drops you get a few extra seconds to slow down.
+- At or under the limit nobody stops you. Over it, Nova warns you, and after four seconds it costs £25, or £60 from 30 mph over, and a patrol car pulls you over on a first offence. Your record survives a reload. On a new speeding run or robbery alarm, a patrol within 58 metres recognises a repeat offender and starts pursuit immediately. Ordinary alarm dispatch still runs if no patrol is close. The existing car and foot escape distances still apply. Where the limit drops you get a few extra seconds to slow down.
 - Pull over and Officer Reyes walks to your window and questions you. Answer by voice, by typing or with a button. A stop is several questions long, and Reyes remembers everything you said.
 - Answers are checked against the game: your speed, your GPS destination, your job and your record. Dodge a question and it gets asked again. Get caught lying and Reyes tells you how they know.
 - Every insult gets a reaction and more questions. The second one is the last warning, and the third means handcuffs. A threat skips straight to that. Swearing at nobody in particular only earns a remark unless you keep it up, and an apology takes one strike back.
@@ -77,7 +92,7 @@ The police work the same way. Rules in `interview.js` decide the questions, what
 - Keep driving and it becomes a pursuit with a second cruiser. Dispatch picks between a spike strip, a roadblock, ramming and boxing you in. It remembers what worked on you, also after a restart, and drops tactics that keep failing.
 - Change lanes to miss the spikes, or take the gap beside a roadblock. Get out of the car and the officers chase you on foot. Hiding in a shop for about 15 seconds shakes them off.
 - Getting caught costs another £45. After a long chase (about half a minute, or any running on foot) you are questioned and then arrested, with short panic as the only exception.
-- Under arrest you are handcuffed, read your rights, walked to the cruiser and questioned again in the interrogation room. V switches between your chair and the security camera. Lies, insults and showing no remorse go on the bill, up to £150, and add nights in jail. Owning up and cooperating keeps it short, and asking for a lawyer ends the interview.
+- Under arrest you are handcuffed, read your rights, walked around the traffic to the cruiser, put in the back seat and questioned again in the interrogation room. V switches between your chair and the security camera. Lies, insults and showing no remorse go on the bill, up to £150, and add nights in jail. Owning up and cooperating keeps it short, and asking for a lawyer ends the interview.
 - After the interrogation you go to a cell. The clock at the top shows jail time, at two seconds per hour. Walk around, sleep on the bunk with **F** to skip to the next morning, or post bail with **X** for £60 per night left. Then you are back next to your car.
 - Stay more than 170 m ahead and they lose you.
 - Sirens, radio chatter, doors, footsteps and impacts come from where they happen, and get quieter while someone talks or the microphone listens.

@@ -1,8 +1,14 @@
+import {sweep,pose,clearance,slide} from "./collisions.js";
+import {dentable} from "./wreck.js";
+import {interceptor,policePaint,fittings,rearDoor} from "./interceptor.js";
 import { links } from "./network.js";
-import { laneSign, region, world } from "./world.js";
+import { laneSign, region } from "./world.js";
 import * as T from "three";
 import { lower, greenhouse, liners, merge, wheel, box } from "./bodywork.js";
-import { block, east, north, south, snap } from "./navigation.js";
+import { grids, block, snap, road } from "./navigation.js";
+
+export const patrolRadius = 58;
+export const patrolNearby = (cars,p) => cars.some(c=>c.police && Math.hypot(c.x-p.x,c.z-p.z)<patrolRadius);
 
 export function signal(time, vertical) {
   const phase = (time + (vertical ? 0 : 8)) % 16;
@@ -11,11 +17,11 @@ export function signal(time, vertical) {
 
 export function fleet() {
   const cars = [];
-  for (const vertical of [true, false]) {
-    const lo = vertical ? north : 0,
+  for (const {west,east,north,south} of grids) for (const vertical of [true, false]) {
+    const lo = vertical ? north : west,
       hi = vertical ? south : east;
     for (
-      let axis = vertical ? 0 : north;
+      let axis = vertical ? west : north;
       axis <= (vertical ? east : south);
       axis += block
     ) {
@@ -53,8 +59,33 @@ export function fleet() {
   return cars;
 }
 
+// Knock a car out of its lane. It slides, stays where it stops with its
+// hazards on, and steers back into the lane once the scene is cleared.
+export function knock(c, motion, dent) {
+  if (!c.motion && !(c.stalled > 0)) c.lawful = c.yaw;
+  c.motion = { ...motion };
+  c.stalled = 20;
+  c.stray = null;
+  if (dent && dent.power > (c.dent?.power ?? 0)) c.dent = dent;
+}
+const wayBack = 13; // metres it takes to steer back into the lane
+function rejoin(c, dt) {
+  const { stray } = c;
+  if (!stray) return;
+  stray.left -= (c.speed * dt) / wayBack;
+  if (stray.left <= 0) {
+    c.stray = null;
+    c.yaw = c.lawful;
+    return;
+  }
+  const t = stray.left * stray.left * (3 - 2 * stray.left);
+  if (!c.edge) c.yaw = c.lawful;
+  c.x += stray.x * t;
+  c.z += stray.z * t;
+  c.yaw += stray.yaw * t;
+}
 export function advanceTraffic(cars, dt, time, player, walker) {
-  let patrol = false;
+
   const lanes = new Map();
   for (const c of cars) {
     const key = c.vertical ? c.lane : c.lane + 5000;
@@ -62,11 +93,31 @@ export function advanceTraffic(cars, dt, time, player, walker) {
     lanes.get(key).push(c);
   }
   for (const c of cars) {
+    if(c.motion){
+      const to=slide(c,c.motion,dt);
+      if(road(to.x,to.z))Object.assign(c,to);
+      else c.motion.still=true;
+      c.s=c.edge||!c.vertical?c.x:c.z;
+      c.speed=0;
+      if(c.motion.still)c.motion=null;
+      continue;
+    }
+    if(c.stalled>0){
+      c.stalled-=dt;
+      c.speed=0;
+      if(c.stalled<=0 && c.lawful!==undefined){
+        const turn=c.yaw-c.lawful;
+        c.stray={left:1,yaw:Math.atan2(Math.sin(turn),Math.cos(turn)),
+          x:c.edge||!c.vertical?0:c.x-c.lane, z:c.edge?c.z-c.edge.at(c.s)-c.lane:c.vertical?0:c.z-c.lane};
+      }
+      continue;
+    }
     const { vertical, dir, lane, s } = c;
     if (c.edge) {
       const {edge}=c;
       c.x=s; c.z=edge.at(s)+lane;
       c.yaw=Math.atan2(-dir,edge.at(s)-edge.at(s+dir));
+      rejoin(c,dt);
       let gap=100;
       for (const p of [player,walker]) if (p && (p.x-s)*dir>0 && Math.abs(p.z-edge.at(p.x)-lane)<2.3)
         gap=Math.min(gap,(p.x-s)*dir-6);
@@ -75,19 +126,26 @@ export function advanceTraffic(cars, dt, time, player, walker) {
         const ahead=(other.s-s)*dir;
         if(ahead>0)gap=Math.min(gap,ahead-6);
       }
-      const cruise=edge.dir?19:s>4080||s<860?13:27;
+      const cruise=edge.dir?19:s>(edge.name?2260:4080)||s<860?13:27;
       c.speed=Math.min(cruise,c.speed+dt*3,Math.sqrt(10*Math.max(0,gap)));
       c.s+=dir*Math.min(Math.max(0,gap),c.speed*dt);
       if(c.s>edge.end-40)c.s=edge.start+40;
       if(c.s<edge.start+40)c.s=edge.end-40;
-      if(c.police && Math.hypot(c.x-player.x,c.z-player.z)<58) patrol=true;
+
       continue;
     }
     c.x = vertical ? lane : s;
     c.z = vertical ? s : lane;
+    rejoin(c,dt);
     // Opposing lanes share a green phase with a short all-red interval.
     const until = (snap(s) - s) * dir;
-    const red = signal(time, vertical) === "red";
+    const junction = snap(s);
+    const street = snap(lane);
+    // Once the player reaches the approach, hold new arrivals at the line.
+    // Vehicles already in the junction retain priority and can clear it.
+    const reserved = Math.abs((vertical?player.z:player.x)-junction)<16 &&
+      Math.abs((vertical?player.x:player.z)-street)<16;
+    const red = reserved || signal(time, vertical) === "red";
     let gap = red && until > 10 && until < 55 ? until - 11.5 : 99;
     for (const p of [player, walker]) {
       if (!p) continue;
@@ -106,10 +164,9 @@ export function advanceTraffic(cars, dt, time, player, walker) {
     c.s += dir * Math.min(Math.max(0, gap), c.speed * dt);
     if (c.s > c.hi + 4) c.s = c.lo - 4;
     if (c.s < c.lo - 4) c.s = c.hi + 4;
-    if (c.police && Math.hypot(c.x - player.x, c.z - player.z) < 58)
-      patrol = true;
+
   }
-  return patrol;
+  return patrolNearby(cars,walker??player);
 }
 
 const sedan = {
@@ -128,7 +185,7 @@ const sedan = {
 };
 const shapes = {
   sedan,
-  police: sedan,
+  police: interceptor,
   hatch: {
     ...sedan, arches: [-1.22, 1.22], front: -1.96, back: 1.93, nose: 0.66, tail: 0.9, w: 0.9, mirror: 1.02,
     rows: [
@@ -184,15 +241,17 @@ export function traffic(scene) {
     clearcoatRoughness: 0.08,
     side: T.DoubleSide,
   });
-  const livery = paint.clone();
-  livery.vertexColors = true;
+  const livery=dentable(policePaint(paint),{instanced:true}), kit=fittings();
+  dentable(paint,{instanced:true});
   const glass = new T.MeshStandardMaterial({
     color: 0x0a0f14,
     metalness: 0.55,
     roughness: 0.07,
     side: T.DoubleSide,
   });
+  dentable(glass,{instanced:true,glass:true});
   const trim = new T.MeshStandardMaterial({ color: 0x0d0f12, roughness: 0.7 });
+  const skirt=dentable(trim.clone(),{instanced:true});
   const alloy = new T.MeshStandardMaterial({
     color: 0xb9bec4,
     metalness: 0.85,
@@ -205,6 +264,11 @@ export function traffic(scene) {
     mesh.receiveShadow = true;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     mesh.count = 0;
+    if ([paint, livery, glass, skirt].includes(material)) {
+      const dents = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
+      dents.setUsage(T.DynamicDrawUsage);
+      geometry.setAttribute("dent", dents);
+    }
     scene.add(mesh);
     return mesh;
   }
@@ -214,16 +278,6 @@ export function traffic(scene) {
       const cabin = greenhouse(spec);
       const { w, front, back, nose, tail } = spec;
       const body = merge([lower(spec), cabin.panels]);
-      if (name === "police") {
-        // Black body with white doors and roof.
-        const p = body.attributes.position,
-          tint = new Float32Array(p.count * 3);
-        for (let i = 0; i < p.count; i++) {
-          const white = (Math.abs(p.getZ(i) - 0.15) < 1.02 && p.getY(i) > 0.3) || p.getY(i) > 1.2;
-          tint.fill(region!=="us" || white ? 0.92 : 0.015, i * 3, i * 3 + 3);
-        }
-        body.setAttribute("color", new T.BufferAttribute(tint, 3));
-      }
       const dark = merge([
         ...liners(spec, w - 0.26),
         box(w * 0.92, 0.11, 0.05, 0, nose - 0.13, front - 0.025),
@@ -233,7 +287,7 @@ export function traffic(scene) {
           box(0.04, 0.09, 1.9, s * (w - 0.035), 0.25, (spec.arches[0] + spec.arches[1]) / 2),
           box(0.2, 0.12, 0.09, s * (w + 0.06), spec.mirror, spec.cabin[0][0] + 0.52),
         ]),
-        ...(name === "police" ? [box(1.2, 0.05, 0.3, 0, 1.475, 0.1), box(0.74, 0.04, 0.05, 0, 0.62, front - 0.1), box(0.74, 0.04, 0.05, 0, 0.4, front - 0.1), box(0.05, 0.36, 0.05, -0.3, 0.49, front - 0.09), box(0.05, 0.36, 0.05, 0.3, 0.49, front - 0.09)] : []),
+        ...(name === "police" ? kit.dark : []),
       ]);
       return [
         name,
@@ -241,17 +295,20 @@ export function traffic(scene) {
           spec,
           body: instanced(body, name === "police" ? livery : paint, 90),
           glass: instanced(cabin.glass, glass, 90),
-          dark: instanced(dark, trim, 90),
+          dark: instanced(dark, skirt, 90),
         },
       ];
     }),
   );
+  const metal=instanced(kit.chrome,alloy,90), policeHubs=instanced(kit.rim,alloy,360);
+  const shadow=instanced(new T.PlaneGeometry(1.89,4.52).rotateX(-Math.PI/2).translate(0,.019,0),
+    new T.MeshBasicMaterial({color:0x050817,transparent:true,opacity:.35,depthWrite:false}),90);
   const parts = wheel(0.33, 0.22, 7);
   const tires = instanced(merge([parts.tire, parts.disc]), trim, 500),
     hubs = instanced(parts.rim, alloy, 500),
     bulbs = instanced(new T.BoxGeometry(), glow, 1800);
   const fleetMeshes = [
-    tires,
+    metal,policeHubs,shadow,tires,
     hubs,
     bulbs,
     ...Object.values(models).flatMap((m) => [m.body, m.glass, m.dark]),
@@ -259,10 +316,13 @@ export function traffic(scene) {
   const kind = (c) =>
     c.police ? "police" : ["suv", "sedan", "hatch", "sedan", "van", "hatch", "suv"][c.id % 7];
   const root = new T.Matrix4();
+  let dent = null; // of the car being drawn
   function stamp(mesh, color) {
     if (mesh.count >= mesh.instanceMatrix.count) return;
     mesh.setMatrixAt(mesh.count, root);
     if (color !== undefined) mesh.setColorAt(mesh.count, tone.setHex(color));
+    const dents = mesh.geometry.attributes.dent;
+    if (dents) dents.setXYZW(mesh.count, ...(dent ? [dent.x, dent.z, dent.power, Math.atan2(dent.nx, dent.nz)] : [0, 0, 0, 0]));
     mesh.count++;
   }
   function put(mesh, c, color, x, y, z, w, h, d, intensity = 1, spin = 0) {
@@ -295,7 +355,7 @@ export function traffic(scene) {
   }
   function lights(pos, time) {
     poles.count = lenses.count = 0;
-    for (let x = 0; x <= east; x += block)
+    for (const {west,east,north,south} of grids) for (let x = west; x <= east; x += block)
       for (let z = north; z <= south; z += block) {
         if (Math.hypot(x - pos.x, z - pos.z) > 180) continue;
         for (let j = 0; j < 4; j++) {
@@ -324,17 +384,49 @@ export function traffic(scene) {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   }
+  const door = rearDoor(scene, livery, glass);
   let visible = [];
   return {
     cars,
-    update(dt, time, car, walker, day, units = []) {
+    update(dt, time, car, walker, day, units = [], onTrafficImpact) {
       const near = advanceTraffic(cars, dt, time, car, walker);
       lights(walker ?? car, time);
       visible = cars.filter(
-        (c) =>
-          Math.hypot(c.x - (walker ?? car).x, c.z - (walker ?? car).z) < 205,
+        (c) => {
+          const here = Math.hypot(c.x - (walker ?? car).x, c.z - (walker ?? car).z) < 205;
+          // Out of sight it gets towed away and comes back fixed.
+          if (!here && c.dent) {
+            c.dent = c.motion = c.stray = null;
+            if (c.lawful !== undefined) c.yaw = c.lawful;
+            c.stalled = 0;
+            c.active = false;
+          }
+          return here;
+        },
       );
-      visible.push(...units);
+      // Stop cross traffic at occupied space too, including parked radar cars.
+      const occupied=[car,...units];
+      visible=visible.filter(c=>{
+        const previous=c.previous;
+        const wrapped=!previous||Math.hypot(c.x-previous.x,c.z-previous.z)>15;
+        if(wrapped){
+          if(occupied.some(p=>Math.abs(c.x-p.x)<6 && Math.abs(c.z-p.z)<6 && clearance(c,p)<0))return false;
+        }else{
+          const hit=sweep(previous,c,occupied);
+          if(hit){
+            Object.assign(c,hit.at);
+            if(c.motion)c.motion=null;
+            else if(hit.other===car && c.speed>3)onTrafficImpact?.(c);
+            c.s=c.edge||!c.vertical?c.x:c.z;
+            c.speed=0;
+          }
+        }
+        c.previous=pose(c);
+        occupied.push(c);
+        return true;
+      });
+      visible.push(...units.filter(c=>Math.hypot(c.x-(walker??car).x,c.z-(walker??car).z)<220));
+      door(units.find((u) => u.door));
       for (const mesh of fleetMeshes) mesh.count = 0;
       for (const c of visible) {
         const name = kind(c),
@@ -349,26 +441,40 @@ export function traffic(scene) {
         dummy.scale.setScalar(1);
         dummy.updateMatrix();
         root.copy(dummy.matrix);
+        dent = c.dent;
         stamp(model.body, c.police ? 0xffffff : region==="us"&&c.id%4===0?0xffb71b: region==="pk"&&c.id%4===0?0xe8e7d8: colors[(c.id * 7) % colors.length]);
         stamp(model.glass);
         stamp(model.dark);
+        if(c.police){ stamp(metal); stamp(shadow); }
         c.spin = ((c.spin ?? 0) - (c.speed * dt) / 0.33) % (Math.PI * 2);
         const stopping = c.speed < 3 || c.pitch > 0.004;
+        // Lamps behind a hard hit are gone.
+        const broken=(side,z)=>dent && dent.power>.16 && Math.hypot(dent.x-side*.65,dent.z-z)<.75+.6*dent.power;
         for (const side of [-1, 1]) {
           for (const z of arches) {
             put(tires, c, 0xffffff, side * (w - 0.13), 0.33, z, 1, 1, 1, 1, c.spin);
-            put(hubs, c, 0xffffff, side * (w - 0.13), 0.33, z, 1, 1, 1, 1, c.spin);
+            put(c.police?policeHubs:hubs, c, 0xffffff, side * (w - 0.13), 0.33, z, 1, 1, 1, 1, c.spin);
           }
-          put(bulbs, c, 0xff1018, side * (w - 0.25), tail - 0.02, back + 0.005, 0.36, 0.095, 0.07, stopping ? 5 : 1.3);
-          put(bulbs, c, 0xfff1d4, side * (w - 0.31), nose - 0.04, front + 0.03, 0.34, 0.075, 0.1, 1.1 + 5 * (1 - day));
+          if(!broken(side,back))put(bulbs, c, 0xff1018, side * (w - 0.25), tail - 0.02, back + (c.police ? .032:.005), 0.36, 0.095, 0.07, stopping ? 5 : 1.3);
+          if(!broken(side,front))put(bulbs, c, 0xfff1d4, side * (w - 0.31), nose - 0.04, front + (c.police?-.042:.03), 0.34, 0.075, 0.1, 1.1 + 5 * (1 - day));
+          if(c.stalled>0 && Math.sin(time*9)>0){
+            for(const z of [front-.055,back+.05])if(!broken(side,z))put(bulbs,c,0xff8e09,side*.78,.58,z,.135,.1,.035,6);
+          }
           if (c.police) {
-            if(region!=="us")for(let k=0;k<6;k++)for(let row=0;row<2;row++)
-              put(bulbs,c,(k+row)%2?world.police:0x1543a3,side*.925,.53+row*.19,(k-2.5)*.49,.028,.185,.485,.85);
-            const on = Math.sin(time * 17 + (side > 0 ? 0 : Math.PI)) > 0,
-              strobe = Math.sin(time * 41) > -0.3;
-            put(bulbs, c, side === 1 && region!=="uk" ? 0xff0c20 : 0x1050ff, 0.32 * side, 1.535, 0.1, 0.52, 0.1, 0.24, c.active ? (on && strobe ? 16 : 0.3) : 0.5);
-            if (c.active)
-              put(bulbs, c, side === 1 && region!=="uk" ? 0xff0c20 : 0x1050ff, 0.3 * side, 0.55, front - 0.11, 0.16, 0.06, 0.03, on ? 12 : 0.2);
+            const pulse=(time*2.15+(side>0 ? .5:0))%1;
+            const flash=c.active && (pulse<.128 || (pulse>.208 && pulse<.336));
+            const beacon=side===1 && region!=="uk"?0xff1028:0x155aff;
+            for(let j=0;j<4;j++){
+              const color=j===0?0xd3eeff:beacon;
+              put(bulbs,c,color,side*(.09+.159*j),1.742,.135,.15,.084,.303,flash?14:.49);
+            }
+            put(bulbs,c,beacon,side*.298,.569,-2.414,.144,.054,.023,flash?12:.32);
+            put(bulbs,c,beacon,side*.52,1.144,2.111,.186,.046,.032,flash?9:.26);
+            put(bulbs,c,0xe3f7ff,side*.614,.724,-2.396,.354,.022,.016,1.6);
+            put(bulbs,c,0xe3f7ff,side*.778,.687,-2.396,.022,.096,.016,1.6);
+            put(bulbs,c,0xff1828,side*.617,.926,2.369,.4,.024,.014,stopping?6:1.5);
+            put(bulbs,c,0xff1828,side*.796,.86,2.369,.028,.13,.014,stopping?6:1.5);
+            put(bulbs,c,0xff2323,side*.153,1.571,1.876,.301,.021,.012,stopping?5:.23);
           }
         }
         if (!c.police) put(bulbs, c, 0xdfe6df, 0, 0.56, back + 0.02, 0.46, 0.11, 0.02, 0.35 + 0.35 * day);
@@ -376,15 +482,31 @@ export function traffic(scene) {
       for (const mesh of fleetMeshes) {
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        if (mesh.geometry.attributes.dent) mesh.geometry.attributes.dent.needsUpdate = true;
       }
       return near;
     },
-    blocked(x, z) {
-      return visible.some(
-        (c) =>
-          Math.abs(c.x - x) < (c.vertical ? 1.75 : 2.88) &&
-          Math.abs(c.z - z) < (c.vertical ? 2.88 : 1.75),
-      );
+    paintOf: (c) => (c.police ? 0xf4f7ff : colors[(c.id * 7) % colors.length]),
+    // Everybody back to normal, for a restart.
+    recover() {
+      for (const c of cars) {
+        if (!c.dent && !(c.stalled > 0) && !c.stray) continue;
+        c.dent = c.motion = c.stray = null;
+        c.stalled = 0;
+        c.active = false;
+        if (c.lawful !== undefined) c.yaw = c.lawful;
+        c.previous = null;
+      }
+    },
+    nearbyCars:()=>visible.filter(c=>c.id>=0),
+    yieldAtJunction(from,to) {
+      const x=snap(from.x),z=snap(from.z);
+      const d=Math.max(Math.abs(from.x-x),Math.abs(from.z-z));
+      if(d<10 || d>15 || Math.max(Math.abs(to.x-x),Math.abs(to.z-z))>=d)return false;
+      return visible.some(c=>!c.edge && c.id>=0 && Math.abs(c.x-x)<10 && Math.abs(c.z-z)<10);
+    },
+    contact(from,to) {
+      return sweep(from,to,visible);
     },
   };
 }

@@ -2,7 +2,8 @@ import { links } from "./network.js";
 import { world } from "./world.js";
 import { apps } from "./apps.js";
 import { HOME, JEWELER, nearestShop } from "./career.js";
-import { places, parkAt, north, south, east, block } from "./navigation.js";
+import { siteAt } from "./sites.js";
+import { grids, places, parkAt, block } from "./navigation.js";
 export function phone(act, life, api) {
   const get = (id) => document.getElementById(id),
     panel = get("phone"),
@@ -37,7 +38,7 @@ export function phone(act, life, api) {
       x = (e.offsetX * 520) / b.width,
       y = (e.offsetY * 700) / b.height;
     const pin = pins.find(
-      (p) => Math.abs(x - p.x) < p.width / 2 && Math.abs(y - p.y) < 35,
+      (p) => Math.abs(x - p.x) < p.width / 2 && Math.abs(y - p.y) < (p.width === 28 ? 14 : 22),
     );
     if (pin) select(pin.name);
   };
@@ -59,7 +60,7 @@ export function phone(act, life, api) {
     last = now;
     const active = get("voice").getAttribute("aria-pressed") === "true";
     get("speak").classList.toggle("active", active);
-    get("localTime").textContent = get("conditions").textContent.slice(0, 5);
+    get("localTime").textContent = api.clock();
     os.update();
     if (get("maps").hidden) return;
     get("trip").textContent = nav?.name ?? "Where to?";
@@ -75,56 +76,52 @@ export function phone(act, life, api) {
     if (nav) get("directory").open = false;
     const goal = nav?.goal ?? pos;
     const scale = nav
-      ? Math.min(
-          1.25,
-          355 / (Math.abs(pos.x - goal.x) + 25),
-          385 / (Math.abs(pos.z - goal.z) + 25),
-        )
+      ? Math.min(1.25, 355 / (Math.abs(pos.x - goal.x) + 25), 385 / (Math.abs(pos.z - goal.z) + 25))
       : 0.79;
-    const cx = nav
-      ? (goal.x + pos.x) / 2
-      : Math.max(205, pos.x);
+    const cx = nav ? (goal.x + pos.x) / 2 : Math.max(205, pos.x);
     const cz = nav ? (goal.z + pos.z) / 2 : pos.z - 95;
     const X = (x) => 260 + (x - cx) * scale,
       Z = (z) => 354 + (z - cz) * scale;
     c.fillStyle = "#99d7f4";
     c.fillRect(0, 0, 520, 700);
     c.fillStyle = "#b4d8ac";
-    c.fillRect(X(720),0,520,700);
-    c.fillStyle = "#e6e9e9";
-    c.fillRect(
-      X(-15),
-      Z(north - 10),
-      (east + 25) * scale,
-      (south - north + 20) * scale,
-    );
-    for (let x = 0; x < east; x += block)
-      for (let z = north; z < south; z += block) {
-        if (X(x) > 520 || Z(z) > 700 || X(x + block) < 0 || Z(z + block) < 0)
-          continue;
-        if (parkAt(x+block/2,z+block/2)) {
-          c.fillStyle = "#a2dcb5";
-          c.fillRect(X(x), Z(z), block * scale, block * scale);
-          continue;
+    c.fillRect(X(720), 0, Math.max(520, 520 - X(720)), 700);
+    for (const { west, east, north, south } of grids) {
+      c.fillStyle = "#e6e9e9";
+      c.fillRect(X(west - 15), Z(north - 10), (east - west + 25) * scale, (south - north + 20) * scale);
+      for (let x = west; x < east; x += block)
+        for (let z = north; z < south; z += block) {
+          if (X(x) > 520 || Z(z) > 700 || X(x + block) < 0 || Z(z + block) < 0) continue;
+          if (siteAt(x + block / 2, z + block / 2)) {
+            c.fillStyle = "#ead7b0";
+            c.fillRect(X(x + 12), Z(z + 12), 96 * scale, 96 * scale);
+            continue;
+          }
+          if (parkAt(x + block / 2, z + block / 2)) {
+            c.fillStyle = "#a2dcb5";
+            c.fillRect(X(x), Z(z), block * scale, block * scale);
+            continue;
+          }
+          c.fillStyle = "#d4dadf";
+          for (let i = 14; i < 104; i += 32)
+            for (let j = 14; j < 104; j += 32) c.fillRect(X(x + i), Z(z + j), 26 * scale, 25 * scale);
         }
-        c.fillStyle = "#d4dadf";
-        for (let i = 14; i < 104; i += 32)
-          for (let j = 14; j < 104; j += 32)
-            c.fillRect(X(x + i), Z(z + j), 26 * scale, 25 * scale);
-      }
+    }
     c.lineJoin = c.lineCap = "round";
     c.beginPath();
     for (const edge of links) {
-      edge.nodes.forEach(({x,z},i)=>i?c.lineTo(X(x),Z(z)):c.moveTo(X(x),Z(z)));
+      edge.nodes.forEach(({ x, z }, i) => (i ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z))));
     }
-    for (let x = 0; x <= east; x += block) {
-      c.moveTo(X(x), Z(north));
-      c.lineTo(X(x), Z(south));
-    }
-    for (let z = north; z <= south; z += block) {
-      c.moveTo(X(0), Z(z));
-      c.lineTo(X(east), Z(z));
-    }
+    for (const { west, east, north, south } of grids)
+      for (let x = west; x <= east; x += block) {
+        c.moveTo(X(x), Z(north));
+        c.lineTo(X(x), Z(south));
+      }
+    for (const { west, east, north, south } of grids)
+      for (let z = north; z <= south; z += block) {
+        c.moveTo(X(west), Z(z));
+        c.lineTo(X(east), Z(z));
+      }
     const stroke = (color, w) => {
       c.strokeStyle = color;
       c.lineWidth = w;
@@ -132,6 +129,23 @@ export function phone(act, life, api) {
     };
     stroke("#cbd1d6", Math.max(5, 18 * scale));
     stroke("white", Math.max(3, 15 * scale));
+    for (const edge of links) {
+      if (edge.dir) continue;
+      const x = Math.max(edge.start + 100, Math.min(edge.end - 100, cx));
+      const y = Z(edge.at(x)) + (nav && Math.abs(Z(goal.z) - Z(edge.at(x))) < 65 ? 40 : -26);
+      if (X(x) < 0 || X(x) > 520 || y < 100 || y > 650) continue;
+      c.font = "bold 18px Arial";
+      c.textAlign = "center";
+      const fullName = edge.name ?? world.road;
+      const text = scale < 0.25 ? fullName.split(" ")[0] : fullName;
+      const width = c.measureText(text).width + 20;
+      c.fillStyle = text.startsWith("A") ? "#006249" : "#124687";
+      c.beginPath();
+      c.roundRect(X(x) - width / 2, y - 19, width, 28, 5);
+      c.fill();
+      c.fillStyle = "white";
+      c.fillText(text, X(x), y + 2);
+    }
     c.save();
     c.translate(X(-48), 355);
     c.rotate(-Math.PI / 2);
@@ -148,6 +162,25 @@ export function phone(act, life, api) {
         c.fillRect(x - 2, z - 2, car.police ? 6 : 4, car.police ? 6 : 4);
       }
     }
+    // Where the crash was, until the police are done with it.
+    const { wreck } = life.police;
+    if (wreck) {
+      const x = X(wreck.x),
+        y = Z(wreck.z);
+      c.beginPath();
+      c.moveTo(x, y - 19);
+      c.lineTo(x + 20, y + 15);
+      c.lineTo(x - 20, y + 15);
+      c.closePath();
+      c.fillStyle = "#ffce2b";
+      c.fill();
+      c.lineJoin = "round";
+      stroke("#d9241c", 5);
+      c.fillStyle = "#1b1b1b";
+      c.font = "bold 22px Arial";
+      c.textAlign = "center";
+      c.fillText("!", x, y + 11);
+    }
     if (nav) {
       c.beginPath();
       c.moveTo(X(pos.x), Z(pos.z));
@@ -163,6 +196,7 @@ export function phone(act, life, api) {
       c.fillStyle = color;
       c.fill();
     };
+    const labels = [{ x: X(pos.x), y: Z(pos.z), width: 68 }];
     for (const [name, p] of Object.entries(
       nav ? { [nav.name]: nav.goal } : { Home: nearestShop(life.doors, pos, HOME), ...places },
     )) {
@@ -172,22 +206,39 @@ export function phone(act, life, api) {
       c.font = "bold 23px Arial";
       c.textAlign = "center";
       const width = c.measureText(name).width + 32;
-      const u = Math.max(
-        width / 2 + 7,
-        Math.min((y < 223 ? 405 : 513) - width / 2, x),
-      );
+      const u = Math.max(width / 2 + 7, Math.min((y < 223 ? 405 : 513) - width / 2, x));
+      // Leave every pin tappable, even when several names compete for space.
+      const labelY = [-37, 37, -86, 86]
+        .map((d) => y + d)
+        .find(
+          (v) =>
+            v > 60 &&
+            v < 585 &&
+            !labels.some((b) => Math.abs(b.x - u) < (b.width + width) / 2 + 6 && Math.abs(b.y - v) < 54),
+        );
+      pins.push({ x, y, width: 28, name });
+      if (labelY !== undefined) {
+        c.strokeStyle = "#8496a8";
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(u, labelY);
+        c.stroke();
+      }
       dot(x, y, 13, "#fff");
       dot(x, y, 9, "#f44e51");
+      if (labelY === undefined) continue;
+      labels.push({ x: u, y: labelY, width });
       c.shadowColor = "#223c5633";
       c.shadowBlur = 10;
       c.beginPath();
-      c.roundRect(u - width / 2, y - 57, width, 42, 21);
+      c.roundRect(u - width / 2, labelY - 21, width, 42, 21);
       c.fillStyle = "white";
       c.fill();
       c.shadowBlur = 0;
       c.fillStyle = "#17324a";
-      c.fillText(name, u, y - 28);
-      pins.push({ x: u, y: y - 27, width, name });
+      c.fillText(name, u, labelY + 8);
+      pins.push({ x: u, y: labelY, width, name });
     }
     c.save();
     c.translate(X(pos.x), Z(pos.z));

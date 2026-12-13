@@ -1,7 +1,8 @@
+import {clockTower} from "./clock-tower.js";
 import { links } from "./network.js";
 import { laneSign, region, world } from "./world.js";
 import * as T from "three";
-import { east, north, south, block, limitAt } from "./navigation.js";
+import { grids, block, limitAt } from "./navigation.js";
 
 function paint(width, height, draw) {
   const canvas = document.createElement("canvas");
@@ -33,13 +34,13 @@ export function signs(scene) {
   });
   const posts = [],
     dummy = new T.Object3D();
-  for (let x = 0; x <= east; x += block)
+  for (const {west,east,north,south} of grids) for (let x = west; x <= east; x += block)
     for (let z = north; z <= south; z += block) {
       for (let i = 0; i < 4; i++) {
         const yaw = (i * Math.PI) / 2;
         const u = Math.round(Math.sin(yaw)),
           v = Math.round(Math.cos(yaw));
-        if (x + u * block < 0 || x + u * block > east || z + v * block < north || z + v * block > south)
+        if (x + u * block < west || x + u * block > east || z + v * block < north || z + v * block > south)
           continue;
         posts.push({ x: x + u * 13 + v * laneSign * 9.4, z: z + v * 13 - u * laneSign * 9.4, yaw });
       }
@@ -67,14 +68,14 @@ export function limits(scene) {
   const faces = new Map(),
     posts = [],
     dummy = new T.Object3D();
-  for (let x = 0; x <= east; x += block)
+  for (const {west,east,north,south} of grids) for (let x = west; x <= east; x += block)
     for (let z = north; z <= south; z += block)
       for (let i = 0; i < 4; i++) {
         const yaw = (i * Math.PI) / 2,
           u = -Math.round(Math.sin(yaw)),
           v = -Math.round(Math.cos(yaw));
         const next = { x: x + u * block, z: z + v * block };
-        if (next.x < 0 || next.x > east || next.z < north || next.z > south) continue;
+        if (next.x < west || next.x > east || next.z < north || next.z > south) continue;
         // On the near kerb, facing the cars that just came through.
         const post = { x: x + u * 30 - v * laneSign * 9.1, z: z + v * 30 + u * laneSign * 9.1, yaw };
         const limit = limitAt({ x: x + u * 30, z: z + v * 30, yaw });
@@ -84,7 +85,7 @@ export function limits(scene) {
       }
   for (const edge of links) {
     for (const dir of edge.dir ? [edge.dir] : [-1, 1]) {
-      const positions = edge.dir ? [1370, 2310, 3330] : [780, 935, 1600, 2600, 3150, 3940, 4110];
+      const positions = edge.name ? [780,935,1600,2190,2320] : edge.dir ? [1370, 2310, 3330] : [780, 935, 1600, 2600, 3150, 3940, 4110];
       for (const x of positions) {
         const z = edge.at(x);
         const yaw = Math.atan2(-dir, z - edge.at(x + dir));
@@ -192,49 +193,15 @@ export function garage(scene, box, bulb) {
 }
 
 // A different silhouette above the first shopping street in each city.
-export function skyline(scene, group, round, region, board) {
+export function skyline(scene, group, round, region, board, phase) {
+  if(region==="uk")return clockTower(scene,phase);
   const block = group(120, region === "in" || region === "pk" ? -48 : -32),
     { box } = block;
   const sandstone = 0xe6c38a,
     slate = 0x284048,
     gold = 0xe1ad50;
   const dome = new T.SphereGeometry(0.5, 24, 16);
-  if (region === "uk") {
-    const u = -21;
-    box(0x9d4934, u, 14, 0, 7.2, 28, 7.2);
-    for (const x of [-3.5, 3.5])
-      for (const z of [-3.5, 3.5]) {
-        box(0xddb78a, u + x, 14, z, 0.58, 28, 0.58);
-        box(slate, u + x, 28.8, z, 0.63, 1.7, 0.63);
-      }
-    for (const y of [18, 21, 27, 28]) box(0xefdbb0, u, y, 0, 8, 0.36, 8);
-    box(slate, u, 32, 0, 10, 8, 10, undefined, new T.ConeGeometry(0.5, 1, 4).rotateY(Math.PI / 4));
-    box(gold, u, 36, 0, 0.12, 3, 0.12);
-    box(gold, u, 37.5, 0, 0.75, 0.75, 0.75, undefined, dome);
-    const dial = paint(256, 256, (c) => {
-      c.fillStyle = "#ffefc1";
-      c.beginPath();
-      c.arc(128, 128, 127, 0, 2 * Math.PI);
-      c.fill();
-      c.translate(128, 128);
-      c.fillStyle = "#182632";
-      for (let i = 0; i < 12; i++) {
-        c.fillRect(-4, -122, 8, 19);
-        c.rotate(Math.PI / 6);
-      }
-      c.rotate(-Math.PI / 3);
-      c.fillRect(-6, -68, 12, 73);
-      c.rotate((2 * Math.PI) / 3);
-      c.fillRect(-4, -94, 8, 99);
-    });
-    for (let i = 0; i < 4; i++) {
-      const face = new T.Mesh(new T.PlaneGeometry(4.9, 4.9), dial);
-      face.position.set(120 + u, 24, -32);
-      face.rotation.y = (i * Math.PI) / 2;
-      face.translateZ(3.64);
-      scene.add(face);
-    }
-  } else if (region === "us") {
+  if(region==="us"){
     for (let i = 0; i < 7; i++) {
       const width = 23 - 2.9 * i;
       box(0x657589, -27, 12 + i * 19, 0, width, 24, width);
@@ -258,9 +225,30 @@ export function skyline(scene, group, round, region, board) {
         i === 2 ? "black" : "white",
       );
     }
+  } else if (region === "in") {
+    // Art Deco cinema marquee over the boulevard, on twin fluted piers.
+    const jade=0x267879, ivory=0xf4e5b8, coral=0xdd6041;
+    for(const s of [-1,1]){
+      const u=s*11;
+      box(jade,u,8,0,3,16,3);
+      for(const dx of [-.9,0,.9])box(ivory,u+dx,8,1.55,.28,16,.34);
+      for(const y of [1,9,14,16])box(ivory,u,y,0,3.5,.45,3.5);
+      box(coral,u,17,0,2,2,2);
+      box(gold,u,19,0,.18,3,.18);
+    }
+    for(let j=0;j<4;j++){
+      box(jade,0,10+j*1.5,0,24-j*4,1.6,3);
+      box(ivory,0,10.7+j*1.5,0,24.5-j*4,.22,3.45);
+    }
+    for(let j=-3;j<=3;j++){
+      const h=6-Math.abs(j);
+      box(coral,j*.8,15+h/2,0,.65,h,1.8);
+      box(ivory,j*.8,15+h/2,1,.21,h,.18);
+    }
+    for(const s of [-1,1])board(scene,"M U M B A I",120,11.8,-48+s*1.85,17,3.2,s>0?0:Math.PI,"#922d24","#ffedb9");
   } else {
-    const brick = region === "pk" ? 0xb04a2e : 0xc49963;
-    const cap = region === "pk" ? 0xf9e4b2 : slate;
+    const brick = 0xb04a2e;
+    const cap = 0xf9e4b2;
     // A masonry span with a semicircular opening and flanking towers.
     const arch = new T.Shape();
     arch.moveTo(-11, 5);
@@ -284,7 +272,7 @@ export function skyline(scene, group, round, region, board) {
       box(gold, u, 25.1, 0, 0.16, 2, 0.16);
       box(gold, u, 26.1, 0, 0.55, 0.55, 0.55, undefined, dome);
     }
-    if (region === "in") box(slate, 0, 17, 0, 13, 9, 5, undefined, dome);
+
   }
   block.finish();
 }

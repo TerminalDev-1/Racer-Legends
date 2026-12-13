@@ -10,7 +10,7 @@ import { interior } from "./interior.js";
 import { jeweler } from "./jeweler.js";
 import { apartment } from "./home.js";
 import { jackets, wear } from "./pedestrian.js";
-import { traffic } from "./traffic.js";
+import { patrolNearby, traffic } from "./traffic.js";
 import { Walker } from "./explore.js";
 
 export function shopRoute(vehicle, target) {
@@ -50,7 +50,7 @@ export function cityLife(scene, town, vehicle, api) {
     const res=await fetch("/api/dispatch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(chase),signal:AbortSignal.timeout(4000)});
     return (await res.json()).tactic;
   }
-  const police=new Patrol(ledger,{storage,choose,walkable:town.walkable,emit(name,data){
+  const police=new Patrol(ledger,{storage,choose,speedChecks:true,traffic:trafficSim.nearbyCars,nearby:p=>patrolNearby(trafficSim.cars,p),walkable:town.walkable,emit(name,data){
     if(name==="bust"){
       // Caught: the bag goes back, and the police know what was in it.
       if(police.robbed)police.robbed.amount=heist.loot||police.robbed.amount;
@@ -148,13 +148,14 @@ export function cityLife(scene, town, vehicle, api) {
       w.pose = "";
       say("+" + currency + CASE_VALUE + " in the bag");
     } else if (name === "alarm") {
+      heist.repeat = police.alarm();
       if (w) w.pose = "";
       alarm?.();
       alarm = force.sound?.alarm(() => (shop === data ? null : data));
       beacon.position.set(data.x - data.side * 0.62, 4.55, data.z);
       if (shop && shop.style !== JEWELER) bolt();
     } else if (name === "cleared") bolt();
-    else if (name === "raid") police.raid({ ...data, amount: heist.loot }, shop ? outside : w);
+    else if (name === "raid") police.raid({ ...data, amount: heist.loot }, shop ? outside : w, data.recognized);
   });
   // The alarm is ringing: run for the door and on to the car. Any movement key
   // takes over.
@@ -370,6 +371,7 @@ export function cityLife(scene, town, vehicle, api) {
     },
     reset() {
       heist.reset();
+      trafficSim.recover();
       fleeing = false;
       fade = null;
       payoff = 0;
@@ -380,6 +382,12 @@ export function cityLife(scene, town, vehicle, api) {
       wanted = -1;
       $("orderDesk").hidden = true;
     },
+    // Whatever the wallet can cover. Nobody gets stuck with a broken car.
+    repair(cost) {
+      const paid = Math.min(state.cash, cost);
+      if (paid) ledger.pay("Garage repair", paid);
+      return paid;
+    },
     get shop() {
       return shop;
     },
@@ -389,7 +397,9 @@ export function cityLife(scene, town, vehicle, api) {
     get cars() {
       return trafficSim.cars;
     },
-    blocked: trafficSim.blocked,
+    paintOf: trafficSim.paintOf,
+    contact: trafficSim.contact,
+    yieldAtJunction: trafficSim.yieldAtJunction,
     arrived(target) {
       api.exitCar();
       walkTo(target);
@@ -443,6 +453,8 @@ export function cityLife(scene, town, vehicle, api) {
         w.swing = heist.t / 0.75;
       }
       heist.update(dt);
+      if (heist.repeat && heist.response !== Infinity && police.nearby(shop ? outside : w ?? vehicle))
+        heist.dispatch(true);
       if (shop && heist.hot && !fade) {
         if (fleeing) {
           // Around the tables first, then straight for the door.
@@ -473,7 +485,9 @@ export function cityLife(scene, town, vehicle, api) {
       }
       w=api.walker();
       force.update(dt,time,!shop && !force.room);
-      patrol=trafficSim.update(dt,time,vehicle,shop?null:w,day,police.cruisers);
+      // Whoever was hit waits there until the police are done.
+      for(const c of trafficSim.nearbyCars())if(c.stalled>0 && police.unit && (police.wreck||police.scene))c.stalled=Math.max(c.stalled,5);
+      patrol=trafficSim.update(dt,time,vehicle,shop?null:w,day,police.streetCars,api.onTrafficImpact);
       if(event){say(event);lastEvent=event}
       const alert=$("patrolAlert"),jailed=police.custody==="jail";
       const left=jailed?police.scene.nights-police.served:0;

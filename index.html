@@ -237,6 +237,12 @@
         or post bail · Get 170 m away to lose them
       </p>
       <p>
+        <b>Crashes</b> Hitting another car dents both and costs
+        <span class="money"></span>40, a police car <span class="money"></span>80 · Stay at the scene and talk to the officer ·
+        Driving off starts a chase · Damage slows you down and pulls the
+        steering to one side · Stop at the Garage for a repair
+      </p>
+      <p>
         <b>Queue</b> Boost, then turn right, then accelerate to 140 · Then take
         the next left · What's next? · Skip this · Remove the last command ·
         Clear the queue
@@ -292,6 +298,15 @@
     <div id="meter">
       <span id="action">READY</span>
       <div id="limit" hidden><span>LIMIT</span><b></b></div>
+      <div id="wear" hidden role="img">
+        <svg viewBox="0 0 40 64" aria-hidden="true">
+          <path data-zone="front" d="M8 17Q9 3 20 3T32 17L27 21H13Z" />
+          <path data-zone="left" d="M8 19L13 23V43L8 47Z" />
+          <path data-zone="right" d="M32 19L27 23V43L32 47Z" />
+          <path data-zone="rear" d="M8 49L13 45H27L32 49Q32 61 20 61T8 49Z" />
+        </svg>
+        <span></span>
+      </div>
       <div id="speed">000</div>
       <b id="unit">MPH</b>
       <aside><div id="rpm"></div></aside>

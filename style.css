@@ -20,10 +20,10 @@ body:after {
   position: fixed;
   inset: 0;
   background: linear-gradient(
-    #160f3466,
-    transparent 24%,
-    transparent 67%,
-    #09071dbb
+    #0b111a3d,
+    transparent 15%,
+    transparent 84%,
+    #0b111a4d
   );
   pointer-events: none;
   z-index: -1;
@@ -1662,4 +1662,32 @@ nav #novaButton.active {
   background: linear-gradient(90deg,#ffc456 var(--remaining),#ffffff24 var(--remaining)) bottom left/100% 3px no-repeat,#111d30ed;
   font-variant-numeric: tabular-nums;
   overflow:hidden;
+}
+/* What is bent on the car, seen from above. */
+#wear {
+  position: absolute;
+  right: calc(100% + 58px);
+  bottom: 2px;
+  display: grid;
+  justify-items: center;
+  filter: drop-shadow(0 2px 6px #0008);
+}
+#wear[hidden] {
+  display: none;
+}
+#wear svg {
+  width: 31px;
+  height: 50px;
+}
+#wear path {
+  fill: #ffffff2e;
+  stroke: #ffffffb0;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  transition: fill 0.3s;
+}
+#wear span {
+  font: 700 11px/1 "Barlow Condensed";
+  letter-spacing: 0.4px;
+  white-space: nowrap;
 }

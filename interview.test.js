@@ -280,3 +280,16 @@ test("the model's ear can only speak for the driver", () => {
   assert.equal(hear("fuck you", "panic"), "strike1");
   assert.equal(hear("i wasn't speeding", "mistake"), "caught");
 });
+
+test("a crash gets its own questions, and the evidence is the crash", () => {
+  const crash = { ...check, reason: "Collision with another car, impact at 31", crash: { car: true, police: false, impact: 31, mph: 29 } };
+  const { talk, ending } = play(crash, nice);
+  assert.deepEqual(talk.asked.slice(0, 2), ["hurt", "crash"]);
+  assert.equal(ending, "decide");
+  assert.deepEqual(talk.options(), ["give_warning"]);
+  assert.match(talk.kindly, /fine stands/);
+  const liar = new Interview(crash);
+  liar.open();
+  liar.hear("I'm okay");
+  assert.equal(liar.hear("what crash?").mood, "caught");
+});

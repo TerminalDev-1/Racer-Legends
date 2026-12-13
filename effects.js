@@ -1,4 +1,5 @@
 import {region} from "./world.js";
+import {lampLight} from "./facade.js";
 import * as T from "three";
 export function lights(car) {
   const tex = document.createElement("canvas");
@@ -51,7 +52,7 @@ export function asphalt() {
     const dust = Math.random() - 0.5;
     const streak =
       Math.sin(x * 0.19) + Math.sin(x * 0.37) + Math.cos(x * 0.71 + y * 0.018);
-    const value = 72 + 26 * dust + streak * 1.6 - track * 7;
+    const value = 70 + 38 * dust + streak * 1.3 - track * 5 + (dust > .44 ? 17 : 0);
     data.set([value + 2, value, value - 2, 255], 4 * i);
     grain.set(
       [128 + dust * 35, 128 + (Math.random() - 0.5) * 33, 255, 255],
@@ -85,6 +86,7 @@ export function asphalt() {
   material.userData.sun = { value: new T.Vector3() };
   material.userData.tint = { value: new T.Vector3(1, 1, 1) };
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.roadWidth = {value: material.map.repeat.x * 16};
     shader.uniforms.tailLight = material.userData.vehicle;
     shader.uniforms.beacon = material.userData.beacon;
     shader.uniforms.mirrorMap = material.userData.reflection;
@@ -93,33 +95,68 @@ export function asphalt() {
     shader.uniforms.sunRay = material.userData.sun;
     shader.uniforms.roadTint = material.userData.tint;
     shader.fragmentShader =
-      "uniform vec4 tailLight,beacon; uniform sampler2D mirrorMap; uniform mat4 mirrorProjection; uniform float rainAmount; uniform vec3 roadTint,sunRay;\n" +
+      "uniform vec4 tailLight,beacon; uniform sampler2D mirrorMap; uniform mat4 mirrorProjection; uniform float rainAmount; uniform vec3 roadTint,sunRay;\n" + lampLight +
       shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <shadowmap_pars_fragment>",
       "#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>",
     );
     shader.vertexShader =
-      "varying vec3 streetPos;\n" +
+      "uniform float roadWidth; varying float highwayOffset; varying vec3 streetPos;\n" +
       shader.vertexShader.replace(
         "#include <project_vertex>",
-        "streetPos=(modelMatrix*vec4(transformed,1.)).xyz;\n#include <project_vertex>",
+        "highwayOffset=uv.x*roadWidth; streetPos=(modelMatrix*vec4(transformed,1.)).xyz;\n#include <project_vertex>",
       );
     shader.fragmentShader =
-      "varying vec3 streetPos;\n" +
+      "varying float highwayOffset; varying vec3 streetPos;\n" +
       shader.fragmentShader.replace(
         "#include <color_fragment>",
         `
     #include <color_fragment>
     vec2 offsetGrid=abs(mod(streetPos.xz+60.,120.)-60.);
     float across=min(offsetGrid.x,offsetGrid.y), along=max(offsetGrid.x,offsetGrid.y);
+
+    bool highway=streetPos.y<-.003;
+    vec2 localRoad=mod(streetPos.xz+60.,120.)-60.;
+    bool avenue=offsetGrid.x<offsetGrid.y;
+    float side=avenue?localRoad.x:-localRoad.y;
+    float advance=avenue?localRoad.y:localRoad.x;
+    float approach=advance*sign(side)*${region==="us"?"1.":"-1."};
+    if(highway){
+      across=abs(highwayOffset);
+      along=60.;
+    }
     float aa=clamp(fwidth(across),.01,.35);
     float median=(1.-smoothstep(.055,.055+aa,abs(across-.16)))*step(13.,along);
     float lane=(1.-smoothstep(.065,.065+aa,abs(across-4.2)))*step(13.,along)*step(5.,mod(along,9.));
     float curb=(1.-smoothstep(.075,.075+aa,abs(across-8.45)))*step(9.,along);
     float zebra=step(9.5,along)*step(along,12.3)*step(across,8.)*step(.46,fract(across));
     float fade=1.-smoothstep(55.,160.,length(vViewPosition));
-    float paint=clamp(lane+curb+zebra+median,0.,1.)*fade;
+    if (${region==="uk"?"true":"false"}) curb+=(1.-smoothstep(.055,.055+aa,abs(across-8.17)))*step(9.,along);
+    float stopBar=(1.-smoothstep(.17,.17+aa,abs(approach-13.2)))*step(.22,across)*step(across,8.);
+    // Approach arrows face the local traffic direction on both street axes.
+    // Stretched along the lane, so a driver sees them in proportion.
+    float ax=abs(mod(across,4.2)-2.1), ay=approach-24.;
+    float arrow=min(max(ax-.075,abs(ay-.65)-2.35),max((ax-(ay+3.)*.21)*.98,ay+1.1-ax*.45));
+    float marking=(1.-smoothstep(0.,aa,arrow))*step(across,8.);
+    float aggregate=texture2D(map,streetPos.xz*.37).r;
+    float repair=texture2D(map,streetPos.xz*.018).r;
+    float wear=clamp(.92+3.2*(aggregate-.06)+2.4*(repair-.06),.44,1.);
+    float paint=highway?0.:clamp(lane+curb+zebra+median+stopBar+marking,0.,1.)*fade*wear;
+    diffuseColor.rgb*=.82+aggregate*2.4+repair;
+    if(!highway){
+      float closeUp=1.-smoothstep(19.,48.,length(vViewPosition));
+      vec2 lid=vec2(side-3.27,advance-34.);
+      float radius=length(lid);
+      float metal=step(radius,.46)*closeUp;
+      float ribs=step(.5,fract((lid.x+lid.y)*13.))*step(radius,.35);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.021+.029*ribs+.08*step(.38,radius)*step(radius,.41)),metal);
+      float drain=step(abs(across-8.77),.17)*step(abs(mod(along,28.)-16.),.48);
+      diffuseColor.rgb*=1.-drain*closeUp*(.38+.54*step(.42,fract(along*9.)));
+      vec2 repairSize=abs(vec2(side+5.65,advance+41.));
+      float seam=max(repairSize.x-1.12,repairSize.y-2.7)+.13*(repair-.06);
+      diffuseColor.rgb*=1.-.18*step(seam,0.)-.25*(1.-smoothstep(.013,.013+aa,abs(seam)));
+    }
     diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.78),vec3(.98,.54,.075),${region==="us"?"median":"curb"}),paint*(.69+diffuseColor.r*3.));
     `,
       );
@@ -139,12 +176,11 @@ export function asphalt() {
         .56*sin(dot(coord,vec2(1.84,1.64)))+36.*(wash-.055);
       float pool=smoothstep(-.7,1.6,patches);
       float wetness=mix(.08+.16*pool,.64+.36*pool,rainAmount);
-      float curbShade=1.-.55*smoothstep(6.7,9.,across)*smoothstep(8.,11.,along);
-      float wheelTracks=pow(.5+.5*cos((across-1.22)*3.14159),3.);
+      float curbShade=highway?1.:1.-.55*smoothstep(6.7,9.,across)*smoothstep(8.,11.,along);
+      float wheelOffset=highway?mod(across-.8,3.6)-1.8:mod(across,4.2)-2.1;
+      float wheelTracks=(1.-smoothstep(.04,.54,abs(abs(wheelOffset)-.81)))*smoothstep(7.,16.,along);
       outgoingLight*=curbShade*(1.-.19*wheelTracks*(1.-paint));
-      float pools=length(vec2(abs(offsetGrid.x-7.6),mod(streetPos.z,40.)-20.));
-      pools=min(pools,length(vec2(abs(offsetGrid.y-7.6),mod(streetPos.x,40.)-20.)));
-      outgoingLight+=vec3(1.,.66,.36)*exp(-.035*pools*pools)*(.089+paint*.38)*(1.-smoothstep(.05,.9,roadTint.r));
+      if(!highway) outgoingLight+=lampGlow(streetPos)*(diffuseColor.rgb*6.+.03)*(1.-smoothstep(.05,.9,roadTint.r));
       float sunlight=mix(.08,1.,getShadowMask());
       vec4 projected=mirrorProjection*vec4(streetPos,1.);
       vec2 uv=projected.xy/projected.w*.5+.5;

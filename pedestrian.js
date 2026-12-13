@@ -1,5 +1,5 @@
 import { world, region } from "./world.js";
-import { snap } from "./navigation.js";
+import { district, snap } from "./navigation.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
@@ -23,11 +23,18 @@ export function pedestrian(scene, outfit = "") {
     plain = inmate || clerk;
   const root = new T.Group();
   scene.add(root);
-  const fabric = (color, roughness = 0.86) =>
-    new T.MeshStandardMaterial({ color, roughness });
+  const fabric = (color, roughness = 0.86) => new T.MeshStandardMaterial({ color, roughness });
   const skin = fabric(0xb37651),
     hair = fabric(0x211813),
-    shirt = police ? fabric(world.shirt) : inmate ? fabric(0xe8741f) : clerk ? fabric(0xe9e6df) : outfit.startsWith("passenger") ? fabric(jackets[Number(outfit.slice(-1))%jackets.length][1]) : jacketCloth,
+    shirt = police
+      ? fabric(world.shirt)
+      : inmate
+        ? fabric(0xe8741f)
+        : clerk
+          ? fabric(0xe9e6df)
+          : outfit.startsWith("passenger")
+            ? fabric(jackets[Number(outfit.slice(-1)) % jackets.length][1])
+            : jacketCloth,
     trim = fabric(0xffb25a),
     denim = fabric(police ? 0x131a29 : inmate ? 0xe06a18 : 0x25344b),
     black = fabric(0x171d26),
@@ -55,14 +62,7 @@ export function pedestrian(scene, outfit = "") {
     return part(parent, new RoundedBoxGeometry(w, h, d, 3, r), mat, x, y, z);
   }
   function limb(parent, mat, length, top, bottom, depth = 1) {
-    const m = part(
-      parent,
-      new T.CylinderGeometry(top, bottom, length, 18),
-      mat,
-      0,
-      -length / 2,
-      0,
-    );
+    const m = part(parent, new T.CylinderGeometry(top, bottom, length, 18), mat, 0, -length / 2, 0);
     m.scale.z = depth;
     oval(parent, mat, 0, 0, 0, top, top, top * depth);
     oval(parent, mat, 0, -length, 0, bottom, bottom, bottom * depth);
@@ -89,20 +89,13 @@ export function pedestrian(scene, outfit = "") {
         ].map(([x, y]) => new T.Vector2(x, y)),
         40,
       ),
-      region==="uk" ? fabric(world.police) : black,
+      region === "uk" ? fabric(world.police) : black,
       0,
       0,
       0,
     );
     vest.scale.z = 0.74;
-    const belt = part(
-      body,
-      new T.CylinderGeometry(0.19, 0.19, 0.055, 28),
-      black,
-      0,
-      0.045,
-      0,
-    );
+    const belt = part(body, new T.CylinderGeometry(0.19, 0.19, 0.055, 28), black, 0, 0.045, 0);
     belt.scale.z = 0.76;
     box(body, gold, 0, 0.045, -0.145, 0.05, 0.036, 0.012, 0.005);
     box(body, gold, -0.085, 0.365, -0.158, 0.044, 0.058, 0.014, 0.01);
@@ -129,12 +122,50 @@ export function pedestrian(scene, outfit = "") {
       0.172,
     );
     word.castShadow = false;
+    const chest = part(body, new T.PlaneGeometry(0.117, 0.044), word.material, 0, 0.343, -0.168);
+    chest.rotation.y = Math.PI;
+    const tape = fabric(0xbbcdd4, 0.32),
+      webbing = fabric(0x283343);
+    // Wrap reflective bands around the tapered vest.
+    for (const [y, r] of [
+      [0.172, 0.21],
+      [0.263, 0.216],
+    ]) {
+      const band = part(body, new T.CylinderGeometry(r + 0.002, r, 0.032, 40, 1, true), tape, 0, y, 0);
+      band.scale.z = 0.74;
+    }
+    box(body, black, 0, 0.229, -0.158, 0.014, 0.211, 0.014, 0.003);
+    for (const side of [-1, 1]) {
+      box(body, webbing, side * 0.143, 0.445, -0.099, 0.064, 0.143, 0.052, 0.012).rotation.x = 0.28;
+      box(body, black, side * 0.179, 0.496, 0, 0.093, 0.027, 0.139, 0.009).rotation.z = -side * 0.32;
+      box(body, white, side * 0.19, 0.508, 0, 0.009, 0.014, 0.113, 0.004).rotation.z = -side * 0.32;
+      box(body, shirt, side * 0.051, 0.495, -0.107, 0.07, 0.089, 0.028, 0.007).rotation.z = -side * 0.47;
+      const pocket = joint(body, side * 0.087, 0.212, -0.144);
+      pocket.rotation.y = -side * 0.4;
+      box(pocket, webbing, 0, 0, 0, 0.105, 0.106, 0.039, 0.009);
+      box(pocket, black, 0, 0.031, -0.02, 0.109, 0.043, 0.013, 0.006);
+      oval(pocket, steel, 0, 0.025, -0.029, 0.006, 0.006, 0.003);
+    }
+    box(body, black, 0, 0.47, -0.127, 0.039, 0.103, 0.021, 0.006);
+    box(body, webbing, 0, 0.51, -0.128, 0.045, 0.036, 0.023, 0.006);
+    for (let j = 0; j < 4; j++)
+      box(body, canvas, 0.135, 0.409 - j * 0.008, -0.156, 0.034, 0.003, 0.003, 0.001);
+    box(body, black, 0.151, 0.461, -0.131, 0.007, 0.065, 0.009, 0.002);
+    box(body, fabric(0x61edac), 0.13, 0.433, -0.156, 0.012, 0.005, 0.003, 0.001);
+    oval(body, denim, -0.085, 0.366, -0.167, 0.017, 0.022, 0.003);
+    oval(body, gold, -0.085, 0.366, -0.17, 0.009, 0.013, 0.002);
+    // Body camera with lens and recording light.
+    box(body, black, 0, 0.283, -0.17, 0.055, 0.06, 0.028, 0.007);
+    oval(body, steel, 0, 0.29, -0.185, 0.017, 0.017, 0.004);
+    oval(body, fabric(0x102031, 0.14), 0, 0.29, -0.189, 0.013, 0.013, 0.003);
+    oval(body, fabric(0xf54434), 0.016, 0.265, -0.185, 0.004, 0.004, 0.002);
   }
   const steel = new T.MeshStandardMaterial({
     color: 0xc9d0d6,
     metalness: 0.85,
     roughness: 0.28,
   });
+  let pack = null;
   const hip = joint(root, 0, 0.955, 0),
     body = joint(hip, 0, 0.025, 0);
   oval(hip, denim, 0, 0.002, 0, 0.182, 0.14, 0.134);
@@ -195,31 +226,112 @@ export function pedestrian(scene, outfit = "") {
     box(body, black, 0, 0.2, -0.139, 0.25, 0.36, 0.016, 0.006);
     box(body, trim, 0.06, 0.34, -0.15, 0.06, 0.024, 0.01, 0.004);
   } else {
-    box(body, canvas, 0, 0.255, 0.162, 0.304, 0.352, 0.146, 0.064);
-    box(body, black, 0, 0.208, 0.232, 0.264, 0.165, 0.045, 0.022);
-    box(body, trim, 0, 0.224, 0.257, 0.078, 0.025, 0.006);
+    pack = joint(body, 0, 0, 0);
+    box(pack, canvas, 0, 0.255, 0.162, 0.304, 0.352, 0.146, 0.064);
+    box(pack, black, 0, 0.208, 0.232, 0.264, 0.165, 0.045, 0.022);
+    box(pack, trim, 0, 0.224, 0.257, 0.078, 0.025, 0.006);
     for (const s of [-1, 1])
-      box(body, canvas, s * 0.141, 0.333, -0.097, 0.05, 0.335, 0.059).rotation.z =
-        -s * 0.09;
+      box(pack, canvas, s * 0.141, 0.333, -0.097, 0.05, 0.335, 0.059).rotation.z = -s * 0.09;
   }
   const head = joint(body, 0, 0.528, -0.018);
   oval(head, skin, 0, 0.027, 0, 0.072, 0.113, 0.073);
-  oval(head, skin, 0, 0.146, -0.015, 0.109, 0.149, 0.116);
-  oval(head, skin, 0, 0.112, -0.125, 0.019, 0.031, 0.028);
-  oval(head, hair, 0, 0.194, 0.02, 0.115, 0.127, 0.116);
-  oval(head, hair, 0, 0.121, 0.067, 0.099, 0.075, 0.065);
-  for (const s of [-1, 1]) {
-    oval(head, skin, s * 0.104, 0.124, 0.002, 0.021, 0.033, 0.022);
-    oval(head, hair, s * 0.044, 0.151, -0.118, 0.012, 0.009, 0.008);
-    box(head, hair, s * 0.044, 0.17, -0.119, 0.046, 0.009, 0.008);
+  let mouth;
+  const eyes = [];
+  {
+    const lip = fabric(0x843e31),
+      iris = fabric(0x563321),
+      pupil = fabric(0x130f11, 0.25);
+    const profile = [
+      [0, 0.016],
+      [0.044, 0.021],
+      [0.069, 0.043],
+      [0.088, 0.081],
+      [0.104, 0.122],
+      [0.108, 0.17],
+      [0.102, 0.213],
+      [0.082, 0.253],
+      [0, 0.278],
+    ];
+    const jaw = part(
+      head,
+      new T.LatheGeometry(
+        profile.map(([x, y]) => new T.Vector2(x, y)),
+        36,
+      ),
+      skin,
+      0,
+      0,
+      -0.019,
+    );
+    jaw.scale.z = 1.06;
+    // Ease the chin into the cheeks while keeping the mouth on the face.
+    const positions = jaw.geometry.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      const y = positions.getY(i);
+      positions.setZ(i, positions.getZ(i) - Math.max(0, 0.122 - y) * 0.48);
+    }
+    jaw.geometry.computeVertexNormals();
+    oval(head, skin, 0, 0.134, -0.128, 0.014, 0.037, 0.015);
+    oval(head, skin, 0, 0.111, -0.14, 0.018, 0.015, 0.016);
+    oval(head, hair, 0, 0.16, 0.034, 0.109, 0.129, 0.094);
+    for (const s of [-1, 1]) {
+      oval(head, skin, s * 0.105, 0.123, 0, 0.018, 0.034, 0.021);
+      oval(head, lip, s * 0.119, 0.124, -0.004, 0.005, 0.02, 0.011);
+      oval(head, hair, s * 0.101, 0.173, 0.002, 0.01, 0.04, 0.028);
+      oval(head, skin, s * 0.013, 0.106, -0.136, 0.012, 0.009, 0.012);
+      oval(head, lip, s * 0.011, 0.102, -0.146, 0.005, 0.002, 0.003);
+      const eye = joint(head, s * 0.041, 0.146, -0.122);
+      eye.rotation.y = -s * 0.34;
+      eyes.push(eye);
+      oval(eye, white, 0, 0, 0, 0.022, 0.0095, 0.006);
+      oval(eye, iris, 0, 0, -0.004, 0.009, 0.009, 0.004);
+      oval(eye, pupil, 0, 0, -0.008, 0.005, 0.006, 0.002);
+      oval(eye, white, 0.003, 0.003, -0.01, 0.002, 0.002, 0.001);
+      oval(eye, hair, 0, 0.008, -0.002, 0.022, 0.002, 0.003);
+      oval(head, hair, s * 0.042, 0.168, -0.125, 0.027, 0.0055, 0.005).rotation.set(0, -s * 0.38, s * 0.1);
+    }
+    oval(head, lip, 0, 0.077, -0.132, 0.03, 0.005, 0.005);
+    mouth = oval(head, pupil, 0, 0.074, -0.136, 0.028, 0.002, 0.003);
+    oval(head, lip, 0, 0.069, -0.131, 0.025, 0.005, 0.005);
   }
-  oval(head, hair, 0, 0.067, -0.114, 0.029, 0.004, 0.006);
-  if (plain) oval(head, hair, 0, 0.222, 0.004, 0.113, 0.078, 0.118);
-  else {
-    oval(head, denim, 0, 0.234, 0.008, 0.123, 0.099, 0.136);
-    oval(head, denim, 0, 0.203, -0.117, 0.117, 0.011, 0.101);
+  if (police) {
+    const peak = fabric(0x131924, 0.35);
+    oval(head, peak, 0, 0.202, -0.117, 0.115, 0.009, 0.084).rotation.x = -0.095;
+    const crown = part(head, new T.CylinderGeometry(0.141, 0.115, 0.067, 40), denim, 0, 0.254, 0);
+    crown.scale.z = 1.1;
+    crown.rotation.x = 0.13;
+    oval(head, denim, 0, 0.281, 0, 0.143, 0.032, 0.156).rotation.x = 0.13;
+    const band = part(head, new T.CylinderGeometry(0.12, 0.117, 0.039, 40), black, 0, 0.222, 0);
+    band.scale.z = 1.14;
+    if (region === "uk") {
+      const checks = new T.InstancedMesh(new T.BoxGeometry(0.012, 0.01, 0.003), white, 64);
+      const tile = new T.Object3D();
+      for (let j = 0; j < 64; j++) {
+        const a = (j * Math.PI) / 32;
+        tile.position.set(0.12 * Math.sin(a), 0.219 + (j % 2) * 0.01, 0.137 * Math.cos(a));
+        tile.rotation.y = a;
+        tile.updateMatrix();
+        checks.setMatrixAt(j, tile.matrix);
+      }
+      head.add(checks);
+    }
+    const badge = part(head, new T.CylinderGeometry(0.026, 0.026, 0.005, 8), trim, 0, 0.26, -0.146);
+    badge.rotation.x = Math.PI / 2;
+    oval(head, denim, 0, 0.26, -0.15, 0.017, 0.018, 0.004);
+    oval(head, trim, 0, 0.26, -0.155, 0.01, 0.012, 0.003);
+  } else {
+    // Hair over the crown, the back of the head and around the ears.
+    oval(head, hair, 0, 0.196, 0.018, 0.114, 0.106, 0.116);
+    oval(head, hair, 0, 0.128, 0.058, 0.1, 0.085, 0.07);
+    if (!plain) {
+      // Baseball cap.
+      oval(head, denim, 0, 0.222, 0.004, 0.12, 0.088, 0.126);
+      const brim = oval(head, denim, 0, 0.212, -0.142, 0.088, 0.009, 0.092);
+      brim.rotation.x = -0.14;
+      oval(head, denim, 0, 0.309, 0.004, 0.012, 0.006, 0.012);
+      for (const s of [-1, 0, 1]) box(head, black, s * 0.05, 0.262 - Math.abs(s) * 0.01, -0.098 + Math.abs(s) * 0.012, 0.002, 0.06, 0.004, 0.001).rotation.x = -0.6;
+    }
   }
-  if (police) box(head, trim, 0, 0.246, -0.124, 0.034, 0.034, 0.012, 0.006);
   const limbs = [];
   for (const s of [-1, 1]) {
     const thigh = joint(hip, s * 0.094, 0, 0);
@@ -228,33 +340,33 @@ export function pedestrian(scene, outfit = "") {
     limb(shin, denim, 0.417, 0.074, 0.054, 1.06);
     const foot = joint(shin, 0, -0.417, 0);
     box(foot, black, 0, -0.013, -0.038, 0.137, 0.13, 0.259, 0.058);
-    box(foot, white, 0, -0.077, -0.043, 0.145, 0.042, 0.274, 0.017);
+    box(foot, police ? black : white, 0, -0.077, -0.043, 0.145, 0.042, 0.274, 0.017);
     for (let j = 0; j < 3; j++)
-      box(
-        foot,
-        white,
-        0,
-        0.037 - j * 0.008,
-        -0.058 - j * 0.023,
-        0.094,
-        0.01,
-        0.012,
-      );
+      box(foot, police ? black : white, 0, 0.037 - j * 0.008, -0.058 - j * 0.023, 0.094, 0.01, 0.012);
     const arm = joint(body, s * 0.218, 0.422, 0);
     limb(arm, shirt, 0.292, 0.086, 0.062);
+    if (police) {
+      box(arm, denim, s * 0.081, -0.09, 0, 0.014, 0.086, 0.082, 0.006);
+      oval(arm, trim, s * 0.089, -0.088, 0, 0.005, 0.029, 0.026);
+      oval(arm, denim, s * 0.093, -0.088, 0, 0.003, 0.021, 0.018);
+      part(arm, new T.CylinderGeometry(0.078, 0.075, 0.026, 18), denim, 0, -0.166, 0);
+      box(thigh, denim, s * 0.084, -0.218, 0, 0.035, 0.146, 0.151, 0.01);
+    }
     arm.rotation.z = s * 0.105;
     const forearm = joint(arm, 0, -0.292, 0);
     limb(forearm, shirt, 0.235, 0.065, 0.048);
-    part(
-      forearm,
-      new T.CylinderGeometry(0.051, 0.049, 0.058, 16),
-      black,
-      0,
-      -0.23,
-      0,
-    );
+    part(forearm, new T.CylinderGeometry(0.051, 0.049, 0.058, 16), black, 0, -0.23, 0);
     oval(forearm, skin, 0, -0.313, -0.007, 0.044, 0.084, 0.052);
     oval(forearm, skin, -s * 0.026, -0.303, -0.048, 0.022, 0.043, 0.019);
+    if(police && s===1){
+      const meter=joint(forearm,0,-.324,-.067);
+      meter.rotation.x=-1.5;
+      box(meter,black,0,0,0,.089,.106,.17,.015);
+      box(meter,trim,0,.005,-.045,.094,.099,.026,.007);
+      oval(meter,canvas,0,.005,-.09,.036,.036,.01);
+      box(meter,fabric(0x62d9ae),0,.005,.087,.064,.04,.006,.002);
+      forearm.userData.meter=meter;
+    }
     // Handcuffs, only there when the pose asks for them.
     const cuff = new T.Group();
     for (const y of [-0.262, -0.274]) {
@@ -291,16 +403,60 @@ export function pedestrian(scene, outfit = "") {
   );
   shade.castShadow = false;
   shade.rotation.x = -Math.PI / 2;
+  // Bend an arm so that its hand ends up at a point in the world.
+  const down = new T.Vector3(0, -1, 0),
+    goal = new T.Vector3(),
+    elbow = new T.Vector3(),
+    pole = new T.Vector3(),
+    undo = new T.Quaternion();
+  function grab({ s, arm, forearm }, at) {
+    body.updateWorldMatrix(true, false);
+    body.worldToLocal(goal.copy(at)).sub(arm.position);
+    const upper = 0.292,
+      lower = 0.3,
+      reach = Math.min(goal.length(), upper + lower - 0.012);
+    goal.normalize();
+    const along = (upper * upper - lower * lower + reach * reach) / (2 * reach),
+      out = Math.sqrt(Math.max(0, upper * upper - along * along));
+    // Elbows point down and a little outwards.
+    pole.set(s * 0.5, -1, 0.35).addScaledVector(goal, -pole.dot(goal)).normalize();
+    elbow.copy(goal).multiplyScalar(along).addScaledVector(pole, out);
+    goal.multiplyScalar(reach).sub(elbow).normalize();
+    arm.quaternion.setFromUnitVectors(down, elbow.normalize());
+    forearm.quaternion.setFromUnitVectors(down, goal.applyQuaternion(undo.copy(arm.quaternion).invert()));
+  }
+  // The way from one pose to the next takes a moment.
+  const joints = [body, head, ...limbs.flatMap((l) => [l.thigh, l.shin, l.foot, l.arm, l.forearm])],
+    shown = joints.map(() => new T.Quaternion());
+  let posed = "",
+    easing = 0,
+    clock = 0,
+    height = 0;
   return (w, show, time) => {
-    root.visible = !!w && show;
-    if (!root.visible) return;
+    root.visible = !!w && show && !w.hidden;
+    if (!root.visible) {
+      clock = 0;
+      return;
+    }
+    const dt = clock ? Math.max(0, time - clock) : 1;
+    clock = time;
+    if ((w.pose ?? "") !== posed) {
+      posed = w.pose ?? "";
+      easing = 0.55;
+    }
+    for (const j of joints) j.rotation.set(0, 0, 0);
+    if (pack) pack.visible = !w.held;
+    {
+      const blink = 1 - 0.96 * Math.max(0, 1 - Math.abs((time % 4.2) - 3.7) * 11);
+      for (const eye of eyes) eye.scale.y = blink;
+      mouth.scale.y = w.talking ? 0.004 + 0.003 * Math.sin(time * 21) : 0.002;
+    }
     const moving = !!w.remaining,
       run = moving && w.run,
       sprint = run && w.sprint;
     const phase = (w.steps + w.progress) * Math.PI;
     const curb =
-      w.x < -9 || w.x < 720 &&
-      Math.min(Math.abs(w.x - snap(w.x)), Math.abs(w.z - snap(w.z))) > 9;
+      w.x < -9 || (district(w.x, w.z) && Math.min(Math.abs(w.x - snap(w.x)), Math.abs(w.z - snap(w.z))) > 9);
     root.position.set(w.x, curb ? 0.12 : 0.01, w.z);
     root.rotation.set(0, w.yaw + (moving ? w.offset : 0), 0);
     if (w.pose === "asleep") {
@@ -309,13 +465,7 @@ export function pedestrian(scene, outfit = "") {
       root.rotation.set(Math.PI / 2, w.bed.yaw, 0, "YXZ");
     }
     let reach = 0;
-    body.rotation.x = sprint
-      ? -0.36
-      : run
-      ? -0.21
-      : moving
-        ? -0.068
-        : -0.016 + 0.009 * Math.sin(time * 2);
+    body.rotation.x = sprint ? -0.36 : run ? -0.21 : moving ? -0.068 : -0.016 + 0.009 * Math.sin(time * 2);
     body.rotation.y = moving ? 0.115 * Math.cos(phase) : 0;
     head.rotation.x = -body.rotation.x * 0.67;
     for (const { s, thigh, shin, foot, arm, forearm, cuff } of limbs) {
@@ -325,18 +475,18 @@ export function pedestrian(scene, outfit = "") {
       thigh.rotation.x = 0.05 - stride * (sprint ? 0.95 : run ? 0.69 : 0.425) + flex * (sprint ? 0.62 : 0.38);
       shin.rotation.x = -knee;
       // Keep the planted sole on the pavement through the full stride.
-      reach = Math.max(
-        reach,
-        0.43 * Math.cos(thigh.rotation.x) +
-          0.417 * Math.cos(thigh.rotation.x - knee),
-      );
+      reach = Math.max(reach, 0.43 * Math.cos(thigh.rotation.x) + 0.417 * Math.cos(thigh.rotation.x - knee));
       foot.rotation.x = knee - thigh.rotation.x - 0.44 * flex;
       arm.rotation.x = stride * (sprint ? 1.15 : run ? 0.84 : 0.46) - (run ? 0.52 : 0.16);
       forearm.rotation.x = sprint ? 1.5 : run ? 1.18 : 0.27 + flex * 0.18;
       arm.rotation.z = s * 0.105;
       forearm.rotation.z = 0;
       cuff.visible = w.pose === "cuffed" || w.pose === "table";
-      if (w.pose === "cuffed") {
+      if(forearm.userData.meter)forearm.userData.meter.visible=w.pose==="radar";
+      if(w.pose==="radar"){
+        arm.rotation.set(s>0 ? .92:.53,0,-s*.19);
+        forearm.rotation.set(s>0 ? .58:1.07,0,s>0?-.28:.53);
+      } else if (w.pose === "cuffed") {
         // Wrists together behind the back.
         arm.rotation.set(-0.6 - stride * 0.04, 0, s * 0.02);
         forearm.rotation.set(-0.16, 0, -s * 0.74);
@@ -344,6 +494,10 @@ export function pedestrian(scene, outfit = "") {
         // Both hands on the wrists of the person in front.
         arm.rotation.set(0.5, 0, -s * 0.06);
         forearm.rotation.set(0.62, 0, -s * 0.3);
+      } else if (w.pose === "shut") {
+        // Both palms against the car door.
+        arm.rotation.set(1.05, 0, -s * 0.05);
+        forearm.rotation.set(0.35, 0, 0);
       } else if (w.pose === "escort" && s > 0) {
         // A firm grip on their arm.
         arm.rotation.set(0.28, 0, 0.34);
@@ -402,8 +556,47 @@ export function pedestrian(scene, outfit = "") {
       head.rotation.x = -body.rotation.x * 0.5 + (w.talking ? 0.035 * Math.sin(time * 6.1) : 0);
     } else if (w.talking && !moving) head.rotation.x += 0.045 * Math.sin(time * 5.3);
     shade.visible = !seated && w.pose !== "asleep";
-    hip.position.y = seated
-      ? 0.545
-      : reach + 0.093 + (run ? 0.12 * Math.cos(phase) ** 2 : 0);
+    hip.position.y = seated ? 0.545 : reach + 0.093 + (run ? 0.12 * Math.cos(phase) ** 2 : 0);
+    if (w.duck) {
+      // Bend at the knees and the waist to get under the roof of a car.
+      body.rotation.x -= 0.95 * w.duck;
+      head.rotation.x -= 0.25 * w.duck;
+      let low = 0;
+      for (const { thigh, shin, foot } of limbs) {
+        thigh.rotation.x = 1.05 * w.duck;
+        shin.rotation.x = -1.65 * w.duck;
+        foot.rotation.x = 0.6 * w.duck;
+        low = 0.43 * Math.cos(1.05 * w.duck) + 0.417 * Math.cos(0.6 * w.duck);
+      }
+      hip.position.y = low + 0.093;
+    }
+    const held = w.hold?.marks;
+    if (held) {
+      if (w.pose === "cuffing") for (const limb of limbs) grab(limb, held.wrists[limb.s > 0 ? 1 : 0]);
+      else if (w.pose === "escort") grab(limbs[1], held.elbow);
+      else if (w.pose === "guide") {
+        grab(limbs[1], held.head);
+        grab(limbs[0], held.elbow);
+      }
+    }
+    easing = Math.max(0, easing - dt);
+    const follow = easing && dt < 0.5 ? 1 - Math.exp(-dt * 10) : 1;
+    joints.forEach((j, i) => {
+      if (follow < 1) j.quaternion.slerpQuaternions(shown[i], j.quaternion, follow);
+      shown[i].copy(j.quaternion);
+    });
+    if (follow < 1) hip.position.y = height + (hip.position.y - height) * follow;
+    height = hip.position.y;
+    // Where somebody else can take hold of them.
+    if (w.held) {
+      const m = (w.marks ??= { wrists: [new T.Vector3(), new T.Vector3()], elbow: new T.Vector3(), head: new T.Vector3() });
+      limbs.forEach(({ forearm }, i) => {
+        forearm.updateWorldMatrix(true, false);
+        forearm.localToWorld(m.wrists[i].set(0, -0.2, 0.03));
+      });
+      limbs[0].arm.localToWorld(m.elbow.set(-0.03, -0.2, 0.03));
+      head.updateWorldMatrix(true, false);
+      head.localToWorld(m.head.set(0, 0.3, 0.02));
+    }
   };
 }

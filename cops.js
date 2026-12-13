@@ -28,6 +28,12 @@ const radio = {
   flat: ["Good hit. Tyres are gone."],
   flee: ["Suspect is driving off! Back in the cars."],
   foot: ["Suspect bailed out. On foot, on foot!"],
+  collision: [
+    "Road traffic collision reported. Unit on the way.",
+    "We have a crash in the road. Sending a car.",
+  ],
+  officer_hit: ["Patrol car has been hit. Any unit, respond."],
+  leaving: ["Driver is leaving the scene of a crash. Stop that car."],
   bust: ["Suspect stopped. Officers moving in."],
   arrest: ["One in custody. Bringing them in."],
   robbery: [
@@ -42,6 +48,7 @@ const radio = {
 // talk at the window. Patrol decides what happens, this shows and plays it.
 export function cops(scene, police, api) {
   const officers = [0, 1].map(() => pedestrian(scene, "police"));
+  const sentries = [0,1].map(()=>pedestrian(scene,"police"));
   const spikes = new T.Group();
   const steel = new T.MeshStandardMaterial({ color: 0xc8ccd2, metalness: 0.8, roughness: 0.35 }),
     strap = new T.MeshStandardMaterial({ color: 0x15181c, roughness: 0.9 }),
@@ -198,6 +205,8 @@ export function cops(scene, police, api) {
       leaveRoom();
       api.freed(hour);
     },
+    collision: (wreck) => transmit(wreck.police ? "officer_hit" : "collision"),
+    leaving: () => transmit("leaving"),
     bust: () => transmit("bust"),
     lost: () => transmit("lost"),
     clear: () => talk.close(),
@@ -241,6 +250,9 @@ export function cops(scene, police, api) {
           (!outdoors && !police.custody) ||
           !!globalThis.speechSynthesis?.speaking,
       });
+      const focus=police.walker??police.car;
+      const nearby=police.standby.filter(({officer:o})=>focus && Math.hypot(o.x-focus.x,o.z-focus.z)<120);
+      sentries.forEach((draw,i)=>draw(nearby[i]?.officer,outdoors,time));
       const { agents } = police;
       officers.forEach((draw, i) => draw(agents[i], outdoors, time));
       // Leave the strip on the road for a moment after it has been used.

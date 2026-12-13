@@ -1,15 +1,18 @@
+import { airport } from "./network.js";
 import { worlds, world, region, laneSign } from "./world.js";
 export const fare = 50;
-export const aisle = laneSign * 4.4;
-export const desk = 4340,
-  gate = 4356;
+export const entrance = airport.x + 8;
+export const aisle = region === "uk" ? airport.z : laneSign * 4.4;
+export const desk = entrance + 12,
+  gate = entrance + 28;
 export function terminalFloor(x, z) {
-  const side = z - aisle;
-  if (x < 4328) return Math.abs(z) < 12;
-  if (x > 4359 || Math.abs(side) > 10) return false;
-  if (x < 4329 && Math.abs(side) > 3) return false;
+  const side = z - aisle,
+    depth = x - entrance;
+  if (depth < 0) return Math.abs(z - (region === "uk" ? aisle : 0)) < 12;
+  if (depth > 31 || Math.abs(side) > 10) return false;
+  if (depth < 1 && Math.abs(side) > 3) return false;
   if (Math.abs(x - desk) < 2.4 && side < -1.4 && side > -4.7) return false;
-  if (x > 4345 && x < 4354 && Math.abs(side) > 5) return false;
+  if (depth > 17 && depth < 26 && Math.abs(side) > 5) return false;
   return true;
 }
 export function departures(ledger) {

@@ -413,3 +413,113 @@ test("a cruiser never parks inside the player's car", () => {
     assert.ok(distance(other.car, other.patrol.unit) > 4.8, "touching at " + i);
   }
 });
+
+import { patrolNearby } from "./traffic.js";
+import { Heist } from "./heist.js";
+
+test("a legacy career and police record survive a save and recognise a new offence only in range", () => {
+  const storage=memory();
+  const original={cash:783,shifts:5,tickets:1,jacket:3,job:4,region:"uk",flight:{from:"uk",to:"pk"},history:[{title:"Salary",amount:100}]};
+  storage.setItem("pacific-career-v1",JSON.stringify(original));
+  storage.setItem("pacific-police-v1",JSON.stringify({stops:1,escapes:1,busts:0,tactics:{roadblock:[3,1]}}));
+  const car={x:120,z:180,yaw:0};
+  const unit={police:true,x:178,z:180};
+  const patrol=new Patrol(economy(storage),{storage,nearby:p=>patrolNearby([unit],p)});
+  patrol.update(.1,car,29);
+  patrol.update(.1,car,36);
+  assert.equal(patrol.phase,"clear");
+  unit.x=177;
+  patrol.update(.1,car,36);
+  assert.equal(patrol.phase,"chase");
+  assert.equal(patrol.units.length,2);
+  patrol.escape();
+  patrol.update(.1,car,36);
+  assert.equal(patrol.phase,"clear");
+  patrol.update(.1,car,28);
+  patrol.update(.1,car,36);
+  assert.equal(patrol.phase,"chase");
+  assert.deepEqual(economy(storage).state,original);
+  const restored=new Patrol(economy(storage),{storage});
+  assert.equal(restored.cases.book.escapes,2);
+  assert.deepEqual(restored.cases.book.tactics.roadblock,[3,1]);
+});
+test("the first alarm uses normal dispatch, a recognised repeat can dispatch once immediately",()=>{
+  const storage=memory();
+  const first=setup({storage});
+  assert.equal(first.patrol.alarm(),false);
+  const {patrol,car}=setup({storage,nearby:()=>true});
+  patrol.update(.1,car,0);
+  const shop={style:0,avenue:120,side:1,z:330,x:104};
+  let calls=0;
+  const heist=new Heist((name,data)=>{
+    if(name==="alarm")heist.repeat=patrol.alarm();
+    if(name==="raid"){
+      calls++;
+      patrol.raid(data,shop,data.recognized);
+    }
+  });
+  heist.register(shop);
+  heist.update(3);
+  assert.ok(heist.repeat);
+  assert.equal(heist.response,30);
+  heist.dispatch(true);
+  heist.update(61);
+  assert.equal(calls,1);
+  assert.equal(patrol.phase,"chase");
+  assert.equal(patrol.units.length,2);
+  assert.ok(distance(patrol.unit,car)<58);
+  assert.equal(patrol.cases.book.alarms,2);
+});
+
+test("the walk to the cruiser goes around every car and ends at its rear door", () => {
+  const { patrol, car } = setup();
+  drive(patrol, car, 20, stopping);
+  patrol.arrest("strikes");
+  const walker = new Walker(car.x + 2.6, car.z, 0);
+  let load = 0;
+  for (let t = 0; t < 40 && patrol.custody !== "ride"; t += 1 / 30) {
+    patrol.update(1 / 30, car, 0, walker);
+    if (patrol.scene.load) {
+      load = Math.max(load, patrol.scene.car.door?.open ?? 0);
+      continue;
+    }
+    for (const person of [walker, ...patrol.officers])
+      for (const c of [car, ...patrol.cruisers]) {
+        const { right, ahead } = relative(c, person);
+        assert.ok(Math.abs(right) > 1.05 || Math.abs(ahead) > 2.38, "walked through a car");
+      }
+  }
+  assert.equal(patrol.custody, "ride");
+  assert.ok(load > 0.95, "the door opened");
+  assert.ok(walker.hidden && distance(walker, patrol.scene.car) < 1);
+  assert.equal(patrol.scene.car.door, undefined);
+});
+test("a crash is always fined and always followed up", () => {
+  const { ledger, patrol, car, heard } = setup();
+  drive(patrol, car, 2, 40);
+  const other = { x: car.x, z: car.z - 5, yaw: 0 };
+  const event = patrol.collision({ other, mph: 40, closing: 12, at: { x: car.x, z: car.z } });
+  assert.match(event, /^Collision at 27 mph · −.40 · Stay at the scene$/);
+  assert.equal(ledger.state.cash, 80);
+  assert.ok(heard.includes("collision") && patrol.wreck.car);
+  // The second bump of the same crash is the same crash.
+  patrol.collision({ other, mph: 5, closing: 6, at: { x: car.x, z: car.z } });
+  assert.equal(ledger.state.cash, 80);
+  drive(patrol, car, 25, 0);
+  assert.equal(patrol.scene.stage, "talk");
+  assert.equal(patrol.facts.crash.impact, 27);
+  assert.equal(patrol.facts.mph, 0);
+  patrol.decide("give_warning");
+  assert.equal(patrol.wreck, null);
+  assert.equal(patrol.cases.book.crashes, 1);
+});
+test("driving away from a crash starts a pursuit", () => {
+  const { ledger, patrol, car, heard } = setup();
+  drive(patrol, car, 2, 40);
+  patrol.collision({ other: { police: true }, mph: 40, closing: 12, at: { x: car.x, z: car.z } });
+  assert.equal(ledger.state.cash, 40);
+  const log = drive(patrol, car, 8, 40);
+  assert.equal(patrol.phase, "chase");
+  assert.equal(patrol.detail, "Leaving the scene of a crash");
+  assert.ok(log.some((e) => /Left the scene/.test(e)) && heard.includes("leaving"));
+});

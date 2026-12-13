@@ -1,12 +1,12 @@
 import { laneSign } from "./world.js";
 import { segment, links, motorway } from "./network.js";
-import { block, followRoad, road, snap } from "./navigation.js";
+import { district, block, followRoad, road, snap } from "./navigation.js";
 
 // Express the next junction and curb in the car's local street coordinates.
 const onStreet = (p) => road(p.x, p.z);
 export function nearby(car, request, buildings, speed = 0) {
   // Outside town, a turn means taking the next slip road on this carriageway.
-  if (car.x > 728) {
+  if (car.x > 728 && !district(car.x,car.z)) {
     const edge = segment(car.x, car.z),
       dir = -Math.sign(Math.sin(car.yaw));
     if (!edge || !dir || request.mode === "Landmark" || request.building) return;
@@ -27,7 +27,7 @@ export function nearby(car, request, buildings, speed = 0) {
       turn.limit = 18;
       return turn;
     }
-    if (request.mode !== "Park" || (edge === motorway && side !== laneSign)) return;
+    if (request.mode !== "Park" || (!edge.dir && side !== laneSign)) return;
     const metres = 30 + (speed / 3.6) ** 2 / 10;
     const points = [car],
       offset = car.z - edge.at(car.x);

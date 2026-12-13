@@ -276,10 +276,15 @@ export function sirens(ctx) {
       }
       noise(to, { at: 0.2, length: 1.5, level: 0.28, from: 3200, until: 900, q: 1.5 });
     },
-    crash() {
+    scrape() {
       const to = place();
-      pitch(to, { length: 0.32, level: 0.8, from: 120, until: 34 });
-      noise(to, { length: 0.28, level: 0.7, type: "lowpass", from: 5200, until: 240 });
+      noise(to, { length: 0.5, level: 0.3, from: 2600, until: 1500, q: 9 });
+      noise(to, { length: 0.45, level: 0.2, from: 900, until: 500, q: 4 });
+    },
+    crash(force = 1) {
+      const to = place();
+      pitch(to, { length: 0.32, level: 0.3 + 0.5 * force, from: 120, until: 34 });
+      noise(to, { length: 0.28 + 0.2 * force, level: 0.25 + 0.45 * force, type: "lowpass", from: 5200, until: 240 });
       noise(to, { at: 0.04, length: 0.5, level: 0.22, from: 4200, until: 2400, q: 7 });
       play.screech(0.12);
     },

@@ -1,113 +1,14 @@
-import {terminalFloor} from "./travel.js";
+import { buildSite, siteAt } from "./sites.js";
+import {entrance, aisle, terminalFloor} from "./travel.js";
 import { region, world, laneSign } from "./world.js";
 import { board, countryside } from "./countryside.js";
 import { HOME, JEWELER, shopStyle } from "./career.js";
 import { crown as makeCrown, palm as makePalm } from "./greenery.js";
 import { garage, limits, signs, skyline } from "./landmarks.js";
+import { facade, hip, masonry } from "./facade.js";
 import * as T from "three";
-import { block, east, north, south, places, parkAt, inside } from "./navigation.js";
+import { grids, block, east, north, south, places, parkAt, inside } from "./navigation.js";
 
-// Project metre-sized bays on each wall, independent of the tower dimensions.
-function facade(phase, sunDir) {
-  const mat = new T.MeshStandardMaterial({
-    roughness: 0.55,
-    envMapIntensity: 0.28,
-  });
-  mat.onBeforeCompile = (s) => {
-    s.uniforms.phase = phase;
-    s.uniforms.sunDir = sunDir;
-    s.vertexShader =
-      "varying vec3 world;\n" +
-      s.vertexShader.replace(
-        "#include <project_vertex>",
-        `
- world=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
- #include <project_vertex>`,
-      );
-    s.fragmentShader =
-      `varying vec3 world;
- uniform float phase;uniform vec3 sunDir;
- float randCell(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
- ` +
-      s.fragmentShader.replace(
-        "#include <opaque_fragment>",
-        `
- vec3 N=normalize((vec4(normal,0.)*viewMatrix).xyz);
- vec3 R=reflect(normalize(world-cameraPosition),N);
- vec2 bay=vec2(abs(N.x)>.5?world.z:world.x,world.y)/vec2(2.32,3.45);
- vec2 cell=floor(bay);
- vec2 edge=abs(fract(bay)-.5);
- float seed=randCell(cell+floor(dot(world,N))*7.);
- float style=randCell(vec2(floor(dot(world,N)+.5),12.));
- vec2 frame=vec2(.46-.09*style,.42-.14*style);
- if(world.y<3.45)frame=vec2(.475,.45);
- vec2 windowMask=1.-smoothstep(frame-fwidth(bay),frame+fwidth(bay),edge);
- float pane=windowMask.x*windowMask.y*(1.-abs(N.y));
- // Trace reflected rays to a second row of buildings across the street.
- float facing=max(.08,dot(R,N));
- vec3 hit=world+R*(33./facing);
- vec2 opposite=vec2(abs(N.x)>.5?hit.z:hit.x,hit.y);
- float height=8.+42.*randCell(vec2(floor(opposite.x/27.),style));
- float skyline=smoothstep(height-.25,height+.25,hit.y);
- vec2 reflectedBay=opposite/vec2(2.4,3.5);
- vec2 mask=abs(fract(reflectedBay)-.5);
- float reflection=(1.-smoothstep(.34,.41,max(mask.x,mask.y)))*(1.-smoothstep(.08,.75,length(fwidth(reflectedBay))));
- float fresnel=pow(1.-clamp(facing,0.,1.),4.);
- float daylight=smoothstep(-.95,.8,phase);
- vec3 skyColor=mix(vec3(.025,.047,.1),vec3(.34,.56,.8),daylight);skyColor=mix(skyColor,vec3(.94,.48,.27),(1.-smoothstep(0.,.7,abs(phase)))*(1.-smoothstep(.0,.63,R.y)));
- vec3 oppositeGlass=mix(vec3(.15,.145,.14),vec3(.042,.068,.091),reflection)*(.58+.35*style);
-
- oppositeGlass=mix(oppositeGlass*.09+reflection*step(.74,randCell(floor(reflectedBay)))*vec3(.16,.11,.055),oppositeGlass,daylight);
- vec3 glass=mix(oppositeGlass,skyColor,skyline)*(.44+seed*.22+fresnel*.32);
- float blinds=step(.55,seed)*smoothstep(.45,.49,fract(bay.y*15.))*step(.52,fract(bay.y));
- glass+=vec3(.043,.036,.026)*blinds*(1.-fresnel)*(1.-smoothstep(.01,.08,fwidth(bay.y)));
- glass+=vec3(1.,.63,.32)*pow(max(dot(R,sunDir),0.),140.)*step(0.,phase);
- float lit=smoothstep(.51+.49*daylight,.56+.49*daylight,seed);
- // Interior surfaces sit behind the glass. The apparent position of
- // partitions, shelving and ceiling lights moves with the viewing angle.
- vec3 eye=normalize(world-cameraPosition);
- vec2 parallax=vec2(abs(N.x)>.5?eye.z:eye.x,eye.y)/max(.22,facing);
- vec2 inside=fract(bay+parallax*vec2(.44,.29));
- float shade=1.-smoothstep(.37,.49,abs(inside.x-.5));
- float ceiling=smoothstep(.72,.78,inside.y);
- float lightStrip=1.-smoothstep(.018,.045,abs(inside.y-.83));
- float shop=1.-step(3.45,world.y);
- float furniture=step(.20,inside.y)*step(inside.y,.39)*step(.24,inside.x);
- float brightness=(.14+.36*seed)*(.52+.48*shade)*(1.-.56*furniture)+ceiling*.09;
- brightness+=1.8*lightStrip*shade;
- vec3 indoor=mix(vec3(.62,.78,1.),vec3(1.,.59,.26),smoothstep(.19,.69,style+.18*seed));
- glass+=indoor*brightness*mix(lit,(.52+.4*lit)*(1.-.66*daylight),shop)*(1.-.55*fresnel);
- float crossBar=1.-smoothstep(.009,.017,abs(fract(bay.y)-.76));
- float upright=1.-smoothstep(.005,.018,abs(fract(bay.x)-.5));
- glass*=1.-.69*max(crossBar,upright*step(.55,style));
- glass*=.8+.2*smoothstep(0.,.043,frame.x-edge.x);
- glass*=.68+.32*smoothstep(.0,.16,frame.y-edge.y);
- // Stone relief, sill shadows, fluted metal spandrels and vertical dirt.
- float rib=1.-smoothstep(.008,.042,.5-edge.x);
- float sill=smoothstep(.42,.46,edge.y);
- float wear=randCell(floor(vec2(bay.x*24.,bay.y*.31)));
- outgoingLight*=.86+.13*wear-.21*rib-.15*sill;
- // Warm façades are laid brick, the rest are cast panels with form joints.
- float near=1.-smoothstep(18.,60.,length(world-cameraPosition));
- vec2 wallUV=vec2(abs(N.x)>.5?world.z:world.x,world.y);
- if(diffuseColor.r>diffuseColor.b*1.3){
-  vec2 bricks=wallUV*vec2(4.2,12.5);bricks.x+=.5*step(1.,mod(bricks.y,2.));
-  vec2 joint=abs(fract(bricks)-.5);
-  float mortar=max(smoothstep(.43,.48,joint.y),smoothstep(.46,.49,joint.x));
-  outgoingLight*=1.+near*((randCell(floor(bricks))-.5)*.34-.3*mortar);
- }else{
-  vec2 form=abs(fract(wallUV/vec2(1.16,1.725))-.5);
-  outgoingLight*=1.-near*.2*smoothstep(.482,.495,max(form.x,form.y));
- }
- outgoingLight+=vec3(.14,.16,.17)*rib*daylight*step(.5,fract(bay.x));
- float baseShade=.48+.52*smoothstep(0.,2.4,world.y);
- outgoingLight*=baseShade*(.65+.35*smoothstep(0.,1.2,abs(world.y-3.45)));
- outgoingLight=mix(outgoingLight*(.7+.3*smoothstep(.0,.09,abs(fract(bay.y)-.5))),glass,pane);
- #include <opaque_fragment>`,
-      );
-  };
-  return mat;
-}
 export function city(scene, pavement, phase, sunDir, clock) {
   let seed = {uk:37,pk:89,in:54,us:173}[region];
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -122,43 +23,22 @@ export function city(scene, pavement, phase, sunDir, clock) {
   street.receiveShadow = true;
   scene.add(street);
   const walls = facade(phase, sunDir),
-    stone = new T.MeshLambertMaterial(),
+    stone = masonry(phase),
+    roof = hip(),
     bulb = new T.MeshBasicMaterial(),
     cube = new T.BoxGeometry(),
-    canopy = makeCrown(random, clock),
+    canopy = makeCrown(random, clock, phase),
     palms = makePalm(random, clock),
     leaves = new Set([canopy.material, palms.material]),
     round = new T.CylinderGeometry(0.5, 0.5, 1, 14);
-  stone.onBeforeCompile = (s) => {
-    s.vertexShader =
-      "varying vec3 world;\n" +
-      s.vertexShader.replace(
-        "#include <project_vertex>",
-        `
- world=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
- #include <project_vertex>`,
-      );
-    s.fragmentShader =
-      "varying vec3 world;\n" +
-      s.fragmentShader.replace(
-        "#include <color_fragment>",
-        `
- #include <color_fragment>
- if(world.y<.17){
- vec2 seam=abs(fract(world.xz*.5)-.5);
- float joint=smoothstep(.485,.5,max(seam.x,seam.y));
- float grit=fract(sin(dot(floor(world.xz*42.),vec2(27.1,83.3)))*2453.);
- diffuseColor.rgb*=.84+.17*grit-joint*.32;
- }`,
-      );
-  };
   const shops = [];
   const chunks = [],
     obstacles = [],
     dummy = new T.Object3D();
   const palette = [0xa89985, 0x7b868f, 0xaaa698, 0x465667, 0xb48368, 0x687b85];
-  function group(x, z) {
+  function group(x, z, name="") {
     const root = new T.Group();
+    root.name=name;
     root.position.set(x, 0, z);
     scene.add(root);
     chunks.push(root);
@@ -170,7 +50,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
     }
     function tree(u, v) {
       const height = 3.1 + random() * 1.9;
-      box(0x5d4a3b, u, height / 2, v, 0.26, height, 0.26, stone, round);
+      box(0x6b5a49, u, 0, v, 1, height, 1, stone, canopy.trunk, random() * 6.28);
       box(0x393d39, u, 0.125, v, 1.64, 0.035, 1.64);
       box(0x443a2b, u, 0.147, v, 1.29, 0.03, 1.29);
       const spread = 5 + random() * 1.7;
@@ -258,8 +138,28 @@ export function city(scene, pavement, phase, sunDir, clock) {
     }
     return { box, tree, palmTree, furniture, lamp, finish };
   }
-  countryside(scene,group,random);
-  skyline(scene,group,round,region,board);
+  // Child surfaces share the wet road shader and hide with the reflection plane.
+  for (const g of grids.slice(1)) {
+    const w=g.east-g.west+20, h=g.south-g.north+20;
+    const geo=new T.PlaneGeometry(w,h);
+    const uv=geo.attributes.uv;
+    for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*w/(east+20),uv.getY(i)*h/(south-north+20));
+    const surface=new T.Mesh(geo,pavement);
+    surface.position.set((g.east+g.west)/2-street.position.x,street.position.z-(g.south+g.north)/2,0);
+    surface.receiveShadow=true;
+    street.add(surface);
+  }
+  countryside(scene,group,random,street);
+  if(region==="uk"){
+    for(const [x,z,label] of [[120,324,"✈  Airport   ↑"],[120,440,"✈  Airport   ←"],[480,446,"✈  Terminal 1   ↑"],[480,635,"✈  Terminal 1   ↑"]]){
+      const dir=z===635?1:-1, g=group(x,z);
+      g.box(0x465963,-dir*9.6,3,0,.16,6,.16);
+      g.box(0x465963,-dir*6,5.9,0,7.5,.15,.18);
+      board(scene,label,x-dir*5.4,5.95,z+dir*.15,7.8,1.45,dir>0?0:Math.PI,"#16478a");
+      g.finish();
+    }
+  }
+  const updateTower=skyline(scene,group,round,region,board,phase);
   if(region!=="in") {
     for(let z=north+60;z<south;z+=120){
       const bank=group(-180,z);
@@ -269,11 +169,18 @@ export function city(scene, pavement, phase, sunDir, clock) {
       bank.finish();
     }
   }
-  board(scene,world.city+"    •    "+world.country,120+laneSign*5.5,5.7,12,9,1.25,0,"#163f39");
+  if (region !== "in" && region !== "pk") {
+    board(scene,world.city+"    •    "+world.country,120+laneSign*5.5,5.7,12,9,1.25,0,"#163f39");
   const welcome=group(120,12);
   welcome.box(0x374141,laneSign*10,2.85,0,.18,5.7,.18);
   welcome.box(0x374141,laneSign*5.5,5.7,-.18,9,.18,.18);
   welcome.finish();
+  } else {
+    board(scene,world.city+"    •    "+world.country,109,3.4,19,5,.84,.28,"#163f39");
+    const welcome=group(109,19);
+    for(const dx of [-1.6,1.6]) welcome.box(0x374141,dx,1.7,-dx*.29,.09,3.4,.09);
+    welcome.finish();
+  }
   for (let z = north + 60; z < south; z += block) {
     const coast = group(0, z);
     // Timber landings and moored sailboats on either side of the marina.
@@ -318,17 +225,29 @@ export function city(scene, pavement, phase, sunDir, clock) {
       (region==="in"?coast.palmTree:coast.tree)(-13, j - 12);
     }
     coast.finish();
-    for (let x = 60; x < east; x += block) {
+  }
+  for (const {west,east,north,south} of grids) for (let z=north+60; z<south; z+=block) {
+    for (let x = west+60; x < east; x += block) {
       const { box, tree, palmTree, furniture, lamp, finish } = group(x, z);
       const workshop = x === 180 && z === -60;
-      const park = parkAt(x,z);
+      const park = parkAt(x,z), site = siteAt(x,z);
+      if(site==="terminal"){
+        buildSite(site,box,round);
+        for(const side of [-1,1])for(let k=0;k<4;k++)lamp(-49,side*(22+k*8),-1);
+        finish();
+        continue;
+      }
+      if(site==="lodge")board(scene,"RUNWAY   /   HOTEL",x+33.2,27,z,22,3.6,Math.PI/2,"#10445b");
+      if(site==="station")board(scene,"SOUTH   STATION",x,9.8,z+33.4,23,2.1,0,"#0f4253");
+      if(site==="museum")board(scene,"KINGSTON   •   AVIATION MUSEUM",x,11,z+5.8,33,2.9,0,"#123857");
       box(0x958d83, 0, 0.01, 0, 102, 0.2, 102);
       for (let side of [-1, 1]) {
         for (let k = -40; k <= 40; k += 40) {
-          // Cross-street lamps face into the avenue.
-          box(0x354049, k, 3.6, side * 50, 0.135, 7.2, 0.135);
-          box(0x384454, k, 7.22, side * 51.25, 0.24, 0.13, 2.65);
-          box(0xffefbf, k, 7.12, side * 52.25, 0.33, 0.09, 1, bulb);
+          // Keep the central promenade clear in front of landmark buildings.
+          const post = site && k===0 ? 18 : k;
+          box(0x354049, post, 3.6, side * 50, 0.135, 7.2, 0.135);
+          box(0x384454, post, 7.22, side * 51.25, 0.24, 0.13, 2.65);
+          box(0xffefbf, post, 7.12, side * 52.25, 0.33, 0.09, 1, bulb);
           if (!workshop || side === 1 || k !== 0) {
             // Cast-iron lamp bases and slatted benches along the boulevard.
             box(0x303639, side * 50, 0.39, k === 0 ? 5 : k, 0.31, 0.62, 0.31);
@@ -366,14 +285,16 @@ export function city(scene, pavement, phase, sunDir, clock) {
             } else tree(side * 48, k + 7);
             furniture(side, k);
           }
-          tree(k + 4, side * 48);
+          if (!site || k) tree(k + 4, side * 48);
         }
         box(0xded6c7, side * 50.8, 0.12, 0, 0.35, 0.04, 102);
         box(0xded6c7, 0, 0.12, side * 50.8, 102, 0.04, 0.35);
       }
-      if (park) {
+      if (site) {
+        buildSite(site,box,round,(u,v,w,l)=>obstacles.push({x:x+u,z:z+v,w:w/2+.3,l:l/2+.3}));
+      } else if (park) {
         for (let u of [-23, 23])
-          for (let v of [-23, 23]) box(0x628149, u, 0.12, v, 43, 0.05, 43);
+          for (let v of [-23, 23]) box(0x5c7140, u, 0.12, v, 43, 0.05, 43);
         for (let j = 0; j < 48; j++)
           tree(random() * 84 - 42, random() * 84 - 42);
       } else {
@@ -382,6 +303,10 @@ export function city(scene, pavement, phase, sunDir, clock) {
         for (let i = -1; i <= 1; i++)
           for (let j = -1; j <= 1; j++) {
             if (i === 0 && j === 0) continue;
+            if(region==="uk" && x===60 && z===-60 && i===1 && j===1){
+              obstacles.push({x:90,z:-30,w:6,l:6});
+              continue;
+            }
             if (workshop && i === -1 && j === 0) {
               garage(scene, box, bulb);
               obstacles.push({ x: 151, z: -60, w: 13, l: 14.5 });
@@ -423,7 +348,31 @@ export function city(scene, pavement, phase, sunDir, clock) {
               l: l / 2 + 0.38,
             });
             box(0x51565e, u, h + 0.16, v, w + 0.5, 0.32, l + 0.5);
-            if (historic) {
+            if(region==="in" && !residence) {
+              // Projecting sunshades and stepped pastel parapets along the sea.
+              const accent=[0x28787b,0xc16c46,0x6278a4,0xb18844][Math.abs((x+z)/120+i+j)%4];
+              for(let floor=1;floor<=Math.min(9,h/3.45);floor+=2){
+                const y=floor*3.45;
+                box(0xffefd2,u,y,v,w+1.4,.26,l+1.4);
+                box(accent,u,y-.19,v,w+1.1,.14,l+1.1);
+              }
+              if(i) for(const a of [-1,0,1])box(accent,u+i*(w/2+.26),h*.5+2.6,v+a*1.2,.45,h-2,.52);
+              box(0x37393c,u+5,h+1.6,v-5,3.2,3.2,3.2,stone,round);
+            }
+            if (historic && region==="pk") {
+              // Lahori brick terraces with shaded timber bays and pierced parapets.
+              const wood=0x49322a;
+              for(let a=-10;a<=10;a+=2)box(world.stone,u+a,h+.96,v,1.2,1.6,l);
+              for(let y=3.45;y<h;y+=3.45){
+                box(0xe8be83,u,y,v,w+.9,.3,l+.9);
+                if(i)for(const a of [-7,7]){
+                  const front=u+i*(w/2+.54);
+                  box(wood,front,y+1.3,v+a,1.4,2.4,4.6);
+                  for(let k=-1;k<=1;k++)box(0x47726d,front+i*.72,y+1.4,v+a+k*1.4,.1,1.6,1.1);
+                  box(0x743a2a,front,y+2.6,v+a,2.1,.3,5.2);
+                }
+              }
+            } else if (historic) {
               if (region==="uk") {
                 for (const side of [-1,1]){
                   box(0x804734,u+side*8,h+2,v,1.6,5.6,1.7);
@@ -431,16 +380,18 @@ export function city(scene, pavement, phase, sunDir, clock) {
                 }
                 for(let y=6.9;y<=h;y+=3.45)box(0xf2dfbb,u,y,v,w+.52,.24,l+.52);
               }
-              for (let tier = 0; tier < 6; tier++)
-                box(
-                  region==="uk"?0x43434a:0x8d483a,
-                  u,
-                  h + 0.55 + tier * 0.45,
-                  v,
-                  w - tier * 1.7,
-                  0.48,
-                  l - tier * 2,
-                );
+              if (region!=="pk") box(0x4a4d55, u, h + 0.3, v, w + 0.9, 4.1, l + 0.9, stone, roof);
+              else
+                for (let tier = 0; tier < 6; tier++)
+                  box(
+                    0x8d483a,
+                    u,
+                    h + 0.55 + tier * 0.45,
+                    v,
+                    w - tier * 1.7,
+                    0.48,
+                    l - tier * 2,
+                  );
             } else {
               box(0x737c81, u, h + 1, v, w * 0.4, 2, l * 0.36);
               // Parapet, plant and ducting keep skylines from ending flat.
@@ -560,7 +511,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
                   }
               }
               // Vary the depth and profile of the street-facing elevations.
-              if (!residence && style % 3 === 0) {
+              if (!historic && !residence && style % 3 === 0) {
                 for (let floor = 2; floor * 3.45 < h; floor += 2)
                   box(
                     0x737b80,
@@ -571,7 +522,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
                     0.18,
                     l - 0.4,
                   );
-              } else if (!residence && style % 3 === 1) {
+              } else if (!historic && !residence && style % 3 === 1) {
                 for (let q = -2; q <= 2; q++)
                   box(
                     0x58616b,
@@ -583,27 +534,27 @@ export function city(scene, pavement, phase, sunDir, clock) {
                     0.18,
                   );
               }
-              for (const offset of [-0.44, 0, 0.44])
+              for (const s of [-1, 1])
                 box(
-                  0x45484b,
-                  u + i * (w / 2 + 0.1),
-                  1.8,
-                  v + offset * l,
-                  0.25,
-                  3.45,
-                  0.39,
+                  historic ? 0xb9a98c : 0x596066,
+                  u + i * (w / 2 + 0.02),
+                  1.7,
+                  v + s * (l / 2 - 0.25),
+                  0.3,
+                  3.4,
+                  0.56,
                 );
             }
             if (j !== 0) {
-              for (const offset of [-0.44, 0, 0.44])
+              for (const s of [-1, 1])
                 box(
-                  0x45484b,
-                  u + offset * w,
-                  1.8,
-                  v + j * (l / 2 + 0.1),
-                  0.39,
-                  3.45,
-                  0.25,
+                  historic ? 0xb9a98c : 0x596066,
+                  u + s * (w / 2 - 0.25),
+                  1.7,
+                  v + j * (l / 2 + 0.02),
+                  0.56,
+                  3.4,
+                  0.3,
                 );
             }
             if (h > 15 && j !== 0) {
@@ -710,7 +661,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
   signs(scene);
   limits(scene);
   for (const [name, { x, z }] of Object.entries(places)) {
-    if (name === "Garage" || name==="Airport") continue;
+    if (name === "Garage" || name==="Airport" || name==="Big Ben") continue;
     const canvas = document.createElement("canvas");
     canvas.width = 512;
     canvas.height = 100;
@@ -751,12 +702,14 @@ export function city(scene, pavement, phase, sunDir, clock) {
     shops,
     buildings: obstacles,
     walkable: (x, z) =>
-      x>=4320 ? terminalFloor(x,z) : inside(Math.max(x, -8), z, 0.35) &&
+      (region==="uk" ? x>=entrance && x<591 && Math.abs(z-aisle)<48 : x>=entrance-8)
+        ? terminalFloor(x,z) : inside(Math.max(x, -8), z, 0.35) &&
       x > -14.2 &&
       !lots
         .get(lot(x, z))
         ?.some((b) => Math.abs(x - b.x) < b.w && Math.abs(z - b.z) < b.l),
-    update: (camera, economy = false) => {
+    update: (camera, economy = false, hour=10) => {
+      updateTower?.(camera,hour,economy);
       bulb.color.setScalar(1.1 + Math.max(0, -phase.value) * 3.25);
       lettering.color.setScalar(0.8 + Math.max(0, -phase.value) * 0.56);
       for (const root of chunks) {

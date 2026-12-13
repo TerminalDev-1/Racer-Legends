@@ -1,18 +1,35 @@
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { lampLight } from "./facade.js";
 import * as T from "three";
 
 // Leaves share one sway so a gust moves down the street.
-function sway(mat, clock, amount) {
+function sway(mat, clock, amount, phase) {
   mat.onBeforeCompile = (s) => {
     s.uniforms.gust = clock;
+    if (phase) s.uniforms.phase = phase;
     s.vertexShader =
-      "uniform float gust;\n" +
+      "uniform float gust;varying vec3 world;varying vec3 leaf;\n" +
       s.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
  vec3 root=instanceMatrix[3].xyz;
+ leaf=position;
+ world=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
  float wave=sin(gust*1.3+root.x*.21+root.z*.17)+.45*sin(gust*3.1+root.z*.6+position.x*3.);
  transformed.xz+=wave*${amount.toFixed(3)}*(.35+length(position.xz))*vec2(1.,.6);`,
       );
+    if (!phase) return;
+    // The heart of the crown stays dark, the outer leaves catch the light,
+    // and street lamps light the underside after dark.
+    s.fragmentShader =
+      "varying vec3 world;varying vec3 leaf;uniform float phase;" +
+      lampLight +
+      s.fragmentShader
+        .replace("#include <color_fragment>", `#include <color_fragment>
+ float outer=smoothstep(.16,.5,length(leaf*vec3(1.,1.15,1.)));
+ diffuseColor.rgb*=(.5+.95*outer)*(.8+.5*smoothstep(-.4,.4,leaf.y));`)
+        .replace("#include <opaque_fragment>", `outgoingLight+=diffuseColor.rgb*lampGlow(world)*smoothstep(.15,-.65,phase)*.3;
+ #include <opaque_fragment>`);
   };
   return mat;
 }
@@ -51,51 +68,84 @@ function cards(list) {
   g.setIndex(idx);
   return g;
 }
-export function crown(random, clock) {
+export function crown(random, clock, phase) {
+  // A spray of small leaves on twigs, denser towards the stem.
   const c = document.createElement("canvas");
-  c.width = c.height = 256;
+  c.width = c.height = 512;
   const ctx = c.getContext("2d");
-  for (let i = 0; i < 210; i++) {
+  ctx.strokeStyle = "#4b4230";
+  for (let i = 0; i < 11; i++) {
+    const a = random() * 6.283;
+    ctx.lineWidth = 2 + random() * 2.5;
+    ctx.beginPath();
+    ctx.moveTo(256, 256);
+    ctx.quadraticCurveTo(256 + 90 * Math.cos(a + 0.4), 256 + 90 * Math.sin(a + 0.4), 256 + 200 * Math.cos(a), 256 + 200 * Math.sin(a));
+    ctx.stroke();
+  }
+  for (let i = 0; i < 1150; i++) {
     const a = random() * 6.283,
-      r = Math.sqrt(random()) * 104;
-    const x = 128 + r * Math.cos(a),
-      y = 128 + r * Math.sin(a) * 0.86;
-    const light = 24 + random() * 24 + (128 - y) * 0.07;
-    ctx.fillStyle = `hsl(${72 + random() * 34} ${38 + random() * 16}% ${light}%)`;
+      r = random() ** 0.62 * (188 + 46 * Math.sin(a * 5 + 1)),
+      x = 256 + r * Math.cos(a),
+      y = 256 + r * Math.sin(a);
+    const light = 17 + (i / 1150) * 20 + random() * 10,
+      size = 8 + random() * 6;
+    ctx.fillStyle = `hsl(${76 + random() * 28} ${32 + random() * 16}% ${light}%)`;
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(random() * 6.283);
+    ctx.rotate(a + (random() - 0.5) * 2.2);
     ctx.beginPath();
-    ctx.moveTo(-13, 0);
-    ctx.quadraticCurveTo(0, -7.5, 13, 0);
-    ctx.quadraticCurveTo(0, 7.5, -13, 0);
+    ctx.moveTo(-size, 0);
+    ctx.quadraticCurveTo(-size * 0.1, -size * 0.75, size, 0);
+    ctx.quadraticCurveTo(-size * 0.1, size * 0.75, -size, 0);
     ctx.fill();
     ctx.restore();
   }
-  const list = [];
-  for (let i = 0; i < 26; i++) {
-    // Spread sprays evenly over a flattened ball.
-    const y = 1 - (2 * (i + 0.5)) / 26,
-      a = i * 2.39996,
-      r = Math.sqrt(1 - y * y);
-    const n = new T.Vector3(r * Math.cos(a), y, r * Math.sin(a));
-    const p = n.clone().multiplyScalar(0.3 + 0.07 * random());
-    p.y *= 0.84;
-    const look = n.clone().add(new T.Vector3(random() - 0.5, random() * 0.5, random() - 0.5).multiplyScalar(1.1)).normalize();
-    const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), look);
-    const size = 0.46 + random() * 0.16;
-    list.push({ p, q, n, w: size, h: size });
-  }
+  // Clumps of foliage on separate boughs, rather than one round ball.
+  const list = [],
+    boughs = [
+      [0, 0.17, 0, 0.3],
+      [0.22, 0.02, 0.06, 0.25],
+      [-0.2, 0.05, 0.12, 0.26],
+      [0.03, -0.03, -0.23, 0.25],
+      [-0.06, -0.09, 0.2, 0.22],
+      [0.14, -0.13, -0.1, 0.2],
+    ];
+  for (const [bx, by, bz, size] of boughs)
+    for (let i = 0; i < 8; i++) {
+      const y = 1 - (2 * (i + 0.5)) / 8,
+        a = i * 2.39996 + bx * 20,
+        r = Math.sqrt(1 - y * y),
+        n = new T.Vector3(r * Math.cos(a), y, r * Math.sin(a)),
+        p = new T.Vector3(bx, by, bz).addScaledVector(n, size * (0.52 + random() * 0.2));
+      const look = n.clone().add(new T.Vector3(random() - 0.5, random() * 0.6, random() - 0.5)).normalize(),
+        q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), look),
+        w = size * (1.15 + random() * 0.35);
+      list.push({ p, q, n, w, h: w });
+    }
+  // Trunk in metres across and one unit tall, forking into the crown.
+  const limb = (from, to, r0, r1) => {
+    const a = new T.Vector3(...from),
+      d = new T.Vector3(...to).sub(a);
+    return new T.CylinderGeometry(r1, r0, d.length(), 7, 1, true)
+      .translate(0, d.length() / 2, 0)
+      .applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()))
+      .translate(a.x, a.y, a.z);
+  };
+  const trunk = mergeGeometries([
+    limb([0, 0, 0], [0.02, 0.14, 0], 0.23, 0.145),
+    limb([0.02, 0.12, 0], [0.05, 0.95, 0.03], 0.145, 0.105),
+    limb([0.05, 0.9, 0.03], [0.5, 1.45, 0.2], 0.08, 0.03),
+    limb([0.05, 0.86, 0.03], [-0.55, 1.4, 0.15], 0.075, 0.03),
+    limb([0.05, 0.92, 0.03], [0.05, 1.5, -0.5], 0.07, 0.025),
+  ]);
   return {
+    trunk,
     geometry: cards(list),
     material: sway(
-      new T.MeshLambertMaterial({
-        map: texture(c),
-        alphaTest: 0.45,
-        side: T.DoubleSide,
-      }),
+      new T.MeshLambertMaterial({ map: texture(c), alphaTest: 0.42, side: T.DoubleSide }),
       clock,
       0.011,
+      phase,
     ),
   };
 }

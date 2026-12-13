@@ -94,8 +94,9 @@ void main(){
  c=mix(c,bright,cirrus*.31*smoothstep(.03,.26,h));
  c=mix(c,cloud,alpha);
  float az=atan(ray.z,ray.x);
- float ridge=.016+.105*field(vec2(az*9.,15.))+.012*n(vec2(az*120.,2.));
- float ridge2=.052+.112*field(vec2(az*6.,62.))+.008*n(vec2(az*85.,4.));
+ // Low wooded hills and far rooftops along the horizon.
+ float ridge=.004+.034*field(vec2(az*7.,15.))+.006*n(vec2(az*150.,2.));
+ float ridge2=.02+.04*field(vec2(az*4.,62.))+.003*n(vec2(az*110.,4.));
  c=mix(c,horizon*vec3(.79,.84,.93),.68*(1.-smoothstep(ridge2-.003,ridge2,h)));
  c=mix(c,horizon*vec3(.65,.72,.81),.82*(1.-smoothstep(ridge-.002,ridge,h)));
  c=mix(c,horizon*.85,mist*.83+cover*.1);
