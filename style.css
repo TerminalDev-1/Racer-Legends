@@ -1364,7 +1364,8 @@ body:before {
     animation: none;
     width: min(460px, 38vw);
   }
-  .cell #officer {
+  .cell #officer,
+  .court #officer {
     bottom: 48px;
   }
 }

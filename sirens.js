@@ -315,6 +315,15 @@ export function sirens(ctx) {
       noise(to, { length: 0.06, level: 0.6, from: 3200, until: 1700, q: 4 });
       pitch(to, { length: 0.24, level: 0.12, from: 2600, until: 900, type: "triangle" });
     },
+    // Wood on wood, twice.
+    gavel() {
+      const to = place();
+      for (const at of [0, 0.28]) {
+        pitch(to, { at, length: 0.1, level: 0.9, from: 420, until: 140, type: "triangle" });
+        noise(to, { at, length: 0.06, level: 0.7, from: 1700, until: 700, q: 1.6 });
+        noise(to, { at: at + 0.03, length: 0.5, level: 0.07, type: "lowpass", from: 900, until: 300 });
+      }
+    },
     scrape() {
       const to = place();
       noise(to, { length: 0.5, level: 0.3, from: 2600, until: 1500, q: 9 });

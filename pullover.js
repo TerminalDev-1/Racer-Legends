@@ -1,3 +1,4 @@
+import { offences } from "./docket.js";
 import { speechOrder } from "./speech.js";
 import { phrase } from "./minds.js";
 import { Interview, brief, closes, endings, fits, nightsIn, read, unclear } from "./interview.js";
@@ -153,19 +154,35 @@ export function pullover({ police, speak, facts, cue }) {
     await say((react + " " + beat.next).trim());
     if (on()) listen();
   }
+  // The computer has the whole list, and it is too long for a ticket.
+  async function booked(react, on) {
+    await say((react + " Hold on. Let me run your name.").trim());
+    if (!on()) return;
+    cue("radio");
+    const { docket } = police;
+    await speak(docket.count + " open offences on that driver. " + docket.charges.slice(0, 3).map(({ kind, times }) => offences[kind].name + (times > 1 ? ", " + times + " times" : "")).join(". ") + ". Bring them in.", "dispatch");
+    cue("radioOff");
+    if (!on()) return;
+    const text = endings.arrest.record;
+    await say(police.walker ? endings.foot(text) : text);
+    if (!on()) return;
+    close();
+    police.arrest("record");
+  }
   async function finish(ending, react, { before, question, on }) {
     if (talk.place === "cell") {
       const { say: bill, ...result } = talk.verdict();
       // With a lawyer there is nothing to add: no fine, only the arrest itself.
-      const { amount, nights } = ending === "lawyer" ? { amount: 0, nights: talk.sentence(true) } : result;
+      const { amount, nights } = ending === "lawyer" ? { amount: 0, nights: police.court ? 1 : talk.sentence(true) } : result;
       await say(
-        ending === "lawyer" ? endings.lawyer + " " + nightsIn(nights) + "." : ending === "strikes" ? react + " " + endings.cellStrikes : react + " " + bill,
+        police.court ? (ending === "lawyer" ? endings.counsel : react + " " + (ending === "strikes" ? endings.courtStrikes : talk.summons)) : ending === "lawyer" ? endings.lawyer + " " + nightsIn(nights) + "." : ending === "strikes" ? react + " " + endings.cellStrikes : react + " " + bill,
       );
       if (!on()) return;
       close();
       police.discharge(amount, nights);
       return;
     }
+    if (ending === "decide" && police.docket.enough) return booked(talk.kindly ? "" : react ?? "", on);
     if (ending !== "decide") {
       const text = endings.arrest[ending];
       await say(react + " " + (police.walker ? endings.foot(text) : text));

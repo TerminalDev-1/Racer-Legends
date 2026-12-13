@@ -4,6 +4,7 @@ import {segment, motorway, divided} from "./network.js";
 import { laneSign, currency } from "./world.js";
 import { distance, angle, bearing, limitAt, road, snap } from "./navigation.js";
 import { STEP } from "./explore.js";
+import { docket } from "./docket.js";
 import { casebook } from "./casebook.js";
 import { detour, gap } from "./detour.js";
 import { HURT } from "./rescue.js";
@@ -45,10 +46,12 @@ export class Patrol {
   lenient = false;
   constructor(
     ledger,
-    { storage, speedChecks = false, traffic, nearby = () => false, walkable = () => true, victims = () => [], aid, emit = () => {}, choose, limit = limitAt, patience = PATIENCE } = {},
+    { storage, speedChecks = false, traffic, nearby = () => false, walkable = () => true, victims = () => [], aid, emit = () => {}, choose, limit = limitAt, patience = PATIENCE, court = false } = {},
   ) {
-    Object.assign(this, { ledger, speedChecks, traffic, nearby, walkable, victims, aid, emit, choose, patience, posted: limit });
+    Object.assign(this, { ledger, speedChecks, traffic, nearby, walkable, victims, aid, emit, choose, patience, court, posted: limit });
     this.cases = casebook(storage);
+    // Everything no judge has seen yet.
+    this.docket = docket(this.cases.book, () => this.cases.save());
     this.reset();
   }
   reset() {
@@ -131,7 +134,7 @@ export class Patrol {
       post.away=true;
       const gap=Math.max(0,this.travel-at);
       const prior=this.ledger.state.tickets;
-      this.charge(reading>limit+30?60:25,"Speeding fine");
+      this.charge(reading>limit+30?60:25,"Speeding fine",reading+" in "+inZone(limit));
       if(this.speedEpisode)this.speedEpisode.radarFine=true;
       this.over=0;
       this.start("Speeding","Radar, "+reading+" mph in "+inZone(limit),prior,gap,unit);
@@ -275,6 +278,7 @@ export class Patrol {
   raid(crime, walker = null, recognized = false) {
     if (this.custody) return;
     this.robbed = crime;
+    this.docket.add("Robbery", crime.name);
     const detail = "Robbing " + crime.name;
     if (this.scene) {
       this.scene.reason = this.reason = this.detail = detail;
@@ -322,7 +326,7 @@ export class Patrol {
   seize(detail, { robbed = null, seconds = 0 } = {}) {
     if (this.custody) return;
     this.cases.book.busts++;
-    this.cases.save();
+    this.docket.add("Evading police", Math.max(5, seconds) + " seconds");
     Object.assign(this, { detail, reason: detail, robbed, chased: Math.max(1, seconds), ran: false, dodged: [], wreck: null, prior: this.ledger.state.tickets });
     this.scene = { stage: "ride", t: 0, hold: 0, reason: detail, chased: true, water: true };
     this.emit("arrest", detail);
@@ -377,7 +381,8 @@ export class Patrol {
     this.announce(event + (this.phase === "stop" ? " · Stay at the scene" : ""));
     return this.message;
   }
-  charge(amount, title) {
+  charge(amount, title, detail = "") {
+    this.docket.add(title, detail);
     const paid = this.ledger.ticket(amount, title);
     return paid ? " · −" + currency + paid : " · Wallet empty";
   }
@@ -636,7 +641,7 @@ export class Patrol {
   // dark again. jail: the sentence. free: back to the street.
   get custody() {
     const stage = this.scene?.stage;
-    return ["cuff", "escort", "ride", "cell", "booked", "jail", "free"].includes(stage) ? stage : "";
+    return ["cuff", "escort", "ride", "cell", "summons", "court", "booked", "jail", "free"].includes(stage) ? stage : "";
   }
   arrest(reason) {
     if (this.scene?.stage !== "talk") return;
@@ -734,6 +739,9 @@ export class Patrol {
       scene.stage = "cell";
       scene.t = 0;
       this.emit("cell", scene);
+    } else if (scene.stage === "summons" && scene.t > 3.4) {
+      Object.assign(scene, { stage: "court", t: 0 });
+      this.emit("court", scene);
     } else if (scene.stage === "booked" && scene.t > 3.2) {
       Object.assign(scene, { stage: "jail", t: 0, hours: 0 });
       this.emit("jail", scene);
@@ -748,7 +756,7 @@ export class Patrol {
       this.leaving = [];
       this.cooldown = 45;
       this.emit("free", hour);
-      return how + (amount ? this.charge(amount, "Police charges") : " · No fine");
+      return how + (amount ? this.charge(amount, this.court ? "Court fine" : "Police charges") : " · No fine");
     }
   }
   // Half a step behind the person in cuffs, with a hand on their arm. Where
@@ -782,8 +790,35 @@ export class Patrol {
   // The interrogation is over: so much to pay, so many nights to serve.
   discharge(amount, nights = 1) {
     if (this.scene?.stage !== "cell") return;
+    if (this.court) {
+      // A judge has the last word, and hears what was said in here.
+      Object.assign(this.scene, { stage: "summons", t: 0, extra: { amount, nights } });
+      this.emit("summons");
+      return;
+    }
     Object.assign(this.scene, { stage: "booked", t: 0, amount, nights });
     this.emit("verdict", nights);
+  }
+  // Walking into the court and asking for it.
+  surrender() {
+    if (this.unit || this.custody || !this.docket.count) return false;
+    this.scene = { stage: "summons", t: 0, hold: 0, extra: { amount: 0, nights: 1 }, reason: "surrender" };
+    this.emit("summons");
+    return true;
+  }
+  // The trial is over, and everything it dealt with is off the list.
+  sentenced({ nights, amount, free }) {
+    if (this.scene?.stage !== "court") return;
+    const { book } = this.cases;
+    book.trials = (book.trials ?? 0) + 1;
+    if (free) book.acquitted = (book.acquitted ?? 0) + 1;
+    this.docket.clear();
+    Object.assign(this.scene, { stage: "booked", t: 0, amount, nights });
+    if (nights) this.emit("verdict", nights);
+    else {
+      this.scene.hours = 16; // out by noon
+      this.unlock(free ? "Not guilty" : "Free to go");
+    }
   }
   // Hours from booking until the morning of release.
   get term() {
@@ -1184,7 +1219,7 @@ export class Patrol {
         event =
           "Speeding · " +
           reading +
-          this.charge(mph > limit + 30 ? 60 : 25, "Speeding fine");
+          this.charge(mph > limit + 30 ? 60 : 25, "Speeding fine", reading + " in " + inZone(limit));
         if (!episode.repeat && !episode.responded && !this.unit && !this.cooldown) {
           episode.responded=true;
           this.start(
@@ -1312,7 +1347,7 @@ export class Patrol {
     this.settle(true);
     this.cases.book.busts++;
     this.cases.save();
-    const event = "Busted" + this.charge(45, "Failure to stop");
+    const event = "Busted" + this.charge(45, "Failure to stop", Math.max(5, Math.round(this.chased)) + " seconds");
     this.approach(this.detail);
     this.emit("bust");
     return event;
@@ -1321,6 +1356,7 @@ export class Patrol {
     this.settle(false);
     this.cases.book.escapes++;
     this.cases.save();
+    this.docket.add("Evading police", Math.max(5, Math.round(this.chased)) + " seconds");
     this.finish();
     this.emit("lost");
     return "Police lost you";

@@ -1,10 +1,12 @@
 import { world } from "./world.js";
+import { COURT, venue } from "./career.js";
 import * as T from "three";
 import { pedestrian } from "./pedestrian.js";
 import { pullover } from "./pullover.js";
 import { sirens } from "./sirens.js";
 import { station } from "./station.js";
 import { jail } from "./jail.js";
+import { hearing } from "./hearing.js";
 import { endings, nightsIn } from "./interview.js";
 
 // Radio traffic. Lines take turns instead of being drawn at random.
@@ -129,11 +131,26 @@ export function cops(scene, police, api) {
     facts: () => ({ ...police.facts, ...api.facts() }),
     cue: (name, data) => cues[name]?.(data),
   });
+  const trial = hearing({
+    room: () => api.courtroom(),
+    speak: api.speak,
+    audio: () => (api.muted() ? null : sound),
+    finish: (result) => police.sentenced(result),
+  });
+  // The same form answers the officer and the judge.
+  const toOfficer = $("officerForm").onsubmit;
+  $("officerForm").onsubmit = (e) => {
+    if (!trial.open) return toOfficer(e);
+    e.preventDefault();
+    const said = $("officerText").value.trim();
+    if (said) trial.answer(said);
+  };
   function leaveRoom() {
     hum?.();
     hum = null;
+    trial.close();
     blackout();
-    document.body.classList.remove("custody", "cell", "jail");
+    document.body.classList.remove("custody", "cell", "court", "jail");
   }
   const cues = {
     door: (o) => sound?.door(o),
@@ -198,6 +215,22 @@ export function cops(scene, police, api) {
       blackout();
       seated = next;
     },
+    summons() {
+      sound?.cell();
+      document.body.classList.add("custody");
+      globalThis.speechSynthesis?.cancel();
+      blackout(venue(COURT).name, "The next morning");
+    },
+    court(scene) {
+      hum?.();
+      hum = null;
+      document.body.classList.remove("cell");
+      document.body.classList.add("court");
+      api.seated();
+      const { charges } = police.docket;
+      trial.begin({ charges, extra: scene.extra, number: police.cases.book.trials ?? 0, record: police.cases.book.trials ? "known" : "" });
+      blackout();
+    },
     verdict(nights) {
       sound?.cell();
       blackout(nightsIn(nights) + " in jail", world.city+" · Cell block A");
@@ -206,7 +239,7 @@ export function cops(scene, police, api) {
     },
     jail() {
       block ??= jail();
-      document.body.classList.remove("cell");
+      document.body.classList.remove("cell", "court");
       document.body.classList.add("jail");
       sound?.cell();
       api.jailed(block);
@@ -214,7 +247,7 @@ export function cops(scene, police, api) {
     },
     unlock(how) {
       sound?.cell();
-      blackout(how, police.scene?.water ? "They fished your car out of the river" : "Your car is where you left it");
+      blackout(how, police.scene?.water ? "They fished your car out of the river" : how === "Not guilty" ? "Acquitted on every count" : "Your car is where you left it");
     },
     free(hour) {
       leaveRoom();
@@ -241,7 +274,8 @@ export function cops(scene, police, api) {
     get sound() {
       return sound;
     },
-    hear: talk.hear,
+    hear: (text) => trial.hear(text) || talk.hear(text),
+    trial,
     silence() {
       sound?.update(api.ear(), [], { dt: 0, quiet: true });
     },
@@ -251,7 +285,10 @@ export function cops(scene, police, api) {
     },
     get room() {
       const { custody } = police;
-      if (custody === "cell" || custody === "booked") return room;
+      if (custody === "court") return api.courtroom();
+      if (custody === "cell" || custody === "summons") return room;
+      // After a trial it stays dark until the cell door.
+      if (custody === "booked") return police.court ? api.courtroom() : room;
       return custody === "jail" || custody === "free" ? block : null;
     },
     update(dt, time, outdoors) {

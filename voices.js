@@ -3,6 +3,7 @@
 const casts = {
   nova: { pick: ["Aria", "Jenny", "Sonia", "Hazel", "Zira"], rate: 1.07, pitch: 1 },
   officer: { pick: ["Guy", "David", "George", "Ryan", "Mark"], rate: 1.02, pitch: 0.86 },
+  judge: { pick: ["George", "Ryan", "Susan", "David", "Mark"], rate: 0.96, pitch: 0.78 },
   clerk: { pick: ["Jenny", "Zira", "Libby", "Hazel", "Susan"], rate: 1.3, pitch: 1.25 },
   guard: { pick: ["Mark", "George", "Ryan", "David"], rate: 0.98, pitch: 0.7 },
   driver: { pick: ["Ryan", "George", "Susan", "Hazel", "Libby"], rate: 1.16, pitch: 1.08 },

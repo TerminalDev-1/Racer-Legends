@@ -77,6 +77,7 @@ import { cockpit } from "./cabin.js";
 import { ocean } from "./water.js";
 import { Walker } from "./explore.js";
 import { KM, MAX_SPEED, stepVoice } from "./commands.js";
+import { save } from "./mode.js";
 import { Voyage } from "./voyage.js";
 import { fleet } from "./fleet.js";
 import { WATER, bridges, slipAt } from "./river.js";
@@ -122,7 +123,7 @@ let recovery = 0,
 // Dents, marks on the road and whatever the crash knocked loose.
 let savedDents;
 try {
-  savedDents = localStorage;
+  savedDents = save;
 } catch {}
 const damage = new Damage(savedDents),
   scars = aftermath(scene);
@@ -714,6 +715,8 @@ function interrupt() {
 // In handcuffs the police move the player. In a cell they can walk around.
 const held = () => !!life.police.custody && life.police.custody !== "jail";
 const indoorsOnly = ["Walk", "Run", "Back", "Steps", "Stop", "Left", "Right", "Around", "Up", "Down", "Center", "Turn"];
+// Space moves a trial along.
+const hurry = () => life.police.custody === "court" && life.force.trial.skip();
 function act(next) {
   if (life.hub.busy) return;
   if (
@@ -1296,6 +1299,10 @@ onkeydown = (e) => {
     } else if (e.code === "KeyP" || e.code === "Escape") act({ mode: paused ? "Resume" : "Pause" });
     else if (e.code === "KeyR") act({ mode: "Restart" });
     return;
+  }
+  if (e.code === "Space" && life.police.custody === "court") {
+    e.preventDefault();
+    return hurry();
   }
   if (isMovementKey(e.code) || e.code.startsWith("Shift")) keys.press(e.code);
   if (isMovementKey(e.code)) life.takeover();

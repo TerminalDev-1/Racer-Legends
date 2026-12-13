@@ -88,7 +88,7 @@ export const DEALER = 101,
   NEWS = 103;
 export const venues = [
   { style: DEALER, name: "Legends Motors", x: 180, z: 180, side: -1, also: /\b(?:car )?dealer(?:ship|s)?\b|\bcar (?:showroom|shop|lot)\b|\bshowroom\b|\blegends? motors?\b|\b(?:buy|get) (?:me )?(?:a |another )?(?:new |better |faster )*car\b/ },
-  { style: COURT, name: "Crown Court", x: 300, z: 180, side: -1, also: /\b(?:crown court|court ?house|courtroom|the court)\b/ },
+  { style: COURT, name: { uk: "Crown Court", us: "Criminal Court" }[region] ?? "Sessions Court", x: 300, z: 180, side: -1, also: /\b(?:(?:crown|criminal|sessions) court|court ?house|courtroom|the court)\b/ },
   { style: NEWS, name: "RLN News", x: 60, z: 300, side: 1, also: /\brln\b|\bnews ?(?:station|room|studio|building|centre|center|desk)\b|\btv (?:station|studio)\b|\bbroadcasting\b/ },
 ];
 export const venueAt = (x, z) => venues.find((v) => v.x === x && v.z === z);

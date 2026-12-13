@@ -1,3 +1,4 @@
+import { save } from "./mode.js";
 // World coordinates are metres. A positive lane sign means right-hand traffic.
 export const worlds = {
   uk: {
@@ -64,7 +65,7 @@ export const worlds = {
 export function currentWorld() {
   try {
     const key =
-      JSON.parse(localStorage.getItem("pacific-career-v1"))?.region ?? sessionStorage.getItem("racer-world");
+      JSON.parse(save.getItem("pacific-career-v1"))?.region ?? sessionStorage.getItem("racer-world");
     if (Object.hasOwn(worlds, key)) return key;
   } catch {}
   return "uk";

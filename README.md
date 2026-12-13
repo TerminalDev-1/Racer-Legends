@@ -113,9 +113,22 @@ Reverse to clear a blocked lane. GPS waits for space and resumes the route.
 - Change lanes to miss the spikes, or take the gap beside a roadblock. Get out of the car and the officers chase you on foot. Hiding in a shop for about 15 seconds shakes them off.
 - Getting caught costs another £45. After a long chase (about half a minute, or any running on foot) you are questioned and then arrested, with short panic as the only exception.
 - Under arrest you are handcuffed, read your rights, walked around the traffic to the cruiser, put in the back seat and questioned again in the interrogation room. V switches between your chair and the security camera. Lies, insults and showing no remorse go on the bill, up to £150, and add nights in jail. Owning up and cooperating keeps it short, and asking for a lawyer ends the interview.
-- After the interrogation you go to a cell. The clock at the top shows jail time, at two seconds per hour. Walk around, sleep on the bunk with **F** to skip to the next morning, or post bail with **X** for £60 per night left. Then you are back next to your car.
+- Every offence also goes on your record until a court has dealt with it. Paying the fine on the spot does not remove it. Once the list is long enough (eight speeding tickets, or a robbery and two smaller things), the next officer who looks you up arrests you, however polite you are.
+- The morning after the interrogation you stand trial. See below.
+- After a prison sentence you go to a cell. The clock at the top shows jail time, at two seconds per hour. Walk around, sleep on the bunk with **F** to skip to the next morning, or post bail with **X** for £60 per night left. Then you are back next to your car.
 - Stay more than 170 m ahead and they lose you.
 - Sirens, radio chatter, doors, footsteps and impacts come from where they happen, and get quieter while someone talks or the microphone listens.
+
+## In court
+
+Crown Court is a real building on the map. You get there in handcuffs, or you walk in yourself and choose “Face your charges”.
+
+1. The clerk reads up to four counts, taken from what you actually did. Plead guilty or not guilty to each, with a button, by typing or out loud. Pleading guilty takes a third off.
+2. If you fight a count, the prosecutor presents the evidence. Every piece of evidence has exactly one hole in it. Pick the argument that points at it and the jury clears you on that count. Anything else does not work.
+3. You get the last word. An apology takes a night off, insulting the judge adds two.
+4. The foreman reads the verdicts and the judge passes sentence: free to go, a fine, or up to seven nights in prison. What you said in the interrogation room counts too.
+
+**Space** moves to the next line. `docket.js` keeps the record, `trial.js` holds the rules, `hearing.js` runs the session and `courtroom.js` draws it.
 
 ## Robbery
 

@@ -14,9 +14,11 @@ import { patrolNearby, traffic } from "./traffic.js";
 import { Walker } from "./explore.js";
 import { garage } from "./models.js";
 import { Marine, RIFLE } from "./marine.js";
+import { save } from "./mode.js";
 import { Gunfire } from "./gunfire.js";
 import { ballistics } from "./ballistics.js";
 import { WATER } from "./river.js";
+import { courtroom } from "./courtroom.js";
 import { showroom } from "./showroom.js";
 import { carCard } from "./cardesk.js";
 import { Rescue } from "./rescue.js";
@@ -50,7 +52,7 @@ export function cityLife(scene, town, vehicle, api) {
   const trafficSim = traffic(scene, town.shops);
   let storage;
   try {
-    storage = localStorage;
+    storage = save;
   } catch {}
   const ledger = economy(storage),
     state = ledger.state,
@@ -100,7 +102,7 @@ export function cityLife(scene, town, vehicle, api) {
       police.seize("Criminal damage and evading police on the river", { robbed, seconds: Math.round((story.seconds ?? 0) + marine.seconds) });
     } else if (name === "ashore") force.cue("ashore");
   });
-  const police=new Patrol(ledger,{storage,choose,speedChecks:true,traffic:()=>[...trafficSim.nearbyCars(),...(rescue.van?[rescue.van]:[])],nearby:p=>patrolNearby(trafficSim.cars,p),walkable:town.walkable,victims:()=>rescue.waiting,aid:v=>rescue.firstAid(v),emit(name,data){
+  const police=new Patrol(ledger,{storage,choose,speedChecks:true,court:true,traffic:()=>[...trafficSim.nearbyCars(),...(rescue.van?[rescue.van]:[])],nearby:p=>patrolNearby(trafficSim.cars,p),walkable:town.walkable,victims:()=>rescue.waiting,aid:v=>rescue.firstAid(v),emit(name,data){
     if(name==="bust"){
       // Caught: the bag goes back, and the police know what was in it.
       if(police.robbed)police.robbed.amount=heist.loot||police.robbed.amount;
@@ -114,6 +116,7 @@ export function cityLife(scene, town, vehicle, api) {
   const force=cops(scene,police,{...api,
     ambulance:()=>rescue.van,
     marine:()=>marine,
+    courtroom:()=>roomFor(COURT),
     // Nobody came out, so the officers go in.
     storm(){leave();say("Police are inside")},
     jailed({start}){api.setWalker(new Walker(start.x,start.z,start.yaw),false)},
@@ -176,6 +179,7 @@ export function cityLife(scene, town, vehicle, api) {
       [HOME]: ["home", apartment],
       [JEWELER]: ["jeweler", jeweler],
       [DEALER]: ["showroom", () => showroom(cars)],
+      [COURT]: ["court", courtroom],
     }[style] ?? ["shop", interior];
     return (rooms[kind] ??= build());
   };
@@ -485,6 +489,12 @@ export function cityLife(scene, town, vehicle, api) {
       } else if (spot === "car") {
         if ($("carDesk").hidden) lookAt(room.spot(w).model);
         else closeCar();
+      } else if (spot === "surrender") {
+        if (!police.docket.count) return say("You have no open charges");
+        if (heist.hot || police.unit || marine.phase) return say("Not with the police after you");
+        leave();
+        api.interrupt();
+        police.surrender();
       } else if (shop.style < HOME || spot === "door") leave();
     } else if (hub.interact(w)) return;
     else if (near && w) enter(near);
@@ -766,7 +776,7 @@ export function cityLife(scene, town, vehicle, api) {
         state.cash +
         (heist.loot ? " · Bag " + currency + heist.loot : "") +
         (state.job === null ? "" : " · " + businesses[state.job].role) +
-        (!w && patrol ? " · Patrol nearby" : "");
+        (!w && patrol && !police.custody ? " · Patrol nearby" : "");
       if ($("cityStatus").textContent !== status)
         $("cityStatus").textContent = status;
     },

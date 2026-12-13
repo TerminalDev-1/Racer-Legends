@@ -1,7 +1,7 @@
 import * as T from "three";
 import { forge } from "./car.js";
 import { models } from "./models.js";
-import { COURT, DEALER, NEWS, venues } from "./career.js";
+import { COURT, DEALER, NEWS, venue, venues } from "./career.js";
 
 // The buildings that are more than a shop: the dealership, the Crown Court
 // and the news station. Each takes a whole block and faces its avenue.
@@ -114,7 +114,7 @@ export function civic(scene, { group, board, stone, round, lampHead }) {
         box(0x23282c, o * 30.5, 2.4, s * 17.4, 0.22, 4.4, 0.22);
         box(0xffe7b8, o * 30.5, 4.9, s * 17.4, 0.7, 0.8, 0.7, bulb);
       }
-      sign("CROWN   COURT", 12.92, 29.35, 17, 1.25, "#cabfa6", "#3b3428");
+      sign(venue(COURT).name.toUpperCase().replace(" ", "   "), 12.92, 29.35, 17, 1.25, "#cabfa6", "#3b3428");
       block(-o * 4, 0, 44.5, 66.5);
       for (let k = 0; k < 8; k++) block(o * 27.4, -15.4 + k * 4.4, 1.5, 1.5);
       for (const s of [-1, 1]) for (let k = 0; k < 3; k++) tree(o * 38, s * (28 + k * 7));

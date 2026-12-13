@@ -1,3 +1,5 @@
+import { wardrobe } from "./wardrobe.js";
+import { criminal } from "./mode.js";
 import { world, region } from "./world.js";
 import { district, road, snap } from "./navigation.js";
 import { slipAt, slipHeight } from "./river.js";
@@ -61,14 +63,12 @@ export function pedestrian(scene, outfit = "") {
     inmate = outfit === "inmate",
     clerk = outfit === "clerk",
     medic = outfit === "medic",
-    driver = outfit.startsWith("driver") ? Number(outfit.slice(6)) : -1,
-    plain = inmate || clerk || medic || driver >= 0;
-  // Everybody in traffic is somebody else: skin, hair, top and trousers.
-  const look = [
-    [0xd9a27c, 0x2a1a12, 0x8c3a34, 0x2b313b],
-    [0x7c4f34, 0x0f0d0d, 0x3d6a74, 0x4a4238],
-    [0xeabf9e, 0x80552f, 0xc8b892, 0x27395a],
-  ][driver];
+    // The player is whoever was picked at the start.
+    worn = wardrobe[outfit || (criminal ? "criminal" : "")],
+    masked = !!worn?.mask,
+    plain = inmate || clerk || medic || (!!worn && !masked);
+  // Everybody else is somebody: skin, hair, top and trousers.
+  const look = worn?.look;
   const root = new T.Group();
   scene.add(root);
   const fabric = (color, roughness = 0.86) => new T.MeshStandardMaterial({ color, roughness });
@@ -90,8 +90,9 @@ export function pedestrian(scene, outfit = "") {
     trim = fabric(0xffb25a),
     denim = fabric(look?.[3] ?? (medic ? scrubs : police ? 0x131a29 : inmate ? 0xe06a18 : 0x25344b)),
     black = fabric(0x171d26),
-    white = fabric(0xf0ece4),
-    canvas = fabric(0x3c5154);
+    white = fabric(masked ? 0x1b1d22 : 0xf0ece4),
+    canvas = fabric(masked ? 0x191b20 : 0x3c5154);
+  if (masked) trim.color.setHex(0x2a2d33);
   function joint(parent, x, y, z) {
     const obj = new T.Group();
     obj.position.set(x, y, z);
@@ -118,6 +119,42 @@ export function pedestrian(scene, outfit = "") {
     m.scale.z = depth;
     oval(parent, mat, 0, 0, 0, top, top, top * depth);
     oval(parent, mat, 0, -length, 0, bottom, bottom, bottom * depth);
+  }
+  // Robes, suits and whatever else goes over the top.
+  function dress() {
+    const { robe, sash, bands, suit, chain, kurta } = worn;
+    if (robe ?? kurta) {
+      const cloth = fabric(robe ?? kurta, 0.78);
+      cloth.side = T.DoubleSide;
+      const skirt = part(body, new T.CylinderGeometry(0.185, robe ? 0.31 : 0.215, robe ? 0.92 : 0.52, 28, 1, true), cloth, 0, robe ? -0.36 : -0.16, 0.01);
+      skirt.scale.z = 0.8;
+      if (robe) {
+        // Folds that hang from the shoulders.
+        for (const s of [-1, 1])
+          for (let i = 0; i < 3; i++) box(body, cloth, s * (0.075 + i * 0.047), 0.2, -0.143 + i * 0.016, 0.022, 0.6, 0.02, 0.008);
+        for (const s of [-1, 1]) oval(body, cloth, s * 0.18, 0.42, 0.01, 0.1, 0.085, 0.14);
+      }
+    }
+    if (sash) box(body, fabric(sash), 0.085, 0.26, -0.155, 0.075, 0.48, 0.018, 0.008);
+    if (bands) {
+      box(body, white, 0, 0.5, -0.1, 0.13, 0.045, 0.05, 0.014);
+      for (const s of [-1, 1]) box(body, white, s * 0.02, 0.43, -0.162, 0.032, 0.12, 0.008, 0.003).rotation.z = s * 0.12;
+    }
+    if (suit) {
+      // Shirt, tie and lapels.
+      box(body, white, 0, 0.385, -0.137, 0.085, 0.24, 0.018, 0.006);
+      box(body, fabric(suit, 0.6), 0, 0.36, -0.15, 0.034, 0.25, 0.01, 0.004);
+      box(body, white, 0, 0.5, -0.1, 0.12, 0.04, 0.05, 0.012);
+      for (const s of [-1, 1]) {
+        const flap = box(body, shirt, s * 0.068, 0.39, -0.148, 0.05, 0.25, 0.016, 0.006);
+        flap.rotation.z = -s * 0.16;
+      }
+    }
+    if (chain) {
+      const gold = new T.MeshStandardMaterial({ color: 0xe0b64a, roughness: 0.3, metalness: 0.8 });
+      const loop = part(body, new T.TorusGeometry(0.085, 0.006, 8, 30), gold, 0, 0.45, -0.1);
+      loop.rotation.x = 1.15;
+    }
   }
   // Vest, duty belt, badge, shoulder radio and the word on the back.
   function uniform() {
@@ -306,7 +343,7 @@ export function pedestrian(scene, outfit = "") {
   box(body, black, 0, 0.263, -0.141, 0.013, 0.423, 0.011);
   if (police) uniform();
   else if (medic) ambulance();
-  else if (look) box(body, trim, 0, 0.5, -0.1, 0.1, 0.03, 0.05, 0.01);
+  else if (worn && !masked && outfit.startsWith("driver")) box(body, shirt, 0, 0.5, -0.1, 0.12, 0.035, 0.05, 0.014);
   else if (inmate) {
     // A number across the back and a pocket on the chest.
     const canvas = document.createElement("canvas");
@@ -329,7 +366,8 @@ export function pedestrian(scene, outfit = "") {
     );
     word.castShadow = false;
     box(body, denim, -0.085, 0.345, -0.142, 0.075, 0.08, 0.012, 0.006);
-  } else if (clerk) {
+  } else if (worn && !masked) dress();
+  else if (clerk) {
     // Apron with a name tag.
     box(body, black, 0, 0.2, -0.139, 0.25, 0.36, 0.016, 0.006);
     box(body, trim, 0.06, 0.34, -0.15, 0.06, 0.024, 0.01, 0.004);
@@ -382,7 +420,8 @@ export function pedestrian(scene, outfit = "") {
     oval(head, skin, 0, 0.134, -0.128, 0.014, 0.037, 0.015);
     oval(head, skin, 0, 0.111, -0.14, 0.018, 0.015, 0.016);
     oval(head, hair, 0, 0.16, 0.034, 0.109, 0.129, 0.094);
-    for (const s of [-1, 1]) {
+    // Under a mask there is no face at all.
+    for (const s of masked ? [] : [-1, 1]) {
       oval(head, skin, s * 0.105, 0.123, 0, 0.018, 0.034, 0.021);
       oval(head, lip, s * 0.119, 0.124, -0.004, 0.005, 0.02, 0.011);
       oval(head, hair, s * 0.101, 0.173, 0.002, 0.01, 0.04, 0.028);
@@ -398,7 +437,7 @@ export function pedestrian(scene, outfit = "") {
       oval(eye, hair, 0, 0.008, -0.002, 0.022, 0.002, 0.003);
       oval(head, hair, s * 0.042, 0.168, -0.125, 0.027, 0.0055, 0.005).rotation.set(0, -s * 0.38, s * 0.1);
     }
-    oval(head, lip, 0, 0.077, -0.132, 0.03, 0.005, 0.005);
+    if (!masked) oval(head, lip, 0, 0.077, -0.132, 0.03, 0.005, 0.005);
     mouth = oval(head, pupil, 0, 0.074, -0.136, 0.028, 0.002, 0.003);
     oval(head, lip, 0, 0.069, -0.131, 0.025, 0.005, 0.005);
   }
@@ -431,7 +470,36 @@ export function pedestrian(scene, outfit = "") {
     // Hair over the crown, the back of the head and around the ears.
     oval(head, hair, 0, 0.196, 0.018, 0.114, 0.106, 0.116);
     oval(head, hair, 0, 0.128, 0.058, 0.1, 0.085, 0.07);
-    if (!plain) {
+    if (worn?.long) {
+      oval(head, hair, 0, 0.1, 0.07, 0.115, 0.16, 0.06);
+      for (const s of [-1, 1]) oval(head, hair, s * 0.104, 0.1, 0.022, 0.026, 0.115, 0.05);
+    }
+    if (worn?.beard) {
+      oval(head, hair, 0, 0.05, -0.098, 0.066, 0.042, 0.04);
+      for (const s of [-1, 1]) oval(head, hair, s * 0.08, 0.075, -0.052, 0.022, 0.052, 0.045);
+      oval(head, hair, 0, 0.092, -0.14, 0.036, 0.0065, 0.008);
+    }
+    if (worn?.headset) {
+      const band = part(head, new T.TorusGeometry(0.122, 0.009, 8, 26, Math.PI), black, 0, 0.17, 0);
+      band.rotation.z = 0;
+      for (const s of [-1, 1]) box(head, black, s * 0.122, 0.135, 0, 0.026, 0.07, 0.06, 0.012);
+      const boom = box(head, black, 0.09, 0.08, -0.09, 0.008, 0.008, 0.12, 0.003);
+      boom.rotation.y = 0.5;
+    }
+    if (worn?.wig) {
+      // Horsehair: rolled curls down the sides and a frizzed crown.
+      oval(head, hair, 0, 0.222, 0.005, 0.124, 0.085, 0.134);
+      for (const s of [-1, 1])
+        for (let i = 0; i < 4; i++) {
+          const curl = part(head, new T.CapsuleGeometry(0.019, 0.055, 4, 10), hair, s * 0.122, 0.2 - i * 0.04, 0.012);
+          curl.rotation.x = Math.PI / 2;
+        }
+    }
+    if (masked) {
+      // A smooth hood, and a hem where it meets the collar.
+      oval(head, hair, 0, 0.15, -0.02, 0.116, 0.138, 0.126);
+      part(head, new T.CylinderGeometry(0.08, 0.1, 0.06, 24), hair, 0, 0.0, 0.004);
+    } else if (!plain) {
       // Baseball cap.
       oval(head, denim, 0, 0.222, 0.004, 0.12, 0.088, 0.126);
       const brim = oval(head, denim, 0, 0.212, -0.142, 0.088, 0.009, 0.092);
@@ -451,7 +519,7 @@ export function pedestrian(scene, outfit = "") {
   bandage.visible = false;
   head.add(bandage);
   // Disposable gloves.
-  const palm = medic ? fabric(0x3b74d6, 0.5) : skin;
+  const palm = masked ? black : medic ? fabric(0x3b74d6, 0.5) : skin;
   const limbs = [];
   for (const s of [-1, 1]) {
     const thigh = joint(hip, s * 0.094, 0, 0);

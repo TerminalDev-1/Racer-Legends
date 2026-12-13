@@ -672,6 +672,13 @@ export class Interview {
     const extra = Math.min(2, this.lies) + Math.min(2, this.insults) + (this.denied ? 1 : 0);
     return Math.max(1, Math.min(7, base + extra - (this.confessed && !this.lies ? 1 : 0)));
   }
+  // What goes to court with them.
+  get summons() {
+    const { amount, nights } = this.verdict();
+    if (!amount && nights <= 2) return (this.confessed ? "You were straight with me, and I'll write that down. " : "That's everything I need. ") + "The court sees you in the morning.";
+    const bad = [this.lies && "the lies", this.insults && "the insults", this.denied && "no remorse"].filter(Boolean);
+    return "All of this goes to the judge" + (bad.length ? ", " + bad.join(" and ") + " included" : "") + ". The court sees you in the morning.";
+  }
   // The bill after an interrogation, itemised so the player knows why.
   verdict() {
     const items = [];
@@ -706,6 +713,7 @@ export const endings = {
     strikes: "That's it, we're done here. Step out of the car. You're under arrest.",
     pursuit: "Yeah, we're not doing this on the street. Step out of the car. You're under arrest.",
     lies: "That's the third story in five minutes. Step out of the car. You're under arrest.",
+    record: "That's not a ticket any more, that's a career. Step out of the car. You're under arrest.",
   },
   // Already out of the car.
   foot: (line) => line.replace("Step out of the car.", "Turn around, hands behind your back."),
@@ -717,6 +725,8 @@ export const endings = {
   },
   crash: "Alright. The fine stands, and you can go. Get that car to a garage.",
   lawyer: "And there it is. Interview's over. Your lawyer can find you in a cell.",
+  counsel: "And there it is. Interview's over. Your lawyer meets you in court.",
+  courtStrikes: "We're done! You can try that on the judge. Every word of it is in the file.",
   cellStrikes: "We're done! Put this one in a cell. Every word of that is going on the bill.",
 };
 // A closing line has to match what actually happens.
