@@ -354,13 +354,11 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
   const capture = liveStreet(renderer, scene),
     around = new T.Vector3(),
     finish = new Set();
-  let captures = 1;
   car.traverse((o) => {
     if (o.material?.isMeshPhysicalMaterial) finish.add(o.material);
   });
   for (const m of finish) polish(m, m.color.getHex() === 0x05070b ? { gain: 2.6, coat: 1.5 } : { gain: 1.25, coat: 2, flakes: true });
   function updateProbe(lean) {
-    if (captures++ % (lean ? 4 : 2)) return;
     around.copy(car.position.distanceTo(camera.position) < 25 ? car.position : camera.position);
     around.y = Math.max(1.18, car.position.distanceTo(camera.position) < 25 ? 1.18 : camera.position.y);
     const outside = car.visible,
@@ -368,20 +366,17 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
     car.visible = cabin.root.visible = false;
     hidden ??= scene.children.filter((o) => o.userData.noReflection);
     for (const o of hidden) o.visible = false;
-    capture(around);
+    capture(around, lean ? 4 : 2);
     for (const o of hidden) o.visible = true;
     car.visible = outside;
     cabin.root.visible = inside;
   }
-  let missed = 0,
-    shadowFrame = 0;
+  let missed = 0;
   let scale = 1,
     frameCount = 0,
     slow = 0,
     fast = 0;
-  let then = performance.now(),
-    lastReflection = -100;
-  const previousView = new T.Matrix4();
+  let then = performance.now();
   let hidden;
   // Where the browser exposes GPU timing, quality follows the real cost of a
   // frame. A capped or background window then keeps full quality.
@@ -412,7 +407,10 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
       elapsed = now - then;
     then = now;
     if (!room && !document.hidden && elapsed < 2000) {
-      const late = cost ? cost > 27 : elapsed > 58;
+      // Saving power makes frames cheaper, so it only ends once there is room
+      // to spare. Otherwise the picture would keep switching back and forth.
+      const saving = renderer.userDataLowPower,
+        late = cost ? cost > (saving ? 14 : 27) : elapsed > (saving ? 30 : 58);
       missed = Math.max(0, Math.min(24, missed + (late ? 1 : -0.25)));
       if (missed >= 10) renderer.userDataLowPower = true;
       if (missed === 0) renderer.userDataLowPower = false;
@@ -446,7 +444,6 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
     const height = Math.round(renderer.domElement.height * resolution);
     if (width !== size.x || height !== size.y) {
       size.set(width, height);
-      lastReflection = -100;
       frame.setSize(size.x, size.y);
       road.setSize(
         Math.max(1, Math.round(size.x * 0.4)),
@@ -477,42 +474,36 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
     updateProbe(lean);
     // Reflect the camera across the road. The projective texture coordinates
     // also handle head movement, camera roll and the speed-dependent FOV.
-    if (
-      (!lean && !previousView.equals(camera.matrixWorld)) ||
-      now - lastReflection > (lean ? 360 : 100) ||
-      !mirror.projectionMatrix.equals(camera.projectionMatrix)
-    ) {
-      previousView.copy(camera.matrixWorld);
-      lastReflection = now;
-      mirror.position.copy(camera.position);
-      mirror.position.y *= -1;
-      camera.getWorldDirection(direction);
-      direction.y *= -1;
-      mirror.up.set(0, 1, 0).applyQuaternion(camera.quaternion);
-      mirror.up.y *= -1;
-      mirror.lookAt(direction.add(mirror.position));
-      mirror.projectionMatrix.copy(camera.projectionMatrix);
-      mirror.updateMatrixWorld();
-      reflected.project.value.multiplyMatrices(
-        mirror.projectionMatrix,
-        mirror.matrixWorldInverse,
-      );
-      const inside = cabin.root.visible;
-      cabin.root.visible = false;
-      street.visible = false;
-      hidden ??= scene.children.filter((o) => o.userData.noReflection);
-      for (const o of hidden) o.visible = false;
-      renderer.setRenderTarget(road);
-      renderer.render(scene, mirror);
-      for (const o of hidden) o.visible = true;
-      street.visible = true;
-      cabin.root.visible = inside;
-    }
-    renderer.shadowMap.autoUpdate =
-      update && (!lean || shadowFrame++ % 4 === 0);
+    // It is drawn with every frame, because a late one slides over the road and
+    // then jumps back.
+    mirror.position.copy(camera.position);
+    mirror.position.y *= -1;
+    camera.getWorldDirection(direction);
+    direction.y *= -1;
+    mirror.up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    mirror.up.y *= -1;
+    mirror.lookAt(direction.add(mirror.position));
+    mirror.projectionMatrix.copy(camera.projectionMatrix);
+    mirror.updateMatrixWorld();
+    reflected.project.value.multiplyMatrices(
+      mirror.projectionMatrix,
+      mirror.matrixWorldInverse,
+    );
+    const inside = cabin.root.visible;
+    cabin.root.visible = false;
+    street.visible = false;
+    hidden ??= scene.children.filter((o) => o.userData.noReflection);
+    for (const o of hidden) o.visible = false;
+    renderer.setRenderTarget(road);
+    renderer.render(scene, mirror);
+    for (const o of hidden) o.visible = true;
+    street.visible = true;
+    cabin.root.visible = inside;
+    // Shadows keep up with every frame too. A late one leaves the moving car
+    // behind, and its paint flashes between light and shade.
+    renderer.shadowMap.autoUpdate = update;
     renderer.setRenderTarget(frame);
     renderer.render(scene, camera);
-    renderer.shadowMap.autoUpdate = update;
     develop(false);
   }
 }

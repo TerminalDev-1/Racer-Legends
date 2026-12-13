@@ -253,7 +253,7 @@ export function clouds(renderer, uniforms) {
     else light.y = Math.max(light.y, 0.02);
     light.normalize();
     // Somebody changed the hour, or travelled: paint the new sky at once.
-    const stale = after.cover < 0 || after.sun.dot(sunDir.value) < 0.985 || Math.abs(after.cover - cover.value) > 0.3 || after.drift.distanceTo(drift) > 900;
+    const stale = after.cover < 0 || after.sun.dot(sunDir.value) < 0.985 || after.drift.distanceTo(drift) > 900;
     if (stale) {
       begin(seconds);
       work(TILES);
@@ -261,8 +261,11 @@ export function clouds(renderer, uniforms) {
       begin(seconds);
       cut = true;
     } else {
-      // Every other frame. The street capture takes the ones in between.
-      if (++beat % 2) work(1);
+      // Every other frame. The street capture takes the ones in between. New
+      // weather gets a few tiles in every frame, so it is there in seconds.
+      // The whole sky at once would hold up the game.
+      if (Math.abs(after.cover - cover.value) > 0.12) work(3);
+      else if (++beat % 2) work(1);
       if (tile >= TILES) {
         turn();
         begin(seconds);

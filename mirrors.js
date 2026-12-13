@@ -4,31 +4,42 @@ import * as T from "three";
 // frame. Car paint, car glass and every window reflect it, so they show the
 // real buildings, trees, traffic and sky opposite.
 const SIZE = 256;
+// A finished picture fades in over the one before while the next is drawn, so
+// reflections never jump from one to the other.
 const liveMap = { value: null },
-  liveAt = { value: new T.Vector3() };
-export const mirrorUniforms = { liveMap, liveAt };
+  liveAt = { value: new T.Vector3() },
+  pastMap = { value: null },
+  pastAt = { value: new T.Vector3() },
+  liveTurn = { value: 1 };
+export const mirrorUniforms = { liveMap, liveAt, pastMap, pastAt, liveTurn };
 
 // Streets lie every 120 m with fronts about 17 m from their middle. A
 // reflected ray is followed to the front opposite, and the capture is asked
 // what stands there. Without that step reflections would not move with you.
 export const streetMirror = `
- uniform samplerCube liveMap;uniform vec3 liveAt;
+ uniform samplerCube liveMap,pastMap;uniform vec3 liveAt,pastAt;uniform float liveTurn;
+ // Further along, or in another street, borrow the stretch that was captured.
+ vec3 captureEye(vec3 at,vec3 from,vec2 middle,bool south){
+  vec2 seen=at.xz-floor(at.xz/120.+.5)*120.;
+  if(south){
+   at.x=middle.x+(abs(seen.x)<17.?seen.x:0.);
+   float run=from.z-at.z;at.z+=run-clamp(run,-18.,18.);
+  }else{
+   at.z=middle.y+(abs(seen.y)<17.?seen.y:0.);
+   float run=from.x-at.x;at.x+=run-clamp(run,-18.,18.);
+  }
+  return at;
+ }
  vec3 streetMirror(vec3 from,vec3 dir,float lod){
-  vec2 middle=floor(from.xz/120.+.5)*120.,off=from.xz-middle,seen=liveAt.xz-floor(liveAt.xz/120.+.5)*120.;
+  vec2 middle=floor(from.xz/120.+.5)*120.,off=from.xz-middle;
   bool south=abs(off.x)<abs(off.y);
   float side=south?dir.x:dir.z,place=south?off.x:off.y;
   float t=(17.2-place*sign(side))/max(abs(side),.02);
   if(dir.y<0.)t=min(t,from.y/-dir.y);
-  vec3 hit=from+dir*clamp(t,.5,150.),eye=liveAt;
-  // Further along, or in another street, borrow the stretch that was captured.
-  if(south){
-   eye.x=middle.x+(abs(seen.x)<17.?seen.x:0.);
-   float run=from.z-eye.z;eye.z+=run-clamp(run,-18.,18.);
-  }else{
-   eye.z=middle.y+(abs(seen.y)<17.?seen.y:0.);
-   float run=from.x-eye.x;eye.x+=run-clamp(run,-18.,18.);
-  }
-  return min(textureLod(liveMap,hit-eye,lod).rgb,vec3(9.));
+  vec3 hit=from+dir*clamp(t,.5,150.);
+  vec3 past=textureLod(pastMap,hit-captureEye(pastAt,from,middle,south),lod).rgb,
+   live=textureLod(liveMap,hit-captureEye(liveAt,from,middle,south),lod).rgb;
+  return min(mix(past,live,liveTurn),vec3(9.));
  }`;
 
 // Gives a car material the live reflection in place of the blurred sky light.
@@ -80,23 +91,27 @@ export function polish(material, { gain = 1, coat = 1, flakes = false } = {}) {
 
 export function liveStreet(renderer, scene) {
   const type = renderer.extensions.has("EXT_color_buffer_float") ? T.HalfFloatType : T.UnsignedByteType;
-  // One capture is on show while the other is being drawn.
-  const cubes = [0, 1].map(
+  // Two captures are on show while the third is being drawn.
+  const cubes = [0, 1, 2].map(
     () => new T.WebGLCubeRenderTarget(SIZE, { type, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }),
   );
   const eyes = cubes.map((cube) => new T.CubeCamera(0.25, 420, cube));
-  let shown = 0,
+  let live = 0,
     side = 0,
     ready = false;
-  function finish() {
-    shown = 1 - shown;
-    liveMap.value = cubes[shown].texture;
-    liveAt.value.copy(eyes[shown].position);
+  function show(past, next) {
+    live = next;
+    pastMap.value = cubes[past].texture;
+    pastAt.value.copy(eyes[past].position);
+    liveMap.value = cubes[next].texture;
+    liveAt.value.copy(eyes[next].position);
     side = 0;
   }
-  liveMap.value = cubes[0].texture;
-  return (at) => {
-    const next = 1 - shown,
+  show(0, 0);
+  // Call this every frame. One side is drawn every `pause` frames.
+  let wait = 0;
+  return (at, pause) => {
+    const next = (live + 1) % 3,
       eye = eyes[next];
     if (!ready || liveAt.value.distanceTo(at) > 60) {
       // Just arrived here: take all six sides at once.
@@ -104,20 +119,25 @@ export function liveStreet(renderer, scene) {
       eye.position.copy(at);
       eye.updateMatrixWorld();
       eye.update(renderer, scene);
-      finish();
+      show(next, next);
+      wait = 1;
       return;
     }
-    if (!side) {
-      eye.position.copy(at);
-      eye.updateMatrixWorld();
+    if (++wait >= pause) {
+      wait = 0;
+      if (!side) {
+        eye.position.copy(at);
+        eye.updateMatrixWorld();
+      }
+      // The blurred copies are only worth making once all sides are in.
+      const { texture } = cubes[next];
+      texture.generateMipmaps = side === 5;
+      renderer.setRenderTarget(cubes[next], side);
+      renderer.clear();
+      renderer.render(scene, eye.children[side]);
+      texture.generateMipmaps = true;
+      if (++side === 6) show(live, next);
     }
-    // The blurred copies are only worth making once all sides are in.
-    const { texture } = cubes[next];
-    texture.generateMipmaps = side === 5;
-    renderer.setRenderTarget(cubes[next], side);
-    renderer.clear();
-    renderer.render(scene, eye.children[side]);
-    texture.generateMipmaps = true;
-    if (++side === 6) finish();
+    liveTurn.value = Math.min(1, (side + wait / pause) / 6);
   };
 }
