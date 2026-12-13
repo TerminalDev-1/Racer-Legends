@@ -14,7 +14,8 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
   // pixels of one full-size pass.
   const down = Array.from({ length: 5 }, () => new T.WebGLRenderTarget(1, 1, { type }));
   const up = Array.from({ length: 4 }, () => new T.WebGLRenderTarget(1, 1, { type }));
-  const shafts = new T.WebGLRenderTarget(1, 1, { type });
+  const shafts = new T.WebGLRenderTarget(1, 1, { type }),
+    smoothShafts = new T.WebGLRenderTarget(1, 1, { type });
   const finished = new T.WebGLRenderTarget(1, 1),
     corners = new T.WebGLRenderTarget(1, 1, { depthBuffer: false });
   const mirror = new T.PerspectiveCamera();
@@ -70,23 +71,36 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
         gl_FragColor=vec4(texture2D(base,st).rgb+c*(.95/16.),1.);
       }`,
   );
+  // Rays start wherever the sky is bright around the sun. Trees, roofs and
+  // thick cloud all block them, so they fan out through the gaps.
   const ray = pass(
-    { zBuffer: { value: frame.depthTexture }, sun: { value: new T.Vector3() }, aspect: { value: 1 } },
+    { src: { value: frame.texture }, zBuffer: { value: frame.depthTexture }, sun: { value: new T.Vector3() }, aspect: { value: 1 } },
     `
-      uniform sampler2D zBuffer;uniform vec3 sun;uniform float aspect;
+      uniform sampler2D src,zBuffer;uniform vec3 sun;uniform float aspect;
       void main(){
-        vec2 stride=(sun.xy-st)/15.;
-        float dither=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
-        vec2 uv=st+stride*dither;
+        vec2 stride=(sun.xy-st)/26.;
+        // Sixteen different starting points, which the next pass averages out.
+        vec2 cell=mod(floor(gl_FragCoord.xy),4.);
+        vec2 uv=st+stride*fract((cell.x+cell.y*4.)*.4375+.03);
         float light=0.,weight=1.;
-        for(int i=0;i<14;i++){
-          float open=step(.99995,texture2D(zBuffer,uv).r);
-          vec2 d=(uv-sun.xy)*vec2(aspect,1.);
-          light+=open*weight*exp(-9.*dot(d,d));
-          weight*=.93;uv+=stride;
+        for(int i=0;i<26;i++){
+          vec2 d=(uv-sun.xy)*vec2(aspect,1.),edge=step(vec2(0.),uv)*step(uv,vec2(1.));
+          float near=exp(-7.*dot(d,d))*edge.x*edge.y;
+          if(near>.02&&texture2D(zBuffer,uv).r>=.99995){
+            vec3 c=texture2D(src,uv).rgb;
+            light+=near*weight*clamp(dot(c,vec3(.3,.5,.2))-.85,0.,2.5);
+          }
+          weight*=.965;uv+=stride;
         }
-        light/=9.;gl_FragColor=vec4(vec3(light*light*sun.z),1.);
+        gl_FragColor=vec4(vec3(light/17.*sun.z),1.);
       }`,
+  );
+  const settle = pass(
+    { src: { value: shafts.texture }, texel: { value: new T.Vector2() } },
+    `
+      uniform sampler2D src;uniform vec2 texel;
+      float tap(float x,float y){return texture2D(src,st+vec2(x,y)*texel).r;}
+      void main(){gl_FragColor=vec4(vec3(.25*(tap(-1.5,-1.5)+tap(.5,-1.5)+tap(-1.5,.5)+tap(.5,.5))),1.);}`,
   );
   // Contact shadows at half resolution. The sample pattern repeats every four
   // pixels, so the four-tap read in the grade averages it out completely.
@@ -124,7 +138,7 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
       colorBuffer: { value: frame.texture },
       zBuffer: { value: frame.depthTexture },
       bloomMap: { value: up[0].texture },
-      shaftMap: { value: shafts.texture },
+      shaftMap: { value: smoothShafts.texture },
       shaftColor: { value: new T.Vector3() },
       exposure: { value: 1 },
       pixels: { value: size },
@@ -134,15 +148,39 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
       clock: sky.uniforms.time,
       windshield: { value: 0 },
       aoMap: { value: corners.texture },
+      sunAt: { value: new T.Vector4() },
+      sunTint: { value: new T.Vector3() },
     },
     `
       uniform sampler2D colorBuffer,zBuffer,bloomMap,shaftMap,aoMap;
       uniform vec2 pixels,zRange;
       uniform vec3 shaftColor;
       uniform float day,warm,clock,windshield,exposure;
+      uniform vec4 sunAt;uniform vec3 sunTint;
+      varying float glare;
       float depthAt(vec2 uv){
         float d=texture2D(zBuffer,uv).r;
         return zRange.x*zRange.y/(zRange.y-d*(zRange.y-zRange.x));
+      }
+      float ghost(vec2 p,float size,float soft){return 1.-smoothstep(size*(1.-soft),size,length(p));}
+      // What a lens does with the sun in frame: a glow, a starburst from the
+      // iris blades, a thin streak, and faint reflections across the middle.
+      vec3 flare(){
+        vec2 wide=vec2(sunAt.w,1.),d=(st-sunAt.xy)*wide;
+        float r=length(d),a=atan(d.y,d.x);
+        vec3 c=sunTint*(.55*exp(-r*5.5)+1.6*exp(-r*19.));
+        float blades=pow(abs(cos(a*4.+.35)),90.)+.5*pow(abs(cos(a*4.+1.13)),140.);
+        float fine=.5+.5*sin(a*37.+2.*sin(a*11.));
+        c+=sunTint*(blades*.9*exp(-r*9.)+fine*fine*.22*exp(-r*10.));
+        c+=mix(sunTint,vec3(.5,.75,1.),.4)*exp(-abs(d.y)*260.)*exp(-abs(d.x)*2.6)*.3;
+        vec2 axis=(.5-sunAt.xy)*wide,q=(st-.5)*wide;
+        c+=vec3(.5,.8,.35)*ghost(q-axis*.38,.045,.35)*.045;
+        c+=vec3(1.,.6,.25)*ghost(q+axis*.28,.024,.5)*.07;
+        c+=vec3(.3,.6,1.)*ghost(q-axis*.72,.095,.3)*.016;
+        c+=vec3(.9,.4,.5)*ghost(q-axis*1.15,.06,.3)*.034;
+        float ring=length(q-axis*1.5);
+        c+=vec3(1.-smoothstep(0.,.022,abs(ring-.262)),1.-smoothstep(0.,.022,abs(ring-.25)),1.-smoothstep(0.,.022,abs(ring-.238)))*.03;
+        return c;
       }
       // Refract the view through beads of rain on the windshield. A
       // per-column speed keeps the droplets from moving as a single sheet.
@@ -181,6 +219,11 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
         }
         col+=texture2D(bloomMap,st).rgb*mix(.15,.055,day);
         col+=texture2D(shaftMap,st).r*shaftColor;
+        if(glare>.003){
+          // Eyes narrow when the sun is in view.
+          col*=1.-.2*glare;
+          col+=flare()*glare;
+        }
         vec2 p=st*2.-1.;
         col*=1.-.2*smoothstep(.45,2.,dot(p,p));
         col*=mix(vec3(.95,.99,1.1),vec3(1.03,1.005,.975),day);
@@ -194,6 +237,23 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
         gl_FragColor=vec4(mix(col,col*col*(3.-2.*col),.2),1.);
       }`,
   );
+  // How much of the disc is showing, read off the picture itself, so a lamp
+  // post or a passing cloud dims the glare bit by bit.
+  grade.vertexShader = `
+    varying vec2 st;varying float glare;
+    uniform sampler2D colorBuffer;uniform vec4 sunAt;
+    void main(){
+      st=position.xy*.5+.5;gl_Position=vec4(position,1.);
+      glare=0.;
+      if(sunAt.z>0.){
+        for(int i=0;i<20;i++){
+          float a=float(i)*2.39996,r=.019*sqrt((float(i)+.5)/20.);
+          vec3 c=textureLod(colorBuffer,sunAt.xy+vec2(cos(a)/sunAt.w,sin(a))*r,0.).rgb;
+          glare+=smoothstep(2.,9.,c.r);
+        }
+        glare*=sunAt.z/20.;
+      }
+    }`;
   // Anti-alias along edges, restore crispness after upscaling, then dither.
   const present = pass(
     { src: { value: finished.texture }, texel: { value: new T.Vector2() }, sharp: { value: 0.5 }, clock: sky.uniforms.time },
@@ -260,21 +320,27 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
       room || u.sunDir.value.y < -0.06
         ? 0
         : T.MathUtils.smoothstep(ahead, 0.35, 0.85) *
-          (1 - u.cover.value * 0.85) *
           (1 - u.mist.value) * u.day.value;
+    const x = sunView.x * 0.5 + 0.5,
+      y = sunView.y * 0.5 + 0.5,
+      inside = Math.min(x, 1 - x, y, 1 - y);
+    grade.uniforms.sunAt.value.set(x, y, strength && T.MathUtils.smoothstep(inside, 0, 0.04), camera.aspect);
+    grade.uniforms.sunTint.value.set(1, 0.9 - 0.34 * u.warm.value, 0.74 - 0.52 * u.warm.value);
     if (strength > 0.01) {
       ray.uniforms.sun.value.set(sunView.x * 0.5 + 0.5, sunView.y * 0.5 + 0.5, strength);
       ray.uniforms.aspect.value = camera.aspect;
       draw(ray, shafts);
+      settle.uniforms.texel.value.set(1 / shafts.width, 1 / shafts.height);
+      draw(settle, smoothShafts);
     } else {
-      renderer.setRenderTarget(shafts);
+      renderer.setRenderTarget(smoothShafts);
       renderer.setClearColor(black);
       renderer.clear();
     }
     grade.uniforms.shaftColor.value.set(
-      0.16 + 0.42 * u.warm.value,
-      0.135 + 0.13 * u.warm.value,
-      0.1 - 0.03 * u.warm.value,
+      0.3 + 0.5 * u.warm.value,
+      0.27 + 0.18 * u.warm.value,
+      0.22 - 0.06 * u.warm.value,
     );
     grade.uniforms.exposure.value = renderer.toneMappingExposure;
     draw(contact, corners);
@@ -409,6 +475,7 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
       present.uniforms.texel.value.set(1 / size.x, 1 / size.y);
       corners.setSize(size.x >> 1, size.y >> 1);
       shafts.setSize(Math.ceil(size.x / 4), Math.ceil(size.y / 4));
+      smoothShafts.setSize(shafts.width, shafts.height);
       down.forEach((target, i) => {
         const w = Math.max(2, size.x >> (i + 1)),
           h = Math.max(2, size.y >> (i + 1));

@@ -13,6 +13,7 @@ import { footpath, followFootpath } from "./footpath.js";
 import { atmosphere } from "./weather.js";
 import { crowd } from "./crowd.js";
 import { skylight } from "./environment.js";
+import { clouds } from "./clouds.js";
 import { engine } from "./engine.js";
 import { lights, asphalt } from "./effects";
 import * as T from "three";
@@ -69,6 +70,7 @@ sun.shadow.bias = -0.00016;
 sun.shadow.radius = 2;
 const sky = atmosphere(scene, sun, ambient);
 sky.climate.set(world.sky);
+const paintClouds = clouds(renderer, sky.uniforms);
 const relight = skylight(renderer, scene, sky.uniforms, sky.material);
 const { car, light, roll, wheels, beams } = makeCar(renderer, scene);
 const bodywork = bodyshop(car, wheels);
@@ -1368,6 +1370,7 @@ function frame(now) {
   hazards.visible=impactTimer>0 && Math.sin(now*.009)>0;
   water.clock.value += dt;
   sky.update(dt, water, pavement);
+  paintClouds(sky.climate.seconds, cam.position);
   relight(sky.climate.seconds);
   const {move, turn, pressed} = keys.sample();
   if (walker && !held() && !life.hub.busy) {
@@ -1679,6 +1682,7 @@ if(globalThis.sessionStorage?.getItem("racer-arrival")){
 }
 showDamage();
 sky.update(0, water, pavement);
+paintClouds(0, vehicle);
 relight(0);
 renderer.setAnimationLoop(frame);
 // Development handle for visual and behaviour checks; stripped from builds.

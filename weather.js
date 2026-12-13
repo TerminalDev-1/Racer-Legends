@@ -1,4 +1,5 @@
 import * as T from "three";
+import { deck, panorama } from "./clouds.js";
 export const climates = ["Sunny", "Cloudy", "Rain", "Fog", "Cloudy"];
 export const daySeconds = 720,
   weatherSeconds = 90;
@@ -50,7 +51,9 @@ export class Climate {
 const skyShader = `
 uniform float time,day,warm,cover,mist,disc;
 uniform vec3 sunDir;
-uniform sampler2D noiseMap;
+uniform sampler2D noiseMap,cloudsBefore,cloudsAfter;
+uniform vec2 slipBefore,slipAfter;
+uniform float turn;
 varying vec3 v;
 float n(vec2 p){return texture2D(noiseMap,p/256.).r;}
 float field(vec2 p){
@@ -61,13 +64,23 @@ float field(vec2 p){
  f+=.075*n(p)+.035*n(m*p);
  return f;
 }
+${panorama}
+vec4 clouds(sampler2D map,vec3 ray,vec2 slip){
+ vec3 at=ray*(${deck.toFixed(1)}/max(ray.y,.03));
+ at.xz+=slip;
+ return texture2D(map,unwrap(normalize(at)));
+}
 void main(){
  vec3 ray=normalize(v);float h=max(ray.y,0.);
  float sun=max(0.,dot(ray,sunDir));
  vec3 horizon=mix(vec3(.133,.17,.255),vec3(.77,.865,.96),day);
- vec3 zenith=mix(vec3(.046,.076,.149),vec3(.068,.308,.62),day);
- horizon=mix(horizon,vec3(1.,.62,.39),warm);
+ vec3 zenith=mix(vec3(.046,.076,.149),vec3(.085,.3,.565),day);
+ // The glow along the horizon fades with the last of the day.
+ horizon=mix(horizon,vec3(1.,.62,.39)*mix(.42,1.,smoothstep(0.,.6,day))*(1.-.25*cover*(1.-day)),warm);
  vec3 c=mix(horizon,zenith,pow(smoothstep(0.,.88,h),.43));
+ // Afterglow low in the sky where the sun went down or is about to rise.
+ float toward=.5+.5*dot(normalize(ray.xz+1e-5),normalize(sunDir.xz));
+ c+=vec3(1.,.4,.13)*warm*.5*toward*toward*toward*toward*exp(-h*6.)*(1.-.75*cover);
  // Air glows around the sun: white and tight at noon, wide and amber when low.
  vec3 ember=mix(vec3(1.,.93,.78),vec3(1.,.56,.24),warm);
  c+=ember*(pow(sun,6.)*(.05+.2*warm)+pow(sun,40.)*(.1+.2*warm))*day;
@@ -78,22 +91,9 @@ void main(){
    smoothstep(.055,.31,h)*(1.-smoothstep(.04,.24,starSize));
  c+=vec3(stars*.67);
  c+=vec3(.7,.82,1.)*smoothstep(.99972,.99983,-dot(ray,sunDir));
- // Broad rising cumulus, wind-sheared wisps and light scattered at cloud edges.
- vec2 warp=vec2(n(uv*1.24),n(uv*.9+3.));
- vec2 p=uv+warp*.82;
- float density=field(p);
- float threshold=.658-cover*.38;
- float alpha=smoothstep(threshold-.065,threshold+.114,density)*smoothstep(.012,.14,h);
- float shade=field(p+sunDir.xz*.23+vec2(.03,.08));
- float rim=clamp((density-shade)*4.+.5,0.,1.);
- vec3 dark=mix(vec3(.12,.15,.22),vec3(.50,.61,.73),day)*(1.-cover*.26);
- vec3 bright=mix(vec3(.21,.25,.34),vec3(1.,.995,.98),day);
- bright=mix(bright,vec3(1.,.71,.53),warm);
- vec3 cloud=mix(dark,bright,clamp(.85+rim*.42-.95*cover-(density-threshold)*1.33,0.,1.));
- cloud+=vec3(1.,.88,.71)*pow(sun,24.)*(1.-alpha)*.7;
- float cirrus=smoothstep(.55,.79,field(uv*vec2(.6,3.2)-time*.012));
- c=mix(c,bright,cirrus*.31*smoothstep(.03,.26,h));
- c=mix(c,cloud,alpha);
+ // The painted clouds, slid along with the wind since they were painted.
+ vec4 heap=mix(clouds(cloudsBefore,ray,slipBefore),clouds(cloudsAfter,ray,slipAfter),turn);
+ float alpha=1.-heap.a,cirrus=heap.b;
  float az=atan(ray.z,ray.x);
  // Low wooded hills and far rooftops along the horizon.
  float ridge=.004+.034*field(vec2(az*7.,15.))+.006*n(vec2(az*150.,2.));
@@ -103,15 +103,27 @@ void main(){
  c=mix(c,horizon*.85,mist*.83+cover*.1);
  // Linear radiance for the exposure and bloom pass.
  vec3 radiance=pow(max(c,vec3(0.)),vec3(2.2))*(1.12+.37*day);
+ float up=smoothstep(-.13,-.04,sunDir.y);
+ vec3 sunlit=mix(vec3(1.,.965,.92)*1.2,vec3(2.2,.84,.3),warm)*day*up+vec3(.05,.068,.11)*(1.-day);
+ vec3 skylit=mix(vec3(.011,.016,.03),mix(vec3(.37,.52,.82),vec3(.4,.46,.56),cover),day);
+ // Rain clouds keep most of the sun for themselves.
+ sunlit*=1.-.62*smoothstep(.72,.95,cover);
+ skylit=mix(skylit,vec3(.27,.19,.33),warm*day)*(1.-.35*cover);
+ float clear=1.-mist*.9;
+ radiance=mix(radiance,radiance+sunlit*.5+skylit*.35,cirrus*.5*clear*(1.-.6*cover));
+ // Distant cloud sinks into the air in front of it.
+ vec3 veil=radiance;
+ float haze=exp(-max(h-.015,0.)*8.5)*(.92-.2*cover);
+ vec3 lit=heap.r*sunlit+heap.g*skylit;
+ radiance=mix(radiance,radiance*heap.a+mix(lit,veil*alpha,haze),clear*smoothstep(.0,.03,h));
  // The disc itself, darker towards its limb, with a corona that thin cloud
  // spreads and thick cloud puts out.
  float away=acos(clamp(dot(ray,sunDir),-1.,1.));
  float edge=clamp(away/(.021+.009*warm),0.,1.);
  float face=(1.-smoothstep(.93,1.,edge))*(.45+.55*sqrt(1.-edge*edge));
  float corona=2.2*exp(-away*30.)+.42*exp(-away*9.);
- float through=(1.-alpha)*(1.-.96*mist)*smoothstep(-.05,.02,sunDir.y)*disc;
+ float through=heap.a*heap.a*(1.-.96*mist)*smoothstep(-.05,.02,sunDir.y)*disc;
  radiance+=mix(vec3(1.,.95,.84),vec3(1.,.5,.17),warm)*(face*mix(30.,13.,warm)+corona*(1.-.35*cirrus))*through;
- radiance+=ember*corona*.3*alpha*(1.-cover)*(1.-mist)*step(0.,sunDir.y)*disc;
  gl_FragColor=vec4(radiance,1.);
 }`;
 export function atmosphere(scene, sun, ambient) {
@@ -133,6 +145,11 @@ export function atmosphere(scene, sun, ambient) {
     disc: { value: 1 },
     sunDir: { value: dir },
     noiseMap: { value: map },
+    cloudsBefore: { value: null },
+    cloudsAfter: { value: null },
+    slipBefore: { value: new T.Vector2() },
+    slipAfter: { value: new T.Vector2() },
+    turn: { value: 1 },
   };
   const sky = new T.Mesh(
     new T.SphereGeometry(1100, 40, 20),
@@ -178,6 +195,7 @@ export function atmosphere(scene, sun, ambient) {
   const night = rgb(0x253553),
     blue = rgb(0xcfe4f7),
     gold = rgb(0xffac76),
+    dusk = new T.Color(),
     gray = rgb(0x9bafc2),
     moon = rgb(0xaec7ff),
     white = rgb(0xfff0d9);
@@ -198,8 +216,9 @@ export function atmosphere(scene, sun, ambient) {
     scene.fog.color
       .copy(night)
       .lerp(blue, day)
-      .lerp(gold, warm)
-      .lerp(gray, day * cover * 0.42);
+      .lerp(dusk.copy(gold).multiplyScalar(T.MathUtils.lerp(0.14, 1, T.MathUtils.smoothstep(day, 0, 0.6)) * (1 - 0.45 * cover * (1 - day))), warm)
+      .lerp(gray, day * cover * 0.42)
+      .multiplyScalar(1 - 0.5 * cover * (1 - day));
     scene.fog.density = 0.00335 + fog * 0.017 + climate.rain * 0.003;
     ambient.color.setRGB(0.8, 0.86, 0.96).lerp(gray, cover * 0.44);
     ambient.groundColor.setRGB(0.33, 0.245, 0.19);
