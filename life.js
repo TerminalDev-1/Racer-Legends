@@ -88,9 +88,23 @@ export function cityLife(scene, town, vehicle, api) {
         api.say("Paramedic · "+(data.closing>=14?"No serious injuries":"You're alright"));
         // Never over the officer at the other window.
         if(!police.scene)api.speak(line,"medic");
+      }else if(name==="rant"){
+        const line=rants[rant++%rants.length];
+        api.say("Driver: “"+line+"”");
+        if(!police.scene)api.speak(line,"driver");
       }else force.cue(name,data);
     },
   });
+  // Taken in turn, so nobody says the same thing twice in a row.
+  const rants=[
+    "Are you blind, mate? Look at my car!",
+    "What was that? Did you even see me?",
+    "I only bought this last month! You're paying for it!",
+    "I want your insurance. And don't you dare drive off!",
+    "Where did you learn to drive, a dodgem track?",
+    "Brilliant. Absolutely brilliant. I'm late for work now!",
+  ];
+  let rant=0;
   const drawRescue=ambulance(scene,rescue);
   let lastEvent="";
   const { say } = api;
@@ -420,6 +434,10 @@ export function cityLife(scene, town, vehicle, api) {
     },
     get drivers() {
       return trafficSim.drivers;
+    },
+    // What passers-by stop and look at.
+    get spectacle() {
+      return police.wreck ?? rescue.victims.find((v) => v.stage !== "aboard")?.car ?? null;
     },
     paintOf: trafficSim.paintOf,
     contact: trafficSim.contact,

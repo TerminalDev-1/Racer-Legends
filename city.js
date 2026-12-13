@@ -47,16 +47,18 @@ export function city(scene, pavement, phase, sunDir, clock) {
       if (!batches.has(key)) batches.set(key, { m, geo, items: [] });
       batches.get(key).items.push({ color, u, y, v, w, h, l, rotation });
     }
-    function tree(u, v) {
+    function tree(u, v, ground = 0) {
       const height = 3.1 + random() * 1.9;
-      box(0x6b5a49, u, 0, v, 1, height, 1, stone, canopy.trunk, random() * 6.28);
-      box(0x393d39, u, 0.125, v, 1.64, 0.035, 1.64);
-      box(0x443a2b, u, 0.147, v, 1.29, 0.03, 1.29);
+      box(0x6b5a49, u, ground, v, 1, height, 1, stone, canopy.trunk, random() * 6.28);
+      if (!ground) {
+        box(0x393d39, u, 0.125, v, 1.64, 0.035, 1.64);
+        box(0x443a2b, u, 0.147, v, 1.29, 0.03, 1.29);
+      }
       const spread = 5 + random() * 1.7;
       box(
         [0xffffff, 0xe6f0cf, 0xfff0d2, 0xd5e6c6][Math.floor(random() * 4)],
         u,
-        height + spread * 0.33,
+        ground + height + spread * 0.33,
         v,
         spread,
         spread * (0.92 + random() * 0.2),
@@ -65,6 +67,9 @@ export function city(scene, pavement, phase, sunDir, clock) {
         canopy.geometry,
         random() * 6.28,
       );
+    }
+    function bush(u, v, size, ground = -0.09) {
+      box([0xd9e6bd, 0xc7d8a8, 0xe9efcf][Math.floor(random() * 3)], u, ground + size * 0.36, v, size, size * 0.95, size, canopy.material, canopy.geometry, random() * 6.28);
     }
     function palmTree(u, v) {
       const height = 7.4 + random() * 3.4,
@@ -135,7 +140,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
         root.add(mesh);
       }
     }
-    return { box, tree, palmTree, furniture, lamp, finish };
+    return { box, tree, bush, palmTree, furniture, lamp, finish };
   }
   // Child surfaces share the wet road shader and hide with the reflection plane.
   for (const g of grids.slice(1)) {

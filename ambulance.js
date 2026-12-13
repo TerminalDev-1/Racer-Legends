@@ -5,7 +5,7 @@ import { polish } from "./mirrors.js";
 import { pedestrian } from "./pedestrian.js";
 import { region } from "./world.js";
 
-// The ambulance, its stretcher, the two medics and the people they look after.
+// The ambulance, the two medics and the people they look after.
 // Rescue decides what happens, this draws it.
 const cab = {
   floor: 0.3,
@@ -264,70 +264,10 @@ function vehicle() {
   };
 }
 
-// The stretcher. It stands on the road, and folds its legs to go in.
-function trolley() {
-  const root = new T.Group(),
-    legs = new T.Group(),
-    alloy = new T.MeshStandardMaterial({ color: 0xd9dde0, metalness: 0.7, roughness: 0.35 }),
-    make = (list, color, parent = root) => {
-      const mesh = new T.Mesh(merge(list), color.isMaterial ? color : new T.MeshStandardMaterial({ color, roughness: 0.8 }));
-      mesh.castShadow = mesh.receiveShadow = true;
-      parent.add(mesh);
-      return mesh;
-    };
-  root.add(legs);
-  const cushion = (w, h, d, x, y, z, r) => new RoundedBoxGeometry(w, h, d, 3, r).translate(x, y, z);
-  make([cushion(0.54, 0.09, 1.92, 0, 0.695, 0, 0.035)], 0x1c2f52);
-  make([cushion(0.42, 0.07, 0.3, 0, 0.755, 0.78, 0.03)], 0xf2f2ee);
-  make(
-    [-1, 1].flatMap((s) => [
-      tube(0.017, 2.0, s * 0.3, 0.64, 0, 10, "z"),
-      tube(0.013, 0.9, s * 0.3, 0.86, 0.1, 8, "z"),
-      box(0.02, 0.22, 0.02, s * 0.3, 0.75, -0.3),
-      box(0.02, 0.22, 0.02, s * 0.3, 0.75, 0.5),
-      tube(0.014, 0.22, s * 0.2, 0.93, 1.03, 8),
-      box(0.02, 0.3, 0.02, s * 0.3, 0.79, 1.01),
-    ]),
-    alloy,
-  );
-  make(
-    [-1, 1].flatMap((s) => [
-      box(0.028, 0.76, 0.028, s * 0.25, 0.37, 0.34, 0.75),
-      box(0.028, 0.76, 0.028, s * 0.25, 0.37, -0.34, -0.75),
-      box(0.028, 0.76, 0.028, s * 0.25, 0.37, 0.34, -0.75),
-      box(0.028, 0.76, 0.028, s * 0.25, 0.37, -0.34, 0.75),
-    ]),
-    alloy,
-    legs,
-  );
-  make([-1, 1].flatMap((s) => [-0.62, 0.62].map((z) => tube(0.08, 0.04, s * 0.26, 0.08, z, 16))), 0x14171a, legs);
-  // A blanket up to the chest, with two straps over it.
-  const cover = new T.Group();
-  root.add(cover);
-  make([new T.CapsuleGeometry(0.2, 0.86, 6, 18).rotateX(Math.PI / 2).scale(1.18, 0.74, 1).translate(0, 0.84, -0.35)], 0xa9323a, cover);
-  make([-0.62, -0.05].map((z) => tube(0.246, 0.05, 0, 0, 0, 24, "z").scale(1, 0.66, 1).translate(0, 0.84, z)), 0x15181c, cover);
-  root.visible = false;
-  return {
-    root,
-    draw(cot) {
-      root.visible = true;
-      root.position.set(cot.x, cot.y, cot.z);
-      root.rotation.y = cot.yaw;
-      // The wheels stay on the road, or on the floor of the ambulance.
-      const up = cot.y / 0.35,
-        foot = BOX.floor * up - cot.y;
-      legs.position.y = foot;
-      legs.scale.y = (0.64 - foot) / 0.64;
-      cover.visible = !!cot.load;
-    },
-  };
-}
-
 export function ambulance(scene, rescue) {
   const van = vehicle(),
-    cot = trolley(),
     bag = new T.Group();
-  scene.add(van.root, cot.root, bag);
+  scene.add(van.root, bag);
   for (const [color, list] of [
     [0x1f7a4b, [new RoundedBoxGeometry(0.44, 0.28, 0.24, 3, 0.05).translate(0, 0.14, 0)]],
     [0xe8eef0, [box(0.45, 0.035, 0.245, 0, 0.19, 0), box(0.12, 0.1, 0.01, 0, 0.13, -0.122)]],
@@ -353,11 +293,9 @@ export function ambulance(scene, rescue) {
   // the first ambulance would hold up the game while its shaders are built.
   let rehearsal = 20;
   const rehearse = (on) => {
-    for (const { root } of [van, cot]) {
-      root.visible = on;
-      root.position.set(0, on ? -40 : 0, 0);
-      root.traverse((o) => (o.frustumCulled = !on));
-    }
+    van.root.visible = on;
+    van.root.position.set(0, on ? -40 : 0, 0);
+    van.root.traverse((o) => (o.frustumCulled = !on));
   };
   return (dt, time, outdoors, day) => {
     if (rehearsal) {
@@ -372,13 +310,11 @@ export function ambulance(scene, rescue) {
     medics.forEach((draw, i) => draw(rescue.medics[i], outdoors, time));
     if (rescue.van && outdoors) van.draw(rescue.van, dt, time, day);
     else van.root.visible = false;
-    if (rescue.cot && outdoors && rescue.van?.doors > 0) cot.draw(rescue.cot);
-    else cot.root.visible = false;
     // In the hand on the way, on the ground next to the patient after that.
     const [m] = rescue.medics;
     bag.visible = !!m && !m.hidden && outdoors;
     if (bag.visible) {
-      const down = m.pose === "kneel",
+      const down = m.reach && !m.remaining,
         c = Math.cos(m.yaw),
         s = Math.sin(m.yaw),
         right = down ? 0.62 : 0.33,

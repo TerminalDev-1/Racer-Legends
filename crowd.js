@@ -84,7 +84,7 @@ export function crowd(scene, shops) {
     return matrix;
   }
   // `gone` is how many metres they have covered, which moves their legs.
-  function person(x, z, yaw, id, pace, gone, height, ground = 0.11) {
+  function person(x, z, yaw, id, pace, gone, height, ground = 0.11, filming = false) {
     const jog = pace > 2,
       sprint = pace > 4,
       stride = gone / (sprint ? 1.5 : jog ? 1.15 : 0.74) + hash(id) * 9,
@@ -110,13 +110,13 @@ export function crowd(scene, shops) {
       hip.copy(knee);
       add("shoe", hip, hash(id + 21) > 0.5 ? 0xe8e6e0 : 0x1c1d21, 0);
       const sleeves = hash(id + 17) > 0.45 ? shirt : skin;
-      hip.copy(add("arm", root.matrix, shirt, 0.44, s * 0.215, -a * 0.8, s * 0.1));
-      add("arm", hip, sleeves, -0.28, 0, jog ? 1.3 : 0.3);
+      hip.copy(add("arm", root.matrix, shirt, 0.44, s * 0.215, filming ? 1.05 : -a * 0.8, s * (filming ? -0.12 : 0.1)));
+      add("arm", hip, sleeves, -0.28, 0, filming ? 0.85 : jog ? 1.3 : 0.3, filming ? -s * 0.35 : 0);
     }
   }
-  // Curled up on the ground with both arms over the head.
+  // Down on one knee with both arms up to shield their head.
   function cower(x, z, yaw, id, height, ground) {
-    root.position.set(x, ground + height * 0.29, z);
+    root.position.set(x, ground + height * 0.5, z);
     root.rotation.set(0, yaw, 0);
     root.scale.setScalar(height);
     root.updateMatrix();
@@ -124,15 +124,15 @@ export function crowd(scene, shops) {
       cloth = trousers[Math.floor(hash(id + 5) * trousers.length)],
       skin = skins[Math.floor(hash(id + 8) * skins.length)],
       hair = hairs[Math.floor(hash(id + 13) * hairs.length)];
-    const back = add("torso", root.matrix, shirt, -0.02, 0, -1.02).clone();
-    add("skin", back, skin, 0.56, 0, -0.55);
-    add("hair", back, hair, 0.56, 0, -0.55);
+    const back = add("torso", root.matrix, shirt, -0.02, 0, -0.42).clone();
+    add("skin", back, skin, 0.56, 0, -0.3);
+    add("hair", back, hair, 0.56, 0, -0.3);
     for (const s of [-1, 1]) {
-      hip.copy(add("thigh", root.matrix, cloth, 0, s * 0.1, 1.72));
-      hip.copy(add("shin", hip, cloth, -0.41, 0, -2.5));
+      hip.copy(add("thigh", root.matrix, cloth, 0, s * 0.1, s > 0 ? 0.1 : 1.5));
+      hip.copy(add("shin", hip, cloth, -0.41, 0, s > 0 ? -1.65 : -1.45));
       add("shoe", hip, hash(id + 21) > 0.5 ? 0xe8e6e0 : 0x1c1d21, 0);
-      hip.copy(add("arm", back, shirt, 0.44, s * 0.2, 2.75, s * -0.2));
-      add("arm", hip, hash(id + 17) > 0.45 ? shirt : skin, -0.28, 0, 0.75, s * -0.5);
+      hip.copy(add("arm", back, shirt, 0.44, s * 0.2, 1.9, s * 0.25));
+      add("arm", hip, hash(id + 17) > 0.45 ? shirt : skin, -0.28, 0, 1.45, s * -0.5);
     }
   }
 
@@ -236,13 +236,15 @@ export function crowd(scene, shops) {
   // Who is away from their walk, and how long each person has been away before,
   // so that everybody carries on from the very spot where they stopped.
   const away = new Map(),
-    lost = new Map();
+    lost = new Map(),
+    // Whoever has stopped to look at a crash, and which one they have seen.
+    staring = new Map();
   let alarm = -1,
     over = -1,
     each = 7,
     then = 0;
   // `drivers` are people who left their cars, as { id, dash }.
-  return (camera, time, player, fair, twister, drivers = []) => {
+  return (camera, time, player, fair, twister, drivers = [], crash = null) => {
     for (const m of Object.values(mesh)) m.count = 0;
     const dt = Math.max(0, Math.min(0.2, time - then)),
       wanted = new Map();
@@ -301,7 +303,22 @@ export function crowd(scene, shops) {
         const { x, z } = trip.at;
         return person(x, z, Math.atan2(x - twister.x, z - twister.z), id, 0, 0, tall(id));
       }
+      const stare = staring.get(id);
+      if (stare?.since !== undefined) {
+        if (crash === stare.crash && time - stare.since < stare.left) {
+          if (n >= max || !near(stare.at)) return;
+          n++;
+          const { x, z } = stare.at;
+          return person(x, z, Math.atan2(x - crash.x, z - crash.z), id, 0, 0, tall(id), 0.11, stare.film && time - stare.since > 1.5);
+        }
+        // Seen enough: on from the very same spot.
+        lost.set(id, (lost.get(id) ?? 0) + time - stare.since);
+        staring.set(id, { crash: stare.crash });
+        return;
+      }
       const p = walk(strolled);
+      if (crash && stare?.crash !== crash && near(p) && Math.hypot(p.x - crash.x, p.z - crash.z) < 21)
+        staring.set(id, { crash, since: time, at: p, left: 14 + hash(id + 51) * 16, film: hash(id + 53) < 0.6 });
       let { x, z } = p;
       if (n >= max || !near(p) || !safe(p)) return;
       // Make room for the player instead of walking through them.

@@ -5,9 +5,9 @@ import { motorway, segment } from "./network.js";
 import { laneSign } from "./world.js";
 
 // What happens to people after a crash. Whoever was in the other car gets out
-// and sits or lies down next to it, an ambulance comes, and its two medics
+// and deals with it in their own way, an ambulance comes, and its two medics
 // treat them. Nothing is left to chance: every hard crash brings them.
-export const HURT = 10; // m/s at impact from which somebody needs a stretcher
+export const HURT = 10; // m/s at impact from which somebody has to go to hospital
 const REPORT = 5, // and from which anybody calls at all
   CENTRE = 1.7, // the ambulance drives down the middle, between the lanes
   FAR = 200;
@@ -96,13 +96,13 @@ export class Rescue {
     for (const v of this.victims ?? []) this.discharge(v);
     this.victims = [];
     this.medics = [];
-    this.van = this.cot = this.case = this.check = null;
+    this.van = this.case = this.check = null;
     this.called = 0;
     this.ids = 0;
   }
-  // Somebody lying or sitting there with nobody looking after them yet.
+  // Somebody hurt or shaken with nobody looking after them yet.
   get waiting() {
-    return this.victims.filter((v) => v.stage === "down");
+    return this.victims.filter((v) => v.stage === "shaken" && (!v.hurt || v.settled));
   }
   // Everyone on the road, for the traffic to stop for.
   get people() {
@@ -131,23 +131,44 @@ export class Rescue {
   }
 
   // ---- The people in the car ------------------------------------------------
-  // Room to sit or lie next to the car: the driver's side if there is any.
-  spot(v) {
-    const { car, hurt } = v,
-      others = [...this.cars(), this.player().car].filter((c) => c !== car);
-    const free = (p, room) => this.walkable(p.x, p.z) && others.every((c) => gap(c, p) > room) && this.victims.every((o) => o === v || o.hidden || distance(o, p) > 1.5);
-    for (const room of [1, 0.45])
-      for (const side of [driverSide, -driverSide])
-        for (const back of hurt ? [0.7, 1.9, -0.9] : [0.95, 1.6, -0.4]) {
-          const at = local(car, side * (hurt ? 2.25 : 1.36), back),
-            clear = local(car, side * 2.2, back);
-          if (free(at, room) && free(clear, room)) return { ...at, side, yaw: hurt ? car.yaw : car.yaw - (side * Math.PI) / 2 };
-        }
-    for (const end of [1, -1]) {
-      const at = local(car, 0, end * 4);
-      if (free(at, 0.45)) return { ...at, side: 0, yaw: car.yaw + (hurt ? Math.PI / 2 : end > 0 ? Math.PI : 0) };
-    }
-    return { ...local(car, driverSide * 2.25, 0.7), side: driverSide, yaw: car.yaw };
+  // Nobody stays in the car and nobody lies down in the road. Whoever is fine
+  // looks at the damage, has words with the player, takes pictures and makes
+  // phone calls. Whoever is hurt props themselves up against the car.
+  free(v, p, room = 0.45) {
+    const others = [...this.cars(), this.player().car];
+    return this.walkable(p.x, p.z) && others.every((c) => gap(c, p) > room) && this.victims.every((o) => o === v || o.hidden || distance(o, p) > 1.2);
+  }
+  // Which side of the car has room to stand: the driver's, if there is any.
+  side(v) {
+    const open = (side) => [0.4, 1.4, -0.6].some((back) => this.free(v, local(v.car, side * 1.95, back)) || this.free(v, local(v.car, side * 1.5, back), 0.3));
+    return open(driverSide) || !open(-driverSide) ? driverSide : -driverSide;
+  }
+  // Where the crash left its mark, and a spot to look at it from.
+  mark(v) {
+    const { car } = v,
+      { dent } = car;
+    if (!dent) return { x: 0, z: 2.3 };
+    return { x: dent.x, z: dent.z };
+  }
+  scenes(v) {
+    const { car } = v,
+      { car: mine, walker } = this.player(),
+      dent = this.mark(v),
+      hit = local(car, dent.x, dent.z),
+      long = Math.abs(dent.z) > 1.7;
+    const look = long ? [local(car, dent.x * 0.4, dent.z + Math.sign(dent.z) * 1.35)] : [];
+    look.push(...[1, -1].map((k) => local(car, (Math.sign(dent.x) || v.side) * k * 2.05, dent.z)));
+    const them = walker ?? mine,
+      front = walker
+        ? [0.4, -0.5, 1.2].map((a) => ({ x: walker.x - 2.1 * Math.sin(walker.yaw + a), z: walker.z - 2.1 * Math.cos(walker.yaw + a) }))
+        : [local(mine, driverSide * 1.5, -3.4), local(mine, -driverSide * 1.6, -3.3), local(mine, -driverSide * 2.5, -1.2)];
+    const wide = [local(car, v.side * 3.6, 3.2), local(car, v.side * 3.6, -3.4), local(car, -v.side * 3.6, 3.2)];
+    const first = (list) => list.find((p) => this.free(v, p));
+    const acts = [{ name: "inspect", at: first(look), face: hit, time: 6.5 }];
+    if (distance(them, car) < 30) acts.push({ name: "rant", at: first(front), face: them, time: 8 });
+    acts.push({ name: "film", at: first(wide), face: hit, time: 6.5 });
+    acts.push({ name: "phone", at: first([local(car, v.side * 2.4, 1.6), local(car, v.side * 2.4, -1.6)]), pace: [local(car, v.side * 2.5, 2.4), local(car, v.side * 2.5, -2.2)], time: 13 });
+    return acts.filter((a) => a.at);
   }
   getOut(v, dt) {
     const { car } = v;
@@ -155,34 +176,82 @@ export class Rescue {
     if (v.stage === "inside") {
       if (car.motion) v.t = 0;
       if (v.t < 1.1) return;
-      v.place ??= this.spot(v);
-      const door = v.place.side === driverSide && !car.police;
-      if (door) {
+      v.side ??= this.side(v);
+      if (v.side === driverSide && !car.police) {
         if (!car.ajar) this.emit("door", car);
         car.ajar = Math.min(1, (v.t - 1.1) / 0.45);
       }
       if (v.t < 1.8) return;
-      const side = v.place.side || driverSide;
-      Object.assign(v, local(car, side * 1.42, -0.1), { yaw: car.yaw - (side * Math.PI) / 2, hidden: false, stage: "out", t: 0 });
+      Object.assign(v, local(car, v.side * 1.42, -0.1), { yaw: car.yaw - (v.side * Math.PI) / 2, hidden: false, stage: "out", t: 0, pose: v.hurt ? "limp" : "" });
       return;
     }
-    // A few unsteady steps, and down they go.
-    if (this.walk(v, v.place, dt, 0.95) || v.t > 5) {
-      Object.assign(v, { x: v.place.x, z: v.place.z, yaw: v.place.yaw, remaining: 0, stage: "down", t: 0, pose: v.hurt ? "lying" : "sitting" });
-      v.bed = this.ground(v);
+    // A moment to steady themselves next to the door.
+    v.remaining = 0;
+    if (v.t < (v.hurt ? 1.6 : 0.8)) return;
+    Object.assign(v, { stage: "shaken", t: 0, act: 0, acts: null });
+  }
+  // What they do until somebody looks after them.
+  cope(v, dt) {
+    const { car } = v;
+    v.t += dt;
+    if (v.hurt) {
+      // Back against the side of the car, holding their ribs, and every few
+      // seconds a hand to the head.
+      const post = local(car, v.side * 1.3, 0.75);
+      if (!v.settled) {
+        v.pose = "limp";
+        if (this.walk(v, post, dt, 0.8) || distance(v, post) < 0.35 || v.t > 6) v.settled = true;
+        return;
+      }
+      v.remaining = 0;
+      this.face(v, car.yaw - (v.side * Math.PI) / 2, dt);
+      v.pose = v.t % 9 < 5.4 ? "propped" : "dizzy";
+      return;
+    }
+    v.acts ??= this.scenes(v);
+    if (!v.acts.length) {
+      v.remaining = 0;
+      v.pose = "phone";
+      return;
+    }
+    const act = v.acts[v.act % v.acts.length];
+    if (!v.busy) {
+      v.pose = act.name === "phone" ? "phone" : "";
+      v.going = (v.going ?? 0) + dt;
+      if (!this.walk(v, act.at, dt, 1.7) && v.going < 9) return;
+      v.busy = 0.001;
+      v.going = 0;
+      if (act.name === "rant") this.emit("rant", v);
+      if (act.name === "film") this.emit("film", v);
+    }
+    v.busy += dt;
+    if (act.pace) {
+      // Up and down next to the car while they talk.
+      v.pose = "phone";
+      v.leg ??= 0;
+      if (this.walk(v, act.pace[v.leg], dt, 0.9)) v.leg = 1 - v.leg;
+      v.talking = v.busy % 4 < 2.6;
+    } else {
+      v.remaining = 0;
+      v.pose = act.name;
+      this.face(v, bearing(v, act.face), dt);
+      v.talking = act.name === "rant";
+    }
+    if (v.busy > act.time) {
+      v.busy = 0;
+      v.talking = false;
+      // The second time round, look at where everybody is now.
+      if (++v.act % v.acts.length === 0) v.acts = null;
     }
   }
-  // Lying flat, `x` and `z` are the middle of the body.
-  ground(v) {
-    return { ...local(v, 0, -0.9), y: 0.15, yaw: v.yaw };
-  }
-  // Patched up: back on their feet, into the car, and the door closes.
+  // Patched up: into the car, and the door closes.
   goHome(v, dt) {
     const { car } = v,
-      side = v.place.side || driverSide;
+      { side } = v;
     v.t += dt;
     if (v.stage === "up") {
       v.pose = "";
+      v.talking = false;
       if (v.t < 1.1) return;
       if (!this.walk(v, local(car, side * 1.42, -0.1), dt, 1.3) && v.t < 14) return;
       v.hidden = true;
@@ -257,6 +326,11 @@ export class Rescue {
     this.put(van);
     van.still = van.speed < 0.4 ? van.still + dt : 0;
   }
+  // Somebody who is fine gets to say their piece to the player and look at the
+  // car before a medic takes them aside.
+  ready(v) {
+    return v.act >= 2 || (!!v.acts && !v.acts.length);
+  }
   // The victims this ambulance came for.
   get patients() {
     return this.victims.filter((v) => distance(v.car, this.van) < 70 && !["home", "gone", "aboard"].includes(v.stage));
@@ -273,14 +347,14 @@ export class Rescue {
     if (!this.medics.length) return;
     const [a, b] = this.medics,
       { patients } = this;
-    // The worst first. A stretcher needs both of them.
-    this.case ??= patients.find((v) => v.hurt && v.stage === "down") ?? patients.find((v) => v.stage === "down") ?? null;
+    // The worst first. Getting somebody into the ambulance takes both of them.
+    this.case ??= patients.find((v) => v.hurt && v.stage === "shaken") ?? patients.find((v) => v.stage === "shaken" && this.ready(v)) ?? null;
     if (this.case) {
       this.treat(this.case, a, b, dt);
       return;
     }
     if (this.check && this.examine(a, dt)) return void this.idle(b, dt);
-    if (patients.some((v) => ["inside", "out", "up"].includes(v.stage))) {
+    if (patients.some((v) => ["inside", "out", "up", "shaken"].includes(v.stage))) {
       this.idle(a, dt);
       return void this.idle(b, dt);
     }
@@ -320,16 +394,14 @@ export class Rescue {
     this.face(m, yaw, dt);
     return Math.abs(angle(yaw - m.yaw)) < 0.25;
   }
-  // Where somebody kneels next to a victim. 1 is the side away from the car.
+  // Where somebody stands to look after them: -1 and 1 are their two sides.
   bedside(v, side) {
-    const away = (v.place.side || 1) * side;
-    const at = v.hurt ? local(v, away * 0.66, 0.15) : local(v, side * 0.34, -0.82);
-    return { ...at, yaw: bearing(at, v.hurt ? local(v, 0, 0.15) : v) };
+    const at = local(v, side * 0.62, -0.52);
+    return { ...at, yaw: bearing(at, v) };
   }
   // For the police officer who gets there first.
   firstAid(v) {
-    const { yaw, ...at } = this.bedside(v, v.hurt ? 1 : -1),
-      away = v.place.side || 1;
+    const { yaw, ...at } = this.bedside(v, 1);
     return {
       post: { ...at, yaw },
       hands: (time) => {
@@ -337,134 +409,114 @@ export class Rescue {
         this.hands(m, v, time);
         return m.reach;
       },
-      watch: v.hurt ? local(v, away * 2.7, -1.5) : local(v, 1.6, -1.9),
+      watch: local(v, 1.5, -1.9),
     };
   }
-  // Both hands on the patient, always doing something.
+  // A hand on their shoulder and one on their arm, or a light in their eyes.
   hands(m, v, time) {
-    const at = v.hurt ? local(v, 0, 0.42) : local(v, 0, -0.1),
-      y = (v.hurt ? 0.3 : 0.84) + (v.lift ?? 0);
-    const across = { x: Math.cos(m.yaw), z: -Math.sin(m.yaw) };
+    const across = { x: Math.cos(m.yaw), z: -Math.sin(m.yaw) },
+      light = time % 5 > 2.6;
     m.reach = [-1, 1].map((s) => ({
-      x: at.x + across.x * s * (0.1 + 0.03 * Math.sin(time * 2.3 + s)),
-      y: y + 0.025 * Math.sin(time * 3.4 + s * 1.7),
-      z: at.z + across.z * s * (0.1 + 0.03 * Math.sin(time * 2.3 + s)),
+      x: v.x + across.x * s * 0.2 + (light && s > 0 ? -across.x * 0.12 - Math.sin(v.yaw) * 0.2 : 0),
+      y: (s > 0 ? (light ? 1.58 : 1.36) : 1.1) + 0.015 * Math.sin(time * 3.4 + s),
+      z: v.z + across.z * s * 0.2 + (light && s > 0 ? -across.z * 0.12 - Math.cos(v.yaw) * 0.2 : 0),
     }));
   }
   treat(v, a, b, dt) {
     const { van } = this;
     v.claimed = true;
-    if (v.stage === "down") {
+    if (v.stage === "shaken") {
       a.pose = "";
       a.reach = null;
-      const post = this.bedside(v, v.hurt ? -1 : 1);
-      v.medicNear = distance(a, v) < 3.2;
-      if (this.reachPost(a, post, post.yaw, dt, 3.4)) {
-        v.stage = "care";
-        v.t = 0;
-      }
+      v.medicNear ||= distance(a, v) < 3.2;
+      // Whoever is up and about stops when the medic gets to them.
+      if (v.medicNear && !v.hurt) Object.assign(v, { remaining: 0, pose: "", talking: false });
+      else this.cope(v, dt);
+      // Both settle on one way to face, or they would circle each other.
+      if (v.medicNear && !v.hurt) this.face(v, (v.facing ??= bearing(v, a)), dt);
+      const post = v.facing === undefined ? this.bedside(v, -1) : this.bedside({ ...v, yaw: v.facing }, -1);
+      if (this.reachPost(a, post, post.yaw, dt, 3.4)) Object.assign(v, { stage: "care", t: 0 });
     } else if (v.stage === "care") {
       v.care += dt;
-      a.remaining = 0;
-      a.pose = "kneel";
+      v.remaining = a.remaining = 0;
+      v.pose = v.hurt ? "propped" : "held still";
+      a.pose = "";
+      a.talking = v.care % 4 < 2;
       this.hands(a, v, v.care);
       if (v.care > 4.5) v.bandage = true;
-      if (!v.hurt && v.care > 8) {
-        v.stage = "up";
-        v.t = 0;
-        a.pose = "";
+      if (v.care > (v.hurt ? 6.5 : 8)) {
+        a.talking = false;
         a.reach = null;
-        this.case = null;
-        return;
+        if (!v.hurt) {
+          Object.assign(v, { stage: "up", t: 0 });
+          this.case = null;
+          return;
+        }
+        Object.assign(v, { stage: "walk", t: 0 });
       }
     }
     if (!v.hurt) return void this.idle(b, dt);
-    this.stretcher(v, a, b, dt, van);
+    this.help(v, a, b, dt, van);
   }
-  stretcher(v, a, b, dt, van) {
+  // Nobody gets carried. One medic opens up the ambulance, the other walks
+  // them over with an arm round their back, and they climb in together.
+  help(v, a, b, dt, van) {
     const rear = van.halfLength,
-      side = v.place.side || 1;
-    const cot = (this.cot ??= { stage: "fetch", t: 0, ...local(van, 0, 0.9), yaw: van.yaw, y: 0.35 });
-    cot.t += dt;
-    const next = (stage) => Object.assign(cot, { stage, t: 0 });
-    const push = () => {
-      Object.assign(cot, local(b, 0, -1.3), { yaw: b.yaw });
-      b.pose = "push";
-      b.reach = [-1, 1].map((s) => ({ ...local(cot, s * 0.2, 1), y: 0.94 }));
-    };
-    if (cot.stage === "fetch") {
-      b.pose = "";
-      b.reach = null;
-      if (this.reachPost(b, local(van, 0, rear + 1.5), van.yaw, dt, 3)) next("unload");
-      if (cot.t < dt * 1.5) this.emit("door", van);
-    } else if (cot.stage === "unload") {
-      van.doors = ease(cot.t / 0.8);
-      // It rolls out, and the medic steps back with it.
-      const out = ease((cot.t - 0.8) / 1.6);
-      Object.assign(cot, local(van, 0, 0.9 + (rear + 0.6) * out), { yaw: van.yaw, y: 0.35 * (1 - ease((out - 0.7) / 0.3)) });
-      const back = local(van, 0, Math.max(rear + 1.5, 0.9 + (rear + 0.6) * out + 1.3));
-      Object.assign(b, back, { pose: "push", yaw: van.yaw });
-      b.reach = out > 0.3 ? [-1, 1].map((s) => ({ ...local(cot, s * 0.2, 1), y: 0.94 + cot.y })) : null;
-      if (cot.t > 2.6) next("roll");
-    } else if (cot.stage === "roll") {
-      cot.y = 0;
-      const there = this.reachPost(b, local(v, side * 0.88, 1.3), v.yaw, dt, 1.9);
-      push();
-      if (there) next("beside");
-    } else if (cot.stage === "beside") {
-      b.remaining = 0;
-      push();
-      if (v.care > 7) {
-        next("lift");
-        v.from = { x: v.x, z: v.z };
-        v.stage = "lift";
+      step = local(van, 0, rear + 1.25);
+    // The doors.
+    if (this.reachPost(b, local(van, van.halfWidth + 0.45, rear + 0.75), van.yaw + Math.PI / 2, dt, 2.6)) {
+      if (!van.doors) this.emit("door", van);
+      van.opening = true;
+    }
+    b.pose = "";
+    if (van.opening && v.stage !== "aboard") van.doors = Math.min(1, van.doors + dt / 0.8);
+    if (v.stage === "walk") {
+      v.t += dt;
+      v.pose = "limp";
+      const there = this.walk(v, step, dt, 0.95) || (v.t > 8 && distance(v, step) < 0.9) || v.t > 45;
+      // Half a step behind, on the outside.
+      const beside = local(v, -0.52, 0.16),
+        left = distance(a, beside);
+      if (left > 1.5) this.walk(a, beside, dt, 2.2);
+      else {
+        const k = Math.min(1, dt * 6);
+        a.x += (beside.x - a.x) * k;
+        a.z += (beside.z - a.z) * k;
+        a.yaw += angle(v.yaw - a.yaw) * k;
+        Object.assign(a, { remaining: v.remaining, run: false, steps: v.steps, progress: v.progress, way: null });
       }
-    } else if (cot.stage === "lift") {
-      const up = ease(cot.t / 1.1),
-        over = ease((cot.t - 0.7) / 1.1);
-      a.pose = b.pose = "lift";
-      v.lift = 0.72 * up;
-      v.x = v.from.x + (cot.x - v.from.x) * over;
-      v.z = v.from.z + (cot.z - v.from.z) * over;
-      v.yaw += angle(cot.yaw - v.yaw) * over;
-      v.bed = { ...this.ground(v), y: 0.15 + v.lift };
-      a.reach = [-0.35, 0.5].map((k) => ({ ...local(v, 0, k), y: 0.2 + v.lift }));
-      b.reach = [-1, 1].map((s) => ({ ...local(v, s * 0.16, 0.62), y: 0.22 + v.lift }));
-      if (cot.t > 2) {
-        cot.load = true;
-        next("return");
-      }
-    } else if (cot.stage === "return") {
-      const there = this.reachPost(b, local(van, 0, rear + 2.5), van.yaw, dt, 1.45);
-      push();
       a.pose = "";
-      // The other one walks alongside with a hand on the rail.
-      const beside = local(cot, -side * 0.78, 0.1);
-      if (there) this.face(a, van.yaw, dt);
-      else this.walk(a, beside, dt, 1.75);
-      a.reach = distance(a, beside) < 0.5 ? [null, null].map((_, i) => ((i ? 1 : -1) === side ? { ...local(cot, -side * 0.3, 0.1), y: 0.86 } : null)) : null;
-      if (there) next("load");
-    } else if (cot.stage === "load") {
-      a.reach = null;
-      a.remaining = 0;
-      const into = ease(cot.t / 2.1);
-      Object.assign(cot, local(van, 0, rear + 1.2 - (rear + 0.3) * into), { yaw: van.yaw, y: 0.35 * ease(into / 0.25) });
-      Object.assign(b, local(van, 0, rear + 2.5 - 1.3 * into), { yaw: van.yaw });
-      b.reach = into < 0.6 ? [-1, 1].map((s) => ({ ...local(cot, s * 0.2, 1), y: 0.94 + cot.y })) : null;
-      if (into > 0.6) b.pose = "";
-      if (cot.t > 2.2) van.doors = 1 - ease((cot.t - 2.2) / 0.7);
-      if (cot.t > 2.9) {
+      a.reach = left < 0.9 ? [{ ...local(v, -0.24, -0.08), y: 1.02 }, { ...local(v, 0.16, 0.15), y: 1.3 }] : null;
+      if (there && van.doors >= 1) {
+        v.remaining = a.remaining = 0;
+        v.from = { x: v.x, z: v.z };
+        Object.assign(v, { stage: "climb", t: 0 });
+      } else if (there) v.remaining = a.remaining = 0;
+    } else if (v.stage === "climb") {
+      v.t += dt;
+      const up = ease((v.t - 0.5) / 1.1),
+        into = ease((v.t - 0.4) / 2.2),
+        seat = local(van, 0, rear - 0.75);
+      this.face(v, van.yaw, dt);
+      v.x = v.from.x + (seat.x - v.from.x) * into;
+      v.z = v.from.z + (seat.z - v.from.z) * into;
+      v.lift = 0.62 * up;
+      v.duck = 0.4 * Math.sin(Math.PI * into);
+      const post = local(van, -0.62, rear + 1.3);
+      a.x += (post.x - a.x) * Math.min(1, dt * 4);
+      a.z += (post.z - a.z) * Math.min(1, dt * 4);
+      this.face(a, van.yaw, dt);
+      a.reach = v.t < 1.7 ? [null, { ...local(v, -0.1, 0.16), y: 1.15 + v.lift }] : null;
+      if (v.t > 2.4) v.hidden = true;
+      if (v.t > 2.6) van.doors = Math.max(0, 1 - (v.t - 2.6) / 0.7);
+      if (v.t > 3.4) {
+        van.doors = 0;
+        van.opening = false;
         this.emit("door", van);
-        v.hidden = true;
         v.stage = "aboard";
         v.car.empty = true;
-        this.cot = this.case = null;
-        return;
+        this.case = null;
       }
-    }
-    if (cot.load) {
-      Object.assign(v, { x: cot.x, z: cot.z, yaw: cot.yaw });
-      v.bed = { ...this.ground(v), y: 0.87 + cot.y };
     }
   }
   // A look at the player as well, at the other window from the police.
@@ -495,11 +547,12 @@ export class Rescue {
       // Out of sight their car gets towed away.
       if (distance(v.car, focus) > FAR && v.stage !== "aboard") this.discharge(v);
       else if (v.stage === "inside" || v.stage === "out") this.getOut(v, dt);
+      else if (v.stage === "shaken" && this.case !== v) this.cope(v, dt);
       else if (v.stage === "up" || v.stage === "home") this.goHome(v, dt);
       if (v.stage !== "gone") v.car.stalled = Math.max(v.car.stalled ?? 0, 2);
     }
     this.victims = this.victims.filter((v) => v.stage !== "gone");
-    if (this.case && !this.victims.includes(this.case)) this.case = this.cot = null;
+    if (this.case && !this.victims.includes(this.case)) this.case = null;
     const { van } = this;
     if (!van) {
       const open = this.victims.find((v) => !v.claimed && v.stage !== "up" && v.stage !== "home");
@@ -516,7 +569,7 @@ export class Rescue {
       // With no way through, they walk the rest.
       if (van.stop - van.s < 0.6 || van.still > 3) {
         Object.assign(van, { stage: "there", t: 0, speed: 0, siren: false });
-        for (const v of this.victims) if (v.claimed && v.stage === "down") v.claimed = false;
+        for (const v of this.victims) if (v.claimed && v.stage === "shaken") v.claimed = false;
       }
     } else if (van.stage === "there") this.crew(dt);
     else {
@@ -533,7 +586,7 @@ export class Rescue {
       for (const v of this.victims) if (v.stage === "aboard") this.discharge(v);
       this.victims = this.victims.filter((v) => v.stage !== "gone");
       this.medics = [];
-      this.van = this.cot = this.case = null;
+      this.van = this.case = null;
     }
   }
 }

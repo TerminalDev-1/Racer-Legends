@@ -63,16 +63,18 @@ const run = (rescue, seconds, each = () => {}) => {
     each(t);
   }
 };
-test("somebody badly hurt is treated, put on a stretcher and taken away", () => {
+test("somebody badly hurt is treated, helped into the ambulance and taken away", () => {
   const { rescue, car, player, events } = scene();
   const [v] = rescue.victims,
     seen = new Set();
   run(rescue, 120, () => {
     seen.add(v.stage);
+    // On their feet from start to finish.
+    assert.ok(!["lying", "sitting", "asleep"].includes(v.pose), v.pose);
     if (rescue.van) assert.ok(clearance(rescue.van, player) > 0 && clearance(rescue.van, car) > 0);
     for (const p of rescue.people) assert.ok(Number.isFinite(p.x + p.z + p.yaw));
   });
-  assert.deepEqual([...seen], ["inside", "out", "down", "care", "lift", "aboard", "gone"]);
+  assert.deepEqual([...seen], ["inside", "out", "shaken", "care", "walk", "climb", "aboard", "gone"]);
   assert.ok(car.empty && !car.casualty);
   assert.ok(events.includes("ambulance") && events.includes("examine"));
   assert.ok(!rescue.van && !rescue.victims.length && !rescue.medics.length);
@@ -90,7 +92,7 @@ test("somebody who is only shaken gets a bandage and drives on", () => {
   const [v] = rescue.victims,
     seen = new Set();
   run(rescue, 90, () => seen.add(v.stage));
-  assert.deepEqual([...seen], ["inside", "out", "down", "care", "up", "home", "gone"]);
+  assert.deepEqual([...seen], ["inside", "out", "shaken", "care", "up", "home", "gone"]);
   assert.ok(v.bandage && !car.empty && !car.casualty && !car.ajar && !rescue.van);
 });
 test("a parking bump brings nobody, and a blocked street does not keep the medics away", () => {
@@ -132,12 +134,12 @@ test("the second officer looks after them until the medics come", () => {
   for (let z = 260; z > 60; z -= 2) police.update(1 / 30, { ...car, z }, 30);
   police.collision({ other: { id: 3 }, mph: 30, closing: 13, at: { x: 120, z: 56 } });
   assert.equal(police.wreck.hurt, true);
-  const v = { x: 121.3, z: 50, stage: "down" };
+  const v = { x: 121.3, z: 50, stage: "shaken" };
   victims = [v];
   let helped = false;
   for (let t = 0; t < 40 && !helped; t += 1 / 30) {
     police.update(1 / 30, car, 0);
-    helped = police.helper?.pose === "kneel";
+    helped = police.helper?.pose === "steady";
   }
   assert.ok(helped && police.agents.includes(police.helper));
   v.medicNear = true;
@@ -146,4 +148,14 @@ test("the second officer looks after them until the medics come", () => {
   v.stage = "aboard";
   for (let t = 0; t < 30; t += 1 / 30) police.update(1 / 30, car, 0);
   assert.equal(police.helper, null);
+});
+test("a shaken driver looks at the damage, complains, films it and calls somebody", () => {
+  const { rescue, events } = scene({ closing: 6 });
+  const [v] = rescue.victims,
+    seen = new Set();
+  // No ambulance this time, so they have all the time in the world.
+  rescue.dispatch = () => {};
+  run(rescue, 70, () => seen.add(v.pose));
+  for (const pose of ["inspect", "rant", "film", "phone"]) assert.ok(seen.has(pose), pose);
+  assert.ok(events.includes("rant"));
 });

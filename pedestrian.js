@@ -522,7 +522,10 @@ export function pedestrian(scene, outfit = "") {
   );
   shade.castShadow = false;
   shade.rotation.x = -Math.PI / 2;
-  fuse(root, [shade, mouth]);
+  // A phone in the right hand, for whoever needs one.
+  const mobile = part(limbs[1].forearm, new T.BoxGeometry(0.075, 0.15, 0.011), new T.MeshStandardMaterial({ color: 0x11141a, roughness: 0.25, metalness: 0.4 }), 0.0, -0.35, -0.045);
+  mobile.visible = false;
+  fuse(root, [shade, mouth, mobile]);
   // Bend an arm so that its hand ends up at a point in the world.
   const down = new T.Vector3(0, -1, 0),
     goal = new T.Vector3(),
@@ -586,11 +589,7 @@ export function pedestrian(scene, outfit = "") {
       root.position.set(w.bed.x, w.bed.y, w.bed.z);
       root.rotation.set(Math.PI / 2, w.bed.yaw, 0, "YXZ");
     }
-    if (w.pose === "lying") {
-      // The same, on the road or on a stretcher.
-      root.position.set(w.bed.x, w.bed.y, w.bed.z);
-      root.rotation.set(Math.PI / 2, w.bed.yaw, 0, "YXZ");
-    }
+    if (w.lift) root.position.y += w.lift;
     let reach = 0;
     body.rotation.x = sprint ? -0.36 : run ? -0.21 : moving ? -0.068 : -0.016 + 0.009 * Math.sin(time * 2);
     body.rotation.y = moving ? 0.115 * Math.cos(phase) : 0;
@@ -657,21 +656,65 @@ export function pedestrian(scene, outfit = "") {
         foot.rotation.x = 0.3;
         arm.rotation.set(0.05, 0, s * 0.16);
         forearm.rotation.set(0.1, 0, -s * 0.12);
-      } else if (w.pose === "lying") {
-        // One knee up, one hand on the ribs. Flat once on the stretcher.
-        const up = s > 0 && !w.lift ? 1 : 0;
-        thigh.rotation.x = 0.04 + 0.72 * up;
-        shin.rotation.x = -0.06 - 1.24 * up;
-        foot.rotation.x = 0.3 + 0.2 * up;
-        arm.rotation.set(s > 0 ? 0.42 : 0.08, 0, s * (s > 0 ? 0.2 : 0.34));
-        forearm.rotation.set(s > 0 ? 1.25 : 0.16, 0, s > 0 ? -0.95 : 0.1);
-      } else if (w.pose === "sitting") {
-        // On the ground with the knees up, one arm resting on them.
-        thigh.rotation.x = 2.15 + 0.12 * s;
-        shin.rotation.x = -1.42 - 0.16 * s;
-        foot.rotation.x = -0.72;
-        arm.rotation.set(0.95, 0, s * 0.06);
-        forearm.rotation.set(0.35, 0, -s * 0.3);
+      } else if (w.pose === "propped") {
+        // Leaning back against the car, one arm across the ribs.
+        thigh.rotation.x = 0.3 + 0.06 * s;
+        shin.rotation.x = -0.2;
+        foot.rotation.x = -0.08;
+        arm.rotation.set(s > 0 ? 0.42 : -0.22, 0, s * (s > 0 ? -0.06 : 0.2));
+        forearm.rotation.set(s > 0 ? 1.15 : 0.35, 0, s > 0 ? -1.05 : 0);
+      } else if (w.pose === "dizzy") {
+        // One hand to the forehead, the other feeling for the car.
+        thigh.rotation.x = 0.22;
+        shin.rotation.x = -0.26;
+        foot.rotation.x = 0.04;
+        if (s < 0) {
+          arm.rotation.set(-0.3, 0, -0.3);
+          forearm.rotation.set(0.3, 0, 0);
+        }
+      } else if (w.pose === "limp") {
+        // The bad leg stays stiff, and an arm stays round the ribs.
+        if (s > 0) {
+          thigh.rotation.x *= 0.45;
+          shin.rotation.x = -0.1 - 0.2 * flex;
+          foot.rotation.x = -thigh.rotation.x - shin.rotation.x;
+          arm.rotation.set(0.4, 0, -0.06);
+          forearm.rotation.set(1.15, 0, -1.05);
+        }
+      } else if (w.pose === "inspect") {
+        // Hands on the head, then bending down to see how bad it is.
+        const t = (time * 0.5) % 2;
+        if (t > 1) {
+          arm.rotation.set(0.75, 0, s * 0.1);
+          forearm.rotation.set(0.35, 0, 0);
+          thigh.rotation.x = 0.5;
+          shin.rotation.x = -0.75;
+          foot.rotation.x = 0.25;
+        }
+      } else if (w.pose === "rant") {
+        // Arms out wide, then a finger at whoever did this.
+        const t = (time * 0.62 + s * 0.04) % 2,
+          jab = 0.16 * Math.sin(time * 11);
+        if (t < 1) {
+          arm.rotation.set(0.62 + 0.12 * Math.sin(time * 5), 0, s * 0.62);
+          forearm.rotation.set(0.85 + 0.2 * Math.sin(time * 5 + s), 0, s * 0.35);
+        } else if (s > 0) {
+          arm.rotation.set(1.3 + jab, 0, 0.02);
+          forearm.rotation.set(0.28 - jab, 0, 0);
+        } else {
+          arm.rotation.set(-0.12, 0, -0.5);
+          forearm.rotation.set(0.5, 0, 1.15);
+        }
+      } else if (w.pose === "film") {
+        // A phone held up in both hands.
+        arm.rotation.set(1.02 + 0.02 * Math.sin(time * 1.3), 0, -s * 0.16);
+        forearm.rotation.set(0.82, 0, -s * 0.3);
+      } else if (w.pose === "phone" && s < 0) {
+        arm.rotation.set(0.2 + 0.1 * Math.sin(time * 2.2), 0, -0.2);
+        forearm.rotation.set(0.6 + 0.25 * Math.sin(time * 2.9), 0, 0.1);
+      } else if (w.pose === "held still") {
+        arm.rotation.set(0.02, 0, s * 0.1);
+        forearm.rotation.set(0.12, 0, 0);
       } else if (w.pose === "kneel") {
         // On one knee.
         thigh.rotation.x = s > 0 ? 0.12 : 1.5;
@@ -712,16 +755,28 @@ export function pedestrian(scene, outfit = "") {
     } else if (w.pose === "lift") {
       body.rotation.x = -0.62 + 0.5 * Math.min(1, (w.reach?.[0].y ?? 0) / 0.9);
     } else if (w.pose === "push") body.rotation.x -= 0.1;
-    else if (w.pose === "sitting") {
-      body.rotation.x = 0.02 + 0.016 * Math.sin(time * 1.9);
-      head.rotation.x = -0.34 + 0.05 * Math.sin(time * 0.8);
-    } else if (w.pose === "lying") {
-      // Breathing hard, and looking around.
-      body.rotation.x = 0.012 * Math.sin(time * 2.6);
-      head.rotation.set(-0.12, 0.3 * Math.sin(time * 0.7), 0);
-    }
-    shade.visible = !seated && w.pose !== "asleep" && !(w.pose === "lying" && w.lift);
-    const low = { sitting: 0.15, kneel: 0.5, lift: 0.8 }[w.pose];
+    else if (w.pose === "propped") {
+      // Breathing hard.
+      body.rotation.x = -0.3 + 0.035 * Math.sin(time * 3.1);
+      head.rotation.set(-0.3 + 0.05 * Math.sin(time * 0.9), 0.22 * Math.sin(time * 0.6), 0);
+    } else if (w.pose === "dizzy") {
+      body.rotation.set(-0.12, 0, 0.05 * Math.sin(time * 1.6));
+      head.rotation.set(-0.32, 0.1 * Math.sin(time * 1.1), 0);
+    } else if (w.pose === "limp") {
+      body.rotation.x = -0.24;
+      body.rotation.z = moving ? 0.07 * Math.sin(phase) : 0;
+      head.rotation.x = -0.02;
+    } else if (w.pose === "inspect") {
+      const bent = (time * 0.5) % 2 > 1;
+      body.rotation.x = bent ? -0.55 : -0.04;
+      head.rotation.set(bent ? 0.1 : -0.28, 0.25 * Math.sin(time * 1.4), bent ? 0 : 0.05 * Math.sin(time * 3));
+    } else if (w.pose === "rant") {
+      body.rotation.x = -0.1 + 0.04 * Math.sin(time * 5);
+      head.rotation.x = 0.04 + 0.05 * Math.sin(time * 7);
+    } else if (w.pose === "film") head.rotation.x = -0.05;
+    shade.visible = !seated && w.pose !== "asleep" && !w.lift;
+    const bent = w.pose === "inspect" && (time * 0.5) % 2 > 1;
+    const low = { kneel: 0.5, lift: 0.8 }[w.pose] ?? (bent ? 0.84 : undefined);
     hip.position.y = low ?? (seated ? 0.545 : reach + 0.093 + (run ? 0.12 * Math.cos(phase) ** 2 : 0));
     if (w.duck) {
       // Bend at the knees and the waist to get under the roof of a car.
@@ -736,11 +791,15 @@ export function pedestrian(scene, outfit = "") {
       }
       hip.position.y = low + 0.093;
     }
-    if (w.pose === "sitting") {
-      // The other hand holds their head.
+    // Hands that have to end up at the head: to hold it, or a phone to the ear.
+    const toHead = (limb, x, y, z) => {
       head.updateWorldMatrix(true, false);
-      grab(limbs[1], head.localToWorld(brow.set(0.1, 0.17, -0.07)));
-    }
+      grab(limb, head.localToWorld(brow.set(x, y, z)));
+    };
+    if (w.pose === "dizzy") toHead(limbs[1], 0.08, 0.2, -0.13);
+    else if (w.pose === "phone") toHead(limbs[1], 0.15, 0.11, -0.02);
+    else if (w.pose === "inspect" && !bent) for (const limb of limbs) toHead(limb, limb.s * 0.12, 0.25, 0.01);
+    mobile.visible = w.pose === "phone" || w.pose === "film";
     if (w.reach) limbs.forEach((limb, i) => w.reach[i] && grab(limb, w.reach[i]));
     const held = w.hold?.marks;
     if (held) {

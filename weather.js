@@ -1,7 +1,8 @@
 import * as T from "three";
 import { deck, panorama } from "./clouds.js";
 export const climates = ["Sunny", "Cloudy", "Tornado", "Rain", "Fog", "Cloudy"];
-export const daySeconds = 720,
+// A minute on the clock takes three seconds, so a whole day is 72 minutes.
+export const daySeconds = 24 * 60 * 3,
   weatherSeconds = 90;
 const smooth = (v) => T.MathUtils.smoothstep(v, 0, 1);
 export class Climate {

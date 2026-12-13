@@ -1,6 +1,7 @@
 import * as T from "three";
 import { bypasses, links, motorway, divided } from "./network.js";
 import { world, laneSign, region } from "./world.js";
+import { clearance as roadside, height, terrain } from "./terrain.js";
 
 // Reusable enamel signs, lit like the rest of the street.
 export function board(parent, text, x, y, z, width, height, yaw, color = "#16488b", ink = "white") {
@@ -29,40 +30,7 @@ export function board(parent, text, x, y, z, width, height, yaw, color = "#16488
 }
 
 export function countryside(scene, group, random, street) {
-  const grass = new T.Mesh(
-    new T.PlaneGeometry(5200, 5200),
-    new T.MeshStandardMaterial({ color: region === "pk" ? 0x948c52 : 0x678044 }),
-  );
-  grass.rotation.x = -Math.PI / 2;
-  grass.position.set(3329, -0.09, -700);
-  grass.receiveShadow = true;
-  scene.add(grass);
-  // Soft overlapping hills, alternating rows of crops and distant shelterbelts.
-  const hills = new T.InstancedMesh(new T.SphereGeometry(1, 18, 12), new T.MeshLambertMaterial(), 160);
-  const stamp = new T.Object3D();
-  for (let i = 0; i < 160; i++) {
-    const x = 850 + random() * (region==="uk"?3180:3600),
-      sign = i % 2 ? -1 : 1;
-    const outer = links.find((edge) => edge.dir === laneSign * sign);
-    const z = (x > 1100 && x < 3640 ? outer : motorway).at(x);
-    stamp.position.set(x, -12, z + sign * (165 + random() * 95));
-    stamp.scale.set(100 + random() * 150, 28 + random() * 44, 60 + random() * 55);
-    stamp.updateMatrix();
-    hills.setMatrixAt(i, stamp.matrix);
-    hills.setColorAt(i, new T.Color().setHSL(0.21 + random() * 0.08, 0.29, 0.15 + random() * 0.11));
-  }
-  scene.add(hills);
-  grass.material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <color_fragment>",
-      `
-      #include <color_fragment>
-      vec3 wp=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
-      float grain=fract(sin(dot(floor(wp.xz*14.),vec2(43.,17.)))*4673.);
-      diffuseColor.rgb*=.9+.11*sin(wp.x*.21+wp.z*.37)+.19*grain+.15*sin(wp.z*.045);
-    `,
-    );
-  };
+  terrain(scene);
   for (const edge of links) {
     // Shared vertices on each cross section keep the tarmac closed on bends.
     const xyz = [],
@@ -140,10 +108,11 @@ export function countryside(scene, group, random, street) {
           if (edge.name && Math.abs(x - (edge.name.startsWith("A") ? 1560 : 1780)) < 25) continue;
           if (j % 3 === 0 && !edge.dir) lot.lamp(u, v + s * 14, -s);
           else if (region === "in") lot.palmTree(u, at);
-          else lot.tree(u, at);
-          if (j % 2 === 0) lot.tree(u + 5, at + s * 7);
+          else lot.tree(u, at, -0.09);
+          if (j % 2 === 0) lot.tree(u + 5, at + s * 7, -0.09);
           for (let k = 0; k < 4; k++) {
             const depth = 25 + random() * 52;
+            const across = random() * 15;
             if (
               !links.some(
                 (r) =>
@@ -153,9 +122,15 @@ export function countryside(scene, group, random, street) {
                   Math.abs(r.at(x) - origin.z - at - s * depth) < r.width + 12,
               )
             )
-              lot.tree(u + random() * 15, at + s * depth);
+              lot.tree(u + across, at + s * depth, height(origin.x + u + across, origin.z + at + s * depth) - 0.15);
           }
-          if (j % 5 === 1) lot.box(0x516f3c, u, 1, at + s * 9, 28, 2, 4);
+          // A hedgerow of separate bushes, and only where the verge is clear.
+          if (j % 5 === 1)
+            for (let k = 0; k < 11; k++) {
+              const bx = u - 14 + k * 2.7,
+                bz = edge.at(origin.x + bx) - origin.z + s * (edge.width + 13 + random());
+              if (roadside(origin.x + bx, origin.z + bz) > 8) lot.bush(bx, bz, 2.5 + random());
+            }
         }
       }
       lot.finish();

@@ -1408,7 +1408,7 @@ function draw() {
   sky.position(cam.position);
   showQueue();
   town.update(cam.position, renderer.userDataLowPower,sky.climate.hour);
-  people(cam.position, sky.climate.seconds, walker, sky.climate.day * (1 - sky.climate.rain * 0.7), storm.twister, life.drivers);
+  people(cam.position, sky.climate.seconds, walker, sky.climate.day * (1 - sky.climate.rain * 0.7), storm.twister, life.drivers, life.spectacle);
   gps.update(walker || vehicle, nav);
   renderFrame(null,life.police.unit);
 }

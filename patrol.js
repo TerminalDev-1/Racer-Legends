@@ -423,7 +423,7 @@ export class Patrol {
     if (!o) {
       const { unit } = this;
       if (!unit || !this.wreck || !this.scene || this.phase !== "stop" || unit.speed > 0.5) return;
-      const victim = this.victims().find((v) => v.stage === "down" && distance(v, unit) < 60);
+      const victim = this.victims().find((v) => v.hurt !== false && v.stage === "shaken" && distance(v, unit) < 60);
       if (!victim) return;
       o = this.helper = {
         unit,
@@ -443,16 +443,16 @@ export class Patrol {
       here = this.units.includes(unit) && this.phase === "stop";
     o.pose = "";
     o.reach = null;
-    if (here && ["down", "care", "lift"].includes(victim.stage)) {
+    if (here && ["shaken", "care", "walk"].includes(victim.stage)) {
       o.t += dt;
       const { post, hands, watch } = o.care ??= this.aid(victim);
-      if (victim.stage === "down" && !o.relieved) {
+      if (victim.stage === "shaken" && !o.relieved) {
         if (!this.walk(o, post, dt, 3.1) && distance(o, post) > 0.6) return;
         // The medics are taking over.
         if (victim.medicNear) return void (o.relieved = true);
         o.remaining = 0;
         this.face(o, post, dt);
-        o.pose = "kneel";
+        o.pose = "steady";
         o.reach = hands(o.t);
         victim.helped = true;
       } else if (this.walk(o, watch, dt, 1.4)) {
