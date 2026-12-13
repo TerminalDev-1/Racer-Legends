@@ -288,6 +288,47 @@ export class Patrol {
     if (this.phase !== "chase") this.pursue(recognized);
     if (recognized) this.announce("Recognised at the scene · Police in pursuit");
   }
+  // The player has gone into the river with cruisers behind. Returns what
+  // the river police need to know about it.
+  overboard() {
+    const story = { robbed: this.robbed, seconds: this.chased, detail: this.unit ? this.detail : "" };
+    this.boarding = null;
+    for (const post of this.posts) post.unit.active = false;
+    if (this.unit) {
+      this.settle(false, true);
+      this.finish();
+      this.cooldown = 0;
+    }
+    return story;
+  }
+  // Ashore with the river police still looking: two cruisers come along the
+  // riverside road.
+  landed(car, { robbed = null, seconds = 0 } = {}) {
+    if (this.unit || this.custody) return;
+    const way = car.z > 0 ? -1 : 1,
+      yaw = way > 0 ? 0 : Math.PI;
+    this.car = car;
+    this.trail = [
+      { x: car.x, z: car.z + way * 112, yaw, s: this.travel - 112 },
+      { x: car.x, z: car.z, yaw, s: this.travel },
+    ];
+    this.robbed = robbed;
+    this.start("Evading police", "Evading police on the river", undefined, 70);
+    this.pursue();
+    this.chased = seconds;
+    this.announce("Back on land · Police in pursuit");
+  }
+  // Pulled out of the water: there is no talk at a window, only the station.
+  seize(detail, { robbed = null, seconds = 0 } = {}) {
+    if (this.custody) return;
+    this.cases.book.busts++;
+    this.cases.save();
+    Object.assign(this, { detail, reason: detail, robbed, chased: Math.max(1, seconds), ran: false, dodged: [], wreck: null, prior: this.ledger.state.tickets });
+    this.scene = { stage: "ride", t: 0, hold: 0, reason: detail, chased: true, water: true };
+    this.emit("arrest", detail);
+    if (this.walker) this.walker.hidden = true;
+    this.emit("ride");
+  }
   // Give the cruisers a straight run along the avenue, up to the door.
   approachShop({ avenue, side, z }) {
     const yaw = side * laneSign < 0 ? 0 : Math.PI,
@@ -785,6 +826,7 @@ export class Patrol {
       // Half a minute of running, or any running on foot, means the station.
       long: this.chased > 28 || this.ran || !!this.robbed,
       robbed: this.robbed,
+      water: !!this.scene?.water,
       onFoot: this.ran,
       dodged: this.dodged.filter((name) => name === "spike_strip" || name === "roadblock"),
       record: this.history,
@@ -1095,6 +1137,15 @@ export class Patrol {
     }
     this.mph = mph;
     this.messageTime -= dt;
+    // On the water there are no speed limits and no cruisers.
+    if (this.afloat) {
+      this.car = car;
+      this.trail = [];
+      this.over = this.overTotal = this.limit = 0;
+      this.speedEpisode = null;
+      this.depart(dt, car);
+      return "";
+    }
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.record(car);
     this.depart(dt, walker || car);

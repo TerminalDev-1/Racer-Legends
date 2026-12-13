@@ -58,6 +58,18 @@ Each city is a stylised game map built around the same street grid. Regional str
 
 Turn on **Voice** and talk normally: "get out", "turn right, then speed up to 60", "take me to the marina". Whisper `base.en` transcribes each sentence on the CPU. Driving commands act at once and everything else goes to Nova. Audio never leaves the computer.
 
+## The river
+
+Drive at the railing at 15 mph or more, as straight as you like, and the car goes through it. What follows is a short film (skip it with **Space**): the car drops into the water, sinks, and folds out a hull, two side floats and water jets. When it comes up you are driving a boat.
+
+- W is the throttle and S goes astern. Faster cars make faster boats.
+- Slipways on both banks take you back ashore, and you can drive down one to launch without breaking anything. Bridges cross the river, and there is room between the piers.
+- Going through the railing costs £80 and brings two police boats, every time. Stop next to them and you are arrested.
+- They shout for six seconds, then shoot. Rounds go where you would be if you kept going straight, so weaving makes them miss. Past 48 m they hold their fire, and alongside you they try to board instead. Every hit costs hull, and at nothing left the engine is gone.
+- Their engines only take about 25 seconds flat out. Get 140 m ahead and they lose you. Come up a slipway before that and the cars on land take over.
+
+`voyage.js` holds the rules of the dive and the boat, `marine.js` the police boats, `gunfire.js` the shooting, and `fleet.js` draws it.
+
 ## Nova
 
 Nova is the co-pilot. Ask for a place or a job and the car drives there by itself, with the phone closed. The **Nova** button at the top right (or **N**) opens the chat. During every trip Nova announces the distance and arrival time, checks the job board, counts down the last stretch and speaks up when the police get involved. Say "take that job" to accept the latest find.

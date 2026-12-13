@@ -1810,3 +1810,66 @@ nav #novaButton.active {
     transform: none;
   }
 }
+
+/* Cutscenes: black bars, nothing else on screen. */
+#film {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+}
+#film:before,
+#film:after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 11vh;
+  background: #000;
+  transform: translateY(-101%);
+  transition: transform 0.45s cubic-bezier(0.3, 0, 0.2, 1);
+}
+#film:after {
+  bottom: 0;
+  transform: translateY(101%);
+}
+#film span {
+  position: absolute;
+  right: 3%;
+  bottom: 3.6vh;
+  z-index: 1;
+  opacity: 0;
+  font-size: 13px;
+  color: #d8e0e8;
+  transition: opacity 0.4s;
+}
+#film kbd {
+  margin-right: 8px;
+  padding: 3px 8px;
+  font: inherit;
+  background: #ffffff24;
+  border-radius: 5px;
+}
+.film #film:before,
+.film #film:after {
+  transform: none;
+}
+.film #film span {
+  opacity: 1;
+}
+.film > header,
+.film > footer,
+.film > section,
+.film > .controls,
+.film #notice,
+.film #patrolAlert,
+.film #meter,
+.film #tip,
+.film #interact,
+.film #crime,
+.film #novaLive,
+.film #phone {
+  opacity: 0 !important;
+  pointer-events: none;
+}

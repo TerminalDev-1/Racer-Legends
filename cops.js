@@ -46,6 +46,14 @@ const radio = {
     "Alarm confirmed. Suspect still in the area.",
   ],
   lost: ["Lost visual. All units, stand down."],
+  river: [
+    "Car in the river. Repeat, the car is in the river, and it is still going. Marine unit, respond.",
+    "Vehicle through the railing and afloat. Launch the boats.",
+  ],
+  boats: ["Marine unit on the water. Two boats, closing in.", "We see the car. Boat. Whatever that is."],
+  fire: ["Suspect is not stopping. Rifles up, aim for the engine.", "You were warned. Open fire on that engine."],
+  bump: ["Contact, contact. Suspect's hull took a hit."],
+  ashore: ["Suspect has come up a slipway. Cars, it is yours again."],
 };
 
 // Puts the police into the scene: officers, spikes, sirens, radio and the
@@ -173,6 +181,8 @@ export function cops(scene, police, api) {
       rights = api.speak(endings.rights, "officer");
     },
     ride() {
+      // Out on the water there is no cruiser to be walked to.
+      dark.style.transition = police.scene?.water ? "none" : "";
       blackout("Under arrest", world.city+" Police Station");
       // Dispatch waits for the last word of the rights.
       const { scene } = police;
@@ -184,6 +194,7 @@ export function cops(scene, police, api) {
       api.seated();
       sound?.cell();
       hum = sound?.hum();
+      dark.style.transition = "";
       blackout();
       seated = next;
     },
@@ -203,7 +214,7 @@ export function cops(scene, police, api) {
     },
     unlock(how) {
       sound?.cell();
-      blackout(how, "Your car is where you left it");
+      blackout(how, police.scene?.water ? "They fished your car out of the river" : "Your car is where you left it");
     },
     free(hour) {
       leaveRoom();
@@ -214,6 +225,14 @@ export function cops(scene, police, api) {
     ambulance: () => transmit("ambulance"),
     bust: () => transmit("bust"),
     lost: () => transmit("lost"),
+    river: () => transmit("river"),
+    boats() {
+      sound?.airhorn(api.marine().boats[0]);
+      transmit("boats");
+    },
+    fire: () => transmit("fire"),
+    bump: () => transmit("bump"),
+    ashore: () => transmit("ashore"),
     clear: () => talk.close(),
   };
   return {
@@ -244,9 +263,10 @@ export function cops(scene, police, api) {
         if (police.scene === seated) talk.begin(seated);
         seated = null;
       }
-      const siren = !police.unit || police.scene ? "" : police.phase;
+      const { fleet, phase: afloat } = api.marine();
+      const siren = afloat === "chase" ? "chase" : !police.unit || police.scene ? "" : police.phase;
       const van = api.ambulance();
-      sound?.update(api.ear(), this.room ? [] : [...(van ? [van] : []), ...police.cruisers], {
+      sound?.update(api.ear(), this.room ? [] : [...(van ? [van] : []), ...fleet, ...police.cruisers], {
         dt,
         siren,
         quiet: api.muted(),

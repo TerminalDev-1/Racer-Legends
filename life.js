@@ -4,7 +4,7 @@ import { Patrol } from "./patrol.js";
 import { cops } from "./cops.js";
 import { CASE_VALUE, Heist } from "./heist.js";
 import { COURT, DEALER, HOME, JEWELER, NEWS, businesses, economy, nearestShop, venue } from "./career.js";
-import { angle, bearing, distance, followRoad, places, streetNodes, snap } from "./navigation.js";
+import { angle, bearing, distance, followRoad, places, road as onRoad, streetNodes, snap } from "./navigation.js";
 import { footpath } from "./footpath.js";
 import { interior } from "./interior.js";
 import { jeweler } from "./jeweler.js";
@@ -12,7 +12,11 @@ import { apartment } from "./home.js";
 import { jackets, wear } from "./pedestrian.js";
 import { patrolNearby, traffic } from "./traffic.js";
 import { Walker } from "./explore.js";
-import { garage, modelOf } from "./models.js";
+import { garage } from "./models.js";
+import { Marine, RIFLE } from "./marine.js";
+import { Gunfire } from "./gunfire.js";
+import { ballistics } from "./ballistics.js";
+import { WATER } from "./river.js";
 import { showroom } from "./showroom.js";
 import { carCard } from "./cardesk.js";
 import { Rescue } from "./rescue.js";
@@ -56,6 +60,46 @@ export function cityLife(scene, town, vehicle, api) {
     const res=await fetch("/api/dispatch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(chase),signal:AbortSignal.timeout(4000)});
     return (await res.json()).tactic;
   }
+  // Everybody who shoots goes through here, and everything they hit.
+  const tracers = ballistics(scene);
+  const guns = new Gunfire((name, data) => {
+    if (name === "shot") {
+      tracers.flash(data.from);
+      force.sound?.gunshot(data.from);
+    } else if (name === "hit") {
+      tracers.sparks(data);
+      force.sound?.ricochet(data);
+    } else if (name === "wall") tracers.sparks(data);
+    else if (police.afloat) tracers.plop({ ...data, y: WATER + 0.1 });
+  });
+  // The river police, and what they know about this driver.
+  let story = {}, talked = 0;
+  const marine = new Marine((name, data) => {
+    if (name === "called") force.cue("river");
+    else if (name === "chase") force.cue("boats");
+    else if (name === "bump") {
+      api.bumped(data);
+      if (data.closing > 3 && (talked -= 1) < 0) {
+        talked = 5;
+        force.cue("bump");
+      }
+    } else if (name === "fire") {
+      say("They are shooting · Weave or get out of range");
+      force.cue("fire");
+    } else if (name === "dead") say("Engine shot out");
+    else if (name === "lost") {
+      police.cases.book.escapes++;
+      police.cases.save();
+      police.announce("The river police lost you");
+      police.emit("lost");
+    } else if (name === "bust") {
+      say("Busted on the water");
+      const { robbed } = story;
+      if (robbed) robbed.amount = heist.loot || robbed.amount;
+      heist.settle();
+      police.seize("Criminal damage and evading police on the river", { robbed, seconds: Math.round((story.seconds ?? 0) + marine.seconds) });
+    } else if (name === "ashore") force.cue("ashore");
+  });
   const police=new Patrol(ledger,{storage,choose,speedChecks:true,traffic:()=>[...trafficSim.nearbyCars(),...(rescue.van?[rescue.van]:[])],nearby:p=>patrolNearby(trafficSim.cars,p),walkable:town.walkable,victims:()=>rescue.waiting,aid:v=>rescue.firstAid(v),emit(name,data){
     if(name==="bust"){
       // Caught: the bag goes back, and the police know what was in it.
@@ -69,6 +113,7 @@ export function cityLife(scene, town, vehicle, api) {
   }});
   const force=cops(scene,police,{...api,
     ambulance:()=>rescue.van,
+    marine:()=>marine,
     // Nobody came out, so the officers go in.
     storm(){leave();say("Police are inside")},
     jailed({start}){api.setWalker(new Walker(start.x,start.z,start.yaw),false)},
@@ -206,7 +251,7 @@ export function cityLife(scene, town, vehicle, api) {
   // From the phone: one of your own cars is brought round.
   function swap(id) {
     if (id === state.drives) return true;
-    const no = police.unit || heist.hot || police.custody ? "Not with the police after you" : shop ? "Step outside first" : !api.canSwap() ? "Stop the car first" : "";
+    const no = police.afloat ? "Drive ashore first" : police.unit || marine.phase || heist.hot || police.custody ? "Not with the police after you" : shop ? "Step outside first" : !api.canSwap() ? "Stop the car first" : "";
     if (no) return say(no), false;
     if (!cars.take(id)) return false;
     api.changeCar();
@@ -261,7 +306,10 @@ export function cityLife(scene, town, vehicle, api) {
       beacon.position.set(data.x - data.side * 0.62, 4.55, data.z);
       if (shop && shop.style !== JEWELER) bolt();
     } else if (name === "cleared") bolt();
-    else if (name === "raid") police.raid({ ...data, amount: heist.loot }, shop ? outside : w, data.recognized);
+    else if (name === "raid" && police.afloat) {
+      story.robbed = { ...data, amount: heist.loot };
+      marine.call(1);
+    } else if (name === "raid") police.raid({ ...data, amount: heist.loot }, shop ? outside : w, data.recognized);
   });
   // The alarm is ringing: run for the door and on to the car. Any movement key
   // takes over.
@@ -313,6 +361,7 @@ export function cityLife(scene, town, vehicle, api) {
   }
   function travel(style, close) {
     if (api.paused()) return say("Resume to travel");
+    if (police.afloat) return say("Take a slipway ashore first");
     if (shop?.style === style) return say(style === HOME ? "You are home" : style > HOME ? "You are inside" : "Walk up to the counter");
     leave();
     api.interrupt();
@@ -398,6 +447,16 @@ export function cityLife(scene, town, vehicle, api) {
       say("Home · Apartment 12B");
     });
   }
+  // Whoever a bullet can find.
+  function targets(sea) {
+    const list = [];
+    if (sea.boat)
+      list.push({ x: vehicle.x, z: vehicle.z, r: 1.7, team: "player", hit({ x, z, nx, nz, power }) {
+        marine.struck(power);
+        api.bumped({ closing: 3.2, at: { x, z }, normal: { x: nx, z: nz }, quiet: true });
+      } });
+    return list;
+  }
   const hub=terminal(scene,ledger,()=>!!(police.unit || heist.hot || police.custody),say);
   function interact() {
     if (api.paused() || fade || heist.busy) return;
@@ -441,7 +500,22 @@ export function cityLife(scene, town, vehicle, api) {
     $("orderDesk").hidden = true;
   };
   return {
-    state,police,force,hub,garage:cars,
+    state,police,force,hub,garage:cars,marine,guns,
+    // Straight through the railing: always a fine, and always the boats.
+    breakout() {
+      story = police.overboard();
+      police.afloat = true;
+      police.announce("Criminal damage" + police.charge(80, "Criminal damage, railing"));
+      marine.call(4);
+    },
+    // Tyres on the road again after the water.
+    ashore(car) {
+      police.afloat = false;
+      if (!marine.phase) return;
+      const seconds = Math.round((story.seconds ?? 0) + marine.seconds);
+      marine.stand("ashore");
+      police.landed(car, { robbed: story.robbed, seconds });
+    },
     jobs(from){
       const pos=from??(shop?outside:api.walker()??vehicle);
       return businesses.map((b,style)=>({...b,style,meters:Math.round(distance(pos,nearestShop(town.shops,pos,style)))})).sort((a,b)=>a.meters-b.meters);
@@ -487,6 +561,10 @@ export function cityLife(scene, town, vehicle, api) {
     },
     reset() {
       heist.reset();
+      marine.reset();
+      guns.reset();
+      police.afloat = false;
+      story = {};
       rescue.reset();
       trafficSim.recover();
       fleeing = false;
@@ -601,6 +679,20 @@ export function cityLife(scene, town, vehicle, api) {
       }
       beacon.visible = !!heist.alarm;
       beacon.material.color.setRGB(...(Math.sin(time * 11) > 0 ? [6, 0.4, 0.2] : [0.25, 0.03, 0.02]));
+      const sea = api.sea();
+      if (sea.mode) police.afloat = true;
+      if (sea.boat || !sea.mode) {
+        const me = { x: vehicle.x, z: vehicle.z, yaw: vehicle.yaw, v: sea.v };
+        const shove = marine.update(dt, me, sea.full);
+        for (const b of marine.shooters(me))
+          guns.aim(b.id, { x: b.x - Math.sin(b.yaw) * 1.2, y: WATER + 2, z: b.z - Math.cos(b.yaw) * 1.2 }, { x: me.x, y: WATER + 1, z: me.z, vx: sea.v.x, vz: sea.v.z }, RIFLE, dt);
+        if (shove) {
+          sea.v.x += shove.x;
+          sea.v.z += shove.z;
+        }
+      }
+      guns.update(dt, targets(sea), (x, z) => !sea.mode && !town.walkable(x, z) && !onRoad(x, z));
+      tracers.update(dt, guns.bullets, !shop && !force.room);
       police.lenient=!!twister?.alive;
       let event=police.update(dt,vehicle,mph,shop?outside:w,shop?(heist.shop===shop&&heist.hot?"robbery":true):false);
       if(payoff){
@@ -619,7 +711,7 @@ export function cityLife(scene, town, vehicle, api) {
       if(event){say(event);lastEvent=event}
       const alert=$("patrolAlert"),jailed=police.custody==="jail";
       const left=jailed?police.scene.nights-police.served:0;
-      const message=jailed?left+(left===1?" night left":" nights left"):police.instruction||heist.instruction+(heist.response<Infinity && !(shop?.style===JEWELER && !fleeing)?(w?" · Get to your car":" · Drive"):"");
+      const message=jailed?left+(left===1?" night left":" nights left"):marine.instruction||police.instruction||heist.instruction+(heist.response<Infinity && !(shop?.style===JEWELER && !fleeing)?(w?" · Get to your car":" · Drive"):"");
       alert.classList.toggle("countdown",heist.response<Infinity && !police.instruction);
       if(heist.response<Infinity)alert.style.setProperty("--remaining", (100*heist.response/heist.delay)+"%");
       if(alert.textContent!==message)alert.textContent=message;
@@ -630,7 +722,7 @@ export function cityLife(scene, town, vehicle, api) {
         if($("notice").textContent===lastEvent)say(route?"Driving to "+route:w?"On foot":"Free drive");
         lastEvent="";
       }
-      document.body.classList.toggle("pursuit",!!police.unit && !force.room);
+      document.body.classList.toggle("pursuit",(!!police.unit || marine.phase==="chase") && !force.room);
       near = null;
       let hint = "",
         offer = "";

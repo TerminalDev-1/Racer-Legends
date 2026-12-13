@@ -240,7 +240,7 @@ export const bank = {
       : f.seconds < 15 && /didn't (?:see|hear|know|notice)|never saw|no idea/i.test(a.said)
         ? { verdict: "admit", line: "It was only a few seconds. That happens." }
       : /didn't (?:run|see|hear|know|notice)|never (?:ran|saw)|wasn't running|not running|no idea/i.test(a.said) || (a.no && !a.sorry)
-        ? lie(f.seconds + " seconds of lights and sirens, two cruisers. You saw us.")
+        ? lie(f.seconds + " seconds of lights and sirens, two " + (f.water ? "boats" : "cruisers") + ". You saw us.")
         : a.sorry || /scared|panic|afraid|nervous|freaked|ticket|stupid/i.test(a.said) ? admit : plain,
   },
   dodge: {
@@ -402,7 +402,7 @@ function explain(said, f) {
   if (f.crash && /\b(?:other (?:car|driver|guy)|they|them|anyone|anybody|everyone)\b.*\b(?:ok\w*|alright|fine|hurt)\b/i.test(said)) return f.crash.hurt ? "They're hurt. The paramedics are looking after them." : "Everybody's on their feet. You got lucky today.";
   if (/^(?:what|why|for what|how come|did i)\b/i.test(said) && /\b(?:stop\w*|pull\w*|do|did|wrong|problem|about|here|for|want)\b/i.test(said))
     return f.chased
-      ? "Because you ran from two cruisers for " + f.seconds + " seconds."
+      ? "Because you ran from two " + (f.water ? "police boats" : "cruisers") + " for " + f.seconds + " seconds."
       : f.crash
         ? f.crash.police ? "Because you drove into a police car." : f.crash.car ? "Because you drove into somebody." : "Because you put your car into the kerb at " + f.crash.impact + "."
       : f.mph

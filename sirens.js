@@ -276,6 +276,45 @@ export function sirens(ctx) {
       }
       noise(to, { at: 0.2, length: 1.5, level: 0.28, from: 3200, until: 900, q: 1.5 });
     },
+    // Two tonnes into the river, and the water coming back down.
+    splash(force = 1) {
+      const to = place();
+      pitch(to, { length: 0.5, level: 0.5 * force, from: 92, until: 30 });
+      noise(to, { length: 0.9, level: 0.75 * force, type: "lowpass", from: 3800, until: 260 });
+      noise(to, { at: 0.16, length: 2.3, level: 0.36 * force, from: 2600, until: 800, q: 0.6 });
+      noise(to, { at: 0.5, length: 1.8, level: 0.16 * force, from: 5200, until: 2600, q: 0.8 });
+    },
+    // Under the surface: a low rumble and air on its way up.
+    under(seconds = 5) {
+      const to = place();
+      noise(to, { length: seconds, level: 0.4, type: "lowpass", from: 210, until: 130 });
+      for (let i = 0; i < seconds * 9; i++) {
+        const f = 260 + 420 * Math.random();
+        pitch(to, { at: i / 9 + Math.random() * 0.08, length: 0.09, level: 0.045, from: f, until: f * 1.9 });
+      }
+    },
+    // The hull comes out: motors, then four latches.
+    unfold() {
+      const to = place();
+      pitch(to, { length: 1.9, level: 0.05, from: 120, until: 310, type: "sawtooth" });
+      pitch(to, { length: 1.9, level: 0.06, from: 244, until: 620 });
+      for (const at of [0.75, 1.15, 1.5, 1.95]) {
+        pitch(to, { at, length: 0.12, level: 0.3, from: 170, until: 60 });
+        noise(to, { at, length: 0.07, level: 0.2, from: 1900, until: 900, q: 3 });
+      }
+    },
+    // A rifle in the open: the crack, the thump and the street after it.
+    gunshot(at) {
+      const to = place(at, 40);
+      noise(to, { length: 0.05, level: 1, type: "highpass", from: 2400, until: 900 });
+      pitch(to, { length: 0.14, level: 0.8, from: 190, until: 44 });
+      noise(to, { at: 0.02, length: 0.42, level: 0.34, type: "lowpass", from: 2200, until: 220 });
+    },
+    ricochet(at) {
+      const to = place(at, 12);
+      noise(to, { length: 0.06, level: 0.6, from: 3200, until: 1700, q: 4 });
+      pitch(to, { length: 0.24, level: 0.12, from: 2600, until: 900, type: "triangle" });
+    },
     scrape() {
       const to = place();
       noise(to, { length: 0.5, level: 0.3, from: 2600, until: 1500, q: 9 });

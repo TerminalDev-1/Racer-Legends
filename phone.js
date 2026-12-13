@@ -162,7 +162,7 @@ export function phone(act, life, api) {
     c.textAlign = "center";
     c.fillText(world.river.toUpperCase(), 0, 0);
     c.restore();
-    for (const car of life.cars) {
+    for (const car of [...life.cars, ...life.marine.fleet]) {
       const x = X(car.x),
         z = Z(car.z);
       if (x >= 0 && x <= 520 && z >= 0 && z <= 700) {

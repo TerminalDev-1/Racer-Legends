@@ -108,9 +108,9 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky, water) 
   // Contact shadows at half resolution. The sample pattern repeats every four
   // pixels, so the four-tap read in the grade averages it out completely.
   const contact = pass(
-    { zBuffer: { value: frame.depthTexture }, pixels: { value: size }, zRange: { value: new T.Vector2(camera.near, camera.far) } },
+    { zBuffer: { value: frame.depthTexture }, pixels: { value: size }, zRange: { value: new T.Vector2(camera.near, camera.far) }, murky: { value: 0 } },
     `
-      uniform sampler2D zBuffer;uniform vec2 pixels,zRange;
+      uniform sampler2D zBuffer;uniform vec2 pixels,zRange;uniform float murky;
       float depthAt(vec2 uv){
         float d=texture2D(zBuffer,uv).r;
         return zRange.x*zRange.y/(zRange.y-d*(zRange.y-zRange.x));
@@ -133,7 +133,7 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky, water) 
           total+=clamp(dot(delta,weight)-.06,0.,.85);
           dir=mat2(.5,.866,-.866,.5)*dir;
         }
-        gl_FragColor=vec4(vec3(mix(1.-.21*total,1.,smoothstep(50.,90.,z))),1.);
+        gl_FragColor=vec4(vec3(mix(1.-.21*total,1.,max(smoothstep(50.,90.,z),murky*smoothstep(7.,10.,z)))),1.);
       }`,
   );
   const grade = pass(
@@ -367,6 +367,8 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky, water) 
     middle.copy(direction);
     const haze = room ? 0 : u.day.value * (1 - 0.8 * u.cover.value) * (1 - u.mist.value) * T.MathUtils.smoothstep(u.sunDir.value.y, -0.02, 0.12);
     grade.uniforms.air.value.set(1, 0.86 - 0.36 * u.warm.value, 0.66 - 0.5 * u.warm.value).multiplyScalar(haze * (0.3 + 0.5 * u.warm.value));
+    // Under water, shade in far corners would show through the murk.
+    contact.uniforms.murky.value = camera.position.y < WATER ? 1 : 0;
     draw(contact, corners);
     draw(grade, finished);
     draw(present, null);

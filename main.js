@@ -77,10 +77,14 @@ import { cockpit } from "./cabin.js";
 import { ocean } from "./water.js";
 import { Walker } from "./explore.js";
 import { KM, MAX_SPEED, stepVoice } from "./commands.js";
+import { Voyage } from "./voyage.js";
+import { fleet } from "./fleet.js";
+import { WATER, bridges, slipAt } from "./river.js";
 import { voices } from "./voices.js";
 import { microphone } from "./microphone.js";
 const cabin = cockpit(scene),
   water = ocean(scene);
+const boats = fleet(scene, water);
 const renderFrame = cinema(renderer, scene, cam, town.street, cabin, car, sky, water);
 const lamp = new T.SpotLight(0xffefca, 0, 65, 0.56, 0.62, 1.2);
 scene.add(lamp, lamp.target);
@@ -162,13 +166,104 @@ function showDamage() {
   }
 }
 let lampsLeft = 2;
+// Slipways are part of the road, down to where the tyres let go.
+const drivable = (x, z) => road(x, z) || !!slipAt(x, z, 1);
+// ---- Into the river -----------------------------------------------------------
+const sea = new Voyage((name, data) => {
+  const { sound } = life.force;
+  if (name === "glide") {
+    interrupt();
+    conversation.clear();
+    gears.clear();
+    speed = 0;
+    motion = null;
+    reverse = false;
+    look = pitch = 0;
+    if (!$("phone").hidden) gps.show(false);
+    document.body.classList.add("film");
+  } else if (name === "rail") {
+    const { hit, normal } = data,
+      out = { x: -normal.x, z: -normal.z };
+    town.quay.smash(hit);
+    damage.hit(vehicle, { at: { x: vehicle.x - out.x * 2.3, z: vehicle.z - out.z * 2.3 }, normal: out }, 4.5);
+    showDamage();
+    scars.burst({ at: hit, normal: out }, 17, [0x2f4a44, 0x9aa5a4, car.userData.paint]);
+    shake = 0.9;
+    if (!muted) sound?.crash(0.9);
+    life.breakout();
+  } else if (name === "splash" || name === "breach") {
+    boats.splash(data);
+    shake = 0.8;
+    if (!muted) sound?.splash(data.power);
+    if (name === "splash" && !muted) sound?.under(6);
+  } else if (name === "unfold") {
+    if (!muted) sound?.unfold();
+  } else if (name === "boat") {
+    document.body.classList.remove("film");
+    keys.clear();
+    look = pitch = 0;
+    keyTips("boat");
+    say("It floats · Slipways take you back ashore");
+  } else if (name === "float") {
+    speed = 0;
+    order = nav = null;
+    life.police.afloat = true;
+    boats.splash({ x: vehicle.x, z: vehicle.z, power: 0.3 });
+    if (!muted) {
+      sound?.splash(0.35);
+      sound?.unfold();
+    }
+    keyTips("boat");
+    say("Boat mode · Slipways take you back ashore");
+  } else if (name === "land") {
+    speed = data.speed * 3.6;
+    reverse = false;
+    gears.clear();
+    if (!muted) sound?.unfold();
+    keyTips(false);
+    say("Tyres on the ground");
+    wetTyres = true;
+  } else if (name === "hit" && data.closing > 1.5) {
+    shake = Math.max(shake, Math.min(0.8, data.closing / 12));
+    if (data.closing > 4) {
+      damage.hit(vehicle, data, data.closing * 0.45);
+      showDamage();
+      if (!muted) sound?.crash(Math.min(0.8, data.closing / 14));
+    } else if (!muted) sound?.scrape();
+  }
+});
+let wetTyres = false; // came out of the river and has not reached the street yet
+// Faster cars make faster boats, between about 50 and 70 mph.
+const knots = () => (38 + model.top * 0.11) * 0.44704;
+// One frame on the water. Voice orders work like on the road.
+function boating(dt, controls) {
+  let { move, turn } = controls;
+  if (sea.film) {
+    sea.update(dt, vehicle, controls, {});
+    boats.at({ x: vehicle.x, y: sea.y, z: vehicle.z });
+    return "";
+  }
+  if (move || turn) order = null;
+  else if (order) {
+    const now = sea.speed / 0.44704,
+      stopping = order.mode === "Stop";
+    if (order.mode === "Hold") order.mph ??= now;
+    move = stopping ? (now > 1.5 ? -1 : 0) : now < (order.mph ?? 400) ? 1 : 0;
+    if (stopping && !move) order = null;
+  }
+  sea.clock = water.clock.value - dt;
+  sea.update(dt, vehicle, { move, turn }, { top: knots() * (life.marine.hull ? 1 : 0.06), go: model.go, grip: Math.min(1.3, model.grip) }, water.rough.value);
+  steer += (turn - steer) * (1 - Math.exp(-9 * dt));
+  if (sea.boat) speed = sea.speed * 3.6;
+  return move > 0 ? "Full ahead" : move < 0 ? "Astern" : sea.speed > 1 ? "Drifting" : "Afloat";
+}
 // Which way the kerb pushes back: towards wherever there still is road.
 function kerb({ x, z, yaw }) {
   let nx = 0,
     nz = 0;
   for (let i = 0; i < 24; i++) {
     const a = (i * Math.PI) / 12;
-    if (!road(x + Math.cos(a) * 0.9, z + Math.sin(a) * 0.9)) continue;
+    if (!drivable(x + Math.cos(a) * 0.9, z + Math.sin(a) * 0.9)) continue;
     nx += Math.cos(a);
     nz += Math.sin(a);
   }
@@ -271,9 +366,12 @@ function skidding(dt) {
     to = slide(vehicle, motion, dt),
     hit = life.contact(vehicle, to);
   if (hit) {
-    if (road(hit.at.x, hit.at.z)) Object.assign(vehicle, hit.at);
+    if (drivable(hit.at.x, hit.at.z)) Object.assign(vehicle, hit.at);
     impact(hit.other, contact(vehicle, hit.other));
-  } else if (!road(to.x, to.z)) {
+  } else if (!drivable(to.x, to.z)) {
+    // Sliding sideways through the railing counts as well.
+    const { vx, vz } = motion;
+    if (sea.dive({ x: vehicle.x, z: vehicle.z, yaw: Math.atan2(-vx, -vz) }, Math.hypot(vx, vz))) return;
     const edge = kerb(vehicle),
       into = -(motion.vx * edge.normal.x + motion.vz * edge.normal.z);
     if (into > 2.5) impact(null, edge);
@@ -312,11 +410,17 @@ function weatherwatch(dt) {
         knock(c, { vx: gust.x * 2.4, vz: gust.z * 2.4, spin: 5 }, dentOn(c, { at: { x: c.x + 0.9, z: c.z + 0.5 }, normal: { x: -1, z: 0 } }, 9));
       }
   thrown = Math.max(0, thrown - dt);
-  if (!wind.force || held() || life.hub.busy) return;
+  if (!wind.force || held() || life.hub.busy || sea.film) return;
   shake = Math.max(shake, wind.force * 0.5);
   if (walker) {
     const to = { x: walker.x + wind.x * dt * 0.8, z: walker.z + wind.z * dt * 0.8 };
     if (!nav && allowed(to.x, to.z)) Object.assign(walker, to);
+    return;
+  }
+  if (sea.boat) {
+    // Round and round, boat or not.
+    sea.v.x += wind.x * dt * 0.9;
+    sea.v.z += wind.z * dt * 0.9;
     return;
   }
   if (wind.inside && !thrown) {
@@ -386,7 +490,7 @@ const life = cityLife(scene, town, vehicle, {
   listening: () => mic.active(),
   ear: () => ({ x: cam.position.x, z: cam.position.z, yaw: cam.rotation.y }),
   onTrafficImpact(other) {
-    if(!walker && !nav && !held() && !impactTimer && !life.police.scene)impact(other, contact(vehicle, other));
+    if(!walker && !nav && !sea.mode && !held() && !impactTimer && !life.police.scene)impact(other, contact(vehicle, other));
   },
   shake: (amount) => (shake = Math.max(shake, amount)),
   // A cruiser hits the rear corner: the car slews round and loses its speed.
@@ -417,7 +521,17 @@ const life = cityLife(scene, town, vehicle, {
   seatCar() {
     if (walker) seat(false);
   },
-  canSwap: () => speed < 0.2 && !motion,
+  canSwap: () => speed < 0.2 && !motion && !sea.mode,
+  // The car on the water, and how fast it can go there.
+  sea: () => ({ mode: sea.mode, boat: sea.boat, v: sea.v, full: knots() }),
+  bumped({ closing, normal, at, quiet }) {
+    shake = Math.max(shake, Math.min(0.7, closing / 10));
+    if (closing > 3) {
+      damage.hit(vehicle, { at, normal }, closing * 0.5);
+      showDamage();
+    }
+    if (!muted && !quiet && closing > 1.5) life.force.sound?.crash(Math.min(0.6, closing / 14));
+  },
   // Whatever the garage says is being driven, here or somewhere else.
   changeCar(at) {
     if (at) Object.assign(vehicle, at);
@@ -458,6 +572,15 @@ const life = cityLife(scene, town, vehicle, {
   // Back on the street next to the car, a little later in the day.
   freed(hour) {
     walker = null;
+    if (sea.mode) {
+      // They pulled the car out and left it by the river.
+      const z = T.MathUtils.clamp(Math.round((vehicle.z - 60) / 120) * 120 + 60, -2340, 300);
+      Object.assign(vehicle, { x: laneSign * 6.1, z, yaw: 0 });
+      sea.reset();
+      keyTips(true);
+      life.police.afloat = false;
+      town.quay.mend();
+    }
     seat(true);
     sky.climate.hour = hour;
     lightsOn = null;
@@ -524,7 +647,9 @@ function tone(frequency, length) {
 }
 // The keys that matter right now, as little keycaps.
 function keyTips(out) {
-  const keys = out
+  const keys = out === "boat"
+    ? { W: "Throttle", S: "Astern", "A D": "Steer", G: "Phone", N: "Nova", V: "View" }
+    : out
     ? { "↑ ↓": "Walk", Shift: "Sprint", "← →": "Camera", F: "Use", X: "Rob", V: "View" }
     : { W: "Drive", S: "Brake", "A D": "Steer", F: "Exit", G: "Phone", N: "Nova", C: "Cars", V: "View" };
   $("tip").replaceChildren(
@@ -784,6 +909,10 @@ function perform(next) {
     damage.repair();
     showDamage();
     scars.clear();
+    sea.reset();
+    wetTyres = false;
+    town.quay.mend();
+    document.body.classList.remove("film");
     life.police.reset();
     life.force.reset();
     life.reset();
@@ -896,6 +1025,10 @@ function perform(next) {
     advance();
     return;
   }
+  if (sea.mode && ["Navigate", "Landmark", "Park", "Turn"].includes(mode)) {
+    conversation.clear();
+    return say("Take a slipway ashore first");
+  }
   if (["Navigate", "Landmark", "Park", "Turn"].includes(mode)) {
     const plan =
       mode === "Navigate"
@@ -947,6 +1080,8 @@ function perform(next) {
       advance();
       return;
     }
+    if (sea.mode) return say("You are on the water · Slipways go ashore");
+    if (slipAt(vehicle.x, vehicle.z)?.along > 0) return say("Drive up to the street first");
     if (speed > 0.01) {
       exit = true;
       order = { mode: "Stop", elapsed: 0 };
@@ -1154,6 +1289,14 @@ onkeydown = (e) => {
     return;
   }
   audio();
+  if (sea.film) {
+    if (e.code === "Space" && !paused) {
+      e.preventDefault();
+      sea.skip(vehicle);
+    } else if (e.code === "KeyP" || e.code === "Escape") act({ mode: paused ? "Resume" : "Pause" });
+    else if (e.code === "KeyR") act({ mode: "Restart" });
+    return;
+  }
   if (isMovementKey(e.code) || e.code.startsWith("Shift")) keys.press(e.code);
   if (isMovementKey(e.code)) life.takeover();
   const mode = {
@@ -1248,6 +1391,7 @@ function allowed(x, z) {
     (Math.abs(dx * c - dz * s) > 1.4 || Math.abs(dx * s + dz * c) > 2.67)
   );
 }
+let filmed = 50; // the lens of the cutscene camera
 let unseen = false; // set by the development stepper to skip the rendering
 function draw() {
   if (unseen) return;
@@ -1267,14 +1411,20 @@ function draw() {
   const a = heading(),
     sin = Math.sin(a),
     cos = Math.cos(a);
-  car.position.set(vehicle.x, 0, vehicle.z);
-  car.rotation.y = a;
-  car.visible = !!walker || third;
+  car.position.set(vehicle.x, sea.y, vehicle.z);
+  car.rotation.set(sea.pitch, a, sea.roll, "YXZ");
+  car.visible = !!walker || third || sea.film;
   cabin.root.visible = !car.visible;
-  cabin.root.position.set(vehicle.x - laneSign * 0.31 * cos, 1.12 + model.eye, vehicle.z + laneSign * 0.31 * sin);
-  cabin.root.rotation.y = a;
-  avatar(walker, footThird, sky.climate.seconds);
-  if (walker && held()) {
+  cabin.root.position.set(-laneSign * 0.31, 1.12 + model.eye, 0).applyEuler(car.rotation).add(car.position);
+  cabin.root.rotation.copy(car.rotation);
+  boats.hull(car, ride.rig, third || walker || sea.film ? sea.k : 0);
+  avatar(life.police.scene?.water ? null : walker, footThird, sky.climate.seconds);
+  if (sea.film) {
+    const { x, y, z, look: at, fov } = boats.shot(sea, vehicle);
+    cam.position.set(x, y, z);
+    cam.lookAt(at.x, at.y, at.z);
+    filmed = fov;
+  } else if (walker && held()) {
     // Watch the arrest from the right, then walk behind them to the cruiser.
     // On a narrow pavement, from the left.
     const cuffing = life.police.custody === "cuff",
@@ -1340,13 +1490,23 @@ function draw() {
   } else if (third) {
     // Ease back during a stop, so the cruisers are in the picture.
     chase += ((life.police.unit && stage !== "talk" ? 1 : 0) - chase) * 0.035;
-    const range = 6.5 + chase * 5;
+    // On the water it stays level while the boat bounces.
+    const range = 6.5 + chase * 5 + sea.k * 2.1,
+      base = sea.boat ? WATER + (sea.y - WATER) * 0.35 + sea.k * 0.35 : sea.y;
     cam.position.set(
       vehicle.x + range * Math.sin(a + look),
-      2.45 + chase * 1.35,
+      2.45 + chase * 1.35 + base,
       vehicle.z + range * Math.cos(a + look),
     );
     cam.rotation.set(pitch - 0.19 - chase * 0.045, a + look, 0, "YXZ");
+    // Duck under the arches.
+    if (sea.boat)
+      for (const b of bridges) {
+        const roof = WATER + 1.3 + Math.max(0, Math.abs(cam.position.z - b.z) - 13) * 0.3;
+        if (cam.position.y <= roof) continue;
+        cam.rotation.x += Math.min(0.16, (cam.position.y - roof) * 0.1);
+        cam.position.y = roof;
+      }
   } else {
     cam.position.copy(cabin.root.position);
     cam.rotation.set(
@@ -1355,6 +1515,8 @@ function draw() {
       -steer * Math.min(0.028, speed * 0.00045),
       "YXZ",
     );
+    cam.rotation.x += sea.pitch * Math.cos(look);
+    cam.rotation.z += sea.roll * Math.cos(look);
     cabin.update(Math.round(speed / KM), steer * 0.55);
   }
   if (shake > 0.004 && !walker) {
@@ -1368,6 +1530,7 @@ function draw() {
       ? 55
       : 74
     : (third ? (stage === "talk" ? 46 : 58) : 74) + Math.min(10, speed * 0.025);
+  if (sea.film) cam.fov = filmed;
   if (import.meta.env.DEV && window.shot) {
     const [x, y, z, u, v, w, fov] = window.shot;
     cam.position.set(x, y, z);
@@ -1375,6 +1538,15 @@ function draw() {
     if (fov) cam.fov = fov;
   }
   cam.updateProjectionMatrix();
+  // Below the surface everything fades into green.
+  const under = cam.position.y < WATER - 0.12;
+  sky.dome.visible = !under;
+  water.bed.visible = under;
+  scene.background = under ? scene.fog.color : null;
+  if (under) {
+    scene.fog.color.setRGB(0.012, 0.135, 0.14).multiplyScalar(water.light.value);
+    scene.fog.density = 0.088;
+  }
   const beams =
     lightsOn ??
     (sky.climate.day < 0.43 ||
@@ -1392,8 +1564,9 @@ function draw() {
   lamp.intensity = beams
     ? lamp.intensity + (glare - lamp.intensity) * 0.12
     : 0;
-  lamp.position.set(vehicle.x - 2.45 * sin, 0.72, vehicle.z - 2.45 * cos);
-  lamp.target.position.set(vehicle.x - 14 * sin, 0, vehicle.z - 14 * cos);
+  water.beam.value.set(vehicle.x, vehicle.z, a, sea.boat ? lamp.intensity / 620 : 0);
+  lamp.position.set(vehicle.x - 2.45 * sin, 0.72 + sea.y, vehicle.z - 2.45 * cos);
+  lamp.target.position.set(vehicle.x - 14 * sin, sea.y, vehicle.z - 14 * cos);
   // After dark a torch lights the faces during a talk or an arrest.
   const subject = held() ? walker : stage === "talk" && (walker ? footThird : third) && life.police.officers[0];
   if (beams && subject) {
@@ -1458,7 +1631,13 @@ function frame(now) {
   }
   let action = "Parked";
   if (walker) pan(dt, turn);
+  if (!sea.mode) sea.update(dt, vehicle);
+  if (wetTyres && road(vehicle.x, vehicle.z)) {
+    wetTyres = false;
+    life.ashore(vehicle);
+  }
   if (held()) action = "Custody";
+  else if (sea.mode && !walker) action = boating(dt, { move, turn });
   else if (walker) {
     const old = walker.steps;
     // Holding Shift sprints. So does an alarm, without being asked.
@@ -1660,18 +1839,26 @@ function frame(now) {
             z = vehicle.z - Math.cos(yaw) * delta;
           const hit=life.contact(vehicle,{x,z,yaw});
           if(hit){
-            if(road(hit.at.x,hit.at.z))Object.assign(vehicle,hit.at);
+            if(drivable(hit.at.x,hit.at.z))Object.assign(vehicle,hit.at);
             if(impact(hit.other,contact(vehicle,hit.other)))action="Impact";
             else if(speed){
               // Slide off along the side of it.
               const {normal}=contact(vehicle,hit.other);
               const off={x:vehicle.x+normal.x*.04,z:vehicle.z+normal.z*.04,yaw:vehicle.yaw};
               off.yaw+=angle(Math.atan2(-normal.x,-normal.z)+Math.sign(angle(vehicle.yaw-Math.atan2(-normal.x,-normal.z))||1)*Math.PI/2-vehicle.yaw)*Math.min(1,dt*5);
-              if(road(off.x,off.z)&&!life.contact(vehicle,off))Object.assign(vehicle,off);
+              if(drivable(off.x,off.z)&&!life.contact(vehicle,off))Object.assign(vehicle,off);
             }
             break;
           }
-          if (!road(x, z)) {
+          const ramp = road(x, z) ? null : slipAt(x, z, 1);
+          if (ramp?.along > 13 && speed > 1) {
+            Object.assign(vehicle, { x, z, yaw });
+            sea.float(vehicle, (speed / 3.6) * (reverse ? -1 : 1));
+            action = "Afloat";
+            break;
+          }
+          if (!drivable(x, z) && sea.dive(vehicle, speed / 3.6, reverse)) break;
+          if (!drivable(x, z)) {
             const edge = kerb(vehicle);
             if (impact(null, edge)) action = "Impact";
             else if (speed) {
@@ -1685,7 +1872,7 @@ function frame(now) {
                 z: vehicle.z - Math.cos(run) * step + edge.normal.z * 0.02,
                 yaw: vehicle.yaw + angle(run - vehicle.yaw) * Math.min(1, dt * 4),
               };
-              if (road(to.x, to.z) && !life.contact(vehicle, to)) Object.assign(vehicle, to);
+              if (drivable(to.x, to.z) && !life.contact(vehicle, to)) Object.assign(vehicle, to);
             } else action = "Parked";
             if (exit && !speed && !motion) seat(true);
             break;
@@ -1707,7 +1894,7 @@ function frame(now) {
   $("action").textContent = action;
   const { limit } = life.police,
     sign = $("limit");
-  sign.hidden = !!walker || !limit;
+  sign.hidden = !!walker || !limit || !!sea.mode;
   if (sign.lastElementChild.textContent !== String(limit)) sign.lastElementChild.textContent = limit;
   sign.classList.toggle("over", !life.police.lenient && Math.round(speed / KM) > limit);
   $("rpm").style.width =
@@ -1726,7 +1913,19 @@ function frame(now) {
     unit ? 1.7 : 0,
   );
   wearAndTear(dt);
-  roll(((speed * dt) / 3.6) * (reverse ? -1 : 1), steer);
+  roll(sea.mode ? 0 : ((speed * dt) / 3.6) * (reverse ? -1 : 1), steer * (1 - sea.k));
+  boats.update(dt, water.clock.value, {
+    me: sea.boat && sea.k > 0.4 ? { x: vehicle.x, z: vehicle.z, yaw: vehicle.yaw, speed: sea.speed } : undefined,
+    police: life.marine.fleet,
+    light: sky.climate.day,
+    rough: water.rough.value,
+    sinking: sea.mode === "sink",
+    unfolding: sea.mode === "turn" || sea.mode === "rise",
+    under: cam.position.y < WATER - 0.12 || sea.mode === "sink",
+    time: sky.climate.seconds,
+  });
+  // The council mends a railing once nobody is there to see it.
+  if (Math.floor(now / 5000) !== Math.floor((now - dt * 1000) / 5000)) town.quay.mend(vehicle);
   const { light, shine } = ride.rig;
   shine(action);
   light.color.set(action === "Brake" ? 0xffabb0 : 0xff2034);
@@ -1749,7 +1948,7 @@ renderer.setAnimationLoop(frame);
 // Development handle for visual and behaviour checks; stripped from builds.
 if (import.meta.env.DEV)
   window.game = {
-    act, life, gps, sky, vehicle, town, scene, cam, renderer, damage, storm,
+    act, life, gps, sky, vehicle, sea, ride, town, scene, cam, renderer, damage, storm,
     get motion() { return motion; },
     get walker() {return walker;},
     get nav() { return nav; },

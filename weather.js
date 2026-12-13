@@ -270,5 +270,5 @@ export function atmosphere(scene, sun, ambient, follow) {
     rain.position.copy(camera);
     follow(camera, dir);
   }
-  return { climate, uniforms, update, position, material: sky.material };
+  return { climate, uniforms, update, position, material: sky.material, dome: sky };
 }

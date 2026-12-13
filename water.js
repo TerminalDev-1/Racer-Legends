@@ -56,6 +56,8 @@ export function ocean(scene) {
     // Filled in from the street's own reflection.
     mirrorMap: { value: null },
     mirrorProjection: { value: new T.Matrix4() },
+    // Headlights on the water: x, z, yaw and how bright.
+    beam: { value: new T.Vector4() },
     boats: { value: Array.from({ length: 6 }, () => new T.Vector4(0, 0, 0, 0)) },
   };
   const material = new T.ShaderMaterial({
@@ -81,7 +83,7 @@ export function ocean(scene) {
     fragmentShader: `
  varying vec3 p;varying vec2 swell;
  uniform float clock,light,rough,rain,haze;uniform vec3 horizon,direction,sunlight;
- uniform sampler2D rippleMap,mirrorMap;uniform mat4 mirrorProjection;uniform vec4 boats[6];
+ uniform sampler2D rippleMap,mirrorMap;uniform mat4 mirrorProjection;uniform vec4 boats[6],beam;
  float hash(vec2 q){vec3 a=fract(q.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
  // Rings from raindrops, each cell on its own clock.
  vec2 drops(vec2 q,float t){
@@ -105,6 +107,7 @@ export function ocean(scene) {
    vec3 bent=refract(ray,-n,1.33);
    float window=smoothstep(.2,.75,dot(ray,n))*step(.01,dot(bent,bent));
    vec3 under=mix(vec3(.008,.05,.052),horizon*vec3(.55,.95,.9)+sunlight*.12*pow(a.z*b.z*2.4,3.),window)*light;
+   under=mix(vec3(.012,.135,.14)*light,under,exp(-d*d*.0032));
    gl_FragColor=vec4(under,1.);return;
   }
   vec3 r=reflect(ray,n);r.y=abs(r.y);
@@ -147,10 +150,16 @@ export function ocean(scene) {
    vec2 l=vec2(dot(o,vec2(-fwd.y,fwd.x)),dot(o,fwd));
    float e=length(vec2(l.x/1.5,l.y/2.9));
    float speed=boats[i].w-1.;
-   hull+=smoothstep(1.55,1.,e)*(.35+.65*speed);
+   hull+=smoothstep(1.3,.95,e)*(.22+.4*speed);
   }
   float foam=clamp(wall*(.35+lace)+crest*lace+hull*(.45+lace),0.,1.)*smoothstep(.1,.5,lace+wall*.3+hull*.4);
   col=mix(col,(vec3(.62,.68,.68)*light+sunlight*.05)*(.75+.25*a.z),foam*.82);
+  if(beam.w>0.){
+   vec2 o=p.xz-beam.xy,fwd=vec2(-sin(beam.z),-cos(beam.z));
+   float along=dot(o,fwd),across=abs(dot(o,vec2(-fwd.y,fwd.x)));
+   float pool=smoothstep(2.6,7.,along)*exp(-along*.05)*(1.-smoothstep(.12,.42,across/max(along+3.,1.)));
+   col+=vec3(1.,.87,.66)*beam.w*pool*(.03+.16*pow(clamp(a.z*.6+b.z*.5,0.,1.),3.)+.08*lace);
+  }
   float veil=1.-exp(-haze*haze*d*d);
   gl_FragColor=vec4(mix(col,horizon,veil),1.);
  }`,
