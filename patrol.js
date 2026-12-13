@@ -40,6 +40,8 @@ const upright = (yaw) => Math.abs(Math.cos(yaw)) > 0.7;
 export class Patrol {
   // Nothing here is random. Every fine, stop, tactic and pursuit is certain
   // once its condition is met, and nobody under the limit gets stopped.
+  // With a tornado about, everybody may drive as fast as they can to get away.
+  lenient = false;
   constructor(
     ledger,
     { storage, speedChecks = false, traffic, nearby = () => false, walkable = () => true, emit = () => {}, choose, limit = limitAt, patience = PATIENCE } = {},
@@ -110,7 +112,11 @@ export class Patrol {
         unit.active=true;
         this.announce("Radar · "+Math.round(mph)+" mph · Officer responding");
       }
-      if(this.boarding?.post!==post)continue;
+      if(this.boarding?.post!==post){
+        // Back to the radar once a tornado has passed.
+        if(!officer.pose && this.walk(officer,post.stand,dt,1.6))Object.assign(officer,post.stand);
+        continue;
+      }
       if(this.unit){
         Object.assign(officer,post.stand);unit.active=false;this.boarding=null;
         continue;
@@ -130,6 +136,23 @@ export class Patrol {
       if(repeat||walker)this.pursue();
       return "Radar · "+reading+" mph · "+(this.phase==="chase"?"Police in pursuit":"Pull over");
     }
+  }
+  // A tornado: whoever was being stopped for speeding is let go, and an
+  // officer on the way to a car goes back to their post.
+  waive(dt) {
+    this.over = this.overTotal = 0;
+    this.speedEpisode = null;
+    if (this.boarding) this.boarding.post.unit.active = false;
+    this.boarding = null;
+    for (const { away, officer, stand } of this.posts) {
+      if (away) continue;
+      officer.pose = "";
+      if (distance(officer, stand) > 0.05 && this.walk(officer, stand, dt, 3.6)) Object.assign(officer, stand, { pose: "" });
+    }
+    if (!this.unit || this.reason !== "Speeding" || this.robbed || this.wreck) return;
+    this.settle(false, true);
+    this.finish();
+    return "Tornado · Police have let you go";
   }
   get agents() {
     return [
@@ -1029,8 +1052,9 @@ export class Patrol {
     this.easing -= dt;
     // Judged by the number on the dashboard, so exactly at the limit is fine.
     const allowed = this.easing > 0 ? Math.max(this.former, limit) : limit;
-    if(this.speedChecks)event=this.checkSpeed(dt,allowed,mph,walker)||event;
-    if (Math.round(mph) <= allowed || walker) {
+    if (this.lenient) event = this.waive(dt) || event;
+    else if(this.speedChecks)event=this.checkSpeed(dt,allowed,mph,walker)||event;
+    if (this.lenient || Math.round(mph) <= allowed || walker) {
       this.over = this.overTotal = 0;
       this.speedEpisode = null;
     } else {

@@ -1,9 +1,11 @@
 import * as T from "three";
-import { grids, block, north, south } from "./navigation.js";
+import { grids, block, north, south, road, district } from "./navigation.js";
 import { merge } from "./bodywork.js";
+import { Dash, doorways, shelterOnFoot } from "./shelter.js";
 
 // People walk laps of their block. Positions are a pure function of time, so
-// only the blocks near the camera cost anything.
+// only the blocks near the camera cost anything. When a tornado comes they
+// stop, look, and run for the nearest door until it has gone.
 const half = 46;
 const lap = half * 8;
 export function lapPoint(s, inset = 0) {
@@ -23,7 +25,7 @@ const hash = (n) => {
   const v = Math.sin(n * 127.1) * 43758.5453;
   return v - Math.floor(v);
 };
-export function crowd(scene) {
+export function crowd(scene, shops) {
   const ball = (r, x, y, z, sx = 1, sy = 1, sz = 1) =>
     new T.SphereGeometry(r, 10, 7).scale(sx, sy, sz).translate(x, y, z);
   const rod = (a, b, l) => new T.CapsuleGeometry(a, l, 2, 7).scale(1, 1, b).translate(0, -l / 2, 0);
@@ -50,7 +52,7 @@ export function crowd(scene) {
     arm: rod(0.048, 1, 0.25),
   };
   const fabric = new T.MeshStandardMaterial({ roughness: 0.85 });
-  const max = 64;
+  const max = 110;
   const mesh = {};
   for (const [name, g] of Object.entries(parts)) {
     const per = ["torso", "skin", "hair"].includes(name) ? 1 : name === "arm" ? 4 : 2;
@@ -81,12 +83,14 @@ export function crowd(scene) {
     m.setColorAt(m.count++, tone.setHex(color));
     return matrix;
   }
-  function person(x, z, yaw, id, pace, time, height) {
+  // `gone` is how many metres they have covered, which moves their legs.
+  function person(x, z, yaw, id, pace, gone, height, ground = 0.11) {
     const jog = pace > 2,
-      stride = (time * pace) / (jog ? 1.15 : 0.74) + hash(id) * 9,
+      sprint = pace > 4,
+      stride = gone / (sprint ? 1.5 : jog ? 1.15 : 0.74) + hash(id) * 9,
       phase = stride * Math.PI,
-      swing = jog ? 0.75 : 0.46;
-    root.position.set(x, 0.11 + height * (0.9 + 0.022 * Math.abs(Math.cos(phase))), z);
+      swing = pace ? (sprint ? 0.95 : jog ? 0.75 : 0.46) : 0;
+    root.position.set(x, ground + height * (0.9 + (pace ? 0.022 * Math.abs(Math.cos(phase)) : 0)), z);
     root.rotation.set(0, yaw, 0);
     root.scale.setScalar(height);
     root.updateMatrix();
@@ -94,14 +98,14 @@ export function crowd(scene) {
       cloth = trousers[Math.floor(hash(id + 5) * trousers.length)],
       skin = skins[Math.floor(hash(id + 8) * skins.length)],
       hair = hairs[Math.floor(hash(id + 13) * hairs.length)];
-    const lean = jog ? -0.14 : -0.03;
+    const lean = sprint ? -0.24 : jog ? -0.14 : -0.03;
     add("torso", root.matrix, shirt, -0.02, 0, lean);
     add("skin", root.matrix, skin, 0.56, 0, lean * 0.3);
     add("hair", root.matrix, hair, 0.56, 0, lean * 0.3);
     for (const s of [-1, 1]) {
       const a = s * Math.sin(phase) * swing;
       hip.copy(add("thigh", root.matrix, cloth, 0, s * 0.085, a));
-      const bend = -Math.max(0, Math.cos(phase) * -s) * (jog ? 1.25 : 0.75) - 0.06;
+      const bend = -Math.max(0, Math.cos(phase) * -s) * (pace ? (sprint ? 1.6 : jog ? 1.25 : 0.75) : 0) - 0.06;
       const knee = add("shin", hip, cloth, -0.41, 0, bend);
       hip.copy(knee);
       add("shoe", hip, hash(id + 21) > 0.5 ? 0xe8e6e0 : 0x1c1d21, 0);
@@ -110,14 +114,196 @@ export function crowd(scene) {
       add("arm", hip, sleeves, -0.28, 0, jog ? 1.3 : 0.3);
     }
   }
-  return (camera, time, player, fair, twister) => {
+  // Curled up on the ground with both arms over the head.
+  function cower(x, z, yaw, id, height, ground) {
+    root.position.set(x, ground + height * 0.29, z);
+    root.rotation.set(0, yaw, 0);
+    root.scale.setScalar(height);
+    root.updateMatrix();
+    const shirt = shirts[Math.floor(hash(id + 3) * shirts.length)],
+      cloth = trousers[Math.floor(hash(id + 5) * trousers.length)],
+      skin = skins[Math.floor(hash(id + 8) * skins.length)],
+      hair = hairs[Math.floor(hash(id + 13) * hairs.length)];
+    const back = add("torso", root.matrix, shirt, -0.02, 0, -1.02).clone();
+    add("skin", back, skin, 0.56, 0, -0.55);
+    add("hair", back, hair, 0.56, 0, -0.55);
+    for (const s of [-1, 1]) {
+      hip.copy(add("thigh", root.matrix, cloth, 0, s * 0.1, 1.72));
+      hip.copy(add("shin", hip, cloth, -0.41, 0, -2.5));
+      add("shoe", hip, hash(id + 21) > 0.5 ? 0xe8e6e0 : 0x1c1d21, 0);
+      hip.copy(add("arm", back, shirt, 0.44, s * 0.2, 2.75, s * -0.2));
+      add("arm", hip, hash(id + 17) > 0.45 ? shirt : skin, -0.28, 0, 0.75, s * -0.5);
+    }
+  }
+
+  // ---- Doors that open for them ---------------------------------------------
+  const slabs = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshStandardMaterial({ roughness: 0.35, metalness: 0.2 }), 500),
+    // A lit hallway behind the open door, followed into depth from any angle.
+    hallway = { value: 1 },
+    glows = new T.InstancedMesh(
+      new T.PlaneGeometry(),
+      new T.ShaderMaterial({
+        uniforms: { glow: hallway },
+        vertexShader: `
+          varying vec3 spot,eye;flat varying float own;
+          void main(){
+            mat4 m=modelMatrix*instanceMatrix;
+            vec3 size=vec3(length(m[0].xyz),length(m[1].xyz),1.);
+            spot=position*size;
+            mat3 turn=mat3(m[0].xyz/size.x,m[1].xyz/size.y,normalize(m[2].xyz));
+            eye=(cameraPosition-m[3].xyz)*turn;
+            own=fract(m[3].z*.0137+m[3].x*.0071);
+            gl_Position=projectionMatrix*viewMatrix*m*vec4(position,1.);
+          }`,
+        fragmentShader: `
+          uniform float glow;varying vec3 spot,eye;flat varying float own;
+          void main(){
+            vec3 d=normalize(spot-eye),wall=vec3(1.42,1.34,5.);
+            vec3 t=vec3((sign(d.x)*wall.x-spot.x)/d.x,(sign(d.y)*wall.y-spot.y)/d.y,-wall.z/min(d.z,-.001));
+            float far=min(t.x,min(t.y,t.z));
+            vec3 p=spot+d*far;
+            vec3 paint=mix(vec3(.5,.42,.32),vec3(.36,.42,.4),step(.5,own));
+            vec3 c;
+            if(far==t.y)c=d.y<0.?mix(vec3(.2,.12,.07),vec3(.28,.18,.1),step(.5,fract(p.x*3.))):mix(vec3(.5),vec3(6.,5.,3.6),step(abs(p.x),.3)*step(.35,fract(p.z*.5)));
+            else if(far==t.x){c=paint*(p.y<-.5?.55:1.);c*=1.-.5*step(abs(p.y+.5),.03);}
+            else{
+              // A further door at the end.
+              vec2 q=abs(vec2(p.x-.2,p.y+.35));
+              c=paint*.8;
+              if(max(q.x/.52,q.y/1.)<1.)c=vec3(.1,.06,.035);
+            }
+            float light=.22+.5*exp(-.9*length(vec2(p.y-1.2,0.)))+.25*exp(p.z*.5);
+            gl_FragColor=vec4(c*light*glow,1.);
+          }`,
+      }),
+      40,
+    );
+  for (const m of [slabs, glows]) {
+    m.frustumCulled = false;
+    m.count = 0;
+    m.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    scene.add(m);
+  }
+  const doors = doorways(shops),
+    ajar = new Map(),
+    frame = new T.Object3D(),
+    hinge = new T.Object3D(),
+    slab = new T.Object3D();
+  frame.add(hinge);
+  hinge.add(slab);
+  function piece(mesh, color, x, y, z, w, h, l) {
+    if (mesh.count >= mesh.instanceMatrix.count) return;
+    slab.position.set(x, y, z);
+    slab.scale.set(w, h, l);
+    slab.updateWorldMatrix(true, false);
+    mesh.setMatrixAt(mesh.count, slab.matrixWorld);
+    mesh.setColorAt(mesh.count++, tone.set(color));
+  }
+  function showDoors(wanted, dt, day) {
+    slabs.count = glows.count = 0;
+    hallway.value = 0.75 + 0.35 * (1 - day);
+    for (const door of wanted.keys()) if (!ajar.has(door)) ajar.set(door, 0);
+    for (const [door, was] of ajar) {
+      const open = was + Math.max(-dt * 2.2, Math.min(dt * 4.5, (wanted.get(door) ?? 0) - was));
+      if (open < 0.01 && !wanted.get(door)) {
+        ajar.delete(door);
+        continue;
+      }
+      ajar.set(door, open);
+      // Seen from the street: x runs along the wall and z comes out of it.
+      frame.position.set(door.x - door.side * 0.66, 0, door.z);
+      frame.rotation.y = (door.side * Math.PI) / 2;
+      hinge.position.set(0, 0, 0);
+      hinge.rotation.y = 0;
+      piece(glows, 0xffffff, 0, 1.43, 0.015, 2.84, 2.68, 1);
+      piece(slabs, 0x6f5a41, 0, 0.1, 0.03, 2.84, 0.05, 0.04);
+      for (const s of [-1, 1]) {
+        hinge.position.set(s * 1.41, 0, 0.05);
+        hinge.rotation.y = s * 1.42 * open;
+        piece(slabs, 0x142b38, -s * 0.7, 1.43, 0, 1.36, 2.6, 0.03);
+        for (const y of [0.16, 2.7]) piece(slabs, 0x8b939a, -s * 0.7, y, 0, 1.4, 0.1, 0.06);
+        for (const x of [0.04, 1.37]) piece(slabs, 0x8b939a, -s * x, 1.43, 0, 0.07, 2.6, 0.06);
+        for (const z of [-0.07, 0.07]) piece(slabs, 0xc9cfcf, -s * 1.24, 1.3, z, 0.04, 0.76, 0.04);
+      }
+    }
+    for (const m of [slabs, glows]) {
+      m.visible = m.count > 0;
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
+  }
+
+  // Who is away from their walk, and how long each person has been away before,
+  // so that everybody carries on from the very spot where they stopped.
+  const away = new Map(),
+    lost = new Map();
+  let alarm = -1,
+    over = -1,
+    each = 7,
+    then = 0;
+  // `drivers` are people who left their cars, as { id, dash }.
+  return (camera, time, player, fair, twister, drivers = []) => {
     for (const m of Object.values(mesh)) m.count = 0;
+    const dt = Math.max(0, Math.min(0.2, time - then)),
+      wanted = new Map();
+    then = time;
+    if (twister?.alarm) {
+      if (alarm < 0) alarm = time;
+      over = -1;
+    } else if (alarm >= 0) {
+      alarm = -1;
+      over = time;
+    }
     let n = 0;
-    const each = fair > 0.5 ? 7 : 4;
-    const step = (x, z, yaw, id, pace) => {
-      if (n >= max || Math.hypot(x - camera.x, z - camera.z) > 95) return;
-      // Nobody stays on their feet inside a tornado.
-      if (twister?.grip && Math.hypot(x - twister.x, z - twister.z) < 30 * twister.grip) return;
+    if (alarm < 0 && !away.size) each = fair > 0.5 ? 7 : 4;
+    const near = (p) => Math.hypot(p.x - camera.x, p.z - camera.z) < 95;
+    // The road, the pavement, or the grass beside a motorway.
+    const floor = (p) => (road(p.x, p.z) ? 0.02 : district(p.x, p.z) ? 0.11 : -0.09);
+    const tall = (id) => 0.94 + hash(id + 2) * 0.13;
+    // Out of its reach. Nobody stays on their feet inside a tornado.
+    const safe = (p) => !twister?.grip || Math.hypot(p.x - twister.x, p.z - twister.z) > 30 * twister.grip;
+    function runner(id, dash) {
+      if (dash.door && dash.opening) wanted.set(dash.door, Math.max(wanted.get(dash.door) ?? 0, dash.opening));
+      if (dash.hidden || n >= max) return;
+      const p = dash.place;
+      if (!near(p) || !safe(p)) return;
+      n++;
+      if (dash.arrived && !dash.door) cower(p.x, p.z, p.yaw, id, tall(id), floor(p));
+      else person(p.x, p.z, p.yaw, id, dash.back ? 1.5 : dash.pace, dash.back ? -dash.s : dash.s, tall(id), floor(p));
+    }
+    // `walk` gives the place for a time, and `centre` the block it goes round.
+    const step = (walk, id, pace, centre) => {
+      let trip = away.get(id);
+      const strolled = time - (lost.get(id) ?? 0);
+      if (!trip && alarm >= 0) {
+        const at = walk(alarm - (lost.get(id) ?? 0));
+        if (!near(at)) return;
+        // A moment to see what is coming, then they run.
+        trip = { since: alarm, seen: alarm + 0.7 + hash(id + 31) * 1.9, at, dash: new Dash(shelterOnFoot(doors, at, centre?.x, centre?.z), 4.6 + hash(id + 37) * 1.2) };
+        away.set(id, trip);
+      }
+      if (trip) {
+        const { dash } = trip;
+        if (over >= 0) trip.seen = Math.max(trip.seen, over + 2 + hash(id + 41) * 9);
+        const passed = time - trip.seen;
+        if (passed > 0) {
+          trip.seen = time;
+          if (over < 0) dash.flee(passed);
+          else if (dash.home(passed)) {
+            lost.set(id, (lost.get(id) ?? 0) + time - trip.since);
+            away.delete(id);
+          }
+        }
+        if (dash.s > 0 || (dash.arrived && over < 0 && passed > 0)) return runner(id, dash);
+        // Rooted to the spot, looking at it.
+        if (n >= max || !near(trip.at)) return;
+        n++;
+        const { x, z } = trip.at;
+        return person(x, z, Math.atan2(x - twister.x, z - twister.z), id, 0, 0, tall(id));
+      }
+      const p = walk(strolled);
+      let { x, z } = p;
+      if (n >= max || !near(p) || !safe(p)) return;
       // Make room for the player instead of walking through them.
       if (player) {
         const dx = x - player.x,
@@ -129,7 +315,7 @@ export function crowd(scene) {
         }
       }
       n++;
-      person(x, z, yaw, id, pace, time, 0.94 + hash(id + 2) * 0.13);
+      person(x, z, p.yaw, id, pace, strolled * pace, tall(id));
     };
     for (const {west,east,north,south} of grids) for (let bx = west+60; bx < east; bx += block) {
       if (Math.abs(bx - camera.x) > 150) continue;
@@ -142,9 +328,15 @@ export function crowd(scene) {
           const id = seed + i * 31,
             way = i % 2 ? 1 : -1,
             pace = 1.15 + hash(id) * 0.45;
-          const p = lapPoint(hash(id + 1) * lap + way * pace * time, i % 2 ? 0 : 0.55);
-          if (garage && p.x < -40 && Math.abs(p.z) < 18) continue;
-          step(bx + p.x, bz + p.z, p.yaw + (way > 0 ? 0 : Math.PI), id, pace);
+          const walk = (t) => {
+            const p = lapPoint(hash(id + 1) * lap + way * pace * t, i % 2 ? 0 : 0.55);
+            return { x: bx + p.x, z: bz + p.z, yaw: p.yaw + (way > 0 ? 0 : Math.PI) };
+          };
+          if (garage) {
+            const p = walk(alarm < 0 ? time - (lost.get(id) ?? 0) : alarm - (lost.get(id) ?? 0));
+            if (p.x < bx - 40 && Math.abs(p.z - bz) < 18 && !away.has(id)) continue;
+          }
+          step(walk, id, pace, { x: bx, z: bz });
         }
       }
     }
@@ -155,9 +347,19 @@ export function crowd(scene) {
           pace = jogger ? 3.1 : 1.25,
           way = i % 2 ? 1 : -1,
           length = south - north - 40;
-        const t = (hash(i + 400) * length + pace * time) % length;
-        step(jogger ? -10.7 : -11.7, way > 0 ? north + 20 + t : south - 20 - t, way > 0 ? Math.PI : 0, i + 900, pace);
+        step((time) => {
+          const t = (((hash(i + 400) * length + pace * time) % length) + length) % length;
+          return { x: jogger ? -10.7 : -11.7, z: way > 0 ? north + 20 + t : south - 20 - t, yaw: way > 0 ? Math.PI : 0 };
+        }, i + 900, pace);
       }
+    for (const { id, dash } of drivers) if (near(dash.spot(dash.s))) runner(id + 70000, dash);
+    // Far away nobody sees them walk home, so they are simply back at it.
+    if (over >= 0 && time - over > 75) {
+      for (const [id, trip] of away) lost.set(id, (lost.get(id) ?? 0) + time - trip.since);
+      away.clear();
+      over = -1;
+    }
+    showDoors(wanted, dt, fair);
     for (const m of Object.values(mesh)) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;

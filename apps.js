@@ -502,6 +502,8 @@ export function apps(act, life, api, show) {
         ? "They're " + police.range + " m back. Stop for three seconds, or stay more than 170 m ahead until they lose you."
         : police.unit
           ? "They want you to pull over. Stop and hold still for three seconds."
+          : police.lenient
+            ? "The limit here is " + police.limit + " mph, but there is a tornado about. The police are ignoring speeding until it has gone."
           : "The limit on this road is " + police.limit + " mph. Four seconds over costs " + currency + "25, or " + currency + "60 from 30 over. " + (police.known ? "A nearby patrol will recognise you immediately." : "A patrol will pull you over.");
     if (/^(?:what.*(?:weather|time)|is it (?:raining|sunny|dark)|how's the weather)/.test(q)) {
       const [time, kind] = s.weather.split("·").map((v) => v.trim());

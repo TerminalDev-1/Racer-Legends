@@ -183,43 +183,44 @@ export function fittings() {
   return { dark, chrome: merge(bright), rim: parts.rim };
 }
 
+// Trim every triangle to a door's outline, so the edges come out straight.
+export function cutDoor(geometry, side, low, from, to) {
+  const g = geometry.index ? geometry.toNonIndexed() : geometry,
+    { position, normal } = g.attributes;
+  const pts = [],
+    nor = [];
+  const planes = [(v) => v[2] - from, (v) => to - v[2], (v) => v[1] - low, (v) => v[0] * side - 0.5];
+  for (let i = 0; i < position.count; i += 3) {
+    let shape = [0, 1, 2].map((k) => [position, normal].flatMap((a) => [a.getX(i + k), a.getY(i + k), a.getZ(i + k)]));
+    for (const inside of planes) {
+      const kept = [];
+      shape.forEach((v, k) => {
+        const next = shape[(k + 1) % shape.length],
+          d = inside(v),
+          e = inside(next);
+        if (d >= 0) kept.push(v);
+        if (d * e < 0) kept.push(v.map((n, j) => n + ((next[j] - n) * d) / (d - e)));
+      });
+      shape = kept;
+    }
+    for (let k = 2; k < shape.length; k++)
+      for (const v of [shape[0], shape[k - 1], shape[k]]) {
+        pts.push(...v.slice(0, 3));
+        nor.push(...v.slice(3));
+      }
+  }
+  const out = new T.BufferGeometry();
+  out.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
+  out.setAttribute("normal", new T.Float32BufferAttribute(nor, 3));
+  return out;
+}
 // The rear door of a parked cruiser, which opens to put somebody in the back.
 // Cut out of the same body, so it closes flush with the paint around it.
 export function rearDoor(scene, livery, tint) {
   const from = 0.37,
     to = 1.1,
-    hinge = from;
-  // Trim every triangle to the door's outline, so the edges come out straight.
-  const cut = (geometry, side, low) => {
-    const g = geometry.index ? geometry.toNonIndexed() : geometry,
-      { position, normal } = g.attributes;
-    const pts = [],
-      nor = [];
-    const planes = [(v) => v[2] - from, (v) => to - v[2], (v) => v[1] - low, (v) => v[0] * side - 0.5];
-    for (let i = 0; i < position.count; i += 3) {
-      let shape = [0, 1, 2].map((k) => [position, normal].flatMap((a) => [a.getX(i + k), a.getY(i + k), a.getZ(i + k)]));
-      for (const inside of planes) {
-        const kept = [];
-        shape.forEach((v, k) => {
-          const next = shape[(k + 1) % shape.length],
-            d = inside(v),
-            e = inside(next);
-          if (d >= 0) kept.push(v);
-          if (d * e < 0) kept.push(v.map((n, j) => n + ((next[j] - n) * d) / (d - e)));
-        });
-        shape = kept;
-      }
-      for (let k = 2; k < shape.length; k++)
-        for (const v of [shape[0], shape[k - 1], shape[k]]) {
-          pts.push(...v.slice(0, 3));
-          nor.push(...v.slice(3));
-        }
-    }
-    const out = new T.BufferGeometry();
-    out.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
-    out.setAttribute("normal", new T.Float32BufferAttribute(nor, 3));
-    return out;
-  };
+    hinge = from,
+    cut = (geometry, side, low) => cutDoor(geometry, side, low, from, to);
   const body = lower(interceptor, 4),
     cabin = greenhouse(interceptor, 3);
   const inside = new T.MeshStandardMaterial({ color: 0x050608, roughness: 0.95, side: T.DoubleSide }),

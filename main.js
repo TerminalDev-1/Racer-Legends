@@ -85,7 +85,7 @@ car.traverse((o) => {
 const shine = lights(car),
   pavement = asphalt();
 const town = city(scene, pavement, sky.uniforms.phase, sky.uniforms.sunDir, sky.uniforms.time);
-const people = crowd(scene);
+const people = crowd(scene, town.shops);
 const avatar = pedestrian(scene);
 let footThird = true;
 const vehicle = { x: 120 + laneSign * 2.2, z: 60, yaw: 0 };
@@ -1407,7 +1407,7 @@ function draw() {
   sky.position(cam.position);
   showQueue();
   town.update(cam.position, renderer.userDataLowPower,sky.climate.hour);
-  people(cam.position, sky.climate.seconds, walker, sky.climate.day * (1 - sky.climate.rain * 0.7), storm.twister);
+  people(cam.position, sky.climate.seconds, walker, sky.climate.day * (1 - sky.climate.rain * 0.7), storm.twister, life.drivers);
   gps.update(walker || vehicle, nav);
   renderFrame(null,life.police.unit);
 }
@@ -1437,7 +1437,7 @@ function frame(now) {
     if (pressed && !walker.manual) act({ mode: move > 0 ? "Walk" : "Back", manual: true });
     walker.steer(move);
   }
-  life.update(dt, sky.climate.seconds, speed / KM, sky.climate.day);
+  life.update(dt, sky.climate.seconds, speed / KM, sky.climate.day, storm.twister);
   const conditions = life.clock || world.city + "  ·  " + sky.climate.label;
   if ($("conditions").textContent !== conditions) $("conditions").textContent = conditions;
   if (nav && !nav.foot && (nav.destinationShop || nav.name in places)) {
@@ -1711,7 +1711,7 @@ function frame(now) {
     sign = $("limit");
   sign.hidden = !!walker || !limit;
   if (sign.lastElementChild.textContent !== String(limit)) sign.lastElementChild.textContent = limit;
-  sign.classList.toggle("over", Math.round(speed / KM) > limit);
+  sign.classList.toggle("over", !life.police.lenient && Math.round(speed / KM) > limit);
   $("rpm").style.width =
     (walker ? walker.progress * 100 : (speed / MAX_SPEED) * 100) + "%";
   pavement.userData.vehicle.value.set(

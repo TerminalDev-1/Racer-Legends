@@ -38,7 +38,7 @@ export function shopRoute(vehicle, target) {
 import {terminal} from "./terminal.js";
 export function cityLife(scene, town, vehicle, api) {
   const $ = (id) => document.getElementById(id);
-  const trafficSim = traffic(scene);
+  const trafficSim = traffic(scene, town.shops);
   let storage;
   try {
     storage = localStorage;
@@ -397,6 +397,9 @@ export function cityLife(scene, town, vehicle, api) {
     get cars() {
       return trafficSim.cars;
     },
+    get drivers() {
+      return trafficSim.drivers;
+    },
     paintOf: trafficSim.paintOf,
     contact: trafficSim.contact,
     yieldAtJunction: trafficSim.yieldAtJunction,
@@ -432,7 +435,7 @@ export function cityLife(scene, town, vehicle, api) {
       });
       return room.scene;
     },
-    update(dt, time, mph, day) {
+    update(dt, time, mph, day, twister) {
       let w = api.walker();
       if (fade) {
         w?.stop();
@@ -476,6 +479,7 @@ export function cityLife(scene, town, vehicle, api) {
       }
       beacon.visible = !!heist.alarm;
       beacon.material.color.setRGB(...(Math.sin(time * 11) > 0 ? [6, 0.4, 0.2] : [0.25, 0.03, 0.02]));
+      police.lenient=!!twister?.alive;
       let event=police.update(dt,vehicle,mph,shop?outside:w,shop?(heist.shop===shop&&heist.hot?"robbery":true):false);
       if(payoff){
         ledger.earn("Robbery",payoff);
@@ -487,7 +491,7 @@ export function cityLife(scene, town, vehicle, api) {
       force.update(dt,time,!shop && !force.room);
       // Whoever was hit waits there until the police are done.
       for(const c of trafficSim.nearbyCars())if(c.stalled>0 && police.unit && (police.wreck||police.scene))c.stalled=Math.max(c.stalled,5);
-      patrol=trafficSim.update(dt,time,vehicle,shop?null:w,day,police.streetCars,api.onTrafficImpact);
+      patrol=trafficSim.update(dt,time,vehicle,shop?null:w,day,police.streetCars,api.onTrafficImpact,!!twister?.alarm);
       if(event){say(event);lastEvent=event}
       const alert=$("patrolAlert"),jailed=police.custody==="jail";
       const left=jailed?police.scene.nights-police.served:0;

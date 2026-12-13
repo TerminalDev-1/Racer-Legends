@@ -3,7 +3,7 @@ import { billows } from "./clouds.js";
 
 // A tornado always goes through the same life, in seconds: the cloud starts to
 // turn, a funnel comes down, it touches the ground, travels, and ropes out.
-export const stages = { funnel: 7, touchdown: 19, rope: 72, gone: 88 };
+export const stages = { alarm: 3, funnel: 7, touchdown: 19, rope: 72, gone: 88 };
 export const HEIGHT = 330,
   CORE = 15,
   REACH = 130;
@@ -16,6 +16,10 @@ export class Twister {
   ending = 0;
   get alive() {
     return this.age >= 0 && this.ending < 1;
+  }
+  // The funnel is coming down and everybody can see it: time to take cover.
+  get alarm() {
+    return this.alive && this.age >= stages.alarm;
   }
   // It forms ahead of the player and passes close by, never over somebody who
   // simply stays where they are.

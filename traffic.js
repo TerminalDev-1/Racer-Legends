@@ -1,13 +1,15 @@
 import {sweep,pose,clearance,slide} from "./collisions.js";
 import {dentable} from "./wreck.js";
 import {polish} from "./mirrors.js";
-import {interceptor,policePaint,fittings,rearDoor} from "./interceptor.js";
+import {interceptor,policePaint,fittings,rearDoor,cutDoor} from "./interceptor.js";
+import {Dash, doorways, driverSide, shelterFromCar} from "./shelter.js";
 import { links } from "./network.js";
 import { laneSign, region } from "./world.js";
 import * as T from "three";
 import { lower, greenhouse, liners, merge, wheel, box } from "./bodywork.js";
 import { grids, block, snap, road } from "./navigation.js";
 
+const DOOR = [-0.74, 0.34]; // where the driver's door begins and ends
 export const patrolRadius = 58;
 export const patrolNearby = (cars,p) => cars.some(c=>c.police && Math.hypot(c.x-p.x,c.z-p.z)<patrolRadius);
 
@@ -85,7 +87,46 @@ function rejoin(c, dt) {
   c.z += stray.z * t;
   c.yaw += stray.yaw * t;
 }
-export function advanceTraffic(cars, dt, time, player, walker) {
+// ---- Leaving the car behind ---------------------------------------------------
+// A tornado is coming: the driver pulls over, gets out, leaves the door open
+// and runs. `c.left` holds where the driver is until they are back.
+const abandon = (c) => {
+  c.lawful ??= c.yaw;
+  c.speed = 0;
+  c.stalled = 1;
+  c.left = { t: 0, open: 0, dash: null, calm: 0 };
+};
+function driverAway(c, dt, alarm, doors) {
+  const { left } = c;
+  left.t += dt;
+  left.calm = alarm ? 0 : left.calm + dt;
+  const wait = 0.5 + (c.id % 5) * 0.22;
+  if (alarm) {
+    left.open = Math.max(left.open, Math.min(1, (left.t - wait) / 0.45));
+    if (left.t < wait + 0.5) return;
+    left.dash ??= new Dash(shelterFromCar(doors, c), 4.7 + (c.id % 7) * 0.17);
+    left.dash.flee(dt);
+    left.homeward = false;
+    return;
+  }
+  // All clear. They walk back to wherever the car is now and drive on.
+  if (left.dash && !left.homeward) {
+    if (left.calm < 2 + ((c.id * 5) % 9)) return;
+    const share = left.dash.s / (left.dash.length || 1);
+    left.dash = new Dash(shelterFromCar(doors, c), 1);
+    left.dash.s = left.dash.length * share;
+    left.homeward = true;
+  }
+  if (left.dash && !left.dash.home(dt, 2)) return;
+  left.dash = null;
+  left.open = Math.max(0, left.open - dt / 0.5);
+  if (!left.open) {
+    c.left = null;
+    c.stalled = 0.01;
+  }
+}
+const toKerb = 1.15; // metres they pull over to the side
+export function advanceTraffic(cars, dt, time, player, walker, alarm = false, doors = new Map()) {
 
   const lanes = new Map();
   for (const c of cars) {
@@ -104,8 +145,15 @@ export function advanceTraffic(cars, dt, time, player, walker) {
       continue;
     }
     if(c.stalled>0){
-      c.stalled-=dt;
       c.speed=0;
+      // The driver of a wreck runs as well.
+      if(alarm && !c.left && !c.police)abandon(c);
+      if(c.left){
+        c.stalled=1;
+        driverAway(c,dt,alarm,doors);
+        continue;
+      }
+      c.stalled-=dt;
       if(c.stalled<=0 && c.lawful!==undefined){
         const turn=c.yaw-c.lawful;
         c.stray={left:1,yaw:Math.atan2(Math.sin(turn),Math.cos(turn)),
@@ -127,19 +175,33 @@ export function advanceTraffic(cars, dt, time, player, walker) {
         const ahead=(other.s-s)*dir;
         if(ahead>0)gap=Math.min(gap,ahead-6);
       }
+      const before=c.speed;
       const cruise=edge.dir?19:s>(edge.name?2260:4080)||s<860?13:27;
       c.speed=Math.min(cruise,c.speed+dt*3,Math.sqrt(10*Math.max(0,gap)));
+      if(alarm && !c.police && s>edge.start+60 && s<edge.end-60)c.speed=Math.min(c.speed,Math.max(0,before-(7+c.id%3)*dt));
       c.s+=dir*Math.min(Math.max(0,gap),c.speed*dt);
       if(c.s>edge.end-40)c.s=edge.start+40;
       if(c.s<edge.start+40)c.s=edge.end-40;
+      if(alarm && !c.police && c.speed<.05)abandon(c);
 
       continue;
     }
     c.x = vertical ? lane : s;
     c.z = vertical ? s : lane;
     rejoin(c,dt);
+    // Nobody leaves a car in the middle of a junction: up to the line, or past it.
+    const until = (snap(s) - s) * dir,
+      leaving = alarm && !c.police && (until > 10.5 || until < -13.5);
+    if (leaving || c.pull) {
+      c.pull = Math.max(0, Math.min(1, (c.pull ?? 0) + ((leaving ? 1 : -1) * c.speed * dt) / 9));
+      const out = Math.sign(lane - snap(lane)) * toKerb,
+        side = out * c.pull * c.pull * (3 - 2 * c.pull),
+        drift = ((leaving ? 1 : -1) * out * 6 * c.pull * (1 - c.pull)) / 9;
+      if (vertical) c.x += side;
+      else c.z += side;
+      c.yaw = vertical ? Math.atan2(-drift, -dir) : Math.atan2(-dir, -drift);
+    }
     // Opposing lanes share a green phase with a short all-red interval.
-    const until = (snap(s) - s) * dir;
     const junction = snap(s);
     const street = snap(lane);
     // Once the player reaches the approach, hold new arrivals at the line.
@@ -161,7 +223,13 @@ export function advanceTraffic(cars, dt, time, player, walker) {
       if (ahead > 0) gap = Math.min(gap, ahead - 5.8);
     }
     const target = Math.min(9 + (c.id % 5), Math.sqrt(8 * Math.max(0, gap)));
-    c.speed = Math.max(c.speed - 7 * dt, Math.min(target, c.speed + 3.3 * dt));
+    c.speed = Math.max(c.speed - 7 * dt, Math.min(leaving ? 0 : target, c.speed + 3.3 * dt));
+    if (leaving && c.speed < 0.05) {
+      c.lawful = vertical ? (dir === 1 ? Math.PI : 0) : (-dir * Math.PI) / 2;
+      c.pull = 0;
+      abandon(c);
+      continue;
+    }
     c.s += dir * Math.min(Math.max(0, gap), c.speed * dt);
     if (c.s > c.hi + 4) c.s = c.lo - 4;
     if (c.s < c.lo - 4) c.s = c.hi + 4;
@@ -225,8 +293,9 @@ const shapes = {
   },
 };
 
-export function traffic(scene) {
+export function traffic(scene, shops = []) {
   const cars = fleet(),
+    shelters = doorways(shops),
     dummy = new T.Object3D(),
     tone = new T.Color();
   const colors = [
@@ -276,6 +345,31 @@ export function traffic(scene) {
     return mesh;
   }
   const glow = new T.MeshBasicMaterial();
+  // The driver's door, cut out of the very bodywork it hangs on.
+  function openDoor(spec, cabin) {
+    const side = driverSide,
+      cut = (geometry, low) => cutDoor(geometry, side, low, DOOR[0], DOOR[1]),
+      shift = (g, x) => g.clone().translate(side * x, 0, 0),
+      panel = cut(lower(spec), 0.31),
+      sill = spec.cabin.reduce((low, row) => Math.min(low, row[1]), 9) - 0.01,
+      pane = cut(cabin.glass, sill);
+    // The inside of the door faces the other way.
+    const lining = shift(panel, -0.035);
+    const { position, normal } = lining.attributes;
+    for (let i = 0; i < position.count; i += 3)
+      for (const a of [position, normal]) {
+        const [x, y, z] = [a.getX(i), a.getY(i), a.getZ(i)];
+        a.setXYZ(i, a.getX(i + 1), a.getY(i + 1), a.getZ(i + 1));
+        a.setXYZ(i + 1, x, y, z);
+      }
+    for (let i = 0; i < normal.count; i++) normal.setXYZ(i, -normal.getX(i), -normal.getY(i), -normal.getZ(i));
+    return {
+      hole: instanced(merge([shift(panel, 0.006), shift(pane, 0.017)]), skirt, 40),
+      leaf: instanced(merge([shift(panel, 0.012), cut(cabin.panels, sill)]), paint, 40),
+      lining: instanced(lining, skirt, 40),
+      pane: instanced(pane, glass, 40),
+    };
+  }
   const models = Object.fromEntries(
     Object.entries(shapes).map(([name, spec]) => {
       const cabin = greenhouse(spec);
@@ -299,6 +393,7 @@ export function traffic(scene) {
           body: instanced(body, name === "police" ? livery : paint, 90),
           glass: instanced(cabin.glass, glass, 90),
           dark: instanced(dark, skirt, 90),
+          door: name === "police" ? null : openDoor(spec, cabin),
         },
       ];
     }),
@@ -314,11 +409,15 @@ export function traffic(scene) {
     metal,policeHubs,shadow,tires,
     hubs,
     bulbs,
-    ...Object.values(models).flatMap((m) => [m.body, m.glass, m.dark]),
+    ...Object.values(models).flatMap((m) => [m.body, m.glass, m.dark, ...Object.values(m.door ?? {})]),
   ];
   const kind = (c) =>
     c.police ? "police" : ["suv", "sedan", "hatch", "sedan", "van", "hatch", "suv"][c.id % 7];
-  const root = new T.Matrix4();
+  const paintOf = (c) => region==="us"&&c.id%4===0?0xffb71b: region==="pk"&&c.id%4===0?0xe8e7d8: colors[(c.id * 7) % colors.length];
+  const root = new T.Matrix4(),
+    swing = new T.Matrix4(),
+    turned = new T.Matrix4(),
+    turned2 = new T.Matrix4();
   let dent = null; // of the car being drawn
   function stamp(mesh, color) {
     if (mesh.count >= mesh.instanceMatrix.count) return;
@@ -391,15 +490,19 @@ export function traffic(scene) {
   let visible = [];
   return {
     cars,
-    update(dt, time, car, walker, day, units = [], onTrafficImpact) {
-      const near = advanceTraffic(cars, dt, time, car, walker);
+    // Drivers who are out of their cars, for the crowd to draw.
+    get drivers() {
+      return visible.filter((c) => c.left?.dash).map((c) => ({ id: c.id, dash: c.left.dash }));
+    },
+    update(dt, time, car, walker, day, units = [], onTrafficImpact, alarm = false) {
+      const near = advanceTraffic(cars, dt, time, car, walker, alarm, shelters);
       lights(walker ?? car, time);
       visible = cars.filter(
         (c) => {
           const here = Math.hypot(c.x - (walker ?? car).x, c.z - (walker ?? car).z) < 205;
           // Out of sight it gets towed away and comes back fixed.
           if (!here && c.dent) {
-            c.dent = c.motion = c.stray = null;
+            c.dent = c.motion = c.stray = c.left = null;
             if (c.lawful !== undefined) c.yaw = c.lawful;
             c.stalled = 0;
             c.active = false;
@@ -445,9 +548,22 @@ export function traffic(scene) {
         dummy.updateMatrix();
         root.copy(dummy.matrix);
         dent = c.dent;
-        stamp(model.body, c.police ? 0xffffff : region==="us"&&c.id%4===0?0xffb71b: region==="pk"&&c.id%4===0?0xe8e7d8: colors[(c.id * 7) % colors.length]);
+        stamp(model.body, c.police ? 0xffffff : paintOf(c));
         stamp(model.glass);
         stamp(model.dark);
+        if (c.left?.open && model.door) {
+          const { hole, leaf, lining, pane } = model.door;
+          stamp(hole);
+          // Swing it about its front edge.
+          swing.makeTranslation(driverSide * (w - 0.02), 0, DOOR[0])
+            .multiply(turned.makeRotationY(driverSide * 1.12 * c.left.open))
+            .multiply(turned2.makeTranslation(-driverSide * (w - 0.02), 0, -DOOR[0]));
+          root.multiply(swing);
+          stamp(leaf, paintOf(c));
+          stamp(lining);
+          stamp(pane);
+          root.copy(dummy.matrix);
+        }
         if(c.police){ stamp(metal); stamp(shadow); }
         c.spin = ((c.spin ?? 0) - (c.speed * dt) / 0.33) % (Math.PI * 2);
         const stopping = c.speed < 3 || c.pitch > 0.004;
@@ -494,7 +610,7 @@ export function traffic(scene) {
     recover() {
       for (const c of cars) {
         if (!c.dent && !(c.stalled > 0) && !c.stray) continue;
-        c.dent = c.motion = c.stray = null;
+        c.dent = c.motion = c.stray = c.left = null;
         c.stalled = 0;
         c.active = false;
         if (c.lawful !== undefined) c.yaw = c.lawful;
