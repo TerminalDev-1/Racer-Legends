@@ -248,8 +248,12 @@ export function atmosphere(scene, sun, ambient, follow) {
     pavement.userData.sun.value.copy(dir);
     pavement.roughness = 0.77 - climate.rain * 0.45;
     water.light.value = 0.19 + day * 0.81;
-    water.horizon.value.copy(scene.fog.color).convertLinearToSRGB();
+    water.horizon.value.copy(scene.fog.color);
     water.direction.value.copy(dir);
+    water.haze.value = scene.fog.density;
+    water.rain.value = climate.rain;
+    water.rough.value = Math.max(climate.storm, climate.rain * 0.35);
+    water.sunlight.value.copy(sun.color).multiplyScalar(sun.intensity * T.MathUtils.smoothstep(Math.abs(elevation), 0, 0.12));
     rain.visible = climate.rain > 0.015;
     if (rain.visible) {
       rain.material.opacity = 0.42 * climate.rain;

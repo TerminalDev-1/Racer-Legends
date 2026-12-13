@@ -8,6 +8,7 @@ import { laneSign, region } from "./world.js";
 import * as T from "three";
 import { lower, greenhouse, liners, merge, wheel, box } from "./bodywork.js";
 import { grids, block, snap, road } from "./navigation.js";
+import { bridgeAt, bridges, wick } from "./river.js";
 
 const DOOR = [-0.74, 0.34]; // where the driver's door begins and ends
 export const patrolRadius = 58;
@@ -20,14 +21,19 @@ export function signal(time, vertical) {
 
 export function fleet() {
   const cars = [];
-  for (const {west,east,north,south} of grids) for (const vertical of [true, false]) {
-    const lo = vertical ? north : west,
-      hi = vertical ? south : east;
+  for (const grid of grids) for (const vertical of [true, false]) {
+    const {west,east,north,south} = grid;
+    let lo = vertical ? north : west;
+    const hi = vertical ? south : east;
     for (
       let axis = vertical ? west : north;
       axis <= (vertical ? east : south);
       axis += block
     ) {
+      // Streets with a bridge run on across the river, as one road.
+      const bridge = !vertical && bridges.some((b) => b.z === axis);
+      if (bridge && grid === wick) continue;
+      if (!vertical) lo = bridge && west === 0 ? wick.west : west;
       for (const dir of [-1, 1]) {
         const lane = axis + (vertical ? -dir : dir) * laneSign * 5.2;
         const stride = vertical ? 145 : 179;
@@ -193,7 +199,9 @@ export function advanceTraffic(cars, dt, time, player, walker, alarm = false, do
     c.z = vertical ? s : lane;
     rejoin(c,dt);
     // Nobody leaves a car in the middle of a junction: up to the line, or past it.
-    const until = (snap(s) - s) * dir,
+    const afloat = !vertical && bridgeAt(s, lane),
+      junction = afloat ? (dir > 0 ? 0 : -240) : snap(s);
+    const until = (junction - s) * dir,
       leaving = alarm && !c.police && (until > 10.5 || until < -13.5);
     if (leaving || c.pull) {
       c.pull = Math.max(0, Math.min(1, (c.pull ?? 0) + ((leaving ? 1 : -1) * c.speed * dt) / 9));
@@ -205,7 +213,6 @@ export function advanceTraffic(cars, dt, time, player, walker, alarm = false, do
       c.yaw = vertical ? Math.atan2(-drift, -dir) : Math.atan2(-dir, -drift);
     }
     // Opposing lanes share a green phase with a short all-red interval.
-    const junction = snap(s);
     const street = snap(lane);
     // Once the player reaches the approach, hold new arrivals at the line.
     // Vehicles already in the junction retain priority and can clear it.

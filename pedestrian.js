@@ -1,5 +1,6 @@
 import { world, region } from "./world.js";
-import { district, snap } from "./navigation.js";
+import { district, road, snap } from "./navigation.js";
+import { slipAt, slipHeight } from "./river.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -581,8 +582,8 @@ export function pedestrian(scene, outfit = "") {
       sprint = run && w.sprint;
     const phase = (w.steps + w.progress) * Math.PI;
     const curb =
-      w.x < -9 || (district(w.x, w.z) && Math.min(Math.abs(w.x - snap(w.x)), Math.abs(w.z - snap(w.z))) > 9);
-    root.position.set(w.x, curb ? 0.12 : 0.01, w.z);
+      !road(w.x, w.z) && (w.x < -9 || (district(w.x, w.z) && Math.min(Math.abs(w.x - snap(w.x)), Math.abs(w.z - snap(w.z))) > 9));
+    root.position.set(w.x, (curb ? 0.12 : 0.01) + slipHeight(slipAt(w.x, w.z)?.along ?? 0), w.z);
     root.rotation.set(0, w.yaw + (moving ? w.offset : 0), 0);
     if (w.pose === "asleep") {
       // Flat on the back, with the head where the pillow is.

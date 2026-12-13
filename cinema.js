@@ -1,9 +1,10 @@
 import * as T from "three";
 import { liveStreet, polish } from "./mirrors.js";
+import { EAST, WATER, WEST } from "./river.js";
 
 // Keep light in linear space through the scene passes. Only the final
 // full-screen triangle applies the display curve and output color space.
-export function cinema(renderer, scene, camera, street, cabin, car, sky) {
+export function cinema(renderer, scene, camera, street, cabin, car, sky, water) {
   const hdr = renderer.extensions.has("EXT_color_buffer_float");
   const type = hdr ? T.HalfFloatType : T.UnsignedByteType;
   const frame = new T.WebGLRenderTarget(1, 1, {
@@ -23,6 +24,7 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
   const road = new T.WebGLRenderTarget(1, 1, { type });
   const reflected = street.material.userData;
   reflected.reflection.value = road.texture;
+  water.mirrorMap.value = road.texture;
 
   const size = new T.Vector2();
   const direction = new T.Vector3();
@@ -385,10 +387,9 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
     const outside = car.visible,
       inside = cabin.root.visible;
     car.visible = cabin.root.visible = false;
-    hidden ??= scene.children.filter((o) => o.userData.noReflection);
-    for (const o of hidden) o.visible = false;
+    hide();
     capture(around, lean ? 4 : 2);
-    for (const o of hidden) o.visible = true;
+    show();
     car.visible = outside;
     cabin.root.visible = inside;
   }
@@ -398,7 +399,15 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
     slow = 0,
     fast = 0;
   let then = performance.now();
-  let hidden;
+  // Things that would only cost time, or get in the way, in a reflection.
+  let hidden = [];
+  const hide = () => {
+    hidden = scene.children.filter((o) => o.visible && o.userData.noReflection);
+    for (const o of hidden) o.visible = false;
+  };
+  const show = () => {
+    for (const o of hidden) o.visible = true;
+  };
   // Where the browser exposes GPU timing, quality follows the real cost of a
   // frame. A capped or background window then keeps full quality.
   const gl = renderer.getContext(),
@@ -498,8 +507,11 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
     // also handle head movement, camera roll and the speed-dependent FOV.
     // It is drawn with every frame, because a late one slides over the road and
     // then jumps back.
+    // Down on the water, the water itself is the mirror.
+    const afloat = camera.position.y < 0.9 && camera.position.x < EAST - 1.2 && camera.position.x > WEST + 1.2,
+      level = afloat ? WATER : 0;
     mirror.position.copy(camera.position);
-    mirror.position.y *= -1;
+    mirror.position.y = 2 * level - mirror.position.y;
     camera.getWorldDirection(direction);
     direction.y *= -1;
     mirror.up.set(0, 1, 0).applyQuaternion(camera.quaternion);
@@ -514,11 +526,12 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
     const inside = cabin.root.visible;
     cabin.root.visible = false;
     street.visible = false;
-    hidden ??= scene.children.filter((o) => o.userData.noReflection);
-    for (const o of hidden) o.visible = false;
+    hide();
+    water.eye.value.copy(camera.position);
     renderer.setRenderTarget(road);
     renderer.render(scene, mirror);
-    for (const o of hidden) o.visible = true;
+    show();
+    water.mirrorProjection.value.copy(reflected.project.value);
     street.visible = true;
     cabin.root.visible = inside;
     // Shadows keep up with every frame too. A late one leaves the moving car

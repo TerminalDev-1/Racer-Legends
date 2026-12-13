@@ -79,7 +79,8 @@ let nav,
   steer = 0,
   reverse = false;
 
-import { cockpit, ocean } from "./cabin.js";
+import { cockpit } from "./cabin.js";
+import { ocean } from "./water.js";
 import { Walker } from "./explore.js";
 import { KM, MAX_SPEED, MAX_MPH, stepVoice } from "./commands.js";
 import { voices } from "./voices.js";
@@ -87,7 +88,7 @@ import { microphone } from "./microphone.js";
 const cabin = cockpit(scene),
   water = ocean(scene);
 cabin.fit(bonnet(car, wheels));
-const renderFrame = cinema(renderer, scene, cam, town.street, cabin, car, sky);
+const renderFrame = cinema(renderer, scene, cam, town.street, cabin, car, sky, water);
 const lamp = new T.SpotLight(0xffefca, 0, 65, 0.56, 0.62, 1.2);
 scene.add(lamp, lamp.target);
 const $ = (id) => document.getElementById(id);

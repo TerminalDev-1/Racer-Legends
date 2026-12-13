@@ -5,6 +5,8 @@ import { board, countryside } from "./countryside.js";
 import { HOME, JEWELER, shopStyle } from "./career.js";
 import { crown as makeCrown, palm as makePalm } from "./greenery.js";
 import { grass } from "./grass.js";
+import { waterfront } from "./waterfront.js";
+import { bridgeAt, slipAt } from "./river.js";
 import { garage, limits, signs, skyline } from "./landmarks.js";
 import { facade, hip, masonry } from "./facade.js";
 import * as T from "three";
@@ -142,7 +144,8 @@ export function city(scene, pavement, phase, sunDir, clock) {
         root.add(mesh);
       }
     }
-    return { box, tree, bush, palmTree, furniture, lamp, finish };
+    const house = (u, v, h) => box(world.stone, u, h / 2, v, 30, h, 35, walls);
+    return { root, bulb, box, tree, bush, palmTree, furniture, lamp, house, finish };
   }
   // Child surfaces share the wet road shader and hide with the reflection plane.
   for (const g of grids.slice(1)) {
@@ -166,15 +169,6 @@ export function city(scene, pavement, phase, sunDir, clock) {
     }
   }
   const updateTower=skyline(scene,group,round,region,board,phase);
-  if(region!=="in") {
-    for(let z=north+60;z<south;z+=120){
-      const bank=group(-180,z);
-      bank.box(0x798951,-70,-1,0,165,2,120);
-      for(let j=-55;j<60;j+=12)bank.tree(-1+random()*7,j);
-      for(let j=-40;j<60;j+=40)bank.box(world.stone,-39,6,j,30,12+random()*15,35,walls);
-      bank.finish();
-    }
-  }
   if (region !== "in" && region !== "pk") {
     board(scene,world.city+"    •    "+world.country,120+laneSign*5.5,5.7,12,9,1.25,0,"#163f39");
   const welcome=group(120,12);
@@ -187,51 +181,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
     for(const dx of [-1.6,1.6]) welcome.box(0x374141,dx,1.7,-dx*.29,.09,3.4,.09);
     welcome.finish();
   }
-  for (let z = north + 60; z < south; z += block) {
-    const coast = group(0, z);
-    // Timber landings and moored sailboats on either side of the marina.
-    if (
-      Math.abs(z - places.Marina.z) === 60 ||
-      z === places["North Pier"].z + 60
-    ) {
-      const pier = z === places["North Pier"].z + 60;
-      const length = pier ? 92 : 46;
-      const end = -15 - length;
-      coast.box(0x816552, -15 - length / 2, -0.18, -39, length, 0.45, 5);
-      for (let i = -17; i > end; i -= 5)
-        for (let side of [-1, 1]) {
-          coast.box(0x584739, i, -0.32, -39 + side * 2.23, 0.25, 2.6, 0.25);
-          coast.box(0xf1ead3, i, 1, -39 + side * 2.23, 0.29, 0.13, 0.29);
-        }
-      if (pier) {
-        coast.box(0xb1b9bc, end, 1.5, -39, 7, 3.2, 6);
-        coast.box(0x426273, end, 3.25, -39, 8, 0.45, 7);
-        coast.box(0x26495c, end + 3.55, 1.7, -39, 0.2, 1.2, 5.8);
-      } else
-        for (let i = -24; i > end; i -= 10) {
-          for (let side of [-1, 1]) {
-            const v = -39 + side * 10;
-            coast.box(0x1c3043, i, -1, v, 3, 0.65, 10);
-            coast.box(0xe3e5e4, i, -0.53, v, 3.3, 0.45, 11);
-            coast.box(0xd4d9d6, i, 0.03, v, 2.4, 0.7, 4.1);
-            coast.box(0x243d4a, i, 0.28, v, 2.45, 0.28, 3.5);
-            coast.box(0xa9b6b7, i, 5.4, v, 0.09, 11, 0.09);
-            coast.box(0xe5ded5, i, 2.1, v + 1.9, 0.2, 0.2, 4);
-          }
-        }
-    }
-    coast.box(0xa5998a, -12, 0.025, 0, 6, 0.14, 120);
-    for (let j = -60; j < 60; j += 4)
-      coast.box(0x444951, -14.6, 0.6, j, 0.09, 1.2, 0.09);
-    for (let y of [0.45, 0.8, 1.2])
-      coast.box(0x535766, -14.6, y, 0, 0.09, 0.07, 120);
-    for (let j = -40; j <= 40; j += 40) {
-      coast.lamp(-9.6, j, 1);
-      (region==="in"?coast.palmTree:coast.tree)(-13, j + 8);
-      (region==="in"?coast.palmTree:coast.tree)(-13, j - 12);
-    }
-    coast.finish();
-  }
+  const quay = waterfront(scene, { group, random, street, board, stone, round });
   for (const {west,east,north,south} of grids) for (let z=north+60; z<south; z+=block) {
     for (let x = west+60; x < east; x += block) {
       const { box, tree, palmTree, furniture, lamp, finish } = group(x, z);
@@ -307,7 +257,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
         for (let j = 0; j < 48; j++)
           tree(random() * 84 - 42, random() * 84 - 42);
       } else {
-        const historic = region==="uk" ? (x<300 || z>0) : region==="pk" ? x<420 : Math.hypot(x - 600, z - 120) < 112;
+        const historic = region==="uk" ? (x<300 || z>0) && !(x<-600 && z<-900 && (x+z)%240===0) : region==="pk" ? x<420 : Math.hypot(x - 600, z - 120) < 112;
         const density = Math.exp(-Math.hypot(x - 360, z + 360) / 210);
         for (let i = -1; i <= 1; i++)
           for (let j = -1; j <= 1; j++) {
@@ -707,14 +657,21 @@ export function city(scene, pavement, phase, sunDir, clock) {
     if (!lots.has(id)) lots.set(id, []);
     lots.get(id).push(b);
   }
+  // Streets, pavements, the promenades on both banks, bridges and the upper
+  // part of every ramp.
+  function dry(x, z) {
+    if (x > -14.2) return inside(Math.max(x, -8), z, 0.35);
+    if (x > -225.8) return !!bridgeAt(x, z, 0.35) || (slipAt(x, z, 0.4)?.along ?? 99) < 11;
+    return inside(Math.min(x, -232), z, 0.35);
+  }
   return {
     street,
     shops,
+    quay,
     buildings: obstacles,
     walkable: (x, z) =>
       (region==="uk" ? x>=entrance && x<591 && Math.abs(z-aisle)<48 : x>=entrance-8)
-        ? terminalFloor(x,z) : inside(Math.max(x, -8), z, 0.35) &&
-      x > -14.2 &&
+        ? terminalFloor(x,z) : dry(x, z) &&
       !lots
         .get(lot(x, z))
         ?.some((b) => Math.abs(x - b.x) < b.w && Math.abs(z - b.z) < b.l),

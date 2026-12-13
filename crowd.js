@@ -1,5 +1,6 @@
 import * as T from "three";
 import { grids, block, north, south, road, district } from "./navigation.js";
+import { bridgeAt, bridges, wick } from "./river.js";
 import { merge } from "./bodywork.js";
 import { Dash, doorways, shelterOnFoot } from "./shelter.js";
 
@@ -358,16 +359,32 @@ export function crowd(scene, shops) {
       }
     }
     // Joggers and strollers along the seafront promenade.
-    if (camera.x < 90)
-      for (let i = 0; i < 34; i++) {
+    const strip = (count, first, x, from, to) => {
+      for (let i = 0; i < count; i++) {
         const jogger = i % 3 === 0,
           pace = jogger ? 3.1 : 1.25,
           way = i % 2 ? 1 : -1,
-          length = south - north - 40;
+          length = to - from - 40;
         step((time) => {
-          const t = (((hash(i + 400) * length + pace * time) % length) + length) % length;
-          return { x: jogger ? -10.7 : -11.7, z: way > 0 ? north + 20 + t : south - 20 - t, yaw: way > 0 ? Math.PI : 0 };
-        }, i + 900, pace);
+          const t = (((hash(i + first - 500) * length + pace * time) % length) + length) % length;
+          return { x: x + (jogger ? 1 : 0), z: way > 0 ? from + 20 + t : to - 20 - t, yaw: way > 0 ? Math.PI : 0 };
+        }, i + first, pace);
+      }
+    };
+    if (camera.x < 90 && camera.x > -120) strip(34, 900, -11.7, north, south);
+    if (wick && camera.x < -130) strip(30, 1000, -229.3, wick.north, wick.south);
+    // And over the bridges, on both pavements.
+    if (camera.x < 60 && camera.x > -300)
+      for (const [k, b] of bridges.entries()) {
+        if (Math.abs(b.z - camera.z) > 110) continue;
+        for (let i = 0; i < 14; i++) {
+          const way = i % 2 ? 1 : -1,
+            pace = 1.2 + hash(i + 70 * k) * 0.4;
+          step((time) => {
+            const t = (((hash(i + 1500 + 20 * k) * 214 + pace * time) % 214) + 214) % 214;
+            return { x: way > 0 ? -13 - t : -227 + t, z: b.z + way * 9.95, yaw: (way * Math.PI) / 2 };
+          }, i + 1100 + 20 * k, pace);
+        }
       }
     for (const { id, dash } of drivers) if (near(dash.spot(dash.s))) runner(id + 70000, dash);
     // Far away nobody sees them walk home, so they are simply back at it.

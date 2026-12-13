@@ -7,7 +7,7 @@ import { sky as skyWish } from "./intent.js";
 import { CORE, REACH, Twister } from "./tornado.js";
 import { Conversation } from "./directions.js";
 import { footpath, followFootpath } from "./footpath.js";
-import { grids, places, distance, south } from "./navigation.js";
+import { grids, places, distance, south, inside } from "./navigation.js";
 
 test("daylight start, automatic weather, night and daylight return", () => {
   const sky = new Climate();
@@ -90,7 +90,7 @@ test("walking requests preserve action order and destination", () => {
 });
 test("pedestrian paths clear obstacles, animate steps and leave the car behind", () => {
   const allowed = (x, z) =>
-    x >= -10 &&
+    (x >= -10 || inside(x, z)) &&
     x < Math.max(...grids.map(g=>g.east))+10 &&
     z > -2400 &&
     z < south+10 &&

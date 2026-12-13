@@ -109,10 +109,14 @@ export function asphalt() {
         `
     #include <color_fragment>
     vec2 offsetGrid=abs(mod(streetPos.xz+60.,120.)-60.);
+    // A bridge is one long stretch between junctions.
+    bool bridge=streetPos.x<-9.2&&streetPos.x>-230.8;
+    if(bridge)offsetGrid.x=30.+mod(-streetPos.x,27.);
     float across=min(offsetGrid.x,offsetGrid.y), along=max(offsetGrid.x,offsetGrid.y);
 
     bool highway=streetPos.y<-.003;
     vec2 localRoad=mod(streetPos.xz+60.,120.)-60.;
+    if(bridge)localRoad.x=1000.;
     bool avenue=offsetGrid.x<offsetGrid.y;
     float side=avenue?localRoad.x:-localRoad.y;
     float advance=avenue?localRoad.y:localRoad.x;
