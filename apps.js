@@ -156,6 +156,7 @@ export function apps(act, life, api, show) {
     "day",
     "night",
     "fog",
+    "tornado",
     "stop",
     "boost",
     "turn left",
@@ -294,7 +295,7 @@ export function apps(act, life, api, show) {
     const controller = (request = new AbortController()),
       said = tell ? null : line(aloud),
       timeout = setTimeout(() => controller.abort(), 35000),
-      now = tell ? snapshot().split(", ").filter((v) => /^\d+:|^(?:sunny|clear|cloudy|rain|fog)/.test(v)).join(", ") + (api.state().speed > 8 && !api.state().onFoot ? ", driving" : "") : snapshot();
+      now = tell ? snapshot().split(", ").filter((v) => /^\d+:|^(?:sunny|clear|cloudy|rain|fog|tornado)/.test(v)).join(", ") + (api.state().speed > 8 && !api.state().onFoot ? ", driving" : "") : snapshot();
     controller.el = said?.el;
     controller.tell = tell;
     document.body.classList.add("novaThinking");
@@ -419,6 +420,7 @@ export function apps(act, life, api, show) {
     Sunny: "Clear skies. Good day for the waterfront.",
     Cloudy: "Clouds are rolling in.",
     Fog: "Fog's up. Headlights on.",
+    Tornado: "A tornado is forming. Keep your distance and watch the funnel.",
     Sunset: "Golden hour. The waterfront looks best right about now.",
     Day: "Daylight again.",
     Night: "Night time. City lights are on.",
@@ -503,7 +505,7 @@ export function apps(act, life, api, show) {
           : "The limit on this road is " + police.limit + " mph. Four seconds over costs " + currency + "25, or " + currency + "60 from 30 over. " + (police.known ? "A nearby patrol will recognise you immediately." : "A patrol will pull you over.");
     if (/^(?:what.*(?:weather|time)|is it (?:raining|sunny|dark)|how's the weather)/.test(q)) {
       const [time, kind] = s.weather.split("·").map((v) => v.trim());
-      return "It's " + time + " and " + ({ Rain: "raining", Fog: "foggy" }[kind] ?? kind.toLowerCase()) + ".";
+      return "It's " + time + " and " + ({ Rain: "raining", Fog: "foggy", Tornado: "tornado weather" }[kind] ?? kind.toLowerCase()) + ".";
     }
     if (/^how fast/.test(q)) return "The car is doing " + s.speed + " mph.";
     if (/^(?:where am i|where are we|what(?: is|'s) (?:near|around|close)|anything (?:near|around))/.test(q)) {
@@ -567,7 +569,7 @@ export function apps(act, life, api, show) {
     });
   }
   // Carry out a tool the model called, with the same code the buttons use.
-  const skies={rain:"Rain",sunny:"Sunny",cloudy:"Cloudy",fog:"Fog",day:"Day",sunset:"Evening",night:"Night"};
+  const skies={rain:"Rain",sunny:"Sunny",cloudy:"Cloudy",fog:"Fog",tornado:"Tornado",day:"Day",sunset:"Evening",night:"Night"};
   const switches={stop:"Stop",drive:"Drive","get in":"Enter","get out":"Exit",horn:"Horn","lights on":"Lights","lights off":"Dark","cancel trip":"Cancel"};
   function use({name,args},spoken){
     if(name==="drive_to"){

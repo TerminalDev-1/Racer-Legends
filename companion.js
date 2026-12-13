@@ -54,10 +54,10 @@ export function ideas(s) {
     );
   if (night && !s.indoors)
     add("home", "It is late. Home is " + meters(s.home) + " away, and sleeping there skips to 8 in the morning.", "Take me home", { go: "go to home" });
-  if (s.hour >= 17.5 && s.hour < 20 && s.sky !== "Rain" && s.sky !== "Fog")
+  if (s.hour >= 17.5 && s.hour < 20 && !["Rain", "Fog", "Tornado"].includes(s.sky))
     add("sunset", "The sun is going down. " + world.river + " is " + meters(s.places[world.river]) + " away.", world.river, { go: "go to "+world.river.toLowerCase() });
-  if (s.sky === "Rain" || s.sky === "Fog")
-    add(s.sky, s.sky === "Rain" ? "It is raining in town." : "Fog is covering the city.", "Clear the sky", { go: "make it clear" });
+  if (["Rain", "Fog", "Tornado"].includes(s.sky))
+    add(s.sky, { Rain: "It is raining in town.", Fog: "Fog is covering the city.", Tornado: "There is a tornado near town. It throws any car that drives into it." }[s.sky], "Clear the sky", { go: "make it clear" });
   if (s.tickets > 2)
     add("tickets", "You have " + s.tickets + " tickets so far. Every ticket starts at " + currency + "25.");
   const [spot] = Object.entries(s.places)

@@ -38,6 +38,10 @@ npm run dev -- --host 127.0.0.1 --port 5182
 | T / Y | Change time / weather |
 | H | List of voice commands |
 
+## Tornadoes
+
+Weather runs in a fixed cycle: sunny, cloudy, tornado, rain, fog. To start a tornado straight away, say or type “start a tornado”, or press **Y** until it comes up. It forms the same way every time: the sky closes over, a funnel comes down about 260 m ahead, touches the ground and passes close by before it ropes out, about a minute and a half in all. Trees thrash, the ground shakes and loose junk circles the base. Drive into the funnel and it throws and dents your car, as it does with traffic. “Stop the tornado” clears the sky.
+
 ## Travel
 
 Say “take me to the airport” to Nova, type it in chat, or choose **Airport** in the phone's Maps directory. Kingston’s Terminal 1 is on Terminal Way, opposite Airport Hotel. Use Airport Road or Arrivals Drive from town. The M25 leads to Hounslow. Other cities still have their original motorway terminals.

@@ -10,6 +10,8 @@ const WIDE = 1536,
   ROWS = 8,
   TILES = COLUMNS * ROWS;
 export const deck = 1700;
+// The block of cloud shapes, for anything else made of cloud.
+export const billows = { value: null };
 
 // Where a direction lands in the panorama. Rows bunch up near the horizon,
 // where a road game spends its time looking.
@@ -22,7 +24,7 @@ const vertexShader = "varying vec2 st;void main(){st=position.xy*.5+.5;gl_Positi
 
 // A repeating block of billows: R holds the cloud shapes, GBA finer and finer
 // round cells that eat into their edges.
-const billows = `
+const shapes = `
  varying vec2 st;uniform float slice;
  vec3 scatter(vec3 p){
   uvec3 q=uvec3(ivec3(p))*uvec3(1597334673u,3812015801u,2798796415u);
@@ -189,12 +191,13 @@ export function clouds(renderer, uniforms) {
     wrapT: T.RepeatWrapping,
     wrapR: T.RepeatWrapping,
   });
-  const maker = new T.ShaderMaterial({ ...bare, uniforms: { slice: { value: 0 } }, fragmentShader: billows });
+  const maker = new T.ShaderMaterial({ ...bare, uniforms: { slice: { value: 0 } }, fragmentShader: shapes });
   for (let i = 0; i < size; i++) {
     maker.uniforms.slice.value = (i + 0.5) / size;
     paint(maker, volume, i);
   }
   maker.dispose();
+  billows.value = volume.texture;
 
   const type = renderer.extensions.has("EXT_color_buffer_float") ? T.HalfFloatType : T.UnsignedByteType;
   const skies = Array.from({ length: 3 }, () => {

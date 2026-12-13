@@ -110,12 +110,14 @@ export function crowd(scene) {
       add("arm", hip, sleeves, -0.28, 0, jog ? 1.3 : 0.3);
     }
   }
-  return (camera, time, player, fair) => {
+  return (camera, time, player, fair, twister) => {
     for (const m of Object.values(mesh)) m.count = 0;
     let n = 0;
     const each = fair > 0.5 ? 7 : 4;
     const step = (x, z, yaw, id, pace) => {
       if (n >= max || Math.hypot(x - camera.x, z - camera.z) > 95) return;
+      // Nobody stays on their feet inside a tornado.
+      if (twister?.grip && Math.hypot(x - twister.x, z - twister.z) < 30 * twister.grip) return;
       // Make room for the player instead of walking through them.
       if (player) {
         const dx = x - player.x,

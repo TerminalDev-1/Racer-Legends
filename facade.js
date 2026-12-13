@@ -195,9 +195,19 @@ export function facade(phase, sunDir, clock) {
     if(shop){
      // Shelves of stock along the back wall.
      vec2 s=vec2(t==t3.z?hit.x+mid:hit.z+7.,hit.y)/vec2(.17,.44);
-     float row=floor(s.y),goods=randCell(vec2(floor(s.x),row)+wallSeed);
-     vec3 stock=vec3(.75,.62,.46)*(.1+.8*mix(vec3(fract(goods*5.1)),vec3(goods,fract(goods*7.3),fract(goods*13.7)),.6));
-     float stand=step(fract(s.y),.3+.5*fract(goods*3.7))*step(.12,fract(s.x))*step(hit.y,2.3)*step(.3,hit.y);
+     // The same product stands side by side, five or six wide, then the next.
+     float row=floor(s.y),goods=randCell(vec2(floor(s.x/5.5+row*.37),row)+wallSeed);
+     vec2 item=vec2(fract(s.x)-.5,fract(s.y));
+     float kind=fract(goods*9.7),tall=.46+.36*fract(goods*3.7);
+     // Boxes, jars with a lid and bottles with a neck.
+     float half_=kind<.4?.44:kind<.7?.36:mix(.3,.11,smoothstep(tall*.62,tall*.74,item.y));
+     float stand=step(abs(item.x),half_)*step(item.y,tall)*step(hit.y,2.3)*step(.3,hit.y);
+     float hue=fract(goods*13.7);
+     vec3 stock=hue<.2?vec3(.3,.045,.03):hue<.38?vec3(.42,.25,.06):hue<.54?vec3(.05,.13,.07):hue<.7?vec3(.04,.08,.19):hue<.86?vec3(.5,.45,.36):vec3(.1,.055,.03);
+     // A label round the middle, a lid on top and a round shadow down the side.
+     stock=mix(stock,vec3(.58,.53,.44),.75*step(abs(item.y-tall*.36),tall*.15));
+     if(kind>=.4)stock=mix(stock,vec3(.16,.13,.1),step(tall-.07,item.y));
+     stock*=1.05-.9*item.x*item.x/(half_*half_)*step(.4,kind);
      paint=mix(mix(paint,vec3(.2,.14,.09),step(hit.y,2.35)*.8),stock,stand*clear);
      paint*=1.-.6*step(.93,fract(s.y))*step(hit.y,2.35);
     }else{

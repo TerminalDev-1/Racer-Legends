@@ -2,13 +2,16 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { lampLight } from "./facade.js";
 import * as T from "three";
 
+// How hard a storm is shaking the trees, from 0 to 1.
+export const gale = { value: 0 };
 // Leaves share one sway so a gust moves down the street.
 function sway(mat, clock, amount, phase) {
   mat.onBeforeCompile = (s) => {
     s.uniforms.gust = clock;
+    s.uniforms.gale = gale;
     if (phase) s.uniforms.phase = phase;
     s.vertexShader =
-      "uniform float gust;varying vec3 world;varying vec3 leaf;\n" +
+      "uniform float gust,gale;varying vec3 world;varying vec3 leaf;\n" +
       s.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
@@ -16,6 +19,7 @@ function sway(mat, clock, amount, phase) {
  leaf=position;
  world=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
  float wave=sin(gust*1.3+root.x*.21+root.z*.17)+.45*sin(gust*3.1+root.z*.6+position.x*3.);
+ wave=mix(wave,1.6+1.7*sin(gust*8.+root.x*.4+position.z*2.)+.9*sin(gust*13.+root.z+position.x*4.),gale);
  transformed.xz+=wave*${amount.toFixed(3)}*(.35+length(position.xz))*vec2(1.,.6);`,
       );
     if (!phase) return;

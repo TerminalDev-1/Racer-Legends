@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { Climate, daySeconds, weatherSeconds } from "./weather.js";
 import { Walker } from "./explore.js";
 import { command } from "./commands.js";
+import { sky as skyWish } from "./intent.js";
+import { CORE, REACH, Twister } from "./tornado.js";
 import { Conversation } from "./directions.js";
 import { footpath, followFootpath } from "./footpath.js";
 import { grids, places, distance, south } from "./navigation.js";
@@ -34,6 +36,35 @@ test("daylight start, automatic weather, night and daylight return", () => {
   assert.equal(sky.day, 1);
   sky.update(weatherSeconds);
   assert.ok(sky.rain < 0.01);
+});
+test("a tornado always forms, lands, passes by and leaves", () => {
+  for (const text of ["tornado", "start a tornado", "make a tornado"]) assert.equal(command(text).mode, "Tornado");
+  assert.equal(skyWish("i want a tornado"), "tornado");
+  assert.equal(skyWish("give me a big twister"), "tornado");
+  assert.equal(command("stop the tornado").mode, "Sunny");
+  for (const [x, z, yaw] of [[0, 0, 0], [120, 40, 2], [-60, 300, -1.2]]) {
+    const t = new Twister(),
+      seen = [];
+    let nearest = Infinity;
+    t.start({ x, z, yaw });
+    for (let i = 0; i < 100 * 30; i++) {
+      const stage = t.update(1 / 30, true);
+      if (stage) seen.push(stage);
+      if (t.grip > 0.5) nearest = Math.min(nearest, Math.hypot(t.x - x, t.z - z));
+    }
+    assert.deepEqual(seen, ["start", "funnel", "touchdown", "gone"]);
+    // Close enough to feel, never on top of somebody who stays put.
+    assert.ok(nearest > CORE + 10 && nearest < 75, "passed at " + nearest);
+    assert.equal(t.alive, false);
+  }
+  const t = new Twister();
+  t.start({ x: 0, z: 0, yaw: 0 });
+  for (let i = 0; i < 300; i++) t.update(0.1, true);
+  assert.ok(t.wind({ x: t.x + 5, z: t.z }).inside);
+  assert.equal(t.wind({ x: t.x + REACH + 1, z: t.z }).force, 0);
+  // Clearing the sky ends it early.
+  for (let i = 0; i < 80; i++) t.update(0.1, false);
+  assert.equal(t.alive, false);
 });
 test("walking requests preserve action order and destination", () => {
   const chat = new Conversation();
