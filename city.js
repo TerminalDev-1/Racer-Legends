@@ -2,7 +2,7 @@ import { buildSite, siteAt } from "./sites.js";
 import {entrance, aisle, terminalFloor} from "./travel.js";
 import { region, world, laneSign } from "./world.js";
 import { board, countryside } from "./countryside.js";
-import { HOME, JEWELER, shopStyle } from "./career.js";
+import { HOME, JEWELER, businesses, isChain, shopStyle } from "./career.js";
 import { crown as makeCrown, palm as makePalm } from "./greenery.js";
 import { grass } from "./grass.js";
 import { waterfront } from "./waterfront.js";
@@ -421,6 +421,34 @@ export function city(scene, pavement, phase, sunDir, clock) {
                 style,
               });
               box(0x202830, u + i * (w / 2 + 0.92), 3.6, v, 0.16, 1.03, 8.6);
+              if (isChain(style)) {
+                // A painted band across the whole front, lit windows with the
+                // stock in them, posters and a sign that sticks out.
+                const { color, band } = businesses[style],
+                  tone = band ? parseInt(band.slice(1), 16) : color,
+                  face = u + i * (w / 2 + 0.94);
+                box(tone, face, 3.62, v, 0.14, 1.28, l + 1.7);
+                box(0xe9ecef, face + i * 0.05, 2.95, v, 0.12, 0.07, l + 1.7);
+                box(color, face + i * 0.75, 4.75, v + l * 0.42, 1.5, 1.2, 0.16);
+                box(0xf2f4f5, face + i * 0.75, 4.75, v + l * 0.42, 1.28, 0.98, 0.18);
+                box(color, face + i * 0.75, 4.75, v + l * 0.42, 1.05, 0.5, 0.2);
+                for (const sign of [-1, 1]) {
+                  const bay = v + sign * (l * 0.25 + 0.9),
+                    wide = l * 0.5 - 2.7;
+                  box(0x0e1519, front - i * 0.02, 1.55, bay, 0.2, 2.35, wide + 0.24);
+                  box(0x554a3b, front + i * 0.1, 1.6, bay, 0.02, 2.05, wide, bulb);
+                  box(color, front + i * 0.14, 0.42, bay, 0.12, 0.5, wide + 0.1);
+                  for (let q = 0; q < 9; q++) {
+                    const at = bay + ((q + 0.5) / 9 - 0.5) * wide,
+                      tall = 0.3 + ((q * 7 + style * 3) % 5) * 0.11;
+                    if (q % 4 === 1) box([color, 0xf4f1ea, 0x2a3138][(q + style) % 3], front + i * 0.13, 1.75, at, 0.03, 1.25, 0.82);
+                    else box([color, 0xd9a441, 0x3c6e8f, 0xb84a3c, 0x5c7d4a][(q + style) % 5], front + i * 0.15, 0.68 + tall / 2, at, 0.1, tall, 0.42);
+                  }
+                }
+                // Something on the pavement to walk past.
+                box(color, front + i * 3.1, 0.62, v + 3.6, 0.07, 1, 0.66);
+                box(0xf4f1ea, front + i * 3.1, 0.66, v + 3.6, 0.08, 0.72, 0.54);
+              }
               if (style === JEWELER) {
                 // Brass around the door, and two lit windows full of gold.
                 for (const sign of [-1, 1]) {
@@ -552,9 +580,10 @@ export function city(scene, pavement, phase, sunDir, clock) {
     }
   }
   // One instanced draw for fascia lettering across all the shops.
-  const fascia = document.createElement("canvas");
+  const fascia = document.createElement("canvas"),
+    rows = businesses.length + 1;
   fascia.width = 1024;
-  fascia.height = 1280;
+  fascia.height = 128 * rows;
   const pen = fascia.getContext("2d");
   const names = [
     "STATION  COFFEE",
@@ -580,6 +609,8 @@ export function city(scene, pavement, phase, sunDir, clock) {
     "#0e1524",
     "#17464a",
   ];
+  // Homes sit in the tenth row, between the jeweler and the chains.
+  const rowOf = (style) => (style === HOME ? 9 : isChain(style) ? style + 1 : style);
   names.forEach((name, i) => {
     pen.fillStyle = colors[i];
     pen.fillRect(0, i * 128, 1024, 128);
@@ -588,6 +619,23 @@ export function city(scene, pavement, phase, sunDir, clock) {
     pen.textAlign = "center";
     pen.fillText(name, 512, i * 128 + 88, 925);
   });
+  businesses.forEach(({ sign, ink, font, color, band }, style) => {
+    if (!isChain(style)) return;
+    const y = rowOf(style) * 128;
+    pen.fillStyle = band ?? "#" + color.toString(16).padStart(6, "0");
+    pen.fillRect(0, y, 1024, 128);
+    pen.save();
+    pen.beginPath();
+    pen.rect(0, y, 1024, 128);
+    pen.clip();
+    // Their panels are wider than the rest, so the type is drawn narrower.
+    pen.translate(512, y + 101);
+    pen.scale(0.94, 1.12);
+    pen.font = font;
+    pen.fillStyle = ink;
+    pen.fillText(sign, 0, 0, 1040);
+    pen.restore();
+  });
   const map = new T.CanvasTexture(fascia);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
@@ -595,7 +643,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
   panels.setAttribute(
     "row",
     new T.InstancedBufferAttribute(
-      Float32Array.from(shops, (item) => 9 - item.style),
+      Float32Array.from(shops, (item) => rows - 1 - rowOf(item.style)),
       1,
     ),
   );
@@ -605,14 +653,15 @@ export function city(scene, pavement, phase, sunDir, clock) {
       "attribute float row;\n" +
       shader.vertexShader.replace(
         "#include <uv_vertex>",
-        "#include <uv_vertex>\n vMapUv.y=(row+.035+.93*vMapUv.y)/10.;",
+        "#include <uv_vertex>\n vMapUv.y=(row+.035+.93*vMapUv.y)/" + rows.toFixed(1) + ";",
       );
   };
   const fronts = new T.InstancedMesh(panels, lettering, shops.length);
-  shops.forEach(({ x, z, side }, k) => {
-    dummy.position.set(x, 3.6, z);
+  shops.forEach(({ x, z, side, style }, k) => {
+    const chain = isChain(style);
+    dummy.position.set(x + (chain ? side * 0.02 : 0), chain ? 3.64 : 3.6, z);
     dummy.rotation.y = (side * Math.PI) / 2;
-    dummy.scale.setScalar(1);
+    dummy.scale.set(chain ? 1.42 : 1, chain ? 1.14 : 1, 1);
     dummy.updateMatrix();
     fronts.setMatrixAt(k, dummy.matrix);
   });

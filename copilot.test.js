@@ -71,3 +71,14 @@ test("a thinking pause does not cut a longer sentence in half", () => {
   feed(60, 0.0004);
   assert.equal(clips.length, 1);
 });
+
+test("Nova knows the shops by the names people use", () => {
+  for (const [said, tool] of [
+    ["take me to woolies", "go to woolworths"],
+    ["drive to pc world", "go to currys pc world"],
+    ["can you take me to wilco", "go to wilko"],
+    ["let's go to nandos", "go to nando's"],
+    ["take me to tesco", "go to tesco express"],
+  ])
+    assert.equal(routeRequest(said)?.tool, tool, said);
+});

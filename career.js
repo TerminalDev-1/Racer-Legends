@@ -1,3 +1,6 @@
+import { chains } from "./chains.js";
+import { region } from "./world.js";
+
 export const businesses = [
   {
     name: "Station Coffee",
@@ -71,9 +74,11 @@ export const businesses = [
     color: 0x1d2b4a,
     items: ["Ring", "Watch", "Necklace"],
   },
+  ...(region === "uk" ? chains : []),
 ];
 export const JEWELER = 8,
-  HOME = 9;
+  HOME = 100;
+export const isChain = (style) => style > JEWELER && style < HOME;
 // The apartment has a door like the shops do, but nobody works there.
 export const home = { name: "Bayview Apartments", short: "home" };
 export const venue = (style) => (style === HOME ? home : businesses[style]);
@@ -162,18 +167,25 @@ export function nearestShop(shops, pos, style) {
   return best;
 }
 
+// The chains you pass first, up and down the avenue you start on. Side 1 is
+// west of the road.
+const high = {
+  "90,1": "Woolworths", "90,-1": "Wilko", "-30,-1": "Currys PC World", "-60,1": "Primark", "-90,1": "Greggs", "-90,-1": "Boots",
+  "150,1": "Tesco Express", "180,1": "Argos", "210,1": "HMV", "-150,1": "WHSmith", "-180,1": "Bentalls", "-210,1": "Nando's",
+  "-180,-1": "Woolworths", "-210,-1": "Wilko",
+};
 // Repeat employers throughout the street grid, including negative coordinates.
+const stalls = businesses.map((_, i) => i).filter((i) => i !== JEWELER);
 export function shopStyle(avenue, z, side) {
   if (avenue === 120 && z === 60) return side === 1 ? 0 : 2;
   // Across from each other on the first block: home and the jeweler.
   if (avenue === 120 && z === 30) return side === 1 ? HOME : JEWELER;
+  const chain = avenue === 120 && high[z + "," + side];
+  if (chain && region === "uk") return businesses.findIndex((b) => b.name === chain);
   const row =
     Math.floor(z / 120) * 3 + Math.round(((((z % 120) + 120) % 120) - 30) / 30);
   // A few more jewelers, spread over the city.
   if ((((row * 5 + (avenue / 120) * 3 + (side === 1 ? 2 : 0)) % 19) + 19) % 19 === 4) return JEWELER;
-  return (
-    (((row * 3 + Math.round(avenue / 120) * 5 + (side === 1 ? 4 : 0)) % 8) +
-      8) %
-    8
-  );
+  const n = stalls.length;
+  return stalls[(((row * 3 + Math.round(avenue / 120) * 5 + (side === 1 ? 4 : 0)) % n) + n) % n];
 }

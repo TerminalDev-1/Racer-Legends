@@ -35,7 +35,7 @@ export function routeRequest(text) {
   const found = Object.keys(places).filter((name) =>
     term.includes(name.toLowerCase()),
   );
-  const work = businesses.filter((b) => term.includes(b.name.toLowerCase()));
+  const work = businesses.filter((b) => term.includes(b.name.toLowerCase()) || b.also?.test(term));
   if (found.length + work.length !== 1) return;
   if (work.length) return { tool: "go to " + work[0].name.toLowerCase() };
   return {

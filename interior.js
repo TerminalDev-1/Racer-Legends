@@ -1,6 +1,7 @@
 import * as T from "three";
 import { pedestrian } from "./pedestrian.js";
 import { businesses } from "./career.js";
+import { stock } from "./stock.js";
 
 // Follow the player around a room without the camera leaving through a wall.
 // `walls` gives the inside edges as [left, right, back, front].
@@ -201,6 +202,9 @@ export function interior() {
   map.colorSpace = T.SRGBColorSpace;
   make(new T.MeshBasicMaterial({ map }), 0, 3.1, -5.69, 5.4, 1.35, 0.03);
   const shelfColors = [cream, accent, metal, dark, timber];
+  const products = stock(scene),
+    generic = [], // the plain boxes, for shops without their own stock
+    seating = [];
   for (const side of [-1, 1]) {
     make(cream, 6.1 * side, 2.4, 0, 0.2, 5, 12);
     for (let k = -2; k < 3; k++) {
@@ -216,7 +220,7 @@ export function interior() {
           1.98,
         );
         for (let q = 0; q < 6; q++)
-          make(
+          generic.push(make(
             shelfColors[(j + q + 2 * k + 10) % 5],
             5.68 * side,
             0.69 + j * 0.66,
@@ -224,19 +228,22 @@ export function interior() {
             0.32,
             0.4,
             0.24,
-          );
+          ));
       }
     }
     for (let z of [1.25, 3.85]) {
-      make(dark, side * 4, 0.39, z, 0.12, 0.78, 0.12);
-      make(timber, side * 4, 0.8, z, 1.55, 0.1, 1.55, cyl);
-      make(cream, side * 4, 0.99, z, 0.23, 0.34, 0.23, cyl);
-      for (let i = 0; i < 7; i++)
-        make(accent, side * 4, 1.26, z, 0.08, 0.42, 0.08, cyl).rotation.z =
-          i * 0.43;
+      seating.push(
+      make(dark, side * 4, 0.39, z, 0.12, 0.78, 0.12),
+      make(timber, side * 4, 0.8, z, 1.55, 0.1, 1.55, cyl),
+      make(cream, side * 4, 0.99, z, 0.23, 0.34, 0.23, cyl),
+      );
+      for (let i = 0; i < 7; i++) {
+        const stem = make(accent, side * 4, 1.26, z, 0.08, 0.42, 0.08, cyl);
+        stem.rotation.z = i * 0.43;
+        seating.push(stem);
+      }
       for (let k of [-1, 1]) {
-        make(dark, side * 4 + 0.87 * k, 0.25, z, 0.4, 0.5, 0.45);
-        make(accent, side * 4 + 0.87 * k, 0.53, z, 0.52, 0.08, 0.52);
+        seating.push(make(dark, side * 4 + 0.87 * k, 0.25, z, 0.4, 0.5, 0.45), make(accent, side * 4 + 0.87 * k, 0.53, z, 0.52, 0.08, 0.52));
       }
     }
     make(metal, side * 4.52, 2.1, -5.63, 0.09, 4.2, 0.15);
@@ -271,6 +278,11 @@ export function interior() {
   for (let j = 0; j < 8; j++)
     props.push(make(cream, -3.5 + j * 0.29, 1.41, -2.5, 0.22, 0.34, 0.22, cyl));
   const staff = pedestrian(scene, "clerk");
+  // Two people doing their shopping.
+  const shoppers = [
+    { draw: pedestrian(scene, "driver2"), w: { x: -2.98, z: 2.45, yaw: Math.PI / 2 - 0.35, steps: 0, progress: 0, offset: 0, pose: "phone" } },
+    { draw: pedestrian(scene, "driver1"), w: { x: 2.95, z: 1.3, yaw: -Math.PI / 2, steps: 0, progress: 0, offset: 0, pose: "" } },
+  ];
   const flash = strobes(scene, [
     [-5.3, 4.3, -5.1],
     [5.3, 4.3, 5.1],
@@ -287,18 +299,21 @@ export function interior() {
     enter({ style }) {
       const b = businesses[style];
       accent.color.setHex(b.color);
+      products.fill(b);
+      for (const o of generic) o.visible = !b.shelves;
+      for (const o of seating) o.visible = !b.shelves || b.islands === "cafe";
       props.forEach((o, i) => {
         o.visible = style === 0 || style === 3 || style === 5;
         o.scale.y = 0.25 + 0.08 * (i % 3);
       });
       const ctx = canvas.getContext("2d");
-      ctx.fillStyle = "#14212a";
+      ctx.fillStyle = b.sign ? (b.band ?? "#" + b.color.toString(16).padStart(6, "0")) : "#14212a";
       ctx.fillRect(0, 0, 1024, 256);
       ctx.textAlign = "center";
-      ctx.fillStyle = "#fff2d1";
-      ctx.font = "bold 92px Georgia";
-      ctx.fillText(b.name, 512, 115, 960);
-      ctx.fillStyle = "#e7bd86";
+      ctx.fillStyle = b.ink ?? "#fff2d1";
+      ctx.font = b.font ?? "bold 92px Georgia";
+      ctx.fillText(b.sign ?? b.name, 512, 122, 960);
+      ctx.fillStyle = b.ink ?? "#e7bd86";
       ctx.font = "bold 38px Arial";
       ctx.fillText(b.items.join("    /    "), 512, 199, 980);
       map.needsUpdate = true;
@@ -309,6 +324,15 @@ export function interior() {
       clerk.pose = scared ? "surrender" : "";
       clerk.z += ((scared ? -4.55 : -4) - clerk.z) * 0.08;
       staff(clerk, true, time);
+      for (const { draw, w: customer } of shoppers) {
+        // They put their hands up as well, and turn to look.
+        if (!customer.calm) customer.calm = { pose: customer.pose, yaw: customer.yaw };
+        customer.pose = scared ? "surrender" : customer.calm.pose;
+        const near = Math.hypot(w.x - customer.x, w.z - customer.z) < 1.6;
+        const want = scared ? Math.atan2(customer.x - w.x, customer.z - w.z) : customer.calm.yaw + 0.22 * Math.sin(time * 0.4 + customer.x);
+        customer.yaw += Math.atan2(Math.sin(want - customer.yaw), Math.cos(want - customer.yaw)) * 0.06;
+        draw(near && !third ? null : customer, true, time);
+      }
       flash(alarm, time);
       loot.bag.position.x = w.x + 0.42;
       loot.show(bagging > 0, bagging, [1.7 - loot.bag.position.x, 0.25, -0.1]);

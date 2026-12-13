@@ -1,5 +1,6 @@
 import { links } from "./network.js";
 import { world } from "./world.js";
+import { bridges, wick } from "./river.js";
 import { apps } from "./apps.js";
 import { HOME, JEWELER, nearestShop } from "./career.js";
 import { siteAt } from "./sites.js";
@@ -78,7 +79,7 @@ export function phone(act, life, api) {
     const scale = nav
       ? Math.min(1.25, 355 / (Math.abs(pos.x - goal.x) + 25), 385 / (Math.abs(pos.z - goal.z) + 25))
       : 0.79;
-    const cx = nav ? (goal.x + pos.x) / 2 : Math.max(205, pos.x);
+    const cx = nav ? (goal.x + pos.x) / 2 : wick ? pos.x : Math.max(205, pos.x);
     const cz = nav ? (goal.z + pos.z) / 2 : pos.z - 95;
     const X = (x) => 260 + (x - cx) * scale,
       Z = (z) => 354 + (z - cz) * scale;
@@ -86,6 +87,8 @@ export function phone(act, life, api) {
     c.fillRect(0, 0, 520, 700);
     c.fillStyle = "#b4d8ac";
     c.fillRect(X(720), 0, Math.max(520, 520 - X(720)), 700);
+    // Home Park and beyond, on the far side of the river.
+    if (wick) c.fillRect(0, 0, X(-225), 700);
     for (const { west, east, north, south } of grids) {
       c.fillStyle = "#e6e9e9";
       c.fillRect(X(west - 15), Z(north - 10), (east - west + 25) * scale, (south - north + 20) * scale);
@@ -122,6 +125,10 @@ export function phone(act, life, api) {
         c.moveTo(X(west), Z(z));
         c.lineTo(X(east), Z(z));
       }
+    for (const { z } of bridges) {
+      c.moveTo(X(-240), Z(z));
+      c.lineTo(X(0), Z(z));
+    }
     const stroke = (color, w) => {
       c.strokeStyle = color;
       c.lineWidth = w;
@@ -147,7 +154,7 @@ export function phone(act, life, api) {
       c.fillText(text, X(x), y + 2);
     }
     c.save();
-    c.translate(X(-48), 355);
+    c.translate(X(wick ? -120 : -48), 355);
     c.rotate(-Math.PI / 2);
     c.fillStyle = "#3985ac";
     c.font = "bold 17px Arial";
