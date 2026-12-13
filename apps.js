@@ -10,6 +10,7 @@ import { companion, hiring } from "./companion.js";
 import { phrase } from "./minds.js";
 import { places, zone } from "./navigation.js";
 import { command } from "./commands.js";
+import { criminal } from "./mode.js";
 
 const $ = (id) => document.getElementById(id);
 export function apps(act, life, api, show) {
@@ -37,12 +38,29 @@ export function apps(act, life, api, show) {
       home: world.city,
       nova: "Nova",
       maps: "Maps",
-      jobs: "Jobs",
+      jobs: criminal ? "Scores" : "Jobs",
       wallet: "Wallet",
       cars: "Cars",
       news: "RLN News",
     }[name];
     $("goHome").style.visibility = name === "home" ? "hidden" : "visible";
+    if (name === "jobs" && criminal) {
+      const list = $("jobs");
+      list.replaceChildren();
+      add(list, "h2", "Worth a visit");
+      add(list, "p", "Everything in the bag is yours once the police have lost you. Every police car knows the mask.");
+      for (const score of life.scores()) {
+        const btn = add(list, "button", "", "shift"),
+          title = add(btn, "div", score.name);
+        add(title, "span", meters(score.meters) + (score.closed ? " · Already done" : ""));
+        add(btn, "b", currency + score.worth.toLocaleString("en"));
+        btn.onclick = () => {
+          close();
+          life.travel(score.style);
+        };
+      }
+      return;
+    }
     if (name === "jobs") {
       const list = $("jobs");
       list.replaceChildren();
@@ -159,6 +177,7 @@ export function apps(act, life, api, show) {
   life.os.change = () => {
     if (!$("phone").hidden && !$("news").hidden) headlines();
   };
+  if (criminal) document.querySelector('.apps [data-page="jobs"]').lastChild.textContent = "Scores";
   for (const el of document.querySelectorAll("[data-page]"))
     el.onclick = () => page(el.dataset.page);
   $("goHome").onclick = $("homeLine").onclick = () => page("home");
@@ -566,7 +585,7 @@ export function apps(act, life, api, show) {
       return "You have " + currency + state.cash + ", " + state.shifts + " finished shifts and " + state.tickets + " tickets.";
     if (/police|cops?\b|chas|pulled over|pull me over|ticket|fined|speed limit/.test(q))
       return police.phase === "chase"
-        ? "They're " + police.range + " m back. Stop for three seconds, or stay more than 170 m ahead until they lose you."
+        ? "They're " + police.range + " m back. Stop for three seconds, or stay more than " + police.lead + " m ahead until they lose you."
         : police.unit
           ? "They want you to pull over. Stop and hold still for three seconds."
           : police.lenient
@@ -722,7 +741,9 @@ export function apps(act, life, api, show) {
       set("homeCash", currency + state.cash);
       set(
         "homeShift",
-        state.job === null
+        criminal
+          ? "Wanted by the police"
+          : state.job === null
           ? "Explore jobs nearby"
           : businesses[state.job].role + " · " + businesses[state.job].name,
       );

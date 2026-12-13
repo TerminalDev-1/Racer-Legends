@@ -1949,3 +1949,110 @@ nav #novaButton.active {
   color: #fff;
   font: 800 9px/13px "Segoe UI", sans-serif;
 }
+
+/* Who do you want to be? */
+#menu {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 3.4vh, 34px);
+  background: radial-gradient(circle at 50% 30%, #101a2ab8, #070a10f2 78%);
+  backdrop-filter: blur(14px);
+  transition: opacity 0.25s;
+}
+#menu[hidden] {
+  display: none;
+}
+#menu.leaving {
+  opacity: 0;
+}
+#menu .lives {
+  display: flex;
+  justify-content: center;
+  gap: clamp(12px, 2vw, 28px);
+  width: min(860px, 92vw);
+}
+#menu .life {
+  position: relative;
+  flex: 1;
+  display: block;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  white-space: normal;
+  color: #fff;
+  background: #0d121b;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 0 0 2px #ffffff1f, 0 24px 60px #000a;
+  opacity: 0.86;
+  transition: transform 0.18s ease-out, opacity 0.18s, box-shadow 0.18s;
+}
+#menu .life.on {
+  opacity: 1;
+  transform: translateY(-6px);
+  box-shadow: 0 0 0 3px var(--lime), 0 30px 70px #000c;
+}
+#menu .life.criminal.on {
+  box-shadow: 0 0 0 3px #ff3b52, 0 30px 70px #000c;
+}
+#menu .life canvas {
+  position: static;
+  display: block;
+  width: 100%;
+  height: min(44vh, 400px);
+  object-fit: cover;
+  object-position: 50% 24%;
+}
+#menu .life div {
+  display: block;
+  padding: 16px 20px 18px;
+}
+#menu h2 {
+  margin: 0;
+  font: italic 800 clamp(26px, 3.4vw, 42px)/1 "Barlow Condensed", sans-serif;
+}
+#menu p {
+  min-height: 4.3em;
+  margin: 8px 0 12px;
+  font-size: 15px;
+  line-height: 1.42;
+  color: #d4dce8;
+}
+#menu .life small {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--lime);
+}
+#menu .life.criminal small {
+  color: #ff8793;
+}
+#menu > small {
+  letter-spacing: 0.04em;
+  color: #b7c1d0;
+}
+#menu kbd {
+  display: inline-block;
+  margin: 0 3px 0 10px;
+}
+#banner button {
+  margin: 12px auto 0;
+}
+@media (max-width: 640px) {
+  #menu .life canvas {
+    height: 30vh;
+  }
+  #menu .life div {
+    padding: 12px;
+  }
+  #menu p {
+    font-size: 13px;
+  }
+}

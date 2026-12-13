@@ -119,6 +119,22 @@ Reverse to clear a blocked lane. GPS waits for space and resumes the route.
 - Stay more than 170 m ahead and they lose you.
 - Sirens, radio chatter, doors, footsteps and impacts come from where they happen, and get quieter while someone talks or the microphone listens.
 
+## Two lives
+
+The game starts with a choice, with the mouse or with **←**, **→** and **Enter**. You can switch later from the pause screen (**P**). Each life has its own wallet, cars, police record and dents.
+
+**Civilian** is the life described in the rest of this file.
+
+**Criminal** puts you in a black mask with no face:
+
+- **Every police car knows you.** The moment you pass one, moving or parked, it turns around and comes after you with two more. Nobody asks you to pull over and nobody writes tickets.
+- **They chase further.** You have to get 230 m away instead of 170 m. On foot it is 45 m. If they catch you, it is handcuffs, the interrogation room and court.
+- **Rob the bar.** There is one in every part of town. The till is worth the most, and every guest has a wallet. **F** robs, in any shop.
+- **Break into flats.** Walk up to a block of flats and press **F**. The lock takes three seconds and always opens. Inside are six things worth taking, up to a safe with 900 in it. The neighbours always call the police, who set off 55 seconds later.
+- **Scores** on your phone lists what is worth robbing, how much is in it and how far it is.
+
+The bag only becomes your money once the police have lost you.
+
 ## In court
 
 Crown Court is a real building on the map. You get there in handcuffs, or you walk in yourself and choose “Face your charges”.

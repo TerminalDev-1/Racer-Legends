@@ -188,6 +188,12 @@ export function sirens(ctx) {
       for (const [at, f] of [[0, 1319], [0.32, 1047]])
         pitch(to, { at, length: 1.1, level: 0.2, from: f, until: f, type: "sine" });
     },
+    // Small metal clicks, then the one that matters.
+    lock() {
+      const to = place();
+      for (let i = 0; i < 9; i++) noise(to, { at: 0.2 + i * 0.31 + (i % 3) * 0.05, length: 0.018, level: 0.35, from: 5200, until: 2600, q: 5 });
+      noise(to, { at: 3.05, length: 0.07, level: 0.8, from: 1900, until: 500, q: 2 });
+    },
     // A burglar alarm on the wall of a shop. `where` tells where it hangs, or
     // null while standing inside. Rings until the returned function is called.
     alarm(where) {

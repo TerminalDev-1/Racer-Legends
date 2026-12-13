@@ -75,8 +75,21 @@ export const businesses = [
     items: ["Ring", "Watch", "Necklace"],
   },
   ...(region === "uk" ? chains : []),
+  // There is one in every city, and it goes last so nobody's job changes.
+  {
+    role: "Bartender", pay: 75, till: 420,
+    ...{
+      uk: { name: "The Swan & Anchor", sign: "The Swan & Anchor", color: 0x16372b, items: ["Pint of bitter", "Gin and tonic", "Pork scratchings"] },
+      pk: { name: "Anarkali Lounge", sign: "Anarkali Lounge", color: 0x5a1f3a, items: ["Mint margarita", "Doodh patti", "Seekh kebab"] },
+      in: { name: "Harbour Bar", sign: "Harbour Bar", color: 0x123f52, items: ["Rum and cola", "Lime soda", "Masala peanuts"] },
+      us: { name: "McGinty's Bar", sign: "McGinty's", color: 0x1c3526, items: ["Draft beer", "Whiskey sour", "Hot wings"] },
+    }[region],
+    ink: "#e9c877", font: "700 92px Georgia", shelves: ["bottles"], islands: "cafe",
+    also: /\b(?:the |a )?(?:bar|pub|tavern|lounge)\b/,
+  },
 ];
 export const JEWELER = 8,
+  BAR = businesses.length - 1,
   HOME = 100;
 export const isChain = (style) => style > JEWELER && style < HOME;
 // The apartment has a door like the shops do, but nobody works there.
@@ -85,14 +98,17 @@ export const home = { name: "Bayview Apartments", short: "home" };
 // and `side` the way the front door faces, like a shop's.
 export const DEALER = 101,
   COURT = 102,
-  NEWS = 103;
+  NEWS = 103,
+  FLATS = 110;
+// Blocks of flats around the city. Residents only, unless you can open a lock.
+export const flats = { uk: "Canbury Court", pk: "Gulberg Apartments", in: "Sea View Apartments", us: "Hudson Apartments" }[region];
 export const venues = [
   { style: DEALER, name: "Legends Motors", x: 180, z: 180, side: -1, also: /\b(?:car )?dealer(?:ship|s)?\b|\bcar (?:showroom|shop|lot)\b|\bshowroom\b|\blegends? motors?\b|\b(?:buy|get) (?:me )?(?:a |another )?(?:new |better |faster )*car\b/ },
   { style: COURT, name: { uk: "Crown Court", us: "Criminal Court" }[region] ?? "Sessions Court", x: 300, z: 180, side: -1, also: /\b(?:(?:crown|criminal|sessions) court|court ?house|courtroom|the court)\b/ },
   { style: NEWS, name: "RLN News", x: 60, z: 300, side: 1, also: /\brln\b|\bnews ?(?:station|room|studio|building|centre|center|desk)\b|\btv (?:station|studio)\b|\bbroadcasting\b/ },
 ];
 export const venueAt = (x, z) => venues.find((v) => v.x === x && v.z === z);
-export const venue = (style) => (style === HOME ? home : style > HOME ? venues.find((v) => v.style === style) : businesses[style]);
+export const venue = (style) => (style === HOME ? home : style === FLATS ? { name: flats, style } : style > HOME ? venues.find((v) => v.style === style) : businesses[style]);
 
 export function economy(storage) {
   const key = "pacific-career-v1";
@@ -186,17 +202,23 @@ const high = {
   "-180,-1": "Woolworths", "-210,-1": "Wilko",
 };
 // Repeat employers throughout the street grid, including negative coordinates.
-const stalls = businesses.map((_, i) => i).filter((i) => i !== JEWELER);
+const stalls = businesses.map((_, i) => i).filter((i) => i !== JEWELER && i !== BAR);
 export function shopStyle(avenue, z, side) {
   if (avenue === 120 && z === 60) return side === 1 ? 0 : 2;
   // Across from each other on the first block: home and the jeweler.
   if (avenue === 120 && z === 30) return side === 1 ? HOME : JEWELER;
+  // A bar down the avenue, and flats on the streets on both sides of it.
+  if (avenue === 120 && z === -150 && side === -1) return BAR;
+  if (z === 30 && ((avenue === 240 && side === 1) || (avenue === 0 && side === -1))) return FLATS;
   const chain = avenue === 120 && high[z + "," + side];
   if (chain && region === "uk") return businesses.findIndex((b) => b.name === chain);
   const row =
     Math.floor(z / 120) * 3 + Math.round(((((z % 120) + 120) % 120) - 30) / 30);
   // A few more jewelers, spread over the city.
   if ((((row * 5 + (avenue / 120) * 3 + (side === 1 ? 2 : 0)) % 19) + 19) % 19 === 4) return JEWELER;
+  const kind = (((row * 7 + (avenue / 120) * 5 + (side === 1 ? 3 : 0)) % 17) + 17) % 17;
+  if (kind === 6 || kind === 13) return FLATS;
+  if (kind === 9) return BAR;
   const n = stalls.length;
   return stalls[(((row * 3 + Math.round(avenue / 120) * 5 + (side === 1 ? 4 : 0)) % n) + n) % n];
 }

@@ -1,9 +1,11 @@
 import { currency } from "./world.js";
-import { businesses } from "./career.js";
+import { FLATS, JEWELER, businesses, venue } from "./career.js";
 
 const BAGGING = 2.8, // seconds to empty a register
   SMASH = 0.75, // and to break into a display case
   JEWELLERY_RESPONSE = 60,
+  FLAT_RESPONSE = 55, // the neighbours take a moment to find the phone
+  PICKING = 3.2, // and you, to open the lock
   RESPONSE = 30, // from the alarm until the police are on their way
   RINGING = 45,
   REFILL = 300; // until there is something to take again
@@ -21,7 +23,7 @@ export class Heist {
     this.reset();
   }
   reset() {
-    this.stage = ""; // "bagging", "smashing" or "alarm"
+    this.stage = ""; // "picking", "bagging", "smashing", "taking" or "alarm"
     this.shop = null;
     this.loot = 0;
     this.t = this.ringing = 0;
@@ -32,11 +34,14 @@ export class Heist {
   closed(shop) {
     return this.clock - (this.robbed.get(shop)?.at ?? -Infinity) < REFILL;
   }
+  emptied(shop) {
+    return this.closed(shop) && !!this.robbed.get(shop).till;
+  }
   broken(shop) {
     return this.closed(shop) ? this.robbed.get(shop).cases : [];
   }
   get busy() {
-    return this.stage === "bagging" || this.stage === "smashing";
+    return ["picking", "bagging", "smashing", "taking"].includes(this.stage);
   }
   get alarm() {
     return this.ringing > 0 ? this.shop : null;
@@ -47,8 +52,9 @@ export class Heist {
   }
   register(shop) {
     const { till } = businesses[shop.style];
-    if (this.busy || !till || this.closed(shop)) return false;
+    if (this.busy || !till || this.emptied(shop)) return false;
     this.begin(shop);
+    this.robbed.get(shop).till = true;
     this.stage = "bagging";
     this.before = this.loot;
     this.emit("holdup", shop);
@@ -62,6 +68,25 @@ export class Heist {
     this.emit("swing", index);
     return true;
   }
+  // Anything else that fits in the bag: a wallet, a television, a safe.
+  take(shop, index, { value, seconds = 1, name }) {
+    if (this.busy || this.broken(shop).includes(index)) return false;
+    this.begin(shop);
+    this.stage = "taking";
+    this.case = index;
+    this.item = { value, seconds, name };
+    this.emit("reach", this.item);
+    return true;
+  }
+  // Somebody's front door.
+  pick(shop) {
+    if (this.busy) return false;
+    this.stage = "picking";
+    this.shop = shop;
+    this.t = 0;
+    this.emit("lock", shop);
+    return true;
+  }
   begin(shop) {
     this.shop = shop;
     this.t = 0;
@@ -70,23 +95,24 @@ export class Heist {
   // Walking away from the counter before the bag is full still counts.
   interrupt() {
     if (this.stage === "bagging") this.ring();
-    else if (this.busy) this.stage = "";
+    else if (this.busy) this.stage = this.ringing || this.response !== Infinity ? "alarm" : "";
   }
   ring() {
     this.stage = "alarm";
-    this.ringing = RINGING;
+    const quiet = this.shop.style === FLATS;
+    this.ringing = quiet ? 0 : RINGING;
     const record = this.robbed.get(this.shop);
     record.at = this.clock;
     if (this.response === Infinity) {
-      this.delay = record.cases.length ? JEWELLERY_RESPONSE : RESPONSE;
+      this.delay = quiet ? FLAT_RESPONSE : this.shop.style === JEWELER && record.cases.length ? JEWELLERY_RESPONSE : RESPONSE;
       this.response = this.delay;
     }
-    this.emit("alarm", this.shop);
+    this.emit(quiet ? "tipped" : "alarm", this.shop);
   }
   dispatch(recognized=false) {
     if(this.response===Infinity)return;
     this.response=Infinity;
-    this.emit("raid",{name:businesses[this.shop.style].name,shop:this.shop,recognized});
+    this.emit("raid",{name:venue(this.shop.style).name,burglary:this.shop.style===FLATS,shop:this.shop,recognized});
   }
   update(dt) {
     this.clock += dt;
@@ -94,13 +120,28 @@ export class Heist {
     const pending = this.response !== Infinity;
     if (this.busy) {
       this.t += dt;
+      const record = this.robbed.get(this.shop);
       if (this.stage === "bagging") {
         const { till } = businesses[this.shop.style];
         this.loot = this.before + Math.round(till * Math.min(1, this.t / BAGGING));
         if (this.t >= BAGGING) this.ring();
+      } else if (this.stage === "picking") {
+        if (this.t >= PICKING) {
+          // Inside. Somebody heard that.
+          this.begin(this.shop);
+          this.ring();
+          this.emit("open", this.shop);
+        }
+      } else if (this.stage === "taking") {
+        if (this.t >= this.item.seconds) {
+          record.cases.push(this.case);
+          this.loot += this.item.value;
+          this.stage = "alarm";
+          this.emit("taken", { index: this.case, ...this.item });
+          if (this.response === Infinity && !this.closed(this.shop)) this.ring();
+        }
       } else if (this.t >= SMASH) {
-        const record = this.robbed.get(this.shop),
-          first = !record.cases.length;
+        const first = !record.cases.length;
         record.cases.push(this.case);
         this.loot += CASE_VALUE;
         this.stage = "alarm";
@@ -121,6 +162,8 @@ export class Heist {
   }
   get instruction() {
     if (this.stage === "bagging") return "Emptying the register · " + currency + this.loot;
+    if (this.stage === "picking") return "Picking the lock · " + Math.ceil(PICKING - this.t) + "s";
+    if (this.stage === "taking") return "Taking " + this.item.name + " · " + currency + this.item.value;
     if (this.response !== Infinity) return "Police dispatch in " + Math.ceil(this.response) + "s";
     return "";
   }

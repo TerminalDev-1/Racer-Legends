@@ -46,9 +46,9 @@ export class Patrol {
   lenient = false;
   constructor(
     ledger,
-    { storage, speedChecks = false, traffic, nearby = () => false, walkable = () => true, victims = () => [], aid, emit = () => {}, choose, limit = limitAt, patience = PATIENCE, court = false } = {},
+    { storage, speedChecks = false, traffic, nearby = () => false, walkable = () => true, victims = () => [], aid, emit = () => {}, choose, limit = limitAt, patience = PATIENCE, court = false, wanted = false, sighted = () => null } = {},
   ) {
-    Object.assign(this, { ledger, speedChecks, traffic, nearby, walkable, victims, aid, emit, choose, patience, court, posted: limit });
+    Object.assign(this, { ledger, speedChecks, traffic, nearby, walkable, victims, aid, emit, choose, patience, court, posted: limit, wanted, sighted });
     this.cases = casebook(storage);
     // Everything no judge has seen yet.
     this.docket = docket(this.cases.book, () => this.cases.save());
@@ -66,7 +66,8 @@ export class Patrol {
       return {unit,officer,home:{...unit},stand:{...officer},away:false};
     }):[];
     this.phase = "clear";
-    this.cooldown = this.over = this.slow = this.overTotal = 0;
+    this.over = this.slow = this.overTotal = 0;
+    this.cooldown = this.wanted ? 12 : 0; // a head start
     this.limit = this.former = this.easing = 0;
     this.trail = [];
     this.travel = 0;
@@ -86,6 +87,35 @@ export class Patrol {
   }
   get unit() {
     return this.units[0] ?? null;
+  }
+  // How far you have to get before they lose you. For somebody in a mask they
+  // keep going a good while longer.
+  get lead() {
+    return this.wanted ? 230 : 170;
+  }
+  // The mask went past a police car. `seen` is that car: it gives chase from
+  // right where it is.
+  recognise(seen) {
+    const { car, walker } = this,
+      unit = this.cruiser({ x: seen.x, z: seen.z, yaw: seen.yaw, speed: Math.max(8, seen.speed ?? 0) });
+    let gap;
+    if (walker) {
+      // Along its own street until it is next to them.
+      const along = Math.max(7, relative(unit, walker).ahead);
+      this.site = true;
+      this.trail = [
+        { x: unit.x, z: unit.z, yaw: unit.yaw, s: this.travel - along },
+        { ...local(unit, 0, -along), yaw: unit.yaw, s: this.travel },
+      ];
+      gap = along;
+    } else gap = Math.max(5.5, -relative(car, unit).ahead);
+    if (this.travel - this.trail[0].s < gap) {
+      const [first] = this.trail,
+        more = gap + 1 - (this.travel - first.s);
+      this.trail.unshift({ ...local(first, 0, more), yaw: first.yaw, s: first.s - more });
+    }
+    this.start("Wanted", "Wanted by the police", undefined, gap, unit);
+    return "Recognised by a police car · Run";
   }
   // Everything with wheels, for the street to draw and collide with.
   get cruisers() {
@@ -256,12 +286,16 @@ export class Patrol {
       this.units.push(parked);
     }else this.add(gap, -3.1);
     this.emit("siren");
+    // Nobody asks somebody in a mask to pull over.
+    if (this.wanted) this.pursue(true);
   }
   pursue(recognized = false) {
+    if (this.wanted && this.phase === "chase") return;
     this.phase = "chase";
     this.slow = this.far = 0;
     this.next = 5;
     if (this.units.length === 1) this.add(this.robbed && !recognized ? 108 : 48, 3);
+    if (this.wanted && this.units.length === 2) this.add(84, -3.1);
     this.emit("chase");
   }
   // A robbery alarm. Two cruisers come for the shop if the robber is on foot
@@ -278,8 +312,8 @@ export class Patrol {
   raid(crime, walker = null, recognized = false) {
     if (this.custody) return;
     this.robbed = crime;
-    this.docket.add("Robbery", crime.name);
-    const detail = "Robbing " + crime.name;
+    this.docket.add(crime.burglary ? "Burglary" : "Robbery", crime.name);
+    const detail = (crime.burglary ? "Breaking into " : "Robbing ") + crime.name;
     if (this.scene) {
       this.scene.reason = this.reason = this.detail = detail;
       return;
@@ -383,6 +417,8 @@ export class Patrol {
   }
   charge(amount, title, detail = "") {
     this.docket.add(title, detail);
+    // Nobody sends a fine to a mask. The court collects later.
+    if (this.wanted && title !== "Court fine") return "";
     const paid = this.ledger.ticket(amount, title);
     return paid ? " · −" + currency + paid : " · Wallet empty";
   }
@@ -622,7 +658,9 @@ export class Patrol {
       if (!ready) return;
       scene.stage = "talk";
       scene.t = 0;
-      this.emit("talk", scene);
+      // There is nothing to discuss with a mask.
+      if (this.wanted) this.arrest(this.robbed ? "robbery" : "record");
+      else this.emit("talk", scene);
       return;
     }
     for (const o of this.officers) {
@@ -1195,9 +1233,14 @@ export class Patrol {
     this.easing -= dt;
     // Judged by the number on the dashboard, so exactly at the limit is fine.
     const allowed = this.easing > 0 ? Math.max(this.former, limit) : limit;
-    if (this.lenient) event = this.waive(dt) || event;
+    if (this.wanted) {
+      // No tickets for somebody without a face. Every police car is enough.
+      this.over = this.overTotal = 0;
+      const seen = !this.unit && !this.scene && !this.cooldown && !indoors && !this.lenient && this.sighted(walker || car, !!walker);
+      if (seen) event = this.recognise(seen);
+    } else if (this.lenient) event = this.waive(dt) || event;
     else if(this.speedChecks)event=this.checkSpeed(dt,allowed,mph,walker)||event;
-    if (this.lenient || Math.round(mph) <= allowed || walker) {
+    if (this.wanted || this.lenient || Math.round(mph) <= allowed || walker) {
       this.over = this.overTotal = 0;
       this.speedEpisode = null;
     } else {
@@ -1294,7 +1337,7 @@ export class Patrol {
       }
       return;
     }
-    this.far = this.range > 170 ? this.far + dt : 0;
+    this.far = this.range > this.lead ? this.far + dt : 0;
     if (this.far > 5) return this.escape();
     if (this.slow >= 3) return this.bust();
   }

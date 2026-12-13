@@ -2,7 +2,7 @@ import { buildSite, siteAt } from "./sites.js";
 import {entrance, aisle, terminalFloor} from "./travel.js";
 import { region, world, laneSign } from "./world.js";
 import { board, countryside } from "./countryside.js";
-import { HOME, JEWELER, businesses, isChain, shopStyle } from "./career.js";
+import { FLATS, HOME, JEWELER, businesses, flats, isChain, shopStyle } from "./career.js";
 import { crown as makeCrown, palm as makePalm } from "./greenery.js";
 import { grass } from "./grass.js";
 import { waterfront } from "./waterfront.js";
@@ -285,11 +285,12 @@ export function city(scene, pavement, phase, sunDir, clock) {
             if(region==="us")h*=2.6;
             if(region==="in"){ h*=1.45; color=random()<.5?world.stone:0xe8e1d3; }
             // The player's own building: twelve pale floors with balconies.
-            const residence =
-              i !== 0 && shopStyle(x + i * 60, z + v, i) === HOME;
+            const lived = i ? shopStyle(x + i * 60, z + v, i) : 0,
+              residence = lived === HOME || lived === FLATS;
+            const floors = lived === HOME ? 12 : 7;
             if (residence) {
-              h = 3.45 * 12;
-              color = 0xd9cdb8;
+              h = 3.45 * floors;
+              color = lived === HOME ? 0xd9cdb8 : [0xa8684c, 0xc7b79a, 0x8d9aa2][Math.abs((x + z) / 60 + j) % 3];
             }
             box(
               color,
@@ -487,7 +488,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
                   box(0x55793f, front + i * 0.75, 1.02, v + sign * 2.35, 0.8, 0.72, 0.8, stone, round);
                   box(0xffe3b0, front + i * 0.14, 1.6, v + sign * 2.2, 0.06, 1.9, 0.5, bulb);
                 }
-                for (let floor = 2; floor < 12; floor++)
+                for (let floor = 2; floor < floors; floor++)
                   for (const q of [-1, 0, 1]) {
                     const bay = v + q * l * 0.3,
                       deck = floor * 3.45 + 0.08;
@@ -584,7 +585,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
   obstacles.push(...town.solid);
   // One instanced draw for fascia lettering across all the shops.
   const fascia = document.createElement("canvas"),
-    rows = businesses.length + 1;
+    rows = businesses.length + 2;
   fascia.width = 1024;
   fascia.height = 128 * rows;
   const pen = fascia.getContext("2d");
@@ -613,8 +614,12 @@ export function city(scene, pavement, phase, sunDir, clock) {
     "#17464a",
   ];
   // Homes sit in the tenth row, between the jeweler and the chains.
-  const rowOf = (style) => (style === HOME ? 9 : isChain(style) ? style + 1 : style);
+  const rowOf = (style) => (style === FLATS ? rows - 1 : style === HOME ? 9 : isChain(style) ? style + 1 : style);
+  for (let i = names.length; i < rows - 1; i++) names[i] = "";
+  names.push(flats.toUpperCase().replace(" ", "   "));
+  colors[rows - 1] = "#2a3640";
   names.forEach((name, i) => {
+    if (!name) return;
     pen.fillStyle = colors[i];
     pen.fillRect(0, i * 128, 1024, 128);
     pen.font = i % 2 ? "600 66px Arial" : "bold 70px Georgia";

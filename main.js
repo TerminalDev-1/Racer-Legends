@@ -11,6 +11,7 @@ import { cinema } from "./cinema.js";
 import { pedestrian } from "./pedestrian.js";
 import { footpath, followFootpath } from "./footpath.js";
 import { atmosphere, climates } from "./weather.js";
+import { menu, skipMenu } from "./menu.js";
 import { crowd } from "./crowd.js";
 import { sunlight } from "./sunlight.js";
 import { skylight } from "./environment.js";
@@ -940,6 +941,12 @@ function perform(next) {
     $("pause").textContent = paused ? "▶" : "Ⅱ";
     $("banner").hidden = !paused;
     $("banner").textContent = "Paused";
+    if (paused && !life.police.custody) {
+      const swap = document.createElement("button");
+      swap.textContent = "Civilian or criminal";
+      swap.onclick = () => start.show();
+      $("banner").append(swap);
+    }
     say(paused ? "Paused · say resume" : "Exploring");
     return;
   }
@@ -1277,6 +1284,10 @@ addEventListener("focusin", e => {
 });
 onkeydown = (e) => {
   if (life.hub.busy) return;
+  if (start.open) {
+    if (!e.repeat) start.key(e.code);
+    return e.preventDefault();
+  }
   if (editing(e.target)) {
     if (e.code === "Escape") e.target.blur();
     return;
@@ -1969,7 +1980,22 @@ if (life.garage.gift) say("A gift: your new " + model.name + "  ·  C for your c
 sky.update(0, water, pavement);
 paintClouds(0, vehicle);
 relight(0);
+// Who are you today? The city waits behind the menu.
+const start = menu({
+  renderer,
+  opened() {
+    paused = true;
+    $("banner").hidden = true;
+    document.body.classList.add("choosing");
+  },
+  closed() {
+    document.body.classList.remove("choosing");
+    if (paused) act({ mode: "Resume" });
+    audio();
+  },
+});
 renderer.setAnimationLoop(frame);
+if (!skipMenu()) start.show();
 // Development handle for visual and behaviour checks; stripped from builds.
 if (import.meta.env.DEV)
   window.game = {

@@ -523,3 +523,31 @@ test("driving away from a crash starts a pursuit", () => {
   assert.equal(patrol.detail, "Leaving the scene of a crash");
   assert.ok(log.some((e) => /Left the scene/.test(e)) && heard.includes("leaving"));
 });
+
+test("a mask is recognised by the first police car it passes, and chased further", () => {
+  const { patrol, car, ledger, heard } = setup({ wanted: true, sighted: (me) => (me.z < 300 && me.z > 290 ? { x: 117, z: me.z + 4, yaw: Math.PI, speed: 8 } : null) });
+  assert.ok(patrol.cooldown > 10); // a head start
+  patrol.cooldown = 0;
+  const log = drive(patrol, car, 3, 40);
+  assert.deepEqual(log, ["Recognised by a police car · Run"]);
+  assert.equal(patrol.phase, "chase");
+  assert.equal(patrol.units.length, 3);
+  assert.equal(heard.filter((n) => n === "chase").length, 1);
+  assert.equal(ledger.state.cash, 120);
+  // 200 m would be enough for anybody else.
+  drive(patrol, car, 20, 240);
+  assert.equal(patrol.unit, null);
+  assert.equal(patrol.cases.book.escapes, 1);
+});
+test("on foot the police car drives up to the mask and the officers get out", () => {
+  const { patrol, car, heard } = setup({ wanted: true, sighted: () => ({ x: 125, z: 300, yaw: 0, speed: 8 }) });
+  const walker = new Walker(131, 285, 0);
+  patrol.cooldown = 0;
+  drive(patrol, { ...car }, 4, 0, { walker });
+  assert.equal(patrol.phase, "chase");
+  assert.ok(heard.includes("foot"));
+  drive(patrol, { ...car }, 12, 0, { walker });
+  // Standing still in front of them ends in handcuffs, without a chat.
+  assert.ok(patrol.custody);
+  assert.ok(!heard.includes("talk"));
+});

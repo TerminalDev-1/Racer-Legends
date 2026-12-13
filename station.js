@@ -1,6 +1,7 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { pedestrian } from "./pedestrian.js";
+import { criminal } from "./mode.js";
 
 // The interrogation room: one table, one lamp, one mirror. The player sits
 // cuffed at z = 0.95 and looks towards -z, where Officer Reyes sits.
@@ -159,8 +160,8 @@ export function station() {
   // Your own cuffed hands, for the first-person view.
   const hands = new T.Group();
   scene.add(hands);
-  const sleeve = mat(0xca5321, 0.85),
-    skin = mat(0xc98d68, 0.7);
+  const sleeve = mat(criminal ? 0x14151a : 0xca5321, 0.85),
+    skin = mat(criminal ? 0x0f1013 : 0xc98d68, 0.7);
   for (const s of [-1, 1]) {
     const arm = new T.Group();
     const add = (geo, m, x, y, z, rx = 0) => {
