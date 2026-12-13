@@ -1,6 +1,7 @@
 import {region} from "./world.js";
 import {lampLight} from "./facade.js";
 import * as T from "three";
+import { stones, swell, wear, TILE } from "./asphalt.js";
 export function lights(car) {
   const tex = document.createElement("canvas");
   tex.width = tex.height = 128;
@@ -44,7 +45,6 @@ export function lights(car) {
 export function asphalt() {
   const n = 1024;
   const data = new Uint8Array(n * n * 4);
-  const grain = new Uint8Array(n * n * 4);
   for (let i = 0; i < n * n; i++) {
     const x = i % n,
       y = Math.floor(i / n);
@@ -54,10 +54,6 @@ export function asphalt() {
       Math.sin(x * 0.19) + Math.sin(x * 0.37) + Math.cos(x * 0.71 + y * 0.018);
     const value = 70 + 38 * dust + streak * 1.3 - track * 5 + (dust > .44 ? 17 : 0);
     data.set([value + 2, value, value - 2, 255], 4 * i);
-    grain.set(
-      [128 + dust * 35, 128 + (Math.random() - 0.5) * 33, 255, 255],
-      4 * i,
-    );
   }
   function texture(array) {
     const map = new T.DataTexture(array, n, n);
@@ -73,10 +69,7 @@ export function asphalt() {
   map.colorSpace = T.SRGBColorSpace;
   const material = new T.MeshStandardMaterial({
     map,
-    normalMap: texture(grain),
-    normalScale: new T.Vector2(0.3, 0.3),
-    roughness: 0.72,
-    envMapIntensity: 0.18,
+    roughness: 0.82,
   });
   material.userData.vehicle = { value: new T.Vector4() };
   material.userData.reflection = { value: null };
@@ -85,7 +78,9 @@ export function asphalt() {
   material.userData.rain = { value: 0 };
   material.userData.sun = { value: new T.Vector3() };
   material.userData.tint = { value: new T.Vector3(1, 1, 1) };
+  const relief = { stoneMap: { value: stones() }, wearMap: { value: wear() }, swellMap: { value: swell() } };
   material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, relief);
     shader.uniforms.roadWidth = {value: material.map.repeat.x * 16};
     shader.uniforms.tailLight = material.userData.vehicle;
     shader.uniforms.beacon = material.userData.beacon;
@@ -95,7 +90,7 @@ export function asphalt() {
     shader.uniforms.sunRay = material.userData.sun;
     shader.uniforms.roadTint = material.userData.tint;
     shader.fragmentShader =
-      "uniform vec4 tailLight,beacon; uniform sampler2D mirrorMap; uniform mat4 mirrorProjection; uniform float rainAmount; uniform vec3 roadTint,sunRay;\n" + lampLight +
+      "uniform vec4 tailLight,beacon; uniform sampler2D mirrorMap,stoneMap,wearMap,swellMap; uniform mat4 mirrorProjection; uniform float rainAmount; uniform vec3 roadTint,sunRay;\n" + lampLight +
       shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <shadowmap_pars_fragment>",
@@ -139,11 +134,37 @@ export function asphalt() {
     float ax=abs(mod(across,4.2)-2.1), ay=approach-24.;
     float arrow=min(max(ax-.075,abs(ay-.65)-2.35),max((ax-(ay+3.)*.21)*.98,ay+1.1-ax*.45));
     float marking=(1.-smoothstep(0.,aa,arrow))*step(across,8.);
-    float aggregate=texture2D(map,streetPos.xz*.37).r;
-    float repair=texture2D(map,streetPos.xz*.018).r;
-    float wear=clamp(.92+3.2*(aggregate-.06)+2.4*(repair-.06),.44,1.);
+    vec2 ground=streetPos.xz;
+    // Single stones only show close up. Further out they average away.
+    vec2 bed=ground/${TILE.stones.toFixed(2)},bedX=dFdx(bed),bedY=dFdy(bed);
+    float dist=length(vViewPosition),close=1.-smoothstep(7.,30.,dist);
+    vec4 stone=vec4(.5,.5,.5,.48);
+    if(dist<34.)stone=mix(stone,textureGrad(stoneMap,bed,bedX,bedY),1.-smoothstep(24.,34.,dist));
+    vec4 coarse=texture2D(stoneMap,mat2(.8,.6,-.6,.8)*ground/7.9);
+    vec4 worn=texture2D(wearMap,mat2(.94,.342,-.342,.94)*ground/${TILE.wear.toFixed(2)});
+    vec4 lie=texture2D(swellMap,ground/${TILE.swell.toFixed(2)});
+    float wheel=highway?mod(across-.8,3.6)-1.8:mod(across,4.2)-2.1;
+    float rut=abs(abs(wheel)-.81),driven=smoothstep(7.,16.,along)*step(across,highway?12.:8.2);
+    float tracks=(1.-smoothstep(.1,.5,rut))*driven;
+    float tar=worn.g,crack=worn.r*(1.-tar);
+    // Paint goes first from the tops of the stones and in the wheel tracks.
+    float wear=clamp(1.04-close*.5*smoothstep(.62,.95,stone.a)-.2*smoothstep(0.,.5,lie.a)-.14*tracks-.6*crack,.3,1.);
     float paint=highway?0.:clamp(lane+curb+zebra+median+stopBar+marking,0.,1.)*fade*wear;
-    diffuseColor.rgb*=.82+aggregate*2.4+repair;
+    // Black binder with grey, brown and blue stone showing through it.
+    float bare=smoothstep(.18,.6,stone.a)*(.75+.25*tracks);
+    vec3 grit=mix(vec3(.052,.05,.047),vec3(.172,.164,.152),stone.b*stone.b);
+    grit=mix(grit,grit*vec3(1.16,.97,.78),step(.8,fract(stone.b*7.)));
+    vec3 surface=mix(vec3(.03,.0305,.033),grit,bare);
+    surface*=1.+.5*lie.a+.35*(coarse.a-.5);
+    surface*=mix(1.,.84,tracks)*(1.-.3*worn.b);
+    // Oil drips along the middle of every lane.
+    surface*=1.-.2*driven*exp(-wheel*wheel*5.)*smoothstep(-.35,.5,lie.a);
+    surface=mix(surface,vec3(.011,.011,.013),tar*.9);
+    surface*=1.-.78*crack;
+    // The joint between two passes of the paver.
+    float joint=highway?0.:(1.-smoothstep(.012,.02+aa,abs(across-4.36)))*step(13.,along)*close;
+    surface*=1.-.5*joint;
+    diffuseColor.rgb=surface;
     if(!highway){
       float closeUp=1.-smoothstep(19.,48.,length(vViewPosition));
       vec2 lid=vec2(side-3.27,advance-34.);
@@ -154,11 +175,40 @@ export function asphalt() {
       float drain=step(abs(across-8.77),.17)*step(abs(mod(along,28.)-16.),.48);
       diffuseColor.rgb*=1.-drain*closeUp*(.38+.54*step(.42,fract(along*9.)));
       vec2 repairSize=abs(vec2(side+5.65,advance+41.));
-      float seam=max(repairSize.x-1.12,repairSize.y-2.7)+.13*(repair-.06);
+      float seam=max(repairSize.x-1.12,repairSize.y-2.7)+.05*lie.a;
       diffuseColor.rgb*=1.-.18*step(seam,0.)-.25*(1.-smoothstep(.013,.013+aa,abs(seam)));
     }
-    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.78),vec3(.98,.54,.075),${region==="us"?"median":"curb"}),paint*(.69+diffuseColor.r*3.));
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.78),vec3(.98,.54,.075),${region==="us"?"median":"curb"}),paint*(.78+.22*stone.a));
     `,
+      );
+    // The slope of the ground under this pixel: crown, swells, wheel ruts and
+    // stones. Everything the sun and the headlights do follows from it.
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <normal_fragment_maps>",
+        `
+      vec2 outward=highway?vec2(0.,sign(highwayOffset)):avenue?vec2(sign(localRoad.x),0.):vec2(0.,sign(localRoad.y));
+      float groove=abs(wheel)-.81;
+      float camber=-.035*smoothstep(0.,1.,across)*step(13.,along)+sign(wheel)*groove*.42*exp(-groove*groove*9.)*driven;
+      vec2 broad=lie.xy+outward*camber;
+      vec2 fine=(stone.rg*2.-1.)*.4*(1.-.45*paint)*(1.-.7*tar)+(coarse.rg*2.-1.)*.1;
+      vec2 slope=broad+fine;
+      vec3 level=normalize(vec3(-broad.x,1.,-broad.y));
+      normal=normalize((viewMatrix*vec4(-slope.x,1.,-slope.y,0.)).xyz);
+      roughnessFactor=clamp(roughnessFactor+.1*(1.-bare)-.16*tracks-.12*tar-.12*paint,.2,1.);`,
+      )
+      .replace(
+        "#include <lights_fragment_end>",
+        `#include <lights_fragment_end>
+      // Stones throw their own little shadows, longer as the sun goes down.
+      vec2 lean=sunRay.xz/max(sunRay.y,.14);
+      float ahead=stone.a;
+      if(dist<22.)ahead=textureGrad(stoneMap,bed+lean*${(0.0065 / TILE.stones).toFixed(6)},bedX,bedY).a;
+      float lee=clamp((ahead-stone.a)*1.2-.12*length(lean),0.,1.)*smoothstep(0.,.06,sunRay.y);
+      reflectedLight.directDiffuse*=1.-.8*lee;
+      reflectedLight.directSpecular*=1.-lee;
+      float hollow=mix(1.,.62+.38*smoothstep(0.,.5,stone.a),close);
+      reflectedLight.indirectDiffuse*=hollow;reflectedLight.indirectSpecular*=hollow*hollow;`,
       );
     // View-dependent sunset reflections with rougher, lighter stone between tire paths.
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -171,20 +221,17 @@ export function asphalt() {
       float glare=max(dot(bounce,sunRay),0.);
       vec2 coord=streetPos.xz;
       // Different aggregate scales vary roughness over the whole block.
-      float wash=texture2D(map,coord*.0123).r;
-      float patches=sin(.66*coord.x+.23*coord.y)+sin(.82*coord.y-.51*coord.x)+
-        .56*sin(dot(coord,vec2(1.84,1.64)))+36.*(wash-.055);
-      float pool=smoothstep(-.7,1.6,patches);
-      float wetness=mix(.08+.16*pool,.64+.36*pool,rainAmount);
-      float curbShade=highway?1.:1.-.55*smoothstep(6.7,9.,across)*smoothstep(8.,11.,along);
-      float wheelOffset=highway?mod(across-.8,3.6)-1.8:mod(across,4.2)-2.1;
-      float wheelTracks=(1.-smoothstep(.04,.54,abs(abs(wheelOffset)-.81)))*smoothstep(7.,16.,along);
-      outgoingLight*=curbShade*(1.-.19*wheelTracks*(1.-paint));
+      // Water gathers in the dips and the ruts. A dry road hardly mirrors.
+      float patches=-9.*lie.z+1.5*tracks+.5*lie.a;
+      float pool=smoothstep(-.5,1.1,patches);
+      float wetness=mix(.035+.03*tar,.6+.4*pool,rainAmount);
+      float curbShade=highway?1.:1.-.3*smoothstep(7.3,9.,across)*smoothstep(8.,11.,along);
+      outgoingLight*=curbShade;
       if(!highway) outgoingLight+=lampGlow(streetPos)*(diffuseColor.rgb*6.+.03)*(1.-smoothstep(.05,.9,roadTint.r));
       float sunlight=mix(.08,1.,getShadowMask());
       vec4 projected=mirrorProjection*vec4(streetPos,1.);
       vec2 uv=projected.xy/projected.w*.5+.5;
-      vec2 ripple=worldN.xz*vec2(.022,.044);
+      vec2 ripple=(level.xz*2.+worldN.xz*.12)*vec2(.022,.044);
       ripple.y+=.002*patches;
       uv+=ripple*(1.-.65*wetness);
       vec2 spread=vec2(.001,.013)*(1.1-wetness);
@@ -209,7 +256,10 @@ export function asphalt() {
         float red=pow(max(0.,cos(turn-beacon.z*5.2)),5.),blue=pow(max(0.,cos(turn-beacon.z*5.2+3.1416)),5.);
         outgoingLight+=(vec3(1.,.02,.05)*red+vec3(.04,.16,1.)*blue)*beacon.w*(.2+.8*wetness)*exp(-reach*.11)*(1.-.72*smoothstep(.12,.89,roadTint.r));
       }
-      outgoingLight+=roadTint*sunlight*(.13+.74*wetness)*vec3(1.,.67,.36)*(pow(glare,95.)*.74+pow(glare,540.)*2.4);
+      // Low sun lies along the road as a broad sheen that breaks up on the stones.
+      float sheen=pow(max(dot(reflect(eyeRay,normalize(mix(level,worldN,.45))),sunRay),0.),14.);
+      outgoingLight+=roadTint*sunlight*(1.-.6*lee)*vec3(1.,.78,.5)*(
+        sheen*(.02+.3*horizon)*(1.+bare)*(1.-.4*paint)+(.05+.74*wetness)*(pow(glare,95.)*.74+pow(glare,540.)*2.4));
       #include <opaque_fragment>
     `,
     );

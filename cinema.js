@@ -82,10 +82,10 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
         for(int i=0;i<14;i++){
           float open=step(.99995,texture2D(zBuffer,uv).r);
           vec2 d=(uv-sun.xy)*vec2(aspect,1.);
-          light+=open*weight*exp(-5.5*dot(d,d));
+          light+=open*weight*exp(-9.*dot(d,d));
           weight*=.93;uv+=stride;
         }
-        gl_FragColor=vec4(vec3(light/9.*sun.z),1.);
+        light/=9.;gl_FragColor=vec4(vec3(light*light*sun.z),1.);
       }`,
   );
   // Contact shadows at half resolution. The sample pattern repeats every four
@@ -272,9 +272,9 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
       renderer.clear();
     }
     grade.uniforms.shaftColor.value.set(
-      0.62 + 0.5 * u.warm.value,
-      0.5 + 0.06 * u.warm.value,
-      0.36 - 0.14 * u.warm.value,
+      0.16 + 0.42 * u.warm.value,
+      0.135 + 0.13 * u.warm.value,
+      0.1 - 0.03 * u.warm.value,
     );
     grade.uniforms.exposure.value = renderer.toneMappingExposure;
     draw(contact, corners);

@@ -44,7 +44,10 @@ export function skylight(renderer, scene, uniforms, material) {
     const lamps = Math.max(0, 1 - day * 1.6);
     walls.color.add(city.setRGB(0.34, 0.24, 0.13).multiplyScalar(lamps));
     ground.color.add(city.setRGB(0.05, 0.04, 0.03).multiplyScalar(lamps));
+    // The directional light already stands for the disc.
+    uniforms.disc.value = 0.1;
     const next = pm.fromScene(stage, 0, 1, 1000, { size: 128 });
+    uniforms.disc.value = 1;
     scene.environment = next.texture;
     target?.dispose();
     target = next;

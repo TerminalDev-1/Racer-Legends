@@ -48,7 +48,7 @@ export class Climate {
   }
 }
 const skyShader = `
-uniform float time,day,warm,cover,mist;
+uniform float time,day,warm,cover,mist,disc;
 uniform vec3 sunDir;
 uniform sampler2D noiseMap;
 varying vec3 v;
@@ -68,7 +68,9 @@ void main(){
  vec3 zenith=mix(vec3(.046,.076,.149),vec3(.068,.308,.62),day);
  horizon=mix(horizon,vec3(1.,.62,.39),warm);
  vec3 c=mix(horizon,zenith,pow(smoothstep(0.,.88,h),.43));
- c+=vec3(1.,.74,.48)*pow(sun,13.)*(.1+.38*warm);
+ // Air glows around the sun: white and tight at noon, wide and amber when low.
+ vec3 ember=mix(vec3(1.,.93,.78),vec3(1.,.56,.24),warm);
+ c+=ember*(pow(sun,6.)*(.05+.2*warm)+pow(sun,40.)*(.1+.2*warm))*day;
  vec2 uv=ray.xz/(h+.085)*2.1+vec2(time*.036,time*.009);
  vec2 skyUV=vec2(atan(ray.x,ray.z),asin(clamp(ray.y,-1.,1.)))*145.;
  float starSize=length(fract(skyUV)-.5);
@@ -76,7 +78,6 @@ void main(){
    smoothstep(.055,.31,h)*(1.-smoothstep(.04,.24,starSize));
  c+=vec3(stars*.67);
  c+=vec3(.7,.82,1.)*smoothstep(.99972,.99983,-dot(ray,sunDir));
- c+=vec3(1.,.95,.76)*(smoothstep(.99978,.99989,sun)+.34*pow(sun,380.));
  // Broad rising cumulus, wind-sheared wisps and light scattered at cloud edges.
  vec2 warp=vec2(n(uv*1.24),n(uv*.9+3.));
  vec2 p=uv+warp*.82;
@@ -102,7 +103,15 @@ void main(){
  c=mix(c,horizon*.85,mist*.83+cover*.1);
  // Linear radiance for the exposure and bloom pass.
  vec3 radiance=pow(max(c,vec3(0.)),vec3(2.2))*(1.12+.37*day);
- radiance+=vec3(9.,6.7,4.)*pow(sun,1200.)*(1.-alpha)*(1.-mist)*day;
+ // The disc itself, darker towards its limb, with a corona that thin cloud
+ // spreads and thick cloud puts out.
+ float away=acos(clamp(dot(ray,sunDir),-1.,1.));
+ float edge=clamp(away/(.021+.009*warm),0.,1.);
+ float face=(1.-smoothstep(.93,1.,edge))*(.45+.55*sqrt(1.-edge*edge));
+ float corona=2.2*exp(-away*30.)+.42*exp(-away*9.);
+ float through=(1.-alpha)*(1.-.96*mist)*smoothstep(-.05,.02,sunDir.y)*disc;
+ radiance+=mix(vec3(1.,.95,.84),vec3(1.,.5,.17),warm)*(face*mix(30.,13.,warm)+corona*(1.-.35*cirrus))*through;
+ radiance+=ember*corona*.3*alpha*(1.-cover)*(1.-mist)*step(0.,sunDir.y)*disc;
  gl_FragColor=vec4(radiance,1.);
 }`;
 export function atmosphere(scene, sun, ambient) {
@@ -121,6 +130,7 @@ export function atmosphere(scene, sun, ambient) {
     warm: { value: 0 },
     cover: { value: 0 },
     mist: { value: 0 },
+    disc: { value: 1 },
     sunDir: { value: dir },
     noiseMap: { value: map },
   };
@@ -170,7 +180,7 @@ export function atmosphere(scene, sun, ambient) {
     gold = rgb(0xffac76),
     gray = rgb(0x9bafc2),
     moon = rgb(0xaec7ff),
-    white = rgb(0xfff7eb);
+    white = rgb(0xfff0d9);
   function update(dt, water, pavement) {
     climate.update(dt);
     const { day, warm, cover, fog, elevation, hour, seconds } = climate;
@@ -181,7 +191,9 @@ export function atmosphere(scene, sun, ambient) {
     uniforms.mist.value = fog;
     uniforms.phase.value = day * 2 - 1 - warm * 0.34;
     dir
-      .set(Math.cos(((hour - 6) * Math.PI) / 12), elevation, -0.48)
+      // Kept off the zenith, so shadows reach into the streets, yet high
+      // enough through the afternoon to leave part of the road in the sun.
+      .set(0.76 * Math.cos(((hour - 6) * Math.PI) / 12), 0.84 * Math.sign(elevation) * Math.abs(elevation) ** 0.75, -0.48)
       .normalize();
     scene.fog.color
       .copy(night)
@@ -191,9 +203,9 @@ export function atmosphere(scene, sun, ambient) {
     scene.fog.density = 0.00335 + fog * 0.017 + climate.rain * 0.003;
     ambient.color.setRGB(0.8, 0.86, 0.96).lerp(gray, cover * 0.44);
     ambient.groundColor.setRGB(0.33, 0.245, 0.19);
-    ambient.intensity = 0.5 + day * 0.55;
+    ambient.intensity = 0.5 + day * (0.38 + 0.24 * cover);
     sun.color.copy(moon).lerp(white, day).lerp(gold, warm);
-    sun.intensity = (0.5 + 5.6 * day) * (1 - cover * 0.78);
+    sun.intensity = (0.5 + 6.6 * day) * (1 - Math.max(0, cover - 0.1) * 0.86);
     scene.environmentIntensity = 0.75 + day * 0.3;
     pavement.userData.tint.value.set(
       0.045 + day * 0.77,

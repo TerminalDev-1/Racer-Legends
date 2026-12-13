@@ -19,11 +19,10 @@ export function city(scene, pavement, phase, sunDir, clock) {
   street.rotation.x = -Math.PI / 2;
   street.position.set(east / 2, 0, (south + north) / 2);
   pavement.map.repeat.set((east + 20) / 16, (south - north + 20) / 16);
-  pavement.normalMap.repeat.copy(pavement.map.repeat);
   street.receiveShadow = true;
   scene.add(street);
   const walls = facade(phase, sunDir),
-    stone = masonry(phase),
+    stone = masonry(phase, sunDir),
     roof = hip(),
     bulb = new T.MeshBasicMaterial(),
     cube = new T.BoxGeometry(),

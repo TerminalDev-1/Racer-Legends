@@ -235,10 +235,11 @@ export function facade(phase, sunDir) {
 }
 
 // Paving, kerbstones, lawns, slates and everything else in plain colours.
-export function masonry(phase) {
+export function masonry(phase, sunDir) {
   const stone = new T.MeshLambertMaterial();
   stone.onBeforeCompile = (s) => {
     s.uniforms.phase = phase;
+    s.uniforms.sunDir = sunDir;
     s.vertexShader =
       "varying vec3 world;\n" +
       s.vertexShader.replace(
@@ -248,7 +249,7 @@ export function masonry(phase) {
  #include <project_vertex>`,
       );
     s.fragmentShader =
-      `varying vec3 world;uniform float phase;${noise}${lampLight}` +
+      `varying vec3 world;uniform float phase;uniform vec3 sunDir;${noise}${lampLight}` +
       s.fragmentShader
         .replace(
           "#include <color_fragment>",
@@ -283,6 +284,11 @@ export function masonry(phase) {
    vec2 gum=floor(world.xz*2.7);
    vec2 spot=fract(world.xz*2.7)-.25-.5*vec2(randCell(gum),randCell(gum+5.));
    diffuseColor.rgb*=1.-.3*near*step(.8,randCell(gum+9.))*(1.-smoothstep(.04,.07,length(spot)));
+   // No two flags lie quite level, and their edges are rounded off.
+   vec2 tip=(vec2(tone,randCell(floor(s)+31.))-.5)*.11;
+   vec2 rim=(fract(s)-.5)*2.;
+   tip+=sign(rim)*smoothstep(vec2(.93,.95),vec2(.985),abs(rim))*-.5*near;
+   diffuseColor.rgb*=clamp(1.-dot(tip,sunDir.xz)/max(sunDir.y,.3)*smoothstep(0.,.2,sunDir.y),.6,1.5);
    diffuseColor.rgb*=1.-.5*gap*(1.-smoothstep(20.,46.,far));
   }
  }else if(distance(diffuseColor.rgb,vec3(.147,.102,.067))<.01){
