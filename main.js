@@ -1,6 +1,6 @@
 import { accident, contact, pose, rebound, slide, velocity } from "./collisions.js";
 import { Damage, bend, dentOn } from "./damage.js";
-import { aftermath, bodyshop, bonnet } from "./wreck.js";
+import { aftermath } from "./wreck.js";
 import { gap } from "./detour.js";
 import { knock } from "./traffic.js";
 import {aisle, entrance, gate, desk} from "./travel.js";
@@ -18,10 +18,11 @@ import { clouds } from "./clouds.js";
 import { tornado, roar, stages, CORE } from "./tornado.js";
 import { gale } from "./greenery.js";
 import { engine } from "./engine.js";
-import { lights, asphalt } from "./effects";
+import { asphalt } from "./effects.js";
 import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { makeCar } from "./car";
+import { makeCar } from "./car.js";
+import { modelOf } from "./models.js";
 import { city } from "./city.js";
 import { Conversation, nearby, describe } from "./directions.js";
 import { road, autopilot, route, angle, places, distance } from "./navigation.js";
@@ -60,16 +61,9 @@ const sky = atmosphere(scene, sun, ambient, daylight.follow);
 sky.climate.set(world.sky);
 const paintClouds = clouds(renderer, sky.uniforms);
 const relight = skylight(renderer, scene, sky.uniforms, sky.material);
-const { car, light, roll, wheels, beams } = makeCar(renderer, scene);
-const bodywork = bodyshop(car, wheels);
-car.traverse((o) => {
-  if (o.isMesh && !o.material.transparent) {
-    o.castShadow = true;
-    o.receiveShadow = true;
-  }
-});
-const shine = lights(car),
-  pavement = asphalt();
+const ride = makeCar(scene),
+  { car, roll } = ride;
+const pavement = asphalt();
 const town = city(scene, pavement, sky.uniforms.phase, sky.uniforms.sunDir, sky.uniforms.time);
 const people = crowd(scene, town.shops);
 const avatar = pedestrian(scene);
@@ -82,12 +76,11 @@ let nav,
 import { cockpit } from "./cabin.js";
 import { ocean } from "./water.js";
 import { Walker } from "./explore.js";
-import { KM, MAX_SPEED, MAX_MPH, stepVoice } from "./commands.js";
+import { KM, MAX_SPEED, stepVoice } from "./commands.js";
 import { voices } from "./voices.js";
 import { microphone } from "./microphone.js";
 const cabin = cockpit(scene),
   water = ocean(scene);
-cabin.fit(bonnet(car, wheels));
 const renderFrame = cinema(renderer, scene, cam, town.street, cabin, car, sky, water);
 const lamp = new T.SpotLight(0xffefca, 0, 65, 0.56, 0.62, 1.2);
 scene.add(lamp, lamp.target);
@@ -121,14 +114,6 @@ let lastTrip = "",
   custodyCut = "";
 let recovery = 0,
   impactTimer = 0;
-const hazards=new T.Group();
-car.add(hazards);
-for(const x of [-.78,.78])for(const z of [-2.385,2.285]){
-  const lamp=new T.Mesh(new T.BoxGeometry(.14,.066,.048),new T.MeshBasicMaterial({color:new T.Color(6,1.6,.02)}));
-  lamp.position.set(x,z<0 ? .434:.68,z);
-  hazards.add(lamp);
-}
-hazards.visible=false;
 // ---- Crashes ----------------------------------------------------------------
 // Dents, marks on the road and whatever the crash knocked loose.
 let savedDents;
@@ -140,14 +125,24 @@ const damage = new Damage(savedDents),
 let motion = null, // sliding after a hit, until the tyres grip again
   smoking = 0,
   repairing = 0;
-const beamLight = beams[0].color.clone();
+// The car in use: its body, how it drives and the dents it already had.
+let model = modelOf("legend");
+function drive(id, color) {
+  model = modelOf(id);
+  ride.set(id, color);
+  cabin.fit(ride.rig.bonnet, 1.12 + model.eye);
+  damage.soft = model.soft;
+  damage.load("pacific-damage-v1" + (id === "legend" ? "" : "-" + id));
+  showDamage();
+}
 function showDamage() {
+  const { bend: bodywork, beams, glow, hazards } = ride.rig;
   bodywork(damage.dents);
   // A lamp goes out when the corner it sits in is crushed.
   lampsLeft = 2;
   for (const [i, side] of [-1, 1].entries()) {
     const gone = damage.dents.some((d) => d.power > 0.2 && Math.hypot(d.x - side * 0.64, d.z + 2.3) < 0.6 + 0.6 * d.power);
-    beams[i].color.copy(gone ? new T.Color(0.03, 0.03, 0.035) : beamLight);
+    beams[i].color.copy(gone ? new T.Color(0.03, 0.03, 0.035) : glow);
     if (gone) lampsLeft--;
   }
   // Indicators move with the metal they sit in, or break with it.
@@ -268,7 +263,7 @@ function impact(other, touch) {
 // The car slides until the tyres grip, leaving rubber on the road.
 function skidding(dt) {
   const tyres = (p) =>
-    wheels.map(({ position: { x, z } }) => ({
+    ride.rig.wheels.map(({ position: { x, z } }) => ({
       x: p.x + x * Math.cos(p.yaw) + z * Math.sin(p.yaw),
       z: p.z - x * Math.sin(p.yaw) + z * Math.cos(p.yaw),
     }));
@@ -419,6 +414,18 @@ const life = cityLife(scene, town, vehicle, {
   exitCar() {
     seat(true);
   },
+  seatCar() {
+    if (walker) seat(false);
+  },
+  canSwap: () => speed < 0.2 && !motion,
+  // Whatever the garage says is being driven, here or somewhere else.
+  changeCar(at) {
+    if (at) Object.assign(vehicle, at);
+    speed = 0;
+    order = nav = null;
+    const { current } = life.garage;
+    drive(current.id, life.garage.paint()[1]);
+  },
   heading: () => nav?.name,
   trip: () => lastTrip,
   hour: () => sky.climate.hour,
@@ -519,7 +526,7 @@ function tone(frequency, length) {
 function keyTips(out) {
   const keys = out
     ? { "↑ ↓": "Walk", Shift: "Sprint", "← →": "Camera", F: "Use", X: "Rob", V: "View" }
-    : { W: "Drive", S: "Brake", "A D": "Steer", F: "Exit", G: "Phone", N: "Nova", V: "View" };
+    : { W: "Drive", S: "Brake", "A D": "Steer", F: "Exit", G: "Phone", N: "Nova", C: "Cars", V: "View" };
   $("tip").replaceChildren(
     ...Object.entries(keys).map(([key, name]) => {
       const item = document.createElement("span");
@@ -606,6 +613,7 @@ function act(next) {
       "Phone",
       "Hide",
       "Nova",
+      "Cars",
       "QueueStatus",
       "UndoQueue",
       "ClearQueue",
@@ -724,13 +732,13 @@ function perform(next) {
     const mph = T.MathUtils.clamp(
       Math.round(speed / KM) + next.delta,
       0,
-      MAX_MPH,
+      model.top,
     );
     return perform({ mode: "Target", mph });
   }
   if (mode === "Ask" && next.topic === "speed") {
     conversation.question = next;
-    return say("How fast? Say a number up to 302 mph");
+    return say("How fast? Say a number up to " + model.top + " mph");
   }
   if (
     [
@@ -746,8 +754,8 @@ function perform(next) {
     !(mode === "Target" && next.mph > 0)
   )
     nav = null;
-  if (mode === "Phone" || mode === "Hide" || mode === "Nova") {
-    gps.show(mode !== "Hide", mode === "Nova" ? "nova" : "home");
+  if (mode === "Phone" || mode === "Hide" || mode === "Nova" || mode === "Cars") {
+    gps.show(mode !== "Hide", { Nova: "nova", Cars: "cars" }[mode] ?? "home");
     if (!nav && !exit && !walker?.remaining && conversation.queue.length)
       advance();
     else if (mode === "Hide" && !nav)
@@ -772,7 +780,7 @@ function perform(next) {
   if (mode === "Restart") {
     recovery=impactTimer=0;
     motion=null;
-    hazards.visible=false;
+    ride.rig.hazards.visible=false;
     damage.repair();
     showDamage();
     scars.clear();
@@ -1165,6 +1173,7 @@ onkeydown = (e) => {
     KeyP: paused ? "Resume" : "Pause",
     KeyR: "Restart",
     KeyH: "Help",
+    KeyC: !$("phone").hidden && !$("cars").hidden ? "Hide" : "Cars",
     Escape: !$("phone").hidden
       ? "Hide"
       : $("guide").hidden
@@ -1262,7 +1271,7 @@ function draw() {
   car.rotation.y = a;
   car.visible = !!walker || third;
   cabin.root.visible = !car.visible;
-  cabin.root.position.set(vehicle.x - laneSign * 0.31 * cos, 1.12, vehicle.z + laneSign * 0.31 * sin);
+  cabin.root.position.set(vehicle.x - laneSign * 0.31 * cos, 1.12 + model.eye, vehicle.z + laneSign * 0.31 * sin);
   cabin.root.rotation.y = a;
   avatar(walker, footThird, sky.climate.seconds);
   if (walker && held()) {
@@ -1415,7 +1424,7 @@ function frame(now) {
   }
   recovery=Math.max(0,recovery-dt);
   impactTimer=Math.max(0,impactTimer-dt);
-  hazards.visible=impactTimer>0 && Math.sin(now*.009)>0;
+  ride.rig.hazards.visible=impactTimer>0 && Math.sin(now*.009)>0;
   water.clock.value += dt;
   sky.update(dt, water, pavement);
   paintClouds(sky.climate.seconds, cam.position);
@@ -1591,8 +1600,8 @@ function frame(now) {
         action = "Reverse";
       } else if (order) {
         order.elapsed += dt;
-        const step = stepVoice(speed, order, dt, life.police.limit || 55);
-        speed = step.speed;
+        const step = stepVoice(speed, order, dt * (order.mode === "Stop" ? model.stop : model.go), life.police.limit || 55);
+        speed = Math.min(step.speed, model.top * KM);
         action = step.action;
         // A queued maneuver follows a short burst, not a run to top speed.
         if (
@@ -1625,18 +1634,18 @@ function frame(now) {
           speed +
             dt *
               (input === "Brake"
-                ? -35
+                ? -35 * model.stop
                 : input === "Boost"
-                  ? 32
+                  ? 32 * model.go
                   : input === "Drive"
-                    ? 18
+                    ? 18 * model.go
                     : -7),
           0,
-          MAX_SPEED,
+          model.top * KM,
         );
       }
       // A bent car is slower and wants to go its own way.
-      if (damage.pace < 1) speed = Math.min(speed, MAX_SPEED * damage.pace * damage.pace);
+      if (damage.pace < 1) speed = Math.min(speed, model.top * KM * damage.pace * damage.pace);
       if (!nav && !walker) {
         const pull =
           (life.police.flat && speed > 8 ? 0.11 * Math.sin(now / 700) : 0) + (speed > 8 ? damage.pull : 0);
@@ -1646,7 +1655,7 @@ function frame(now) {
         for (let i = 0; i < slices; i++) {
           const delta = meters / slices;
           const yaw =
-            vehicle.yaw + (steer * delta * 0.19) / (1 + (speed / 38) ** 2);
+            vehicle.yaw + (steer * delta * 0.19 * Math.min(1.12, model.grip)) / (1 + (speed / (38 * model.grip)) ** 2);
           const x = vehicle.x - Math.sin(yaw) * delta,
             z = vehicle.z - Math.cos(yaw) * delta;
           const hit=life.contact(vehicle,{x,z,yaw});
@@ -1692,6 +1701,7 @@ function frame(now) {
     muted,
     mic.active(),
     walker ? Math.hypot(walker.x - vehicle.x, walker.z - vehicle.z) : 0,
+    model.sound,
   );
   $("speed").textContent = walker ? walker.steps : Math.round(speed / KM);
   $("action").textContent = action;
@@ -1717,6 +1727,7 @@ function frame(now) {
   );
   wearAndTear(dt);
   roll(((speed * dt) / 3.6) * (reverse ? -1 : 1), steer);
+  const { light, shine } = ride.rig;
   shine(action);
   light.color.set(action === "Brake" ? 0xffabb0 : 0xff2034);
   light.color.multiplyScalar(action === "Brake" ? 6 : 2.2);
@@ -1729,7 +1740,8 @@ if(globalThis.sessionStorage?.getItem("racer-arrival")){
   Object.assign(walker,{x:gate-3,z:aisle,yaw:Math.PI/2});
   say("Welcome to "+world.city+"  ·  Walk straight out to your car");
 }
-showDamage();
+drive(life.garage.current.id, life.garage.paint()[1]);
+if (life.garage.gift) say("A gift: your new " + model.name + "  ·  C for your cars");
 sky.update(0, water, pavement);
 paintClouds(0, vehicle);
 relight(0);

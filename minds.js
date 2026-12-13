@@ -1,6 +1,7 @@
 import {worlds} from "./world.js";
 import { places } from "./navigation.js";
-import { businesses } from "./career.js";
+import { businesses, venues } from "./career.js";
+import { models } from "./models.js";
 
 // What each character knows and which tools it can use. LFM3 reads the tools
 // as JSON and calls them as XML, so this file also holds the parser.
@@ -10,7 +11,7 @@ const tool = (name, description, properties = {}) => ({
   parameters: { type: "object", properties, required: Object.keys(properties) },
 });
 const choice = (...options) => ({ type: "string", enum: options });
-export const spots = [...new Set([...Object.keys(places), ...Object.values(worlds).flatMap(w=>[...w.sights,w.river]), ...businesses.map((b) => b.name), "Home"])];
+export const spots = [...new Set([...Object.keys(places), ...Object.values(worlds).flatMap(w=>[...w.sights,w.river]), ...businesses.map((b) => b.name), ...venues.map((v) => v.name), "Home"])];
 export const skies = ["rain", "sunny", "cloudy", "fog", "tornado", "day", "sunset", "night"];
 
 // Examples are part of the cached prompt, so they cost nothing per question.
@@ -34,8 +35,8 @@ export const phrase = {
   dispatch: ({ mph, range, available, results }) =>
     "Suspect at " + mph + " mph, cruiser " + range + " m behind.\nReady: " + available.join(", ") + ".\nResults so far: " + results,
 };
-const parked = "in the car, parked, 10:26, sunny, $120, no job, no trip",
-  rolling = "in the car, 43 mph, 21:10, clear, $35, job Teller, driving to Marina, 420 m left",
+const parked = "in the Legend R1, parked, 10:26, sunny, $120, no job, no trip",
+  rolling = "in the Legend R1, 43 mph, 21:10, clear, $35, job Teller, driving to Marina, 420 m left",
   walking = "on foot, 14:02, raining, $210, no job, no trip";
 
 export const minds = {
@@ -51,7 +52,8 @@ export const minds = {
       "Places: the Marina has sailboats and wooden docks. North Pier is a long pier at the far north end. Old Town has brick houses with red roofs. " +
       "City Center has the tallest towers. Central Park is full of trees. Airport is the international terminal with departures at desk 01. Garage is where the car lives. Home is apartment 12B in the Bayview Apartments, with a waterfront view.\n" +
       "Shops: " + businesses.map((b) => b.name + (b.name === "Kino" ? ", the movie theater," : "") + " has " + b.items.join(", ").toLowerCase() + ", job " + b.role + " pays " + b.pay).join("; ") + ".\n" +
-      "The car is an orange supercar, 302 mph flat out. Speed limits are on the signs: 70 mph on the motorway, 40 by the waterfront, 30 on the avenues, 50 up north, 30 on cross streets, 20 in City Center and Old Town.",
+      "Legends Motors is the car dealership. Crown Court is where arrested drivers stand trial. RLN News is the television news station.\n" +
+      "Cars: " + models.map((m) => m.name + ", " + m.kind.toLowerCase() + ", " + m.top + " mph flat out").join("; ") + ". The game facts name the one in use. Speed limits are on the signs: 70 mph on the motorway, 40 by the waterfront, 30 on the avenues, 50 up north, 30 on cross streets, 20 in City Center and Old Town.",
     tools: [
       tool("drive_to", "Take the player to a place or shop.", { place: choice(...spots) }),
       tool("find_job", "Search open shifts when the player wants work or money.", { sort: choice("nearest", "best pay") }),
@@ -68,7 +70,8 @@ export const minds = {
       [phrase.nova("i need cash fast", walking), call("find_job", { sort: "best pay" })],
       [phrase.nova("i'm so tired", rolling), "Long day. The benches on the waterfront are a good place to do nothing for a while."],
       [phrase.nova("my eyes hurt, way too bright", parked), call("set_sky", { sky: "night" })],
-      [phrase.nova("do you like my car", parked), "Orange, loud and 302 mph flat out. What's not to like?"],
+      [phrase.nova("do you like my car", parked), "Loud, low and 302 mph flat out. What's not to like?"],
+      [phrase.nova("i want a new car", parked), call("drive_to", { place: "Legends Motors" })],
       [phrase.nova("make it rain and take me to the pier", parked), call("set_sky", { sky: "rain" }) + "\n\n" + call("drive_to", { place: "North Pier" })],
       [phrase.nova("you're kinda useless", rolling), "Harsh. The Marina is still getting closer, so someone's doing something right."],
       [phrase.nova("i wanna work in a pharmacy", walking), call("take_job", { role: "Cashier" })],

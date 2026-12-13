@@ -212,8 +212,11 @@ export function cockpit(scene) {
   return {
     root,
     // The car's own bonnet, in its place in front of the driver.
-    fit(bonnet) {
-      bonnet.position.set(0.31, -1.12, 0);
+    // `eye` is how high the driver sits.
+    fit(bonnet, eye = 1.12) {
+      if (this.bonnet) root.remove(this.bonnet);
+      this.bonnet = bonnet;
+      bonnet.position.set(0.31, -eye, 0);
       bonnet.scale.x = laneSign;
       root.add(bonnet);
     },

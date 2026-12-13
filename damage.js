@@ -16,10 +16,15 @@ export function dentOn(car, { at, normal }, closing) {
 export class Damage {
   constructor(storage, key = "pacific-damage-v1") {
     this.storage = storage;
+    this.soft = 1; // how easily this car bends
+    this.load(key);
+  }
+  // Every car keeps its own dents.
+  load(key) {
     this.key = key;
     let saved;
     try {
-      saved = JSON.parse(storage?.getItem(key));
+      saved = JSON.parse(this.storage?.getItem(key));
     } catch {}
     this.dents = Array.isArray(saved) ? saved.filter((d) => [d.x, d.z, d.nx, d.nz, d.power].every(Number.isFinite)) : [];
   }
@@ -29,7 +34,7 @@ export class Damage {
     } catch {}
   }
   hit(car, touch, closing) {
-    const dent = dentOn(car, touch, closing);
+    const dent = dentOn(car, touch, 1.5 + (closing - 1.5) * this.soft);
     // Hits on the same spot add up instead of filling the list.
     const same = this.dents.find(
       (d) => Math.hypot(d.x - dent.x, d.z - dent.z) < 0.5 && d.nx * dent.nx + d.nz * dent.nz > 0.8,

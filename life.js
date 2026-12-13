@@ -3,7 +3,7 @@ import * as T from "three";
 import { Patrol } from "./patrol.js";
 import { cops } from "./cops.js";
 import { CASE_VALUE, Heist } from "./heist.js";
-import { HOME, JEWELER, businesses, economy, nearestShop, venue } from "./career.js";
+import { COURT, DEALER, HOME, JEWELER, NEWS, businesses, economy, nearestShop, venue } from "./career.js";
 import { angle, bearing, distance, followRoad, places, streetNodes, snap } from "./navigation.js";
 import { footpath } from "./footpath.js";
 import { interior } from "./interior.js";
@@ -12,6 +12,9 @@ import { apartment } from "./home.js";
 import { jackets, wear } from "./pedestrian.js";
 import { patrolNearby, traffic } from "./traffic.js";
 import { Walker } from "./explore.js";
+import { garage, modelOf } from "./models.js";
+import { showroom } from "./showroom.js";
+import { carCard } from "./cardesk.js";
 import { Rescue } from "./rescue.js";
 import { ambulance } from "./ambulance.js";
 
@@ -46,7 +49,8 @@ export function cityLife(scene, town, vehicle, api) {
     storage = localStorage;
   } catch {}
   const ledger = economy(storage),
-    state = ledger.state;
+    state = ledger.state,
+    cars = garage(ledger);
   // Dispatch runs on the local model and picks from the tactics on offer.
   async function choose(chase){
     const res=await fetch("/api/dispatch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(chase),signal:AbortSignal.timeout(4000)});
@@ -123,8 +127,11 @@ export function cityLife(scene, town, vehicle, api) {
   // Rooms are built the first time somebody walks in.
   const rooms = {};
   const roomFor = (style) => {
-    const [kind, build] =
-      style === HOME ? ["home", apartment] : style === JEWELER ? ["jeweler", jeweler] : ["shop", interior];
+    const [kind, build] = {
+      [HOME]: ["home", apartment],
+      [JEWELER]: ["jeweler", jeweler],
+      [DEALER]: ["showroom", () => showroom(cars)],
+    }[style] ?? ["shop", interior];
     return (rooms[kind] ??= build());
   };
   function leave() {
@@ -135,10 +142,76 @@ export function cityLife(scene, town, vehicle, api) {
     w.yaw = (-shop.side * Math.PI) / 2;
     shop = null;
     $("orderDesk").hidden = true;
+    closeCar();
     progress = 0;
     wanted = -1;
     api.setWalker(w);
     say("Back on the street");
+  }
+  // ---- Cars -------------------------------------------------------------------
+  function closeCar() {
+    if ($("carDesk").hidden) return;
+    $("carDesk").hidden = true;
+    rooms.showroom?.refresh();
+  }
+  // Paint, buy or collect the car somebody is standing next to.
+  function lookAt(model) {
+    const desk = $("carDesk"),
+      close = Object.assign(document.createElement("button"), { className: "carClose", textContent: "×" });
+    close.setAttribute("aria-label", "Close");
+    close.onclick = closeCar;
+    api.walker()?.stop();
+    let tint = null;
+    desk.replaceChildren(
+      close,
+      carCard(model, cars, {
+        cash: state.cash,
+        here: true,
+        buy(id) {
+          if (!cars.buy(id)) return;
+          if (tint !== null) cars.color(id, tint);
+          force.sound?.register();
+          collect("It’s yours");
+        },
+        take(id) {
+          if (cars.take(id)) collect("Keys are in it");
+        },
+        color(id, i) {
+          if (cars.owns(id)) {
+            cars.color(id, i);
+            if (cars.current.id === id) api.changeCar();
+            lookAt(model);
+          } else {
+            tint = i;
+            [...desk.querySelectorAll(".carColors button")].forEach((b, k) => b.classList.toggle("on", k === i));
+          }
+          rooms.showroom.paint(id, model.colors[i][1]);
+        },
+      }),
+    );
+    desk.hidden = false;
+  }
+  // The car waits at the kerb outside, with the engine running.
+  function collect(line) {
+    const { side, avenue, z } = shop,
+      way = side * laneSign;
+    closeCar();
+    dim(cars.current.name, line, 1.7, () => {
+      leave();
+      api.changeCar({ x: avenue + side * -7.4, z, yaw: way > 0 ? Math.PI : 0 });
+      api.seatCar();
+      say(cars.current.name + " · " + cars.current.top + " mph");
+    });
+  }
+  // From the phone: one of your own cars is brought round.
+  function swap(id) {
+    if (id === state.drives) return true;
+    const no = police.unit || heist.hot || police.custody ? "Not with the police after you" : shop ? "Step outside first" : !api.canSwap() ? "Stop the car first" : "";
+    if (no) return say(no), false;
+    if (!cars.take(id)) return false;
+    api.changeCar();
+    say(cars.current.name + " · brought round for you");
+    return true;
   }
   // Dark for a moment. `then` runs while nobody can see it.
   function dim(title, detail, seconds, then, after) {
@@ -240,7 +313,7 @@ export function cityLife(scene, town, vehicle, api) {
   }
   function travel(style, close) {
     if (api.paused()) return say("Resume to travel");
-    if (shop?.style === style) return say(style === HOME ? "You are home" : "Walk up to the counter");
+    if (shop?.style === style) return say(style === HOME ? "You are home" : style > HOME ? "You are inside" : "Walk up to the counter");
     leave();
     api.interrupt();
     const w = api.walker();
@@ -310,12 +383,13 @@ export function cityLife(scene, town, vehicle, api) {
       outside = api.walker();
       room = roomFor(shop.style);
       room.enter(shop, heist.broken(shop));
-      api.setWalker(new Walker(0, 3.15, 0));
+      const { x, z, yaw } = room.start ?? { x: 0, z: 3.15, yaw: 0 };
+      api.setWalker(new Walker(x, z, yaw));
       outside.stop();
     };
     if (target.style !== HOME) {
       step();
-      return say(venue(shop.style).name + (shop.style===JEWELER?" · X beside a case":" · Approach the counter"));
+      return say(venue(shop.style).name + (shop.style === JEWELER ? " · X beside a case" : shop.style > HOME ? room.welcome ?? "" : " · Approach the counter"));
     }
     // Twelve floors up.
     dim("Bayview Apartments", "12th floor", 1.5, () => {
@@ -349,7 +423,10 @@ export function cityLife(scene, town, vehicle, api) {
           api.setHour(8);
           say("Good morning");
         });
-      } else if (shop.style !== HOME || spot === "door") leave();
+      } else if (spot === "car") {
+        if ($("carDesk").hidden) lookAt(room.spot(w).model);
+        else closeCar();
+      } else if (shop.style < HOME || spot === "door") leave();
     } else if (hub.interact(w)) return;
     else if (near && w) enter(near);
     else if (!w) api.exitCar();
@@ -364,12 +441,18 @@ export function cityLife(scene, town, vehicle, api) {
     $("orderDesk").hidden = true;
   };
   return {
-    state,police,force,hub,
+    state,police,force,hub,garage:cars,
     jobs(from){
       const pos=from??(shop?outside:api.walker()??vehicle);
       return businesses.map((b,style)=>({...b,style,meters:Math.round(distance(pos,nearestShop(town.shops,pos,style)))})).sort((a,b)=>a.meters-b.meters);
     },
     travel,
+    swap,
+    paint(id, i) {
+      cars.color(id, i);
+      if (id === state.drives) api.changeCar();
+      rooms.showroom?.refresh();
+    },
     accept,
     interact,
     crime,
@@ -388,7 +471,7 @@ export function cityLife(scene, town, vehicle, api) {
       if (force.hear(text)) return true;
       const t = text.toLowerCase();
       if (
-        shop && shop.style !== HOME &&
+        shop && shop.style < HOME &&
         /\b(?:rob(?:bery)?|stick ?up|hold ?up|hands up|smash|empty the (?:register|till)|(?:give me|hand over|gimme) (?:all )?(?:the|your|of the) (?:money|cash))\b/.test(t)
       ) {
         crime();
@@ -557,7 +640,8 @@ export function cityLife(scene, town, vehicle, api) {
       } else if (shop) {
         const spot = room.spot(w);
         const b = businesses[shop.style];
-        if (shop.style === HOME) hint = spot?.hint ?? "";
+        if (spot?.id !== "car") closeCar();
+        if (shop.style >= HOME) hint = $("carDesk").hidden ? spot?.hint ?? "" : "";
         else if (spot?.id === "counter" && !heist.closed(shop)) {
           hint = "Work · " + b.role + " · " + currency + b.pay;
           if (b.till) offer = "Rob the register";
@@ -584,7 +668,7 @@ export function cityLife(scene, town, vehicle, api) {
       button.hidden = !hint || !$("orderDesk").hidden || !$("phone").hidden;
       if (hint && button.textContent !== "F · " + hint)
         button.textContent = "F · " + hint;
-      $("leaveRoom").hidden = !shop || heist.busy || !!fade || !$("phone").hidden;
+      $("leaveRoom").hidden = !shop || !$("carDesk").hidden || heist.busy || !!fade || !$("phone").hidden;
       const status =
         currency +
         state.cash +

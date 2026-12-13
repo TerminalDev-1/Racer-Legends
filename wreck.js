@@ -51,7 +51,7 @@ export function dentable(material, { instanced = false, glass = false } = {}) {
                  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.68,.7),clamp(torn,0.,.9));`
               : `float coarse=crumple(own*vec3(11.,24.,11.)),fine=crumple(own*vec3(60.,130.,60.));
                  float scrape=smoothstep(.6,.8,crumple(own*vec3(14.,230.,14.))+.2*harm)*smoothstep(.45,.7,coarse+.3*harm)*smoothstep(.05,.3,harm);
-                 torn=smoothstep(.34,.6,harm+.55*(coarse-.5)+.2*(fine-.5));
+                 torn=smoothstep(.5,.78,.8*min(harm,1.)+.7*(coarse-.5)+.2*(fine-.5));
                  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.4,.39,.38),scrape*.75);
                  diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.045,.043,.042),vec3(.3,.29,.28),fine),torn);
                  diffuseColor.rgb*=1.-.45*smoothstep(.25,.9,harm)*coarse;`) +
@@ -140,7 +140,7 @@ export function bodyshop(car, wheels) {
 
 // The bodywork ahead of the windscreen, for the view from the driver's seat.
 // It shares its corners and paint with the car, so every dent shows there too.
-export function bonnet(car, wheels) {
+export function bonnet(car, wheels, limit = 1) {
   const group = new T.Group(),
     turning = new Set(wheels);
   for (const mesh of car.children) {
@@ -149,7 +149,7 @@ export function bonnet(car, wheels) {
     // The windscreen and roof are part of the cockpit already.
     let top = 0;
     for (let i = 0; i < own.count; i++) top = Math.max(top, own.getY(i));
-    if (top > 1) continue;
+    if (top > limit) continue;
     const ahead = [];
     for (let i = 0; i < own.count; i += 3)
       if (Math.max(own.getZ(i), own.getZ(i + 1), own.getZ(i + 2)) < -1.12) ahead.push(i, i + 1, i + 2);

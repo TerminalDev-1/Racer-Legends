@@ -78,7 +78,9 @@ export function ideas(s) {
     for (let i = 0; i < Math.max(road.length, talk.length, offers.length); i++)
       for (const group of [road, offers, talk]) if (group[i]) list.push(group[i]);
   }
-  if (s.parked) add("speed", "The car does 302 mph flat out, and it is standing still.");
+  if (s.parked) add("speed", "The " + s.car.name + " does " + s.car.top + " mph flat out, and it is standing still.");
+  // The next car up, once there is money for it.
+  if (s.next) add("car " + s.next.id, "Legends Motors has the " + s.next.name + " for " + currency + s.next.price + ", and you have " + currency + s.cash + ".", "Go and see it", { go: "go to legends motors" });
   return list;
 }
 

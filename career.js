@@ -81,7 +81,18 @@ export const JEWELER = 8,
 export const isChain = (style) => style > JEWELER && style < HOME;
 // The apartment has a door like the shops do, but nobody works there.
 export const home = { name: "Bayview Apartments", short: "home" };
-export const venue = (style) => (style === HOME ? home : businesses[style]);
+// Places with a whole block to themselves. (x, z) is the middle of the block
+// and `side` the way the front door faces, like a shop's.
+export const DEALER = 101,
+  COURT = 102,
+  NEWS = 103;
+export const venues = [
+  { style: DEALER, name: "Legends Motors", x: 180, z: 180, side: -1, also: /\b(?:car )?dealer(?:ship|s)?\b|\bcar (?:showroom|shop|lot)\b|\bshowroom\b|\blegends? motors?\b|\b(?:buy|get) (?:me )?(?:a |another )?(?:new |better |faster )*car\b/ },
+  { style: COURT, name: "Crown Court", x: 300, z: 180, side: -1, also: /\b(?:crown court|court ?house|courtroom|the court)\b/ },
+  { style: NEWS, name: "RLN News", x: 60, z: 300, side: 1, also: /\brln\b|\bnews ?(?:station|room|studio|building|centre|center|desk)\b|\btv (?:station|studio)\b|\bbroadcasting\b/ },
+];
+export const venueAt = (x, z) => venues.find((v) => v.x === x && v.z === z);
+export const venue = (style) => (style === HOME ? home : style > HOME ? venues.find((v) => v.style === style) : businesses[style]);
 
 export function economy(storage) {
   const key = "pacific-career-v1";

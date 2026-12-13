@@ -39,15 +39,17 @@ export function engine(ctx) {
   source.start();
   const gears = [62, 106, 163, 227, 302, 390, 487];
   let gear = 0;
-  return function update(speed, load, quiet, mic, distance) {
+  // `pitch` sets the note. An electric motor has one gear, less rumble and
+  // rises with the speed alone.
+  return function update(speed, load, quiet, mic, distance, { pitch = 1, electric = false } = {}) {
     while (gear < gears.length - 1 && speed > gears[gear]) gear++;
     while (gear > 0 && speed < gears[gear - 1] * 0.86) gear--;
     const t = ctx.currentTime;
     const rpm =
-      880 +
-      (speed / gears[gear]) * 6300 +
-      Math.sin(t * 9) * 16 +
-      Math.sin(t * 17) * 11;
+      pitch *
+      (electric
+        ? 300 + speed * 13
+        : 880 + (speed / gears[gear]) * 6300 + Math.sin(t * 9) * 16 + Math.sin(t * 17) * 11);
     for (const { oscillator, ratio } of motors)
       oscillator.frequency.setTargetAtTime((rpm / 15) * ratio, t, 0.065);
     filter.frequency.setTargetAtTime(
@@ -57,7 +59,7 @@ export function engine(ctx) {
     );
     wind.gain.setTargetAtTime(0.038 + speed * 0.00048, t, 0.08);
     const level =
-      ((load ? 0.32 : speed ? 0.225 : 0.146) * (mic ? 0.68 : 1)) /
+      ((load ? 0.32 : speed ? 0.225 : 0.146) * (electric ? (speed ? 0.5 : 0) : 1) * (mic ? 0.68 : 1)) /
       (1 + distance * 0.24);
     master.gain.setTargetAtTime(quiet ? 0 : level, t, 0.032);
   };

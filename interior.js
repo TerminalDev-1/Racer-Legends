@@ -92,7 +92,7 @@ export function duffel(scene) {
 }
 
 // The avenue as seen through shop windows, out of focus.
-function outdoors() {
+export function outdoors() {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 320;

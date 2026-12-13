@@ -6,6 +6,7 @@ import { HOME, JEWELER, businesses, isChain, shopStyle } from "./career.js";
 import { crown as makeCrown, palm as makePalm } from "./greenery.js";
 import { grass } from "./grass.js";
 import { waterfront } from "./waterfront.js";
+import { civic } from "./venues.js";
 import { bridgeAt, slipAt } from "./river.js";
 import { garage, limits, signs, skyline } from "./landmarks.js";
 import { facade, hip, masonry } from "./facade.js";
@@ -247,7 +248,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
         box(0xded6c7, 0, 0.12, side * 50.8, 102, 0.04, 0.35);
       }
       if (site) {
-        buildSite(site,box,round,(u,v,w,l)=>obstacles.push({x:x+u,z:z+v,w:w/2+.3,l:l/2+.3}));
+        if (site !== "civic") buildSite(site,box,round,(u,v,w,l)=>obstacles.push({x:x+u,z:z+v,w:w/2+.3,l:l/2+.3}));
       } else if (park) {
         for (let u of [-23, 23])
           for (let v of [-23, 23]) {
@@ -579,6 +580,8 @@ export function city(scene, pavement, phase, sunDir, clock) {
       finish();
     }
   }
+  const town = civic(scene, { group, board, stone, round });
+  obstacles.push(...town.solid);
   // One instanced draw for fascia lettering across all the shops.
   const fascia = document.createElement("canvas"),
     rows = businesses.length + 1;
@@ -666,6 +669,8 @@ export function city(scene, pavement, phase, sunDir, clock) {
     fronts.setMatrixAt(k, dummy.matrix);
   });
   scene.add(fronts);
+  // These have signs of their own.
+  shops.push(...town.doors);
   signs(scene);
   limits(scene);
   for (const [name, { x, z }] of Object.entries(places)) {
@@ -717,6 +722,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
     street,
     shops,
     quay,
+    screen: town.screen,
     buildings: obstacles,
     walkable: (x, z) =>
       (region==="uk" ? x>=entrance && x<591 && Math.abs(z-aisle)<48 : x>=entrance-8)
@@ -726,6 +732,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
         ?.some((b) => Math.abs(x - b.x) < b.w && Math.abs(z - b.z) < b.l),
     update: (camera, economy = false, hour=10) => {
       blades(camera, !economy);
+      town.update(camera);
       updateTower?.(camera,hour,economy);
       bulb.color.setScalar(1.1 + Math.max(0, -phase.value) * 3.25);
       lettering.color.setScalar(0.8 + Math.max(0, -phase.value) * 0.56);

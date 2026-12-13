@@ -1,8 +1,14 @@
 import * as T from "three";
-import { deckAt, lower, greenhouse, liners, merge, wheel, box, tube } from "./bodywork.js";
-export function makeCar(renderer, scene) {
+import { deckAt, lower, greenhouse, liners, merge, wheel, box } from "./bodywork.js";
+import { body, shade } from "./rig.js";
+import { modelOf } from "./models.js";
+import { bodyshop, bonnet } from "./wreck.js";
+import { lights } from "./effects.js";
+import { polish } from "./mirrors.js";
+
+// The Legend R1, built by hand.
+function legend() {
   const car = new T.Group();
-  scene.add(car);
   const paint = new T.MeshPhysicalMaterial({
     clearcoat: 1,
     clearcoatRoughness: 0.05,
@@ -245,28 +251,73 @@ export function makeCar(renderer, scene) {
     0.64,
     2.272,
   );
-  let shadow = mesh(
-    new T.PlaneGeometry(3.7, 6),
-    new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      vertexShader:
-        "varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader:
-        "varying vec2 v;void main(){vec2 q=abs(v-.5);gl_FragColor=vec4(.025,.01,.035,.95*(1.-smoothstep(.3,.5,length(pow(q,vec2(4.)))>0.?pow(dot(q*q,q*q),.25):0.)));}",
-    }),
-    0,
-    0.025,
-    0,
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  function roll(distance, steering) {
-    for (const wheel of wheels) {
-      wheel.rotation.order = "YXZ";
-      wheel.rotation.x -= distance / 0.373;
-      if (wheel.position.z < 0) wheel.rotation.y = steering * 0.41;
-    }
+  return {
+    root: car, paint, light, beams, wheels, radius: 0.373, top: 1,
+    tail: [0.64, 0.66, 2.31],
+    jets: [-1, 1].flatMap((s) => [0.596, 0.796].map((x) => [x * s, 0.32, 2.42])),
+    signals: [[0.78, 0.434, -2.385], [0.78, 0.68, 2.285]],
+  };
+}
+// One car, ready to look at: for the showroom as well as the road.
+export function forge(id) {
+  const rig = id === "legend" ? legend() : body(modelOf(id));
+  rig.root.add(shade());
+  rig.root.traverse((o) => {
+    if (o.isMesh && !o.material.transparent) o.castShadow = o.receiveShadow = true;
+  });
+  return rig;
+}
+
+// The player's car. `car` stays the same object whichever model is inside it,
+// so nothing else has to know when it changes.
+export function makeCar(scene) {
+  const car = new T.Group(),
+    built = {};
+  scene.add(car);
+  let rig;
+  function build(id) {
+    const r = forge(id);
+    r.bend = bodyshop(r.root, r.wheels);
+    r.shine = lights(r.root, r);
+    r.bonnet = bonnet(r.root, r.wheels, r.top);
+    r.hazards = new T.Group();
+    const amber = new T.MeshBasicMaterial({ color: new T.Color(6, 1.6, 0.02) });
+    for (const [x, y, z] of r.signals)
+      for (const s of [-1, 1]) {
+        const lamp = new T.Mesh(new T.BoxGeometry(0.14, 0.066, 0.048), amber);
+        lamp.position.set(x * s, y, z);
+        r.hazards.add(lamp);
+      }
+    r.hazards.visible = false;
+    r.root.add(r.hazards);
+    r.glow = r.beams[0].color.clone();
+    // Everything shiny reflects the street around it.
+    const finish = new Set();
+    r.root.traverse((o) => {
+      if (o.material?.isMeshPhysicalMaterial) finish.add(o.material);
+    });
+    for (const m of finish) polish(m, m.color.getHex() === 0x05070b ? { gain: 2.6, coat: 1.5 } : { gain: 1.25, coat: 2, flakes: true });
+    return r;
   }
-  car.userData.paint = paint.color.getHex();
-  return { car, light, roll, wheels, beams };
+  return {
+    car,
+    set(id, color) {
+      if (rig) car.remove(rig.root);
+      rig = built[id] ??= build(id);
+      car.add(rig.root);
+      rig.paint.color.setHex(color);
+      car.userData.paint = color;
+      return rig;
+    },
+    get rig() {
+      return rig;
+    },
+    roll(distance, steering) {
+      for (const wheel of rig.wheels) {
+        wheel.rotation.order = "YXZ";
+        wheel.rotation.x -= distance / rig.radius;
+        if (wheel.position.z < 0) wheel.rotation.y = steering * 0.41;
+      }
+    },
+  };
 }

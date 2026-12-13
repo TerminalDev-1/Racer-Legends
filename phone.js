@@ -2,7 +2,7 @@ import { links } from "./network.js";
 import { world } from "./world.js";
 import { bridges, wick } from "./river.js";
 import { apps } from "./apps.js";
-import { HOME, JEWELER, nearestShop } from "./career.js";
+import { HOME, JEWELER, nearestShop, venues } from "./career.js";
 import { siteAt } from "./sites.js";
 import { grids, places, parkAt, block } from "./navigation.js";
 export function phone(act, life, api) {
@@ -18,8 +18,9 @@ export function phone(act, life, api) {
   get("hidePhone").onclick = () => act({ mode: "Hide" });
   get("speak").onclick = () => get("voice").click();
   get("cancelRoute").onclick = () => act({ mode: "Cancel" });
-  // Two doors that are not places on the road: home and the closest jeweler.
-  const doors = { Home: HOME, "Crown Jewelers": JEWELER };
+  // Doors that are not places on the road: home, the closest jeweler, the
+  // dealership, the court and the news station.
+  const doors = { Home: HOME, "Crown Jewelers": JEWELER, ...Object.fromEntries(venues.map((v) => [v.name, v.style])) };
   function select(destination) {
     get("directory").open = false;
     if (destination in doors) {
@@ -28,7 +29,7 @@ export function phone(act, life, api) {
     }
     act({ mode: "Navigate", destination });
   }
-  for (const destination of ["Home", "Crown Jewelers", ...Object.keys(places)]) {
+  for (const destination of [...Object.keys(doors), ...Object.keys(places)]) {
     const button = document.createElement("button");
     button.textContent = destination;
     button.onclick = () => select(destination);
@@ -205,7 +206,7 @@ export function phone(act, life, api) {
     };
     const labels = [{ x: X(pos.x), y: Z(pos.z), width: 68 }];
     for (const [name, p] of Object.entries(
-      nav ? { [nav.name]: nav.goal } : { Home: nearestShop(life.doors, pos, HOME), ...places },
+      nav ? { [nav.name]: nav.goal } : { Home: nearestShop(life.doors, pos, HOME), ...Object.fromEntries(venues.map((v) => [v.name, v])), ...places },
     )) {
       const x = X(p.x),
         y = Z(p.z);

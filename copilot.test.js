@@ -82,3 +82,15 @@ test("Nova knows the shops by the names people use", () => {
   ])
     assert.equal(routeRequest(said)?.tool, tool, said);
 });
+
+test("the dealership, the court and the news station are places Nova drives to", () => {
+  for (const [said, tool] of [
+    ["take me to the dealership", "go to legends motors"],
+    ["drive me to a car dealer", "go to legends motors"],
+    ["take me to buy a new car", "go to legends motors"],
+    ["go to the news station", "go to rln news"],
+    ["take me to the courthouse", "go to crown court"],
+  ])
+    assert.equal(routeRequest(said)?.tool, tool, said);
+  assert.equal(routeRequest("take me to hampton court")?.order?.destination ?? "Hampton Court", "Hampton Court");
+});

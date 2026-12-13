@@ -1,5 +1,6 @@
 import * as T from "three";
 import { region } from "./world.js";
+import { venueAt } from "./career.js";
 
 // Dedicated 120 m blocks. Local +Z faces the approach from the south.
 const sites = {
@@ -23,7 +24,7 @@ const sites = {
     [420, -540, "clock"],
   ],
 };
-export const siteAt = (x, z) => sites[region]?.find(([u, v]) => x === u && z === v)?.[2];
+export const siteAt = (x, z) => (venueAt(x, z) ? "civic" : sites[region]?.find(([u, v]) => x === u && z === v)?.[2]);
 const sphere = new T.SphereGeometry(0.5, 28, 18);
 const spire = new T.ConeGeometry(0.5, 1, 8);
 const onion = new T.LatheGeometry(

@@ -2,7 +2,7 @@ import {region} from "./world.js";
 import {lampLight} from "./facade.js";
 import * as T from "three";
 import { stones, swell, wear, TILE } from "./asphalt.js";
-export function lights(car) {
+export function lights(car, { tail, jets }) {
   const tex = document.createElement("canvas");
   tex.width = tex.height = 128;
   const ctx = tex.getContext("2d"),
@@ -27,15 +27,15 @@ export function lights(car) {
   });
   for (let side of [-1, 1]) {
     let lamp = new T.Sprite(brake);
-    lamp.position.set(0.64 * side, 0.66, 2.31);
+    lamp.position.set(tail[0] * side, tail[1], tail[2]);
     lamp.scale.set(1.3, 0.56, 1);
     car.add(lamp);
-    for (let x of [0.596, 0.796]) {
-      let jet = new T.Sprite(nitro);
-      jet.position.set(x * side, 0.32, 2.42);
-      jet.scale.set(0.46, 0.52, 1);
-      car.add(jet);
-    }
+  }
+  for (const at of jets) {
+    let jet = new T.Sprite(nitro);
+    jet.position.set(...at);
+    jet.scale.set(0.46, 0.52, 1);
+    car.add(jet);
   }
   return (action) => {
     brake.opacity = action === "Brake" ? 1 : 0.19;

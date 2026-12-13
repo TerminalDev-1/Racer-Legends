@@ -3,7 +3,9 @@ import { currency, world, worlds } from "./world.js";
 import {tripReporter,routeRequest,meters,duration} from "./copilot.js";
 import {speechOrder,normalizedSpeech} from "./speech.js";
 import { shortcut, sky, compound, wishes } from "./intent.js";
-import { HOME, JEWELER, businesses, nearestShop } from "./career.js";
+import { DEALER, HOME, JEWELER, businesses, nearestShop, venue, venues } from "./career.js";
+import { models } from "./models.js";
+import { carCard } from "./cardesk.js";
 import { companion, hiring } from "./companion.js";
 import { phrase } from "./minds.js";
 import { places, zone } from "./navigation.js";
@@ -37,6 +39,7 @@ export function apps(act, life, api, show) {
       maps: "Maps",
       jobs: "Jobs",
       wallet: "Wallet",
+      cars: "Cars",
     }[name];
     $("goHome").style.visibility = name === "home" ? "hidden" : "visible";
     if (name === "jobs") {
@@ -71,6 +74,32 @@ export function apps(act, life, api, show) {
           page("jobs");
         };
     }
+    if (name === "cars") {
+      const list = $("cars"),
+        was = list.scrollTop;
+      list.replaceChildren();
+      add(list, "p", "Your cars come to wherever you are. New ones are at Legends Motors.");
+      const rank = (m) => (life.garage.current === m ? 2 : +life.garage.owns(m.id)); // yours on top
+      for (const model of [...models].sort((a, b) => rank(b) - rank(a)))
+        list.append(
+          carCard(model, life.garage, {
+            cash: state.cash,
+            full: false,
+            take(id) {
+              if (life.swap(id)) close();
+            },
+            color(id, i) {
+              life.paint(id, i);
+              page("cars");
+            },
+            visit() {
+              close();
+              life.travel(DEALER);
+            },
+          }),
+        );
+      list.scrollTop = was;
+    }
     if (name === "wallet") {
       const list = $("wallet");
       list.replaceChildren();
@@ -102,7 +131,7 @@ export function apps(act, life, api, show) {
   for (const el of document.querySelectorAll("[data-page]"))
     el.onclick = () => page(el.dataset.page);
   $("goHome").onclick = $("homeLine").onclick = () => page("home");
-  for (const app of ["maps", "wallet", "jobs"])
+  for (const app of ["maps", "wallet", "jobs", "cars"])
     tools.set("open " + app, () => page(app));
   tools.set("enter building", () => {
     close();
@@ -132,6 +161,11 @@ export function apps(act, life, api, show) {
       }
     });
   }
+  for (const v of venues)
+    tools.set("go to " + v.name.toLowerCase(), () => {
+      close();
+      life.travel(v.style);
+    });
   tools.set("go to home", () => {
     close();
     life.travel(HOME);
@@ -251,7 +285,7 @@ export function apps(act, life, api, show) {
     const { weather, onFoot, speed, route, remaining } = api.state();
     return [
       world.city + ", " + world.country + ", local places " + world.sights.join(", ") + ", " + world.river,
-      life.shop ? "inside " + (businesses[life.shop.style]?.name ?? "home") : onFoot ? "on foot" : "in the car",
+      life.shop ? "inside " + (life.shop.style === HOME ? "home" : venue(life.shop.style).name) : onFoot ? "on foot" : "in the " + life.garage.current.name,
       ...(onFoot ? [] : [speed ? speed + " mph" : "parked"]),
       ...weather.split("·").map((v) => v.trim().toLowerCase()),
       currency + state.cash,
@@ -362,6 +396,8 @@ export function apps(act, life, api, show) {
       sky: s.weather.split("·").at(-1).trim(),
       onFoot: s.onFoot,
       parked: !s.onFoot && !s.speed,
+      car: life.garage.current,
+      next: models.filter((m) => !life.garage.owns(m.id) && m.price <= state.cash).at(-1),
       driving: !s.onFoot && s.speed > 8,
       trip: s.route,
       zone: zone(pos),

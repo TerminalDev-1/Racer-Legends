@@ -1,5 +1,5 @@
 import * as T from "three";
-import { liveStreet, polish } from "./mirrors.js";
+import { liveStreet } from "./mirrors.js";
 import { EAST, WATER, WEST } from "./river.js";
 
 // Keep light in linear space through the scene passes. Only the final
@@ -375,12 +375,7 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky, water) 
   // Everything shiny reflects a live picture of the street around the car, or
   // around the camera when the car is elsewhere.
   const capture = liveStreet(renderer, scene),
-    around = new T.Vector3(),
-    finish = new Set();
-  car.traverse((o) => {
-    if (o.material?.isMeshPhysicalMaterial) finish.add(o.material);
-  });
-  for (const m of finish) polish(m, m.color.getHex() === 0x05070b ? { gain: 2.6, coat: 1.5 } : { gain: 1.25, coat: 2, flakes: true });
+    around = new T.Vector3();
   function updateProbe(lean) {
     around.copy(car.position.distanceTo(camera.position) < 25 ? car.position : camera.position);
     around.y = Math.max(1.18, car.position.distanceTo(camera.position) < 25 ? 1.18 : camera.position.y);

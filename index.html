@@ -94,6 +94,11 @@
               <path d="M2 9h20M6 15h6" /></svg
             >Wallet
           </button>
+          <button data-page="cars">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 17v-5l2.5-5.5h13L21 12v5zM3 12h18M5 17v2.5M19 17v2.5M6.5 14.6h2M15.5 14.6h2" /></svg
+            >Cars
+          </button>
         </div>
         <button class="novaLaunch" data-page="nova">
           <span class="orb"></span> Ask Nova <span>›</span>
@@ -129,6 +134,7 @@
       </div>
       <div class="appScreen scrollApp" id="jobs" hidden></div>
       <div class="appScreen scrollApp" id="wallet" hidden></div>
+      <div class="appScreen scrollApp" id="cars" hidden></div>
       <div class="appScreen" id="nova" hidden>
         <div id="novaEngine">LFM3 · Whisper</div>
         <div id="messages" role="log" aria-live="polite">
@@ -163,6 +169,7 @@
       <h3 id="request"></h3>
       <div id="choices"></div>
     </div>
+    <div id="carDesk" hidden role="dialog" aria-label="Car details"></div>
     <div id="patrolAlert" hidden role="status"></div>
     <div id="officer" hidden role="dialog" aria-label="Police officer">
       <div class="officerHead">
@@ -261,7 +268,7 @@
       </p>
       <p>
         <b>Drive</b> Turn right · Turn left · Speed up to about 40 miles per
-        hour · Top speed (302 mph) · Hold speed · Stop · Get out
+        hour · Top speed · Hold speed · Stop · Get out
       </p>
       <p>
         <b>Explore</b> Walk · Walk 15 steps · Take five steps back · Run · Stop
@@ -274,6 +281,10 @@
       </p>
       <p>
         <b>GPS</b> Open GPS and drive to the city center · Take me to the airport · Close GPS · Cancel route
+      </p>
+      <p>
+        <b>Cars</b> C opens your cars · Take me to the dealership · F beside a
+        car to paint it, buy it or drive it away
       </p>
       <p>
         <b>Keys</b> W drive · S or ↓ brake, hold to reverse · A/D steer · G phone · E get
