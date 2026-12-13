@@ -1,4 +1,4 @@
-import { laneSign, currency } from "./world.js";
+import { laneSign, currency, world } from "./world.js";
 import * as T from "three";
 import { Patrol } from "./patrol.js";
 import { cops } from "./cops.js";
@@ -19,6 +19,8 @@ import { Gunfire } from "./gunfire.js";
 import { ballistics } from "./ballistics.js";
 import { WATER } from "./river.js";
 import { courtroom } from "./courtroom.js";
+import { Newsroom } from "./newsroom.js";
+import { broadcast } from "./broadcast.js";
 import { showroom } from "./showroom.js";
 import { carCard } from "./cardesk.js";
 import { Rescue } from "./rescue.js";
@@ -57,6 +59,36 @@ export function cityLife(scene, town, vehicle, api) {
   const ledger = economy(storage),
     state = ledger.state,
     cars = garage(ledger);
+  // ---- The news ----------------------------------------------------------------
+  let snap = null; // a story that still needs its picture
+  const news = new Newsroom((name, data) => {
+    if (name === "story") {
+      if (data.kind !== "trial" && !data.at) snap = { story: data, t: data.kind === "dive" ? 0.55 : 0.2 };
+      $("gps").classList.add("unread");
+    } else if (name === "over") api.quiet("anchor");
+    if (name !== "over" && watching) read();
+    os.change?.();
+  }, storage);
+  const os = {}; // whoever shows the headlines
+  const report = (kind, data) => news.report(kind, data, api.time());
+  const tv = broadcast({ renderer: api.renderer, scene, news, info: { clock: api.time, weather: api.weather, forecast: api.forecast }, reveal: (at) => town.update(at, false, api.hour()) });
+  town.screen.map = tv.texture;
+  let watching = false,
+    onTv = false;
+  // The line that is on air, out loud, for whoever is listening.
+  function read() {
+    const { says, who } = news.program;
+    if (says && !police.scene && !api.listening()) api.speak(says, ["anchor0", "anchor1", "anchor2"][who]);
+  }
+  // Where the helicopter looks, and what it sees.
+  function chased() {
+    const boat = marine.phase === "chase",
+      unit = police.unit;
+    if (shop || police.custody || force.room) return null;
+    if (boat) return ["Car boat flees police on the " + world.river, "boat"];
+    if (unit && police.phase === "chase") return api.walker() ? ["Suspect on the run in " + world.city, "foot"] : ["Police chase through " + world.city, "car"];
+    return null;
+  }
   // Dispatch runs on the local model and picks from the tactics on offer.
   async function choose(chase){
     const res=await fetch("/api/dispatch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(chase),signal:AbortSignal.timeout(4000)});
@@ -78,7 +110,10 @@ export function cityLife(scene, town, vehicle, api) {
   let story = {}, talked = 0;
   const marine = new Marine((name, data) => {
     if (name === "called") force.cue("river");
-    else if (name === "chase") force.cue("boats");
+    else if (name === "chase") {
+      force.cue("boats");
+      report("boats");
+    }
     else if (name === "bump") {
       api.bumped(data);
       if (data.closing > 3 && (talked -= 1) < 0) {
@@ -88,14 +123,16 @@ export function cityLife(scene, town, vehicle, api) {
     } else if (name === "fire") {
       say("They are shooting · Weave or get out of range");
       force.cue("fire");
+      report("fire");
     } else if (name === "dead") say("Engine shot out");
     else if (name === "lost") {
       police.cases.book.escapes++;
       police.cases.save();
       police.announce("The river police lost you");
-      police.emit("lost");
+      police.emit("lost", { sea: true });
     } else if (name === "bust") {
       say("Busted on the water");
+      report("arrest");
       const { robbed } = story;
       if (robbed) robbed.amount = heist.loot || robbed.amount;
       heist.settle();
@@ -111,6 +148,10 @@ export function cityLife(scene, town, vehicle, api) {
       if(api.walker()){api.interrupt();say("Busted")}
     }
     if(name==="lost")payoff=heist.settle();
+    if(name==="bust")report("arrest");
+    else if(name==="lost")report("lost",data??{});
+    else if(name==="chase")report("chase");
+    else if(name==="sentenced")report("trial",data);
     force.cue(name,data);
   }});
   const force=cops(scene,police,{...api,
@@ -144,7 +185,10 @@ export function cityLife(scene, town, vehicle, api) {
         const line=rants[rant++%rants.length];
         api.say("Driver: “"+line+"”");
         if(!police.scene)api.speak(line,"driver");
-      }else force.cue(name,data);
+      }else{
+        if(name==="ambulance")report("crash");
+        force.cue(name,data);
+      }
     },
   });
   // Taken in turn, so nobody says the same thing twice in a row.
@@ -158,7 +202,7 @@ export function cityLife(scene, town, vehicle, api) {
   ];
   let rant=0;
   const drawRescue=ambulance(scene,rescue);
-  let lastEvent="";
+  let lastEvent="",storming=false;
   const { say } = api;
   let room,
     shop,
@@ -176,10 +220,11 @@ export function cityLife(scene, town, vehicle, api) {
   const rooms = {};
   const roomFor = (style) => {
     const [kind, build] = {
-      [HOME]: ["home", apartment],
+      [HOME]: ["home", () => apartment(tv.texture)],
       [JEWELER]: ["jeweler", jeweler],
       [DEALER]: ["showroom", () => showroom(cars)],
       [COURT]: ["court", courtroom],
+      [NEWS]: ["studio", () => tv.room],
     }[style] ?? ["shop", interior];
     return (rooms[kind] ??= build());
   };
@@ -304,6 +349,7 @@ export function cityLife(scene, town, vehicle, api) {
       say("+" + currency + CASE_VALUE + " in the bag");
     } else if (name === "alarm") {
       heist.repeat = police.alarm();
+      report("robbery", { name: venue(data.style).name });
       if (w) w.pose = "";
       alarm?.();
       alarm = force.sound?.alarm(() => (shop === data ? null : data));
@@ -474,7 +520,7 @@ export function cityLife(scene, town, vehicle, api) {
     if (shop) {
       const spot = room.spot(w)?.id;
       if (spot === "counter") work();
-      else if (spot === "tv") say(room.tv() ? "TV on" : "TV off");
+      else if (spot === "tv") say((onTv = room.tv()) ? "TV on · RLN News" : "TV off");
       else if (spot === "wardrobe") {
         state.jacket = (state.jacket + 1) % jackets.length;
         ledger.save();
@@ -510,12 +556,30 @@ export function cityLife(scene, town, vehicle, api) {
     $("orderDesk").hidden = true;
   };
   return {
-    state,police,force,hub,garage:cars,marine,guns,
+    state,police,force,hub,garage:cars,marine,guns,news,tv,os,report,
+    // Pictures for the papers, taken from the frame that was just drawn.
+    film(dt, time, target) {
+      if (snap && (snap.t -= dt) < 0) {
+        tv.photograph(snap.story, api.renderer.domElement);
+        snap = null;
+        os.change?.();
+      }
+      const on = $("phone").hidden || $("news").hidden ? 0 : 1,
+        was = watching;
+      watching = !!on || (!!shop && (shop.style === NEWS || (shop.style === HOME && onTv)));
+      if (watching && !was) read();
+      else if (was && !watching) api.quiet("anchor");
+      const me = api.walker() ?? vehicle,
+        wall = town.shops.find((s) => s.style === NEWS),
+        near = !shop && !force.room && wall && distance(me, wall) < 260;
+      tv.update(dt, time, watching ? 15 : near ? 8 : 0, target);
+    },
     // Straight through the railing: always a fine, and always the boats.
     breakout() {
       story = police.overboard();
       police.afloat = true;
       police.announce("Criminal damage" + police.charge(80, "Criminal damage, railing"));
+      report("dive");
       marine.call(4);
     },
     // Tyres on the road again after the water.
@@ -691,6 +755,11 @@ export function cityLife(scene, town, vehicle, api) {
       beacon.material.color.setRGB(...(Math.sin(time * 11) > 0 ? [6, 0.4, 0.2] : [0.25, 0.03, 0.02]));
       const sea = api.sea();
       if (sea.mode) police.afloat = true;
+      if (twister?.alarm && !storming) report("tornado", { at: twister });
+      storming = !!twister?.alarm;
+      news.follow(...(chased() ?? [null]));
+      news.update(dt);
+      $("gps").classList.toggle("live", !!news.live);
       if (sea.boat || !sea.mode) {
         const me = { x: vehicle.x, z: vehicle.z, yaw: vehicle.yaw, v: sea.v };
         const shove = marine.update(dt, me, sea.full);

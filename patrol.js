@@ -813,6 +813,7 @@ export class Patrol {
     book.trials = (book.trials ?? 0) + 1;
     if (free) book.acquitted = (book.acquitted ?? 0) + 1;
     this.docket.clear();
+    this.emit("sentenced", { nights, amount, free });
     Object.assign(this.scene, { stage: "booked", t: 0, amount, nights });
     if (nights) this.emit("verdict", nights);
     else {

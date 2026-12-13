@@ -40,6 +40,7 @@ export function apps(act, life, api, show) {
       jobs: "Jobs",
       wallet: "Wallet",
       cars: "Cars",
+      news: "RLN News",
     }[name];
     $("goHome").style.visibility = name === "home" ? "hidden" : "visible";
     if (name === "jobs") {
@@ -100,6 +101,7 @@ export function apps(act, life, api, show) {
         );
       list.scrollTop = was;
     }
+    if (name === "news") headlines();
     if (name === "wallet") {
       const list = $("wallet");
       list.replaceChildren();
@@ -128,10 +130,39 @@ export function apps(act, life, api, show) {
       $("novaButton").classList.remove("unread");
     }
   }
+  // Live television on top, everything that happened underneath.
+  function headlines() {
+    const list = $("news");
+    $("gps").classList.remove("unread");
+    if (!list.children.length) {
+      add(list, "div", "", "tvSet").append(life.tv.air);
+      add(list, "p", "", "tvSays");
+      add(list, "h2", "Top stories");
+      add(list, "div", "", "stories");
+    }
+    const rows = list.lastElementChild;
+    rows.replaceChildren();
+    for (const story of life.news.rundown) {
+      const row = add(rows, "div", "", "story"),
+        photo = life.tv.picture(story);
+      if (photo) {
+        const img = add(row, "img", "");
+        img.alt = "";
+        img.src = photo.toDataURL("image/jpeg", 0.8);
+      }
+      const text = add(row, "div", "");
+      add(text, "span", story.kicker + (story.clock ? " · " + story.clock : ""));
+      add(text, "b", story.headline);
+      add(text, "p", story.text);
+    }
+  }
+  life.os.change = () => {
+    if (!$("phone").hidden && !$("news").hidden) headlines();
+  };
   for (const el of document.querySelectorAll("[data-page]"))
     el.onclick = () => page(el.dataset.page);
   $("goHome").onclick = $("homeLine").onclick = () => page("home");
-  for (const app of ["maps", "wallet", "jobs", "cars"])
+  for (const app of ["maps", "wallet", "jobs", "cars", "news"])
     tools.set("open " + app, () => page(app));
   tools.set("enter building", () => {
     close();
@@ -683,6 +714,11 @@ export function apps(act, life, api, show) {
         "forecast",
         world.city + " · " + api.state().weather.split("·").at(-1).trim(),
       );
+      if (!$("news").hidden) {
+        const says = $("news").querySelector(".tvSays");
+        const line = life.news.program.says || life.news.program.story?.headline || "";
+        if (says && says.textContent !== line) says.textContent = line;
+      }
       set("homeCash", currency + state.cash);
       set(
         "homeShift",

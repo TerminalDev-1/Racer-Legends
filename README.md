@@ -130,6 +130,16 @@ Crown Court is a real building on the map. You get there in handcuffs, or you wa
 
 **Space** moves to the next line. `docket.js` keeps the record, `trial.js` holds the rules, `hearing.js` runs the session and `courtroom.js` draws it.
 
+## The news
+
+RLN News has its own building with a big screen on the front, and you can walk in and stand behind the cameras in Studio 1. There is one programme, and it is the same everywhere: on the building, on the TV at home and in the **News** app on your phone.
+
+- Every story is something that happened: a robbery, a chase, a crash, a verdict, a tornado. The pictures are taken in the game at that moment, or from the air.
+- While the police are chasing you, on the road, on foot or on the river, the news goes live. A helicopter circles above you and a reporter talks over the pictures. Press **G** and open News to watch yourself while you drive.
+- Two presenters read the stories out loud, and the weather comes around too.
+
+`newsroom.js` decides what is on air, `studio.js` is the studio and `broadcast.js` mixes the picture.
+
 ## Robbery
 
 - Press **X** at any counter, or say "this is a robbery", to empty the register. Each shop holds a fixed amount.

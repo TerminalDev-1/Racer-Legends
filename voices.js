@@ -8,6 +8,9 @@ const casts = {
   guard: { pick: ["Mark", "George", "Ryan", "David"], rate: 0.98, pitch: 0.7 },
   driver: { pick: ["Ryan", "George", "Susan", "Hazel", "Libby"], rate: 1.16, pitch: 1.08 },
   medic: { pick: ["Libby", "Hazel", "Susan", "Jenny", "Zira"], rate: 1.04, pitch: 1.08 },
+  anchor0: { pick: ["George", "Guy", "David", "Ryan", "Mark"], rate: 1.1, pitch: 0.95 },
+  anchor1: { pick: ["Hazel", "Aria", "Susan", "Zira", "Jenny"], rate: 1.1, pitch: 1.02 },
+  anchor2: { pick: ["Ryan", "Mark", "Susan", "David"], rate: 1.2, pitch: 1.08 },
   dispatch: { pick: ["Susan", "Zira", "Libby", "Mark", "Hazel"], rate: 1.22, pitch: 1.08 },
 };
 // Firefox loads its voices only after the first request for them.
@@ -38,7 +41,11 @@ export function voices({ muted, hush }) {
     if (who === "nova") {
       if (holder && holder !== "nova" && speechSynthesis.speaking) return silent();
       if (speechSynthesis.pending && !more) speechSynthesis.cancel();
-    } else if (holder === "nova" || who === "officer" || who === "clerk") speechSynthesis.cancel();
+    } else if (who.startsWith("anchor")) {
+      // The TV is never louder than somebody who is really there.
+      if (!holder.startsWith("anchor") && speechSynthesis.speaking) return silent();
+      if (holder.startsWith("anchor")) speechSynthesis.cancel();
+    } else if (holder.startsWith("anchor") || holder === "nova" || who === "officer" || who === "clerk") speechSynthesis.cancel();
     holder = who;
     return new Promise((done) => {
       const line = new SpeechSynthesisUtterance(
@@ -67,5 +74,11 @@ export function voices({ muted, hush }) {
       speechSynthesis.speak(line);
     });
   }
-  return { speak };
+  return {
+    speak,
+    // Switch one of them off in the middle of a sentence.
+    quiet(who) {
+      if (holder.startsWith(who)) globalThis.speechSynthesis?.cancel();
+    },
+  };
 }

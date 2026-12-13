@@ -142,7 +142,8 @@ function view(night) {
   return map;
 }
 
-export function apartment() {
+// `television` is the picture on the TV.
+export function apartment(television) {
   const scene = new T.Scene(),
     avatar = pedestrian(scene);
   scene.background = new T.Color(0x1a1f27);
@@ -242,13 +243,7 @@ export function apartment() {
   make(walnut, -4.72, 0.26, -2.3, 0.46, 0.36, 2.5);
   make(black, -4.72, 0.06, -2.3, 0.36, 0.06, 2.3);
   make(black, -4.86, 1.25, -2.3, 0.05, 1.02, 1.78);
-  const picture = document.createElement("canvas");
-  picture.width = 512;
-  picture.height = 288;
-  const pen = picture.getContext("2d");
-  const film = new T.CanvasTexture(picture);
-  film.colorSpace = T.SRGBColorSpace;
-  const screen = new T.Mesh(new T.PlaneGeometry(1.72, 0.96), new T.MeshBasicMaterial({ map: film }));
+  const screen = new T.Mesh(new T.PlaneGeometry(1.72, 0.96), new T.MeshBasicMaterial({ map: television }));
   screen.position.set(-4.83, 1.25, -2.3);
   screen.rotation.y = Math.PI / 2;
   scene.add(screen);
@@ -396,54 +391,7 @@ export function apartment() {
     return { lamp, power };
   });
 
-  let watching = false,
-    painted = -1;
-  // A coast road on television, seen from the hood of an orange car.
-  function paint(time) {
-    const frame = Math.floor(time * 15);
-    if (frame === painted) return;
-    painted = frame;
-    const t = frame / 15;
-    const sky = pen.createLinearGradient(0, 0, 0, 150);
-    sky.addColorStop(0, "#2a3f86");
-    sky.addColorStop(1, "#ff9d62");
-    pen.fillStyle = sky;
-    pen.fillRect(0, 0, 512, 150);
-    pen.fillStyle = "#ffe1a0";
-    pen.beginPath();
-    pen.arc(150, 128, 26, 0, 7);
-    pen.fill();
-    pen.fillStyle = "#2b5d80";
-    pen.fillRect(0, 140, 300, 60);
-    pen.fillStyle = "#4b4038";
-    pen.beginPath();
-    pen.moveTo(280, 150);
-    for (let i = 0; i <= 8; i++) pen.lineTo(280 + i * 30, 146 - 44 * Math.abs(Math.sin(i * 0.9 + t * 0.12)) * Math.min(1, i / 2));
-    pen.lineTo(520, 170);
-    pen.fill();
-    pen.fillStyle = "#6d5a44";
-    pen.fillRect(0, 168, 512, 120);
-    const bend = Math.sin(t * 0.5) * 70;
-    pen.fillStyle = "#33363d";
-    pen.beginPath();
-    pen.moveTo(250 + bend, 150);
-    pen.lineTo(266 + bend, 150);
-    pen.lineTo(470, 288);
-    pen.lineTo(40, 288);
-    pen.fill();
-    pen.fillStyle = "#f3e9c9";
-    for (let i = 0; i < 6; i++) {
-      const d = ((i + t * 3) % 6) / 6,
-        y = 152 + d ** 2.2 * 136,
-        x = 258 + bend * (1 - d) ** 1.5;
-      pen.fillRect(x - d * 5, y, 1 + d * 9, 2 + d * 22);
-    }
-    pen.fillStyle = "#e0591f";
-    pen.beginPath();
-    pen.ellipse(256, 300, 176, 46, 0, Math.PI, 0);
-    pen.fill();
-    film.needsUpdate = true;
-  }
+  let watching = false;
   const near = (w, x, z, r) => Math.hypot(w.x - x, w.z - z) < r;
   return {
     scene,
@@ -477,7 +425,6 @@ export function apartment() {
       for (const { lamp, power } of warm) lamp.intensity = power * (1 - day * 0.75);
       screen.visible = watching;
       tvGlow.intensity = watching ? 2.2 + Math.sin(time * 5) * 0.5 : 0;
-      if (watching) paint(time);
       hanging.forEach((o, i) => (o.visible = i !== jacket));
       const asleep = w.pose === "asleep";
       avatar(w, third || asleep, time);

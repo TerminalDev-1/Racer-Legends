@@ -1874,3 +1874,78 @@ nav #novaButton.active {
   opacity: 0 !important;
   pointer-events: none;
 }
+
+/* News on the phone. */
+.apps [data-page="news"] svg {
+  background: linear-gradient(135deg, #f0384f, #a3102a);
+}
+#news .tvSet {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-radius: 0.8em;
+  overflow: hidden;
+  background: #000;
+  box-shadow: 0 0.6em 1.6em #0008;
+}
+#news .tvSet canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#news .tvSays {
+  min-height: 4.2em;
+  margin: 0.8em 0.2em 0.4em;
+  line-height: 1.4;
+}
+#news .story {
+  margin: 0 0 0.7em;
+  border-radius: 0.8em;
+  overflow: hidden;
+  background: #ffffff12;
+}
+#news .story img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 8;
+  object-fit: cover;
+}
+#news .story > div {
+  padding: 0.7em 0.9em 0.8em;
+}
+#news .story span {
+  color: #ff8c9a;
+  font-size: 0.8em;
+  letter-spacing: 0.05em;
+}
+#news .story b {
+  display: block;
+  margin: 0.15em 0 0.25em;
+  font-size: 1.05em;
+  line-height: 1.25;
+}
+#news .story p {
+  margin: 0;
+  color: #c9d3e2;
+  font-size: 0.9em;
+}
+#gps.unread:after,
+#gps.live:after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 11px;
+  height: 11px;
+  border-radius: 6px;
+  background: #ff3b52;
+}
+#gps.live:after {
+  content: "LIVE";
+  right: -9px;
+  width: auto;
+  height: auto;
+  padding: 1px 5px;
+  color: #fff;
+  font: 800 9px/13px "Segoe UI", sans-serif;
+}

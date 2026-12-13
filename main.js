@@ -480,12 +480,17 @@ const conversation = new Conversation();
 const mic = microphone(act, () => {
   if (!paused) act({ mode: "Pause" });
 }, (text) => gps.hear(text), (text) => life.hear(text));
-const { speak } = voices({ muted: () => muted, hush: (ms) => mic.hush(ms) });
+const { speak, quiet } = voices({ muted: () => muted, hush: (ms) => mic.hush(ms) });
 const life = cityLife(scene, town, vehicle, {
   walker: () => walker,
   paused: () => paused,
   stopped: () => speed < 0.2,
   speak,
+  quiet,
+  renderer,
+  time: () => sky.climate.label.slice(0, 5),
+  weather: () => sky.climate.label.split("·").at(-1).trim(),
+  forecast: () => climates[(sky.climate.index + 1) % climates.length],
   audio: () => ctx,
   muted: () => muted,
   listening: () => mic.active(),
@@ -882,8 +887,8 @@ function perform(next) {
     !(mode === "Target" && next.mph > 0)
   )
     nav = null;
-  if (mode === "Phone" || mode === "Hide" || mode === "Nova" || mode === "Cars") {
-    gps.show(mode !== "Hide", { Nova: "nova", Cars: "cars" }[mode] ?? "home");
+  if (mode === "Phone" || mode === "Hide" || mode === "Nova" || mode === "Cars" || mode === "News") {
+    gps.show(mode !== "Hide", { Nova: "nova", Cars: "cars", News: "news" }[mode] ?? "home");
     if (!nav && !exit && !walker?.remaining && conversation.queue.length)
       advance();
     else if (mode === "Hide" && !nav)
@@ -1588,6 +1593,18 @@ function draw() {
   gps.update(walker || vehicle, nav);
   renderFrame(null,life.police.unit);
 }
+// The TV helicopter sees the car and the driver from outside, whatever the
+// player is looking through.
+const target = {
+  get x() { return (walker && !life.room ? walker : vehicle).x; },
+  get z() { return (walker && !life.room ? walker : vehicle).z; },
+  get y() { return walker ? 0 : sea.y; },
+  show(on) {
+    car.visible = on || !!walker || third || sea.film;
+    cabin.root.visible = !car.visible;
+    if (walker && !footThird && !life.room) avatar(walker, on, sky.climate.seconds);
+  },
+};
 function frame(now) {
   const dt = Math.min(0.18, (now - last) / 1000);
   last = now;
@@ -1938,6 +1955,7 @@ function frame(now) {
   light.color.set(action === "Brake" ? 0xffabb0 : 0xff2034);
   light.color.multiplyScalar(action === "Brake" ? 6 : 2.2);
   draw();
+  if (!unseen) life.film(dt, sky.climate.seconds, target);
 }
 if(globalThis.sessionStorage?.getItem("racer-arrival")){
   sessionStorage.removeItem("racer-arrival");
