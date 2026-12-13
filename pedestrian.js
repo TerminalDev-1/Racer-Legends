@@ -1,6 +1,7 @@
 import { world, region } from "./world.js";
 import { district, snap } from "./navigation.js";
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 // The player's jacket. Every room draws its own copy of the player, so they
@@ -16,17 +17,67 @@ export const jackets = [
 const jacketCloth = new T.MeshStandardMaterial({ color: jackets[0][1], roughness: 0.86 });
 export const wear = (index) => jacketCloth.color.setHex(jackets[index % jackets.length][1]);
 
+// Paramedics wear what they wear where the player is.
+const scrubs = { uk: 0x1c5a3a, us: 0x1b2a47, pk: 0xa3272b, in: 0x2a5d8f }[region];
+
+// Parts that never move against each other become one, so a whole person is a
+// few dozen draws instead of two hundred.
+function fuse(root, keep) {
+  const groups = [];
+  root.traverse((o) => o.isGroup && groups.push(o));
+  for (const group of groups) {
+    const sets = new Map();
+    for (const mesh of group.children)
+      if (mesh.isMesh && !mesh.isInstancedMesh && !keep.includes(mesh) && !mesh.children.length) {
+        const key = mesh.material.uuid + mesh.castShadow;
+        if (!sets.has(key)) sets.set(key, []);
+        sets.get(key).push(mesh);
+      }
+    for (const meshes of sets.values()) {
+      if (meshes.length < 2) continue;
+      const [first] = meshes;
+      const one = new T.Mesh(
+        mergeGeometries(
+          meshes.map((mesh) => {
+            mesh.updateMatrix();
+            const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+            for (const name of Object.keys(g.attributes)) if (!["position", "normal", "uv"].includes(name)) g.deleteAttribute(name);
+            return g.applyMatrix4(mesh.matrix);
+          }),
+        ),
+        first.material,
+      );
+      one.castShadow = first.castShadow;
+      one.receiveShadow = first.receiveShadow;
+      group.remove(...meshes);
+      group.add(one);
+    }
+  }
+}
+
 export function pedestrian(scene, outfit = "") {
   const police = outfit === "police",
     inmate = outfit === "inmate",
     clerk = outfit === "clerk",
-    plain = inmate || clerk;
+    medic = outfit === "medic",
+    driver = outfit.startsWith("driver") ? Number(outfit.slice(6)) : -1,
+    plain = inmate || clerk || medic || driver >= 0;
+  // Everybody in traffic is somebody else: skin, hair, top and trousers.
+  const look = [
+    [0xd9a27c, 0x2a1a12, 0x8c3a34, 0x2b313b],
+    [0x7c4f34, 0x0f0d0d, 0x3d6a74, 0x4a4238],
+    [0xeabf9e, 0x80552f, 0xc8b892, 0x27395a],
+  ][driver];
   const root = new T.Group();
   scene.add(root);
   const fabric = (color, roughness = 0.86) => new T.MeshStandardMaterial({ color, roughness });
-  const skin = fabric(0xb37651),
-    hair = fabric(0x211813),
-    shirt = police
+  const skin = fabric(look?.[0] ?? 0xb37651),
+    hair = fabric(look?.[1] ?? 0x211813),
+    shirt = look
+      ? fabric(look[2])
+      : medic
+        ? fabric(scrubs)
+      : police
       ? fabric(world.shirt)
       : inmate
         ? fabric(0xe8741f)
@@ -36,7 +87,7 @@ export function pedestrian(scene, outfit = "") {
             ? fabric(jackets[Number(outfit.slice(-1)) % jackets.length][1])
             : jacketCloth,
     trim = fabric(0xffb25a),
-    denim = fabric(police ? 0x131a29 : inmate ? 0xe06a18 : 0x25344b),
+    denim = fabric(look?.[3] ?? (medic ? scrubs : police ? 0x131a29 : inmate ? 0xe06a18 : 0x25344b)),
     black = fabric(0x171d26),
     white = fabric(0xf0ece4),
     canvas = fabric(0x3c5154);
@@ -195,10 +246,66 @@ export function pedestrian(scene, outfit = "") {
     0,
   );
   jacket.scale.z = 0.72;
+  // Hi-vis jacket, the word on the back, a radio and a stethoscope.
+  function ambulance() {
+    const bright = fabric(region === "us" ? 0xc6f135 : 0xe9ee2f, 0.7),
+      tape = fabric(0xd8e2e6, 0.3);
+    const vest = part(
+      body,
+      new T.LatheGeometry(
+        [
+          [0.187, 0.03],
+          [0.203, 0.11],
+          [0.2, 0.2],
+          [0.216, 0.34],
+          [0.23, 0.405],
+          [0.226, 0.435],
+          [0.2, 0.46],
+        ].map(([x, y]) => new T.Vector2(x, y)),
+        40,
+      ),
+      bright,
+      0,
+      0,
+      0,
+    );
+    vest.scale.z = 0.74;
+    for (const y of [0.1, 0.215]) {
+      const band = part(body, new T.CylinderGeometry(0.214, 0.211, 0.04, 40, 1, true), tape, 0, y, 0);
+      band.scale.z = 0.74;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 72;
+    const c = canvas.getContext("2d");
+    c.fillStyle = region === "us" ? "#1b2a47" : "#174a30";
+    c.fillRect(0, 0, 256, 72);
+    c.fillStyle = "#f5f8f4";
+    c.font = "900 46px Arial";
+    c.textAlign = "center";
+    c.fillText("PARAMEDIC", 128, 53, 238);
+    const map = new T.CanvasTexture(canvas);
+    map.colorSpace = T.SRGBColorSpace;
+    const ink = new T.MeshStandardMaterial({ map, roughness: 0.7 });
+    part(body, new T.PlaneGeometry(0.27, 0.076), ink, 0, 0.335, 0.171).castShadow = false;
+    const chest = part(body, new T.PlaneGeometry(0.112, 0.032), ink, 0.085, 0.36, -0.172);
+    chest.rotation.y = Math.PI;
+    chest.castShadow = false;
+    box(body, black, -0.12, 0.385, -0.15, 0.042, 0.085, 0.036, 0.01);
+    box(body, black, 0, 0.24, -0.154, 0.012, 0.38, 0.012, 0.003);
+    const tube = part(body, new T.TorusGeometry(0.105, 0.008, 8, 28, Math.PI * 1.25), black, 0, 0.44, -0.1);
+    tube.rotation.set(0.5, 0, Math.PI * 0.875);
+    for (const s of [-1, 1]) {
+      box(body, tape, s * 0.14, 0.425, -0.112, 0.04, 0.1, 0.06, 0.01).rotation.x = 0.28;
+      box(body, black, s * 0.19, 0.0, 0.01, 0.06, 0.13, 0.12, 0.016);
+    }
+  }
   if (!police && !plain) oval(body, shirt, 0, 0.455, 0.094, 0.204, 0.093, 0.122);
   oval(body, black, 0, 0.507, 0.049, 0.151, 0.055, 0.132);
   box(body, black, 0, 0.263, -0.141, 0.013, 0.423, 0.011);
   if (police) uniform();
+  else if (medic) ambulance();
+  else if (look) box(body, trim, 0, 0.5, -0.1, 0.1, 0.03, 0.05, 0.01);
   else if (inmate) {
     // A number across the back and a pocket on the chest.
     const canvas = document.createElement("canvas");
@@ -332,6 +439,18 @@ export function pedestrian(scene, outfit = "") {
       for (const s of [-1, 0, 1]) box(head, black, s * 0.05, 0.262 - Math.abs(s) * 0.01, -0.098 + Math.abs(s) * 0.012, 0.002, 0.06, 0.004, 0.001).rotation.x = -0.6;
     }
   }
+  // A bandage round the head, for those who needed one.
+  const bandage = new T.Group();
+  if (look || police) {
+    const wrap = part(bandage, new T.CylinderGeometry(0.119, 0.116, 0.042, 32), white, 0, 0.196, 0.004);
+    wrap.scale.z = 1.12;
+    wrap.rotation.x = 0.1;
+    box(bandage, white, 0.055, 0.2, -0.118, 0.05, 0.05, 0.02, 0.006);
+  }
+  bandage.visible = false;
+  head.add(bandage);
+  // Disposable gloves.
+  const palm = medic ? fabric(0x3b74d6, 0.5) : skin;
   const limbs = [];
   for (const s of [-1, 1]) {
     const thigh = joint(hip, s * 0.094, 0, 0);
@@ -356,8 +475,8 @@ export function pedestrian(scene, outfit = "") {
     const forearm = joint(arm, 0, -0.292, 0);
     limb(forearm, shirt, 0.235, 0.065, 0.048);
     part(forearm, new T.CylinderGeometry(0.051, 0.049, 0.058, 16), black, 0, -0.23, 0);
-    oval(forearm, skin, 0, -0.313, -0.007, 0.044, 0.084, 0.052);
-    oval(forearm, skin, -s * 0.026, -0.303, -0.048, 0.022, 0.043, 0.019);
+    oval(forearm, palm, 0, -0.313, -0.007, 0.044, 0.084, 0.052);
+    oval(forearm, palm, -s * 0.026, -0.303, -0.048, 0.022, 0.043, 0.019);
     if(police && s===1){
       const meter=joint(forearm,0,-.324,-.067);
       meter.rotation.x=-1.5;
@@ -403,11 +522,13 @@ export function pedestrian(scene, outfit = "") {
   );
   shade.castShadow = false;
   shade.rotation.x = -Math.PI / 2;
+  fuse(root, [shade, mouth]);
   // Bend an arm so that its hand ends up at a point in the world.
   const down = new T.Vector3(0, -1, 0),
     goal = new T.Vector3(),
     elbow = new T.Vector3(),
     pole = new T.Vector3(),
+    brow = new T.Vector3(),
     undo = new T.Quaternion();
   function grab({ s, arm, forearm }, at) {
     body.updateWorldMatrix(true, false);
@@ -446,6 +567,7 @@ export function pedestrian(scene, outfit = "") {
     }
     for (const j of joints) j.rotation.set(0, 0, 0);
     if (pack) pack.visible = !w.held;
+    bandage.visible = !!w.bandage;
     {
       const blink = 1 - 0.96 * Math.max(0, 1 - Math.abs((time % 4.2) - 3.7) * 11);
       for (const eye of eyes) eye.scale.y = blink;
@@ -461,6 +583,11 @@ export function pedestrian(scene, outfit = "") {
     root.rotation.set(0, w.yaw + (moving ? w.offset : 0), 0);
     if (w.pose === "asleep") {
       // Flat on the back, with the head where the pillow is.
+      root.position.set(w.bed.x, w.bed.y, w.bed.z);
+      root.rotation.set(Math.PI / 2, w.bed.yaw, 0, "YXZ");
+    }
+    if (w.pose === "lying") {
+      // The same, on the road or on a stretcher.
       root.position.set(w.bed.x, w.bed.y, w.bed.z);
       root.rotation.set(Math.PI / 2, w.bed.yaw, 0, "YXZ");
     }
@@ -530,6 +657,30 @@ export function pedestrian(scene, outfit = "") {
         foot.rotation.x = 0.3;
         arm.rotation.set(0.05, 0, s * 0.16);
         forearm.rotation.set(0.1, 0, -s * 0.12);
+      } else if (w.pose === "lying") {
+        // One knee up, one hand on the ribs. Flat once on the stretcher.
+        const up = s > 0 && !w.lift ? 1 : 0;
+        thigh.rotation.x = 0.04 + 0.72 * up;
+        shin.rotation.x = -0.06 - 1.24 * up;
+        foot.rotation.x = 0.3 + 0.2 * up;
+        arm.rotation.set(s > 0 ? 0.42 : 0.08, 0, s * (s > 0 ? 0.2 : 0.34));
+        forearm.rotation.set(s > 0 ? 1.25 : 0.16, 0, s > 0 ? -0.95 : 0.1);
+      } else if (w.pose === "sitting") {
+        // On the ground with the knees up, one arm resting on them.
+        thigh.rotation.x = 2.15 + 0.12 * s;
+        shin.rotation.x = -1.42 - 0.16 * s;
+        foot.rotation.x = -0.72;
+        arm.rotation.set(0.95, 0, s * 0.06);
+        forearm.rotation.set(0.35, 0, -s * 0.3);
+      } else if (w.pose === "kneel") {
+        // On one knee.
+        thigh.rotation.x = s > 0 ? 0.12 : 1.5;
+        shin.rotation.x = s > 0 ? -1.72 : -1.42;
+        foot.rotation.x = s > 0 ? 0.2 : -0.08;
+      } else if (w.pose === "lift") {
+        thigh.rotation.x = 0.62;
+        shin.rotation.x = -0.98;
+        foot.rotation.x = 0.36;
       } else if (w.pose === "waiting") {
         // Hands folded at the belt.
         arm.rotation.set(0.16, 0, s * 0.12);
@@ -555,8 +706,23 @@ export function pedestrian(scene, outfit = "") {
       body.rotation.x = -0.1 - 0.22 * (w.lean ?? 0) + 0.008 * Math.sin(time * 1.7);
       head.rotation.x = -body.rotation.x * 0.5 + (w.talking ? 0.035 * Math.sin(time * 6.1) : 0);
     } else if (w.talking && !moving) head.rotation.x += 0.045 * Math.sin(time * 5.3);
-    shade.visible = !seated && w.pose !== "asleep";
-    hip.position.y = seated ? 0.545 : reach + 0.093 + (run ? 0.12 * Math.cos(phase) ** 2 : 0);
+    if (w.pose === "kneel") {
+      body.rotation.x = -0.56 + 0.025 * Math.sin(time * 2.1);
+      head.rotation.x = -0.18;
+    } else if (w.pose === "lift") {
+      body.rotation.x = -0.62 + 0.5 * Math.min(1, (w.reach?.[0].y ?? 0) / 0.9);
+    } else if (w.pose === "push") body.rotation.x -= 0.1;
+    else if (w.pose === "sitting") {
+      body.rotation.x = 0.02 + 0.016 * Math.sin(time * 1.9);
+      head.rotation.x = -0.34 + 0.05 * Math.sin(time * 0.8);
+    } else if (w.pose === "lying") {
+      // Breathing hard, and looking around.
+      body.rotation.x = 0.012 * Math.sin(time * 2.6);
+      head.rotation.set(-0.12, 0.3 * Math.sin(time * 0.7), 0);
+    }
+    shade.visible = !seated && w.pose !== "asleep" && !(w.pose === "lying" && w.lift);
+    const low = { sitting: 0.15, kneel: 0.5, lift: 0.8 }[w.pose];
+    hip.position.y = low ?? (seated ? 0.545 : reach + 0.093 + (run ? 0.12 * Math.cos(phase) ** 2 : 0));
     if (w.duck) {
       // Bend at the knees and the waist to get under the roof of a car.
       body.rotation.x -= 0.95 * w.duck;
@@ -570,6 +736,12 @@ export function pedestrian(scene, outfit = "") {
       }
       hip.position.y = low + 0.093;
     }
+    if (w.pose === "sitting") {
+      // The other hand holds their head.
+      head.updateWorldMatrix(true, false);
+      grab(limbs[1], head.localToWorld(brow.set(0.1, 0.17, -0.07)));
+    }
+    if (w.reach) limbs.forEach((limb, i) => w.reach[i] && grab(limb, w.reach[i]));
     const held = w.hold?.marks;
     if (held) {
       if (w.pose === "cuffing") for (const limb of limbs) grab(limb, held.wrists[limb.s > 0 ? 1 : 0]);

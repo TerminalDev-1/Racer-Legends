@@ -5,6 +5,7 @@ const casts = {
   officer: { pick: ["Guy", "David", "George", "Ryan", "Mark"], rate: 1.02, pitch: 0.86 },
   clerk: { pick: ["Jenny", "Zira", "Libby", "Hazel", "Susan"], rate: 1.3, pitch: 1.25 },
   guard: { pick: ["Mark", "George", "Ryan", "David"], rate: 0.98, pitch: 0.7 },
+  medic: { pick: ["Libby", "Hazel", "Susan", "Jenny", "Zira"], rate: 1.04, pitch: 1.08 },
   dispatch: { pick: ["Susan", "Zira", "Libby", "Mark", "Hazel"], rate: 1.22, pitch: 1.08 },
 };
 // Firefox loads its voices only after the first request for them.

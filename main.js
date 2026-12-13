@@ -170,13 +170,13 @@ function showDamage() {
     lamp.position.set(p.x, p.y, p.z);
     lamp.visible = Math.hypot(p.x - x, p.z - z) < 0.12;
   }
-  const { zones, percent } = damage;
-  $("wear").hidden = !percent;
-  $("wear").setAttribute("aria-label", "Damage " + percent + "%");
-  $("wear").querySelector("span").textContent = percent + "%";
+  const { zones, condition } = damage;
+  $("wear").hidden = condition === 100;
+  $("wear").setAttribute("aria-label", "Car condition " + condition + "%");
+  $("wear").querySelector("b").textContent = condition + "%";
   for (const path of $("wear").querySelectorAll("path")) {
     const bad = zones[path.dataset.zone];
-    path.style.fill = bad ? `hsl(${Math.round(48 - 48 * bad)} 100% 54%)` : "";
+    path.style.fill = bad > 0.015 ? `hsl(${Math.round(48 - 48 * bad)} 100% 54%)` : "";
   }
 }
 let lampsLeft = 2;
@@ -239,6 +239,7 @@ function impact(other, touch) {
     return false;
   }
 
+  life.rescue.crash({ car: other, closing });
   order = null;
   if (nav) nav = null;
   conversation.clear();
@@ -361,17 +362,17 @@ function weatherwatch(dt) {
 }
 // Smoke from a ruined engine bay, and the Garage puts everything right.
 function wearAndTear(dt) {
-  const { front } = damage.zones;
+  const { front } = damage;
   smoking -= dt;
   if (damage.total > 0.3 && front > 0.5 && smoking <= 0 && !life.room) {
-    const bad = damage.total > 0.55,
+    const bad = damage.total > 0.7,
       s = Math.sin(vehicle.yaw),
       c = Math.cos(vehicle.yaw),
       x = (Math.random() - 0.5) * 0.7;
     smoking = bad ? 0.09 : 0.2;
     scars.puff({ x: vehicle.x + x * c - 1.6 * s, y: 0.85, z: vehicle.z - x * s - 1.6 * c }, bad ? 0.12 : 0.85, bad ? 0.42 : 0.2);
   }
-  const here = !walker && damage.percent && speed === 0 && !motion && !life.police.unit && places.Garage && distance(vehicle, places.Garage) < 9;
+  const here = !walker && damage.dents.length && speed === 0 && !motion && !life.police.unit && places.Garage && distance(vehicle, places.Garage) < 9;
   repairing = here ? repairing + dt : 0;
   if (repairing > 1.4) {
     repairing = 0;
@@ -1720,7 +1721,7 @@ function frame(now) {
     heading(),
     action === "Brake" ? 2.6 : 0.64,
   );
-  const unit = life.police.unit;
+  const unit = life.police.unit ?? (life.rescue.van?.active ? life.rescue.van : null);
   pavement.userData.beacon.value.set(
     unit?.x ?? 0,
     unit?.z ?? 0,

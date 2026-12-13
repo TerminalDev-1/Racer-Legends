@@ -399,7 +399,7 @@ function explain(said, f) {
   if (/\b(?:water|drink|bathroom|toilet|pee|smoke|cigarette|food|eat)\b/i.test(said)) return "When we're finished. The faster you talk, the faster that happens.";
   if (/\b(?:cuffs?|handcuffs)\b/i.test(said) && f.cell) return "The cuffs stay on until I'm done.";
   if (/your name|badge|who are you/i.test(said)) return (region==="uk"?"PC Reyes":"Officer Reyes") + ", badge 2217. Write it down if you like.";
-  if (f.crash && /\b(?:other (?:car|driver|guy)|they|them|anyone|anybody|everyone)\b.*\b(?:ok\w*|alright|fine|hurt)\b/i.test(said)) return "Everybody's on their feet. You got lucky today.";
+  if (f.crash && /\b(?:other (?:car|driver|guy)|they|them|anyone|anybody|everyone)\b.*\b(?:ok\w*|alright|fine|hurt)\b/i.test(said)) return f.crash.hurt ? "They're hurt. The paramedics are looking after them." : "Everybody's on their feet. You got lucky today.";
   if (/^(?:what|why|for what|how come|did i)\b/i.test(said) && /\b(?:stop\w*|pull\w*|do|did|wrong|problem|about|here|for|want)\b/i.test(said))
     return f.chased
       ? "Because you ran from two cruisers for " + f.seconds + " seconds."

@@ -219,6 +219,7 @@ export function clouds(renderer, uniforms) {
   let [before, after, next] = skies,
     tile = 0,
     beat = 0,
+    worked = 0,
     cut = true;
   const drift = new T.Vector2(),
     light = new T.Vector3();
@@ -265,7 +266,12 @@ export function clouds(renderer, uniforms) {
       // weather gets a few tiles in every frame, so it is there in seconds.
       // The whole sky at once would hold up the game.
       if (Math.abs(after.cover - cover.value) > 0.12) work(3);
-      else if (++beat % 2) work(1);
+      else if (++beat % 2) {
+        // Thirty tiles a second however slow the computer is. Any later and
+        // the sun has moved too far, and the whole sky has to be done at once.
+        work(Math.min(4, Math.max(1, Math.round((seconds - worked) * 30))));
+        worked = seconds;
+      }
       if (tile >= TILES) {
         turn();
         begin(seconds);

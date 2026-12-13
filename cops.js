@@ -33,6 +33,10 @@ const radio = {
     "We have a crash in the road. Sending a car.",
   ],
   officer_hit: ["Patrol car has been hit. Any unit, respond."],
+  ambulance: [
+    "Ambulance is on the way to the collision.",
+    "Paramedics are rolling. Keep that road clear.",
+  ],
   leaving: ["Driver is leaving the scene of a crash. Stop that car."],
   bust: ["Suspect stopped. Officers moving in."],
   arrest: ["One in custody. Bringing them in."],
@@ -47,7 +51,7 @@ const radio = {
 // Puts the police into the scene: officers, spikes, sirens, radio and the
 // talk at the window. Patrol decides what happens, this shows and plays it.
 export function cops(scene, police, api) {
-  const officers = [0, 1].map(() => pedestrian(scene, "police"));
+  const officers = [0, 1, 2].map(() => pedestrian(scene, "police"));
   const sentries = [0,1].map(()=>pedestrian(scene,"police"));
   const spikes = new T.Group();
   const steel = new T.MeshStandardMaterial({ color: 0xc8ccd2, metalness: 0.8, roughness: 0.35 }),
@@ -207,6 +211,7 @@ export function cops(scene, police, api) {
     },
     collision: (wreck) => transmit(wreck.police ? "officer_hit" : "collision"),
     leaving: () => transmit("leaving"),
+    ambulance: () => transmit("ambulance"),
     bust: () => transmit("bust"),
     lost: () => transmit("lost"),
     clear: () => talk.close(),
@@ -240,7 +245,8 @@ export function cops(scene, police, api) {
         seated = null;
       }
       const siren = !police.unit || police.scene ? "" : police.phase;
-      sound?.update(api.ear(), this.room ? [] : police.cruisers, {
+      const van = api.ambulance();
+      sound?.update(api.ear(), this.room ? [] : [...(van ? [van] : []), ...police.cruisers], {
         dt,
         siren,
         quiet: api.muted(),

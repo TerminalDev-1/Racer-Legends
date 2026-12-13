@@ -12,6 +12,8 @@ import { apartment } from "./home.js";
 import { jackets, wear } from "./pedestrian.js";
 import { patrolNearby, traffic } from "./traffic.js";
 import { Walker } from "./explore.js";
+import { Rescue } from "./rescue.js";
+import { ambulance } from "./ambulance.js";
 
 export function shopRoute(vehicle, target) {
   const style = target.style;
@@ -50,7 +52,7 @@ export function cityLife(scene, town, vehicle, api) {
     const res=await fetch("/api/dispatch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(chase),signal:AbortSignal.timeout(4000)});
     return (await res.json()).tactic;
   }
-  const police=new Patrol(ledger,{storage,choose,speedChecks:true,traffic:trafficSim.nearbyCars,nearby:p=>patrolNearby(trafficSim.cars,p),walkable:town.walkable,emit(name,data){
+  const police=new Patrol(ledger,{storage,choose,speedChecks:true,traffic:()=>[...trafficSim.nearbyCars(),...(rescue.van?[rescue.van]:[])],nearby:p=>patrolNearby(trafficSim.cars,p),walkable:town.walkable,victims:()=>rescue.waiting,aid:v=>rescue.firstAid(v),emit(name,data){
     if(name==="bust"){
       // Caught: the bag goes back, and the police know what was in it.
       if(police.robbed)police.robbed.amount=heist.loot||police.robbed.amount;
@@ -62,6 +64,7 @@ export function cityLife(scene, town, vehicle, api) {
     force.cue(name,data);
   }});
   const force=cops(scene,police,{...api,
+    ambulance:()=>rescue.van,
     // Nobody came out, so the officers go in.
     storm(){leave();say("Police are inside")},
     jailed({start}){api.setWalker(new Walker(start.x,start.z,start.yaw),false)},
@@ -73,6 +76,22 @@ export function cityLife(scene, town, vehicle, api) {
       roles:businesses.map(b=>b.role),
     }),
   });
+  // Whoever is hurt in a crash, and the ambulance that comes for them.
+  const rescue=new Rescue({
+    walk:(...args)=>police.walk(...args),
+    cars:()=>[...trafficSim.nearbyCars(),...police.streetCars],
+    player:()=>({car:vehicle,walker:shop?null:api.walker(),still:(api.walker()?!api.walker().remaining:api.stopped()) && !shop && !police.custody}),
+    walkable:town.walkable,
+    emit(name,data){
+      if(name==="examine"){
+        const line=data.closing>=14?"That was a big one. Any pain in your neck or back? No? Alright, you're good to go.":"Let me have a look at you. No cuts, good pulse. You're alright.";
+        api.say("Paramedic · "+(data.closing>=14?"No serious injuries":"You're alright"));
+        // Never over the officer at the other window.
+        if(!police.scene)api.speak(line,"medic");
+      }else force.cue(name,data);
+    },
+  });
+  const drawRescue=ambulance(scene,rescue);
   let lastEvent="";
   const { say } = api;
   let room,
@@ -371,6 +390,7 @@ export function cityLife(scene, town, vehicle, api) {
     },
     reset() {
       heist.reset();
+      rescue.reset();
       trafficSim.recover();
       fleeing = false;
       fade = null;
@@ -394,6 +414,7 @@ export function cityLife(scene, town, vehicle, api) {
     get patrol() {
       return patrol;
     },
+    rescue,
     get cars() {
       return trafficSim.cars;
     },
@@ -488,10 +509,12 @@ export function cityLife(scene, town, vehicle, api) {
         payoff=0;
       }
       w=api.walker();
+      rescue.update(dt);
       force.update(dt,time,!shop && !force.room);
+      drawRescue(dt,time,!shop && !force.room,day);
       // Whoever was hit waits there until the police are done.
       for(const c of trafficSim.nearbyCars())if(c.stalled>0 && police.unit && (police.wreck||police.scene))c.stalled=Math.max(c.stalled,5);
-      patrol=trafficSim.update(dt,time,vehicle,shop?null:w,day,police.streetCars,api.onTrafficImpact,!!twister?.alarm);
+      patrol=trafficSim.update(dt,time,vehicle,shop?null:w,day,police.streetCars,api.onTrafficImpact,!!twister?.alarm,rescue);
       if(event){say(event);lastEvent=event}
       const alert=$("patrolAlert"),jailed=police.custody==="jail";
       const left=jailed?police.scene.nights-police.served:0;

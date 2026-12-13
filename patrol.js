@@ -6,6 +6,7 @@ import { distance, angle, bearing, limitAt, road, snap } from "./navigation.js";
 import { STEP } from "./explore.js";
 import { casebook } from "./casebook.js";
 import { detour, gap } from "./detour.js";
+import { HURT } from "./rescue.js";
 
 const PATIENCE = 4, // seconds over the limit before anybody minds
   EASING = 4, // extra seconds to slow down where the limit drops
@@ -44,9 +45,9 @@ export class Patrol {
   lenient = false;
   constructor(
     ledger,
-    { storage, speedChecks = false, traffic, nearby = () => false, walkable = () => true, emit = () => {}, choose, limit = limitAt, patience = PATIENCE } = {},
+    { storage, speedChecks = false, traffic, nearby = () => false, walkable = () => true, victims = () => [], aid, emit = () => {}, choose, limit = limitAt, patience = PATIENCE } = {},
   ) {
-    Object.assign(this, { ledger, speedChecks, traffic, nearby, walkable, emit, choose, patience, posted: limit });
+    Object.assign(this, { ledger, speedChecks, traffic, nearby, walkable, victims, aid, emit, choose, patience, posted: limit });
     this.cases = casebook(storage);
     this.reset();
   }
@@ -70,6 +71,7 @@ export class Patrol {
     this.props = [];
     this.leaving = [];
     this.officers = [];
+    this.helper = null;
     this.scene = this.plan = this.strip = null;
     this.flat = this.deciding = this.ran = false;
     this.chased = this.siege = 0;
@@ -158,6 +160,7 @@ export class Patrol {
     return [
       ...this.officers,
       ...this.leaving.map((l) => l.officer).filter(Boolean),
+      ...(this.helper ? [this.helper] : []),
     ];
   }
   cruiser(values) {
@@ -321,7 +324,7 @@ export class Patrol {
     const prior = this.ledger.state.tickets;
     this.cases.book.crashes++;
     this.cases.save();
-    this.wreck = { x: at.x, z: at.z, police, car: !!other, impact, mph: Math.round(mph) };
+    this.wreck = { x: at.x, z: at.z, police, car: !!other, hurt: !!other && closing >= HURT, impact, mph: Math.round(mph) };
     const name = police ? "Hit a police car" : other ? "Collision" : "Crash";
     const event = name + " at " + impact + " mph" + this.charge(police ? 80 : 40, police ? "Hitting a police car" : "Careless driving");
     const detail = (police ? "Hitting a police car" : other ? "Collision with another car" : "Crashing off the road") + ", impact at " + impact;
@@ -412,6 +415,56 @@ export class Patrol {
     };
     this.officers.push(o);
     this.emit("door", o);
+  }
+  // The second officer looks after whoever got hurt until the medics are
+  // there, while the first one talks to the player.
+  assist(dt) {
+    let { helper: o } = this;
+    if (!o) {
+      const { unit } = this;
+      if (!unit || !this.wreck || !this.scene || this.phase !== "stop" || unit.speed > 0.5) return;
+      const victim = this.victims().find((v) => v.stage === "down" && distance(v, unit) < 60);
+      if (!victim) return;
+      o = this.helper = {
+        unit,
+        victim,
+        side: laneSign,
+        yaw: unit.yaw,
+        steps: 0,
+        progress: 0,
+        remaining: 0,
+        offset: 0,
+        t: 0,
+        ...local(unit, laneSign * 1.5, -0.2),
+      };
+      this.emit("door", o);
+    }
+    const { victim, unit } = o,
+      here = this.units.includes(unit) && this.phase === "stop";
+    o.pose = "";
+    o.reach = null;
+    if (here && ["down", "care", "lift"].includes(victim.stage)) {
+      o.t += dt;
+      const { post, hands, watch } = o.care ??= this.aid(victim);
+      if (victim.stage === "down" && !o.relieved) {
+        if (!this.walk(o, post, dt, 3.1) && distance(o, post) > 0.6) return;
+        // The medics are taking over.
+        if (victim.medicNear) return void (o.relieved = true);
+        o.remaining = 0;
+        this.face(o, post, dt);
+        o.pose = "kneel";
+        o.reach = hands(o.t);
+        victim.helped = true;
+      } else if (this.walk(o, watch, dt, 1.4)) {
+        o.pose = "waiting";
+        this.face(o, { yaw: bearing(o, victim) }, dt);
+      }
+      return;
+    }
+    if (this.walk(o, local(unit, o.side * 1.5, -0.2), dt, here ? 1.6 : 3.6) || (o.late = (o.late ?? 0) + dt) > 20) {
+      this.emit("door", o);
+      this.helper = null;
+    }
   }
   // Every vehicle somebody on foot has to walk around.
   get blockers() {
@@ -794,6 +847,8 @@ export class Patrol {
         return true;
       }
       l.t += dt;
+      // Not without the other officer.
+      if (this.helper?.unit === unit) l.t = 0;
       if (l.t > 22) return false;
       if (l.t > 1.2) {
         // Pull out past the player, then away down the street.
@@ -1004,6 +1059,7 @@ export class Patrol {
   update(dt,car,mph,walker=null,indoors=false){
     const previous=new Map(this.streetCars.map(u=>[u,{...pose(u),s:u.s,lane:u.lane}]));
     const event=this.advance(dt,car,mph,walker,indoors);
+    this.assist(dt);
     // Each moving car reserves its old position until its turn. This also
     // protects the player when braking, reversing or cutting across a bend.
     const cars=this.streetCars;
@@ -1108,6 +1164,10 @@ export class Patrol {
       return "Fleeing the stop · Police in pursuit";
     }
     // Officers left on the street get back in before their cruiser moves.
+    if (this.helper && this.phase === "chase" && !walker) {
+      this.officers.push(this.helper);
+      this.helper = null;
+    }
     if (this.officers.length && !walker) {
       this.officers = this.officers.filter((o) => {
         const door = local(o.unit, o.side * 1.5, -0.2);

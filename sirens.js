@@ -301,7 +301,7 @@ export function sirens(ctx) {
     ear = listener;
     const t = ctx.currentTime;
     out.gain.setTargetAtTime(quiet ? 0 : duck ? 0.42 : 1, t, 0.06);
-    const loud = siren ? units.filter((u) => u.active).slice(0, 3) : [];
+    const loud = units.filter((u) => u.active && (siren || u.siren)).slice(0, 3);
     while (speakers.length < Math.max(loud.length, Math.min(3, units.length)))
       speakers.push(speaker());
     speakers.forEach((s, i) => {

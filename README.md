@@ -76,9 +76,11 @@ Choose **Big Ben** in Kingston Maps for the clock tower near High Street. Its fo
 
 Every car is solid, yours included. A crash is judged by how hard the two bodies meet:
 
-- **Damage.** Bodywork crumples where it was hit, on your car and on theirs. Paint scrapes off, glass cracks, lamps break, parts and skid marks stay on the road. The diagram beside the speedometer shows which side took it and how much. A damaged car is slower and pulls to one side, and from heavy damage the engine smokes. Damage is saved with your career.
+- **Damage.** Bodywork crumples where it was hit, on your car and on theirs. Paint scrapes off, glass cracks, lamps break, parts and skid marks stay on the road.
+- **Condition.** The diagram beside the speedometer measures the real bodywork: each of its eight panels colours in by how far that part of the car is pushed in, and the number is the condition left, where 100% is a perfect car. Another hit never makes it go up. A badly damaged car is also slower, and smokes when its front is wrecked.
 - **Repair.** Stop at the **Garage** for a moment, with no police around, and pay for what is broken.
 - **Police.** Hitting another car at about 11 mph or more, any police car at all, or a wall at about 22 mph is always reported. It costs £40, or £80 for a police car, and a patrol comes to the scene. The crash is marked on the phone's map. Officers ask whether you are hurt and what happened, and check your answers against the crash.
+- **Injured people.** From a closing speed of about 11 mph the other driver gets out, shaken. From about 22 mph they are hurt and lie down by their car. A second officer gives first aid until the ambulance arrives, and traffic lets it through. Two paramedics treat a shaken driver on the spot, who then drives on. Somebody who is hurt is taken away on a stretcher. After a hard crash a paramedic checks on you too. `rescue.js` holds the rules and `ambulance.js` draws them.
 - **Stay there.** Drive more than 60 m away and it becomes a hit and run: another £60 and a pursuit.
 
 Reverse to clear a blocked lane. GPS waits for space and resumes the route.

@@ -1686,8 +1686,13 @@ nav #novaButton.active {
   stroke-linejoin: round;
   transition: fill 0.3s;
 }
-#wear span {
-  font: 700 11px/1 "Barlow Condensed";
-  letter-spacing: 0.4px;
+#wear b {
+  font: 700 14px/1 "Barlow Condensed";
   white-space: nowrap;
+}
+#wear span {
+  margin-top: 2px;
+  font: 700 9px/1 "Barlow Condensed";
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
 }

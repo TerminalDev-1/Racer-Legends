@@ -37,41 +37,51 @@ export class Damage {
     if (same) same.power = Math.min(1, Math.hypot(same.power, dent.power));
     else {
       this.dents.push(dent);
+      // The list is full: the smallest dent joins the one next to it, so the
+      // car never gets better by being hit again.
       if (this.dents.length > limit) {
         const least = this.dents.reduce((a, b) => (b.power < a.power ? b : a));
         this.dents.splice(this.dents.indexOf(least), 1);
+        const apart = (d) => Math.hypot(d.x - least.x, d.z - least.z);
+        const next = this.dents.reduce((a, b) => (apart(b) < apart(a) ? b : a));
+        next.power = Math.min(1, Math.hypot(next.power, least.power));
       }
     }
     this.save();
     return same ?? dent;
   }
-  // 0 is showroom, 1 is scrap.
+  // 0 is showroom, 1 is scrap. Scratches hardly count, one flattened end does.
   get total() {
-    return 1 - this.dents.reduce((left, d) => left * (1 - 0.55 * d.power), 1);
+    return 1 - this.dents.reduce((left, d) => left * (1 - 0.8 * d.power ** 1.6), 1);
   }
-  get percent() {
-    return Math.round(this.total * 100);
+  // What the dashboard shows: 100 is a perfect car, and only that.
+  get condition() {
+    return this.dents.length ? Math.max(1, Math.min(99, Math.round((1 - this.total) * 100))) : 100;
   }
-  // How bad each side is, for the dashboard.
+  // How far the metal is pushed in around the car, from 0 to 1. It is measured
+  // where the bodywork really bends, so one hit can show on two sides.
   get zones() {
-    const zone = { front: 0, rear: 0, left: 0, right: 0 };
-    for (const { x, z, power } of this.dents) {
-      const end = Math.abs(z) / HALF.length > Math.abs(x) / HALF.width;
-      const name = end ? (z < 0 ? "front" : "rear") : x < 0 ? "left" : "right";
-      zone[name] = Math.min(1, zone[name] + power);
-    }
-    return zone;
+    return Object.fromEntries(
+      Object.entries(panels).map(([name, spots]) => [
+        name,
+        Math.max(0, ...this.dents.flatMap((d) => spots.map(([x, z]) => press(x, z, d)))),
+      ]),
+    );
+  }
+  get front() {
+    const { noseLeft, noseRight } = this.zones;
+    return Math.max(noseLeft, noseRight);
   }
   // A bent car is slower and pulls towards the side that was hit.
   get pace() {
-    return 1 - 0.55 * Math.max(0, this.total - 0.2);
+    return 1 - 0.44 * this.total ** 4;
   }
   get pull() {
     const side = this.dents.reduce((sum, d) => sum + (d.z < 0.4 ? -Math.sign(d.x) * Math.min(1, Math.abs(d.x)) * d.power : 0), 0);
     return Math.max(-0.12, Math.min(0.12, side * 0.1));
   }
   get cost() {
-    return this.dents.length ? Math.max(10, Math.round((this.total * 160) / 5) * 5) : 0;
+    return this.dents.length ? Math.max(10, Math.round((this.total * 120) / 5) * 5) : 0;
   }
   repair() {
     this.dents = [];
@@ -79,6 +89,24 @@ export class Damage {
   }
 }
 
+// The outline of the car in eight parts, and points along each of them.
+const panels = {
+  noseLeft: [[-0.95, -2.3], [-0.5, -2.43]],
+  noseRight: [[0.95, -2.3], [0.5, -2.43]],
+  leftAhead: [[-1.1, -1.5], [-1.1, -0.9], [-1.1, -0.3]],
+  rightAhead: [[1.1, -1.5], [1.1, -0.9], [1.1, -0.3]],
+  leftBehind: [[-1.1, 0.3], [-1.1, 0.9], [-1.1, 1.5]],
+  rightBehind: [[1.1, 0.3], [1.1, 0.9], [1.1, 1.5]],
+  tailLeft: [[-0.95, 2.3], [-0.5, 2.43]],
+  tailRight: [[0.95, 2.3], [0.5, 2.43]],
+};
+// How far one dent moves a point, the same way `bend` does it.
+function press(x, z, d) {
+  const inward = (x - d.x) * d.nx + (z - d.z) * d.nz,
+    along = (z - d.z) * d.nx - (x - d.x) * d.nz;
+  const near = Math.max(0, 1 - Math.max(0, inward) / (0.45 + 1.05 * d.power)) * Math.exp(-((along / (0.4 + 0.8 * d.power)) ** 2));
+  return near ** 1.25 * d.power;
+}
 const hash = (x, y, z) => {
   const n = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453;
   return n - Math.floor(n);
