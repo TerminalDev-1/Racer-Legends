@@ -138,6 +138,37 @@ export function bodyshop(car, wheels) {
   };
 }
 
+// The bodywork ahead of the windscreen, for the view from the driver's seat.
+// It shares its corners and paint with the car, so every dent shows there too.
+export function bonnet(car, wheels) {
+  const group = new T.Group(),
+    turning = new Set(wheels);
+  for (const mesh of car.children) {
+    const own = mesh.isMesh && !turning.has(mesh) && mesh.geometry.attributes.ownAt;
+    if (!own) continue;
+    // The windscreen and roof are part of the cockpit already.
+    let top = 0;
+    for (let i = 0; i < own.count; i++) top = Math.max(top, own.getY(i));
+    if (top > 1) continue;
+    const ahead = [];
+    for (let i = 0; i < own.count; i += 3)
+      if (Math.max(own.getZ(i), own.getZ(i + 1), own.getZ(i + 2)) < -1.12) ahead.push(i, i + 1, i + 2);
+    if (!ahead.length) continue;
+    const g = new T.BufferGeometry();
+    for (const [name, attribute] of Object.entries(mesh.geometry.attributes)) g.setAttribute(name, attribute);
+    g.setIndex(ahead);
+    const part = new T.Mesh(g, mesh.material);
+    part.position.copy(mesh.position);
+    part.quaternion.copy(mesh.quaternion);
+    part.scale.copy(mesh.scale);
+    part.receiveShadow = true;
+    // Its outline moves with every crash.
+    part.frustumCulled = false;
+    group.add(part);
+  }
+  return group;
+}
+
 // ---- What a crash leaves behind ---------------------------------------------
 const PIECES = 260,
   PUFFS = 70,

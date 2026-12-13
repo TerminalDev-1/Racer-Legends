@@ -45,11 +45,11 @@ export function cockpit(scene) {
     new RoundedBoxGeometry(2.22, 0.34, 0.61, 4, 0.075),
     leather,
     0.28,
-    -0.41,
+    -0.455,
     -0.78,
   );
   const dashLight = new T.MeshBasicMaterial({ color: 0xff9b39 });
-  box(root, dashLight, 0.28, -0.324, -0.455, 2.2, 0.002, 0.008);
+  box(root, dashLight, 0.28, -0.369, -0.455, 2.2, 0.002, 0.008);
   // Recessed instrument binnacle with an aluminum edge.
   part(
     root,
@@ -85,7 +85,7 @@ export function cockpit(scene) {
       new RoundedBoxGeometry(0.129, 0.065, 0.028, 3, 0.012),
       trim,
       s * 0.345,
-      -0.267,
+      -0.312,
       -0.48,
     );
     part(
@@ -93,41 +93,13 @@ export function cockpit(scene) {
       new RoundedBoxGeometry(0.122, 0.06, 0.031, 3, 0.011),
       inset,
       s * 0.345,
-      -0.267,
+      -0.312,
       -0.479,
     );
-    box(root, trim, s * 0.345, -0.265, -0.45, 0.016, 0.02, 0.01);
+    box(root, trim, s * 0.345, -0.31, -0.45, 0.016, 0.02, 0.01);
   }
-  box(root, trim, 0.28, -0.305, -0.466, 2.22, 0.012, 0.01);
-  box(root, gold, 0.28, -0.323, -0.462, 2.22, 0.004, 0.01);
-  part(
-    root,
-    new RoundedBoxGeometry(2, 0.09, 1.1, 4, 0.043),
-    gold,
-    0.27,
-    -0.33,
-    -1.53,
-  ).rotation.x = -0.08;
-  for (const s of [-1, 1]) {
-    part(
-      root,
-      new RoundedBoxGeometry(0.13, 0.066, 0.98, 4, 0.031),
-      gold,
-      0.27 + s * 0.61,
-      -0.282,
-      -1.52,
-    ).rotation.x = -0.08;
-    box(
-      root,
-      inset,
-      0.27 + s * 0.49,
-      -0.281,
-      -1.48,
-      0.003,
-      0.007,
-      0.94,
-    ).rotation.x = -0.08;
-  }
+  box(root, trim, 0.28, -0.35, -0.466, 2.22, 0.012, 0.01);
+  box(root, gold, 0.28, -0.368, -0.462, 2.22, 0.004, 0.01);
   for (const s of [-1, 1]) {
     const x = 0.3 + s * 0.98;
     const pillar = box(root, leather, x, 0.09, -0.69, 0.071, 1.14, 0.092);
@@ -136,7 +108,7 @@ export function cockpit(scene) {
     box(root, leather, x, -0.44, 0, 0.09, 0.55, 1.9);
     box(root, trim, x, -0.17, 0, 0.095, 0.01, 1.9);
     for (let i = 0; i < 6; i++)
-      box(root, trim, s * 0.345, -0.28 + i * 0.006, -0.464, 0.09, 0.002, 0.01);
+      box(root, trim, s * 0.345, -0.325 + i * 0.006, -0.464, 0.09, 0.002, 0.01);
   }
   box(root, leather, 0.3, 0.52, 0, 2.1, 0.07, 1.12);
   const wheel = new T.Group();
@@ -239,6 +211,12 @@ export function cockpit(scene) {
   let last;
   return {
     root,
+    // The car's own bonnet, in its place in front of the driver.
+    fit(bonnet) {
+      bonnet.position.set(0.31, -1.12, 0);
+      bonnet.scale.x = laneSign;
+      root.add(bonnet);
+    },
     update(speed, bend) {
       wheel.rotation.z = laneSign * bend;
       if (last === speed) return;

@@ -1,6 +1,6 @@
 import { accident, contact, pose, rebound, slide, velocity } from "./collisions.js";
 import { Damage, bend, dentOn } from "./damage.js";
-import { aftermath, bodyshop } from "./wreck.js";
+import { aftermath, bodyshop, bonnet } from "./wreck.js";
 import { gap } from "./detour.js";
 import { knock } from "./traffic.js";
 import {aisle, entrance, gate, desk} from "./travel.js";
@@ -96,6 +96,7 @@ import { voices } from "./voices.js";
 import { microphone } from "./microphone.js";
 const cabin = cockpit(scene),
   water = ocean(scene);
+cabin.fit(bonnet(car, wheels));
 const renderFrame = cinema(renderer, scene, cam, town.street, cabin, car, sky);
 const lamp = new T.SpotLight(0xffefca, 0, 65, 0.56, 0.62, 1.2);
 scene.add(lamp, lamp.target);

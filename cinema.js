@@ -298,7 +298,7 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
     if (o.material?.isMeshPhysicalMaterial) finish.add(o.material);
   });
   function updateProbe() {
-    if (!car.visible || car.position.distanceTo(camera.position) > 30) return;
+    if (car.position.distanceTo(camera.position) > 30) return;
     const { seconds, day } = sky.climate;
     if (seconds - lastTime < 0.45 && Math.abs(day - lastDay) < 0.25) return;
     if (
@@ -312,9 +312,12 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky) {
     last.copy(car.position);
     probe.position.copy(car.position);
     probe.position.y = 1.18;
-    car.visible = false;
+    const outside = car.visible,
+      inside = cabin.root.visible;
+    car.visible = cabin.root.visible = false;
     probe.update(renderer, scene);
-    car.visible = true;
+    car.visible = outside;
+    cabin.root.visible = inside;
     for (const m of finish) {
       if (!m.envMap) {
         m.envMap = cube.texture;
