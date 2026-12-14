@@ -163,7 +163,7 @@ export function makeFlight(destination) {
         part(cabin, pad, 0xcee1df, x, 1.28, i + 0.31, 0.46, 0.25, 0.19);
         if (i === -2 && side === -1) continue;
         if (i >= -5 && i <= -3 && col === 0.75)
-          passengers.push({ draw: pedestrian(cabin, "passenger" + i), x, z: i });
+          passengers.push({ draw: pedestrian(cabin, "passenger" + i, { keen: 0 }), x, z: i });
       }
     }
   }

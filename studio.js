@@ -217,7 +217,7 @@ export function studio({ wall, air, program: now }) {
   scene.add(gallery, key, key.target, fill, fill.target, rim, house);
   // ---- People ----------------------------------------------------------------------------------
   const still = { steps: 0, progress: 0, remaining: 0, offset: 0, bob: 0 };
-  const cast = (outfit, at) => ({ draw: pedestrian(scene, outfit), w: { ...still, ...at } });
+  const cast = (outfit, at) => ({ draw: pedestrian(scene, outfit, { keen: 0 }), w: { ...still, ...at } });
   const anchors = [0, 1].map((i) => cast("anchor" + i, { x: i ? 0.78 : -0.78, z: -4.28, yaw: Math.PI + (i ? -0.08 : 0.08), pose: "seated", lift: 0.2 }));
   const crew = [
     ...pedestals.map(([x, z, ry]) => cast("crew", { x: x + Math.sin(ry) * 0.98, z: z + Math.cos(ry) * 0.98, yaw: ry, pose: "waiting" })),

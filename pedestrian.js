@@ -58,7 +58,8 @@ const palms = {
 };
 
 // `outfit` is a name from wardrobe.js, or the clothes themselves. `keen` above 1
-// saves detail: the person looks that many times further away than they are.
+// saves detail: the person looks that many times further away than they are. 0 is
+// for pictures taken with another camera than the game's: always full detail.
 export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
   const police = outfit === "police",
     // The player is whoever was picked at the start.

@@ -57,7 +57,7 @@ function portrait(renderer, who, canvas) {
   c.fillRect(0, 0, 64, 256);
   scene.background = new T.CanvasTexture(back);
   scene.background.colorSpace = T.SRGBColorSpace;
-  const draw = pedestrian(scene, duty ? "officer" : who);
+  const draw = pedestrian(scene, duty ? "officer" : who, { keen: 0 });
   draw({ x: 0, z: 0, yaw: Math.PI - (bad ? -0.42 : duty ? -0.2 : 0.42), steps: 0, progress: 0, remaining: 0, offset: 0, bob: 0, pose: who === "civilian" ? "waiting" : "" }, true, 1.2);
   const light = (color, power, x, y, z) => {
     const l = new T.DirectionalLight(color, power);
@@ -104,7 +104,7 @@ export function menu({ renderer, opened, closed }) {
       place = worlds[saved.region ?? "uk"];
     add("h2", life.name);
     add("p", life.line);
-    add("small", place.city + " · " + place.money + (saved.cash ?? 120).toLocaleString("en") + " · " + (life.id === "police" ? (saved.duty?.arrests ?? 0) + " arrests" : (models.find((m) => m.id === saved.drives) ?? models[0]).name));
+    add("small", place.city + " · " + place.money + (saved.cash ?? 120).toLocaleString("en") + " · " + (life.id === "police" ? (saved.duty?.arrests ?? 0) + (saved.duty?.arrests === 1 ? " arrest" : " arrests") : (models.find((m) => m.id === saved.drives) ?? models[0]).name));
     card.append(canvas, text);
     card.onclick = () => pick(i);
     card.onpointerenter = () => mark(i);

@@ -206,7 +206,7 @@ export function passage() {
     blur.renderOrder = 3;
   }
   const left = -1, // in a plane the pilot always sits on the left
-    pilot = pedestrian(cabin, "smuggler"),
+    pilot = pedestrian(cabin, "smuggler", { keen: 0 }),
     him = { steps: 0, progress: 0, remaining: 0, offset: 0, bob: 0, x: left * 0.42, z: -0.62, yaw: 0, pose: "seated", lift: 0.84 };
   const cabLight = new T.PointLight(0xffb570, 1.6, 4, 1.6);
   cabLight.position.set(0.1, 2.3, -1.1);
