@@ -20,7 +20,7 @@ export class Gunfire {
     let g = this.guns.get(id);
     if (!g) this.guns.set(id, (g = { t: gun.pause * 0.6, shot: 0, vx: target.vx ?? 0, vz: target.vz ?? 0 }));
     g.fresh = true;
-    const k = Math.min(1, dt / LAG);
+    const k = Math.min(1, dt / (gun.lag ?? LAG));
     g.vx += ((target.vx ?? 0) - g.vx) * k;
     g.vz += ((target.vz ?? 0) - g.vz) * k;
     const gap = Math.hypot(target.x - from.x, target.z - from.z);
@@ -37,7 +37,8 @@ export class Gunfire {
     return true;
   }
   fire(from, target, gun, g, gap) {
-    const t = gap / SPEED,
+    const speed = gun.speed ?? SPEED,
+      t = gap / speed,
       x = target.x + g.vx * t,
       z = target.z + g.vz * t;
     // Left, right and straight on, in turn.
@@ -46,7 +47,8 @@ export class Gunfire {
     const far = Math.hypot(x - from.x, z - from.z) || 1;
     const b = {
       x: from.x, y: from.y, z: from.z,
-      vx: Math.sin(a) * SPEED, vz: Math.cos(a) * SPEED, vy: ((target.y - from.y) / far) * SPEED,
+      vx: Math.sin(a) * speed, vz: Math.cos(a) * speed, vy: ((target.y - from.y) / far) * speed,
+      speed,
       left: gun.range * 1.25, team: gun.team, power: gun.power,
     };
     this.bullets.push(b);
@@ -59,9 +61,10 @@ export class Gunfire {
       g.fresh = false;
     }
     this.bullets = this.bullets.filter((b) => {
-      const step = Math.min(b.left, SPEED * dt),
-        dx = b.vx / SPEED,
-        dz = b.vz / SPEED;
+      const speed = b.speed ?? SPEED,
+        step = Math.min(b.left, speed * dt),
+        dx = b.vx / speed,
+        dz = b.vz / speed;
       let first = null,
         at = step;
       for (const t of targets) {
@@ -81,7 +84,7 @@ export class Gunfire {
         }
       b.x += dx * at;
       b.z += dz * at;
-      b.y += (b.vy / SPEED) * at;
+      b.y += (b.vy / speed) * at;
       b.left -= step;
       if (first) {
         first.hit?.({ x: b.x, y: b.y, z: b.z, nx: -dx, nz: -dz, power: b.power });

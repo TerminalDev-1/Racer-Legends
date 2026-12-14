@@ -9,10 +9,9 @@ export const FAR = 140,
   CLEAR = 5,
   HOLD = 3,
   SPRINT = 24, // how long their engines take being flat out
-  WARNING = 6; // seconds of shouting before anybody shoots
-// They carry rifles. Past 48 metres they hold their fire, and alongside they
-// put the gun down and try to board.
-export const RIFLE = { range: 48, burst: 3, every: 0.16, pause: 1.9, spread: 0.035, team: "police", power: 6 };
+  WARNING = 8; // seconds of shouting before anybody shoots
+// They carry rifles, but shooting from a bouncing boat is sloppy and slow.
+export const RIFLE = { range: 46, burst: 3, every: 0.4, pause: 3.0, spread: 0.14, lag: 1.4, speed: 50, team: "police", power: 6 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const away = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 

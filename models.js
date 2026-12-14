@@ -1,3 +1,5 @@
+import { region } from "./world.js";
+
 // Every car you can own. `top` is in mph; `go`, `grip` and `stop` multiply how
 // hard it accelerates, turns and brakes; `soft` is how badly a crash bends it.
 // `spec` is the body: see bodywork.js for the rows and the cabin.
@@ -122,7 +124,44 @@ export const models = [
     look: { wheel: [0.365, 0.33, 8], rim: 0x1c1e21, lamps: "blade", tail: "bar", spoiler: "wing", fin: true, splitter: true, pipes: [-0.1, 0.1] },
   },
 ];
-export const modelOf = (id) => models.find((m) => m.id === id) ?? models[1];
+// Cars that turn up but are never for sale: the taxi and the smuggler's van.
+const cab = { uk: [0x15171a], us: [0xf0b21a], pk: [0xe9c53a], in: [0x17181a, 0xf2b90c] }[region];
+export const hired = [
+  {
+    id: "taxi", name: "Taxi", top: 90, go: 1, grip: 1, stop: 1, soft: 1, eye: 0.1, sound: { pitch: 0.95 },
+    colors: [["Taxi", cab[0]]],
+    spec: {
+      floor: 0.2, hub: 0.335, radius: 0.385, arches: [-1.42, 1.4],
+      rows: [
+        [-2.32, 0.82, 0.66, 0.7], [-2.22, 0.92, 0.78, 0.82], [-1.42, 0.955, 0.88, 0.91], [-0.5, 0.935, 0.92, 0.945], [0.6, 0.935, 0.93, 0.95],
+        [1.4, 0.955, 0.94, 0.96], [2.12, 0.92, 0.91, 0.94], [2.28, 0.84, 0.85, 0.87],
+      ],
+      cabin: [
+        [-0.96, 0.9, 0.91, 0.78, 0.7], [-0.46, 0.92, 1.26, 0.84, 0.67], [-0.1, 0.93, 1.46, 0.85, 0.66], [0.6, 0.94, 1.5, 0.85, 0.65],
+        [1.15, 0.94, 1.42, 0.83, 0.64], [1.74, 0.94, 0.98, 0.75, 0.6],
+      ],
+      roof: [-0.1, 1.12], pillars: [[0.3, 0.42], [1.05, 1.2]],
+    },
+    look: { wheel: [0.335, 0.21, 10], rim: 0xb9bec2, lamps: "round", tail: "blocks", grille: "wide", band: cab[1] ?? 0x16181b, sign: "TAXI" },
+  },
+  {
+    id: "van", name: "Van", top: 90, go: 1, grip: 1, stop: 1, soft: 1, eye: 0.5, sound: { pitch: 0.7 },
+    colors: [["Grey", 0x3a3f45]],
+    spec: {
+      floor: 0.26, hub: 0.36, radius: 0.42, arches: [-1.62, 1.62],
+      rows: [
+        [-2.52, 0.86, 0.84, 0.9], [-2.44, 0.94, 0.96, 1.02], [-1.62, 0.985, 1.07, 1.11], [0, 0.985, 1.11, 1.14], [2.5, 0.985, 1.11, 1.14], [2.6, 0.965, 1.07, 1.1],
+      ],
+      cabin: [
+        [-1.82, 1.08, 1.09, 0.92, 0.85], [-1.3, 1.1, 1.72, 0.94, 0.85], [-0.98, 1.11, 2.08, 0.95, 0.85], [-0.1, 1.12, 2.2, 0.955, 0.86],
+        [2.38, 1.12, 2.2, 0.955, 0.86], [2.56, 1.12, 1.5, 0.945, 0.86],
+      ],
+      roof: [-0.98, 2.42], pillars: [[-0.2, 2.42]],
+    },
+    look: { wheel: [0.36, 0.23, 6], rim: 0x8b9094, lamps: "wide", tail: "stack", grille: true, rack: false, flares: true },
+  },
+];
+export const modelOf = (id) => models.find((m) => m.id === id) ?? hired.find((m) => m.id === id) ?? models[1];
 
 // What the player owns and drives, kept in the same save as the money.
 export function garage(ledger) {

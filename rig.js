@@ -225,6 +225,30 @@ export function body(model) {
     put(dark, box(1.1, 0.08, 0.06, 0, 2.06, -0.5));
     for (let i = 0; i < 4; i++) put(stripe, box(0.2, 0.055, 0.02, -0.39 + i * 0.26, 2.06, -0.536));
   }
+  if (look.band) {
+    const belt = new T.MeshStandardMaterial({ color: look.band, roughness: 0.4 });
+    for (const s of [-1, 1]) put(belt, box(0.008, 0.14, gap * 0.98, s * (side(mid, 0.62) + 0.004), 0.62, mid));
+  }
+  if (look.sign) {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 80;
+    const ink = c.getContext("2d");
+    ink.fillStyle = "#ffb52e";
+    ink.fillRect(0, 0, 256, 80);
+    ink.fillStyle = "#15100a";
+    ink.font = "900 62px Arial";
+    ink.textAlign = "center";
+    ink.fillText(look.sign, 128, 62);
+    const print = new T.CanvasTexture(c);
+    print.colorSpace = T.SRGBColorSpace;
+    const lit = new T.MeshBasicMaterial({ map: print });
+    lit.color.setScalar(1.7);
+    const y = roofOf(0.2) + 0.13;
+    put(dark, box(0.62, 0.04, 0.2, 0, y - 0.1, 0.2));
+    const board = add(new T.BoxGeometry(0.56, 0.18, 0.15), [dark, dark, dark, dark, lit, lit]);
+    board.position.set(0, y, 0.2);
+  }
   if (look.spare) {
     put(rubber, tube(0.4, 0.24, 0, 1.06, rear + 0.13, 30, "z"));
     put(alloy, tube(0.23, 0.26, 0, 1.06, rear + 0.135, 24, "z"));

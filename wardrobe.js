@@ -26,5 +26,6 @@ export const wardrobe = {
   // The other life.
   criminal: { look: [0x0d0e11, 0x0d0e11, 0x121317, 0x0e0f12], mask: true },
   brother: { look: [0xb37651, 0x15100d, 0x2a2420, 0x1d222c], beard: true, chain: true },
+  smuggler: { look: [0xc08a66, 0x2b2622, 0x3d3226, 0x2c2f33], beard: true, headset: true },
   cabbie: { look: [0xa36b47, 0x1a1411, 0xd8d2c0, 0xcfc8b4], beard: true, long: false, kurta: 0xd8d2c0 },
 };

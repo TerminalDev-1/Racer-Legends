@@ -23,6 +23,10 @@ export function phone(act, life, api) {
   const doors = { Home: HOME, "Crown Jewelers": JEWELER, ...Object.fromEntries(venues.map((v) => [v.name, v.style])) };
   function select(destination) {
     get("directory").open = false;
+    if (destination === "Alley") {
+      act({ mode: "Hide" });
+      return life.guideAlley();
+    }
     if (destination in doors) {
       act({ mode: "Hide" });
       return life.travel(doors[destination]);
@@ -206,7 +210,7 @@ export function phone(act, life, api) {
     };
     const labels = [{ x: X(pos.x), y: Z(pos.z), width: 68 }];
     for (const [name, p] of Object.entries(
-      nav ? { [nav.name]: nav.goal } : { Home: nearestShop(life.doors, pos, HOME), ...Object.fromEntries(venues.map((v) => [v.name, v])), ...places },
+      nav ? { [nav.name]: nav.goal } : { ...(life.alleyPin ? { Alley: life.alleyPin } : {}), Home: nearestShop(life.doors, pos, HOME), ...Object.fromEntries(venues.map((v) => [v.name, v])), ...places },
     )) {
       const x = X(p.x),
         y = Z(p.z);
@@ -234,17 +238,17 @@ export function phone(act, life, api) {
         c.stroke();
       }
       dot(x, y, 13, "#fff");
-      dot(x, y, 9, "#f44e51");
+      dot(x, y, 9, name === "Alley" ? "#27c76f" : "#f44e51");
       if (labelY === undefined) continue;
       labels.push({ x: u, y: labelY, width });
       c.shadowColor = "#223c5633";
       c.shadowBlur = 10;
       c.beginPath();
       c.roundRect(u - width / 2, labelY - 21, width, 42, 21);
-      c.fillStyle = "white";
+      c.fillStyle = name === "Alley" ? "#0f7a42" : "white";
       c.fill();
       c.shadowBlur = 0;
-      c.fillStyle = "#17324a";
+      c.fillStyle = name === "Alley" ? "white" : "#17324a";
       c.fillText(name, u, labelY + 8);
       pins.push({ x: u, y: labelY, width, name });
     }

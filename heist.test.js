@@ -24,7 +24,7 @@ test("every register pays what it holds, rings the alarm and brings the police",
     assert.equal(heist.loot, till);
     assert.equal(heist.alarm, shop);
     assert.ok(heist.hot);
-    run(heist, 28);
+    run(heist, 73);
     assert.ok(!names(heard).includes("raid"));
     run(heist, 2);
     assert.deepEqual(names(heard), ["holdup", "alarm", "raid"]);
@@ -105,8 +105,8 @@ test("jewellery dispatch gives a full minute from the first case, without restar
     heist.update(0.75);
     if (i < CASES - 1) heist.update(15.25);
   }
-  assert.equal(heist.response, 12);
-  heist.update(11.99);
+  assert.equal(heist.response, 67);
+  heist.update(66.99);
   assert.ok(!names(heard).includes("raid"));
   heist.update(0.01);
   heist.update(60);
@@ -123,7 +123,7 @@ test("in a bar the till and every wallet can go, on one alarm", () => {
   run(heist, 3);
   assert.equal(heist.register(shop), false);
   assert.equal(heist.loot, 80 + businesses[BAR].till);
-  run(heist, 30);
+  run(heist, 75);
   assert.equal(names(heard).filter((n) => n === "raid").length, 1);
 });
 test("a lock always opens, quietly, and the neighbours always call", () => {
@@ -140,7 +140,7 @@ test("a lock always opens, quietly, and the neighbours always call", () => {
   heist.take(shop, 2, { value: 900, seconds: 4, name: "the safe" });
   run(heist, 4.1);
   assert.equal(heist.loot, 900);
-  run(heist, 52);
+  run(heist, 97);
   const [, raid] = heard.find(([name]) => name === "raid");
   assert.equal(raid.burglary, true);
   assert.deepEqual(names(heard), ["lock", "lock", "tipped", "open", "reach", "taken", "raid"]);

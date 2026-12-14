@@ -53,6 +53,8 @@ const radio = {
     "Vehicle through the railing and afloat. Launch the boats.",
   ],
   boats: ["Marine unit on the water. Two boats, closing in.", "We see the car. Boat. Whatever that is."],
+  backup: ["Officers down. Every unit in the area, go, go, go.", "We need more people down here. Now."],
+  shots: ["Shots fired! Suspect has a gun. Keep your distance."],
   fire: ["Suspect is not stopping. Rifles up, aim for the engine.", "You were warned. Open fire on that engine."],
   bump: ["Contact, contact. Suspect's hull took a hit."],
   ashore: ["Suspect has come up a slipway. Cars, it is yours again."],
@@ -61,7 +63,7 @@ const radio = {
 // Puts the police into the scene: officers, spikes, sirens, radio and the
 // talk at the window. Patrol decides what happens, this shows and plays it.
 export function cops(scene, police, api) {
-  const officers = [0, 1, 2].map(() => pedestrian(scene, "police"));
+  const officers = Array.from({ length: 6 }, () => pedestrian(scene, "police"));
   const sentries = [0,1].map(()=>pedestrian(scene,"police"));
   const spikes = new T.Group();
   const steel = new T.MeshStandardMaterial({ color: 0xc8ccd2, metalness: 0.8, roughness: 0.35 }),
@@ -258,6 +260,8 @@ export function cops(scene, police, api) {
     ambulance: () => transmit("ambulance"),
     bust: () => transmit("bust"),
     lost: () => transmit("lost"),
+    backup: () => transmit("backup"),
+    shots: () => transmit("shots"),
     river: () => transmit("river"),
     boats() {
       sound?.airhorn(api.marine().boats[0]);

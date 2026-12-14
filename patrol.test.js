@@ -461,7 +461,7 @@ test("the first alarm uses normal dispatch, a recognised repeat can dispatch onc
   heist.register(shop);
   heist.update(3);
   assert.ok(heist.repeat);
-  assert.equal(heist.response,30);
+  assert.equal(heist.response,75);
   heist.dispatch(true);
   heist.update(61);
   assert.equal(calls,1);
@@ -550,4 +550,66 @@ test("on foot the police car drives up to the mask and the officers get out", ()
   // Standing still in front of them ends in handcuffs, without a chat.
   assert.ok(patrol.custody);
   assert.ok(!heard.includes("talk"));
+});
+
+const street = { avenue: 120, side: 1, z: 280, x: 109 };
+const gunfight = (options = {}) => {
+  const all = setup({ wanted: true, armed: () => true, ...options });
+  const walker = new Walker(131, 285, 0);
+  all.patrol.update(1 / 30, all.car, 0, walker);
+  all.patrol.ambush(walker, street);
+  return { ...all, walker };
+};
+test("an ambush brings people on foot and in cars, and they shoot instead of grabbing", () => {
+  const { patrol, car, walker } = gunfight();
+  assert.equal(patrol.units.length, 3);
+  assert.equal(patrol.officers.length, 2);
+  drive(patrol, car, 12, 0, { walker });
+  assert.equal(patrol.officers.length, 6);
+  assert.ok(patrol.shooters.length >= 4);
+  assert.equal(patrol.scene, null);
+  for (const o of patrol.officers) assert.ok(Math.hypot(o.x - walker.x, o.z - walker.z) > 4);
+});
+test("once everybody is down more come, and after those it is over", () => {
+  const { patrol, car, walker, heard } = gunfight();
+  const log = [];
+  for (let i = 0; i < 60 && patrol.unit; i++) {
+    log.push(...drive(patrol, car, 1, 0, { walker }));
+    for (const o of [...patrol.officers]) patrol.wound(o, 34), patrol.wound(o, 34), patrol.wound(o, 34);
+  }
+  assert.ok(heard.includes("backup"));
+  assert.deepEqual(log.slice(-1), ["You fought them off"]);
+  assert.equal(patrol.fallen.length, 10);
+  assert.ok(patrol.docket.list.some((o) => o.kind === "shooting"));
+  // The hurt ones are gone a while later, and so are their cars.
+  drive(patrol, { ...car }, 90, 0, { walker: new Walker(131, 285, 0) });
+  assert.equal(patrol.fallen.length, 0);
+});
+test("going down in a gunfight ends in an arrest", () => {
+  const { patrol, car, walker } = gunfight();
+  drive(patrol, car, 8, 0, { walker });
+  patrol.bust();
+  drive(patrol, car, 20, 0, { walker });
+  assert.ok(patrol.custody);
+});
+test("driving off in a gunfight turns it back into a chase", () => {
+  const { patrol, car, walker } = gunfight();
+  drive(patrol, car, 8, 0, { walker });
+  patrol.wound(patrol.officers[0], 100);
+  drive(patrol, car, 10, 0);
+  assert.equal(patrol.phase, "chase");
+  assert.equal(patrol.officers.length, 0);
+  drive(patrol, car, 25, 240);
+  assert.equal(patrol.unit, null);
+});
+
+test("civilian crashes wait for crashDelay before a police car arrives", () => {
+  const { patrol, car } = setup({ crashDelay: 60 });
+  drive(patrol, car, 2, 40);
+  patrol.collision({ other: { x: car.x, z: car.z - 5, yaw: 0 }, mph: 40, closing: 12, at: { x: car.x, z: car.z } });
+  assert.equal(patrol.unit, null);
+  drive(patrol, car, 30, 0);
+  assert.equal(patrol.unit, null);
+  drive(patrol, car, 35, 0);
+  assert.ok(patrol.unit);
 });

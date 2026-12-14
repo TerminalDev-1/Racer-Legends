@@ -46,9 +46,9 @@ export class Patrol {
   lenient = false;
   constructor(
     ledger,
-    { storage, speedChecks = false, traffic, nearby = () => false, walkable = () => true, victims = () => [], aid, emit = () => {}, choose, limit = limitAt, patience = PATIENCE, court = false, wanted = false, sighted = () => null } = {},
+    { storage, speedChecks = false, traffic, nearby = () => false, walkable = () => true, victims = () => [], aid, emit = () => {}, choose, limit = limitAt, patience = PATIENCE, court = false, wanted = false, sighted = () => null, armed = () => false, crashDelay = 0 } = {},
   ) {
-    Object.assign(this, { ledger, speedChecks, traffic, nearby, walkable, victims, aid, emit, choose, patience, court, posted: limit, wanted, sighted });
+    Object.assign(this, { ledger, speedChecks, traffic, nearby, walkable, victims, aid, emit, choose, patience, court, posted: limit, wanted, sighted, armed, crashDelay });
     this.cases = casebook(storage);
     // Everything no judge has seen yet.
     this.docket = docket(this.cases.book, () => this.cases.save());
@@ -75,12 +75,15 @@ export class Patrol {
     this.props = [];
     this.leaving = [];
     this.officers = [];
+    this.fallen = [];
+    this.waves = this.fighting = 0;
+    this.ambushed = false;
     this.helper = null;
     this.scene = this.plan = this.strip = null;
     this.flat = this.deciding = this.ran = false;
     this.chased = this.siege = 0;
     this.dodged = [];
-    this.robbed = this.wreck = null;
+    this.robbed = this.wreck = this.pendingCrash = null;
     this.site = false;
     this.message = "";
     this.messageTime = this.range = this.ids = this.mph = 0;
@@ -116,6 +119,35 @@ export class Patrol {
     }
     this.start("Wanted", "Wanted by the police", undefined, gap, unit);
     return "Recognised by a police car · Run";
+  }
+  // They were waiting outside: three cars from along the street, and two
+  // officers who are already out and running.
+  ambush(walker, shop) {
+    if (this.custody) return;
+    if (this.unit) this.finish();
+    this.walker = walker;
+    this.trail = [];
+    this.record(this.car ?? walker);
+    this.approachShop(shop);
+    this.ambushed = true;
+    this.start("Wanted", "Fleeing the country", undefined, 62);
+    this.waves = 1;
+    const yaw = this.trail.at(-1).yaw;
+    for (const [i, u] of this.units.slice(0, 2).entries()) {
+      this.deploy(u, i ? laneSign : -laneSign);
+      const o = this.officers.at(-1);
+      Object.assign(o, this.footing({ x: walker.x + Math.sin(yaw) * (i ? -26 : 24), z: walker.z + Math.cos(yaw) * (i ? -26 : 24) }, walker));
+    }
+    this.announce("They followed you · Fight your way out");
+  }
+  // The closest spot to that one that somebody can stand on.
+  footing(p, { x }) {
+    for (let d = 0; d < 12; d += 0.5)
+      for (const s of [1, -1]) {
+        const at = { x: x + (p.x - x) + s * d, z: p.z };
+        if (this.walkable(at.x, at.z)) return at;
+      }
+    return p;
   }
   // Everything with wheels, for the street to draw and collide with.
   get cruisers() {
@@ -192,6 +224,7 @@ export class Patrol {
   get agents() {
     return [
       ...this.officers,
+      ...this.fallen,
       ...this.leaving.map((l) => l.officer).filter(Boolean),
       ...(this.helper ? [this.helper] : []),
     ];
@@ -294,7 +327,7 @@ export class Patrol {
     this.phase = "chase";
     this.slow = this.far = 0;
     this.next = 5;
-    if (this.units.length === 1) this.add(this.robbed && !recognized ? 108 : 48, 3);
+    if (this.units.length === 1) this.add(this.robbed && !recognized ? 130 : 48, 3);
     if (this.wanted && this.units.length === 2) this.add(84, -3.1);
     this.emit("chase");
   }
@@ -410,9 +443,13 @@ export class Patrol {
     if (this.unit) {
       // They saw it happen. On a normal stop that is one more thing to explain.
       if (this.phase === "stop") this.reason = this.detail = detail;
-    } else this.start(name, detail, prior, 95);
+    } else if (police || !this.crashDelay || this.nearby(at)) {
+      this.start(name, detail, prior, 95);
+    } else {
+      this.pendingCrash = { t: this.crashDelay, name, detail, prior };
+    }
     this.emit("collision", this.wreck);
-    this.announce(event + (this.phase === "stop" ? " · Stay at the scene" : ""));
+    this.announce(event + (this.phase === "stop" || this.pendingCrash ? " · Stay at the scene" : ""));
     return this.message;
   }
   charge(amount, title, detail = "") {
@@ -923,7 +960,10 @@ export class Patrol {
   // The stop is over. Officers walk back, get in and drive off in their own
   // time while the player is free to go.
   finish() {
-    this.wreck = null;
+    this.wreck = this.pendingCrash = null;
+    this.collect();
+    this.waves = this.fighting = 0;
+    this.ambushed = false;
     for (const post of this.posts) post.unit.active = false;
     for (const unit of this.units) {
       unit.active = false;
@@ -950,6 +990,8 @@ export class Patrol {
     this.props = [];
   }
   depart(dt, player) {
+    for (const o of this.fallen) o.t += dt;
+    this.fallen = this.fallen.filter((o) => o.t < 45 && distance(o, player) < 140);
     this.leaving = this.leaving.filter((l) => {
       const { unit, officer } = l;
       if (officer) {
@@ -1223,6 +1265,14 @@ export class Patrol {
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.record(car);
     this.depart(dt, walker || car);
+    if (this.pendingCrash && !this.unit && !this.scene) {
+      this.pendingCrash.t -= dt;
+      if (this.pendingCrash.t <= 0) {
+        const { name, detail, prior } = this.pendingCrash;
+        this.pendingCrash = null;
+        this.start(name, detail, prior, 115);
+      }
+    }
     let event = "";
     const limit = this.posted(car);
     if (limit < this.limit) {
@@ -1298,6 +1348,18 @@ export class Patrol {
       this.officers.push(this.helper);
       this.helper = null;
     }
+    if (this.fighting && !walker) {
+      // The gun stays in the car, and whoever is still on their feet runs back
+      // to theirs.
+      this.collect();
+      this.fighting = this.waves = 0;
+      if (!this.units.length) return this.routed();
+      for (const u of this.units) {
+        delete u.hold;
+        u.empty = false;
+        u.out = 0;
+      }
+    }
     if (this.officers.length && !walker) {
       this.officers = this.officers.filter((o) => {
         const door = local(o.unit, o.side * 1.5, -0.2);
@@ -1344,6 +1406,8 @@ export class Patrol {
   // The driver bailed out, so the officers do too.
   onFoot(dt, indoors) {
     const { walker } = this;
+    if (this.armed() && !indoors) return this.firefight(dt);
+    for (const o of this.officers) o.aim = null;
     // They know where a robber is, so hiding in that same shop does not work.
     const trapped = indoors === "robbery",
       hidden = indoors && !trapped;
@@ -1387,8 +1451,121 @@ export class Patrol {
     this.slow = !indoors && gap < 1.5 ? this.slow + dt : 0;
     if (this.slow > 0.35) return this.bust();
   }
+  // Against somebody with a gun they keep their distance, take cover behind
+  // nothing at all, and shoot. Two get out of every car. Once all of them are
+  // down, one more lot arrives, and after that nobody is left to send.
+  firefight(dt) {
+    const { walker } = this;
+    this.settle(false, true);
+    this.fighting += dt;
+    if (!this.ran) {
+      this.ran = true;
+      this.emit("foot");
+    }
+    const driving = this.units.filter((u) => !u.empty);
+    if (driving.length) {
+      this.follow(dt, 0);
+      for (const u of driving) {
+        u.out = u.speed < 1.5 || distance(u, walker) < 13 ? (u.out ?? 0) + dt : 0;
+        if (u.out < 0.35) continue;
+        u.speed = 0;
+        u.hold = this.travel - u.s;
+        u.empty = true;
+        const crew = this.officers.filter((o) => o.unit === u).length;
+        for (const side of [-laneSign, laneSign].slice(crew)) this.deploy(u, side);
+      }
+    }
+    let gap = Infinity;
+    this.officers.forEach((o, i) => {
+      o.hp ??= 100;
+      if (o.down) return;
+      const away = distance(o, walker),
+        sees = this.sees(o, walker);
+      gap = Math.min(gap, away);
+      // A half circle of them, each at their own distance.
+      const keep = 9 + (i % 3) * 2.6;
+      if (away > keep || !sees) {
+        const a = bearing(walker, o) + ((i % 3) - 1) * 0.5;
+        const spot = { x: walker.x - Math.sin(a) * (keep - 1), z: walker.z - Math.cos(a) * (keep - 1) };
+        this.walk(o, sees && this.walkable(spot.x, spot.z) ? spot : walker, dt, 3.5);
+      } else {
+        o.remaining = 0;
+        this.face(o, { yaw: bearing(o, walker) }, dt);
+      }
+      o.armed = true;
+      o.aim = sees && away < 34 ? walker : null;
+    });
+    this.range = Number.isFinite(gap) ? Math.round(gap) : Math.round(this.closest(walker));
+    const standing = this.officers.some((o) => !o.down);
+    if (!standing && this.units.every((u) => u.empty)) {
+      if (this.waves-- > 0) {
+        for (const [i, lane] of [-3.1, 3].entries()) this.add(105 + i * 26, lane);
+        this.announce("More of them on the way");
+        this.emit("backup");
+        return;
+      }
+      return this.routed();
+    }
+    this.far = standing && gap > 60 ? this.far + dt : 0;
+    if (this.far > 5) return this.escape();
+  }
+  // Nothing solid between two people.
+  sees(a, b) {
+    const d = distance(a, b);
+    for (let s = 1.2; s < d - 1; s += 1.2) {
+      const x = a.x + ((b.x - a.x) * s) / d,
+        z = a.z + ((b.z - a.z) * s) / d;
+      if (!this.walkable(x, z) && !road(x, z)) return false;
+    }
+    return true;
+  }
+  // A round found an officer. Three of those and they are out of it.
+  wound(o, power) {
+    if (o.down || !this.officers.includes(o)) return;
+    o.hp = (o.hp ?? 100) - power;
+    if (o.hp > 0) return;
+    Object.assign(o, { down: true, pose: "hurt", aim: null, remaining: 0, way: null, talking: false });
+    this.emit("down", o);
+  }
+  // Whoever is hurt stays where they are, and so does the car they came in,
+  // until somebody comes for them.
+  collect() {
+    for (const o of this.officers) if (o.down) this.fallen.push(Object.assign(o, { t: 0, armed: false }));
+    this.officers = this.officers.filter((o) => !o.down);
+    for (const o of this.officers) Object.assign(o, { aim: null, armed: false });
+    this.units = this.units.filter((unit) => {
+      if (!unit.empty || this.officers.some((o) => o.unit === unit)) return true;
+      unit.active = false;
+      delete unit.hold;
+      this.leaving.push({ unit, t: -30 });
+      return false;
+    });
+  }
+  get shooters() {
+    return this.officers.filter((o) => o.aim && !o.down && this.fighting > 1.5);
+  }
+  routed() {
+    const { ambushed } = this,
+      down = this.officers.length;
+    this.settle(false);
+    this.cases.book.escapes++;
+    this.cases.save();
+    this.docket.add("Shooting at officers", down + " injured");
+    this.finish();
+    this.emit("lost", { fought: down, ambushed });
+    return "You fought them off";
+  }
   bust() {
     this.settle(true);
+    if (this.fighting) {
+      this.docket.add("Shooting at officers", Math.round(this.fighting) + " seconds");
+      const [unit] = this.units;
+      this.collect();
+      // Everybody is down, and still somebody has to make the arrest.
+      if (!this.units.length) this.units.push(unit);
+      this.officers.sort((a, b) => distance(a, this.walker ?? this.car) - distance(b, this.walker ?? this.car));
+      this.fighting = 0;
+    }
     this.cases.book.busts++;
     this.cases.save();
     const event = "Busted" + this.charge(45, "Failure to stop", Math.max(5, Math.round(this.chased)) + " seconds");
@@ -1409,6 +1586,7 @@ export class Patrol {
     return this.cases.history(this.prior ?? this.ledger.state.tickets);
   }
   get instruction() {
+    if (!this.unit && this.pendingCrash) return this.pendingCrash.name + " · Police on the way · " + Math.ceil(this.pendingCrash.t) + "s";
     if (!this.unit) return this.messageTime > 0 ? this.message : "";
     if (this.custody) return "";
     if (this.scene?.stage === "talk") return "";

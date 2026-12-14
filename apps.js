@@ -42,6 +42,7 @@ export function apps(act, life, api, show) {
       wallet: "Wallet",
       cars: "Cars",
       news: "RLN News",
+      texts: "Messages",
     }[name];
     $("goHome").style.visibility = name === "home" ? "hidden" : "visible";
     if (name === "jobs" && criminal) {
@@ -120,6 +121,7 @@ export function apps(act, life, api, show) {
       list.scrollTop = was;
     }
     if (name === "news") headlines();
+    if (name === "texts") renderTexts();
     if (name === "wallet") {
       const list = $("wallet");
       list.replaceChildren();
@@ -174,14 +176,53 @@ export function apps(act, life, api, show) {
       add(text, "p", story.text);
     }
   }
+  let lastTyping = "";
+  function renderTexts() {
+    const log = $("textLog"),
+      replies = $("textReplies"),
+      esc = life.escape;
+    document.querySelector('.apps [data-page="texts"]')?.classList.remove("unread");
+    $("gps").classList.remove("unread");
+    log.replaceChildren();
+    if (!esc.log.length && !esc.typing) {
+      add(log, "p", "No messages yet. If the heat gets too high, you have a contact.", "textEmpty");
+    }
+    let lastFrom = null;
+    for (const m of esc.log) {
+      const mine = !m.from;
+      if (!mine && m.from !== lastFrom) add(log, "small", m.from, "textFrom");
+      lastFrom = m.from;
+      add(log, "p", m.text, mine ? "msg mine" : "msg");
+    }
+    if (esc.typing) {
+      if (esc.typing !== lastFrom) add(log, "small", esc.typing, "textFrom");
+      add(log, "p", "typing…", "msg typing");
+    }
+    lastTyping = esc.typing;
+    log.scrollTop = log.scrollHeight;
+    replies.replaceChildren();
+    for (const [id, label] of esc.replies) {
+      const btn = add(replies, "button", label, "textReply");
+      btn.onclick = () => {
+        esc.send(id);
+        renderTexts();
+        if (id === "show") page("maps");
+        else if (id === "pickup") close();
+      };
+    }
+  }
   life.os.change = () => {
     if (!$("phone").hidden && !$("news").hidden) headlines();
+  };
+  life.os.text = (data) => {
+    if (!$("phone").hidden && !$("texts").hidden) renderTexts();
+    else if (data?.from) document.querySelector('.apps [data-page="texts"]')?.classList.add("unread");
   };
   if (criminal) document.querySelector('.apps [data-page="jobs"]').lastChild.textContent = "Scores";
   for (const el of document.querySelectorAll("[data-page]"))
     el.onclick = () => page(el.dataset.page);
   $("goHome").onclick = $("homeLine").onclick = () => page("home");
-  for (const app of ["maps", "wallet", "jobs", "cars", "news"])
+  for (const app of ["maps", "wallet", "jobs", "cars", "news", "texts"])
     tools.set("open " + app, () => page(app));
   tools.set("enter building", () => {
     close();
@@ -738,6 +779,7 @@ export function apps(act, life, api, show) {
         const line = life.news.program.says || life.news.program.story?.headline || "";
         if (says && says.textContent !== line) says.textContent = line;
       }
+      if (!$("texts").hidden && life.escape.typing !== lastTyping) renderTexts();
       set("homeCash", currency + state.cash);
       set(
         "homeShift",

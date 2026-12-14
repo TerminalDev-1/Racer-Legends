@@ -12,6 +12,8 @@ const casts = {
   anchor1: { pick: ["Hazel", "Aria", "Susan", "Zira", "Jenny"], rate: 1.1, pitch: 1.02 },
   anchor2: { pick: ["Ryan", "Mark", "Susan", "David"], rate: 1.2, pitch: 1.08 },
   dispatch: { pick: ["Susan", "Zira", "Libby", "Mark", "Hazel"], rate: 1.22, pitch: 1.08 },
+  smuggler: { pick: ["Mark", "David", "George", "Ryan"], rate: 0.98, pitch: 0.78 },
+  brother: { pick: ["Ryan", "Guy", "George", "David"], rate: 1.06, pitch: 0.94 },
 };
 // Firefox loads its voices only after the first request for them.
 globalThis.speechSynthesis?.getVoices();

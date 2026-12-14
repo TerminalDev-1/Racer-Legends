@@ -1,25 +1,25 @@
-import { laneSign, currency, world } from "./world.js";
+import { laneSign, currency, region, world, worlds } from "./world.js";
 import * as T from "three";
 import { Patrol, relative } from "./patrol.js";
 import { cops } from "./cops.js";
 import { CASES, CASE_VALUE, Heist } from "./heist.js";
-import { BAR, COURT, DEALER, FLATS, HOME, JEWELER, NEWS, businesses, economy, nearestShop, venue } from "./career.js";
-import { angle, bearing, distance, followRoad, places, road as onRoad, streetNodes, snap } from "./navigation.js";
+import { BAR, COURT, DEALER, FLATS, HANGAR, HIDEOUT, HOME, JEWELER, NEWS, businesses, economy, nearestShop, venue } from "./career.js";
+import { angle, bearing, distance, followRoad, places, road as onRoad, streetNodes, snap as snapRoad } from "./navigation.js";
 import { footpath } from "./footpath.js";
 import { interior } from "./interior.js";
 import { jeweler } from "./jeweler.js";
 import { apartment } from "./home.js";
-import { jackets, wear } from "./pedestrian.js";
+import { jackets, pedestrian, wear } from "./pedestrian.js";
 import { patrolNearby, traffic } from "./traffic.js";
 import { Walker } from "./explore.js";
-import { garage } from "./models.js";
+import { garage, hired } from "./models.js";
 import { Marine, RIFLE } from "./marine.js";
 import { criminal, save } from "./mode.js";
 import { pub, WALLETS } from "./pub.js";
 import { flat, LOOT } from "./flat.js";
 import { Gunfire } from "./gunfire.js";
 import { ballistics } from "./ballistics.js";
-import { WATER } from "./river.js";
+import { EAST, NORTH, SOUTH, WATER, WEST } from "./river.js";
 import { courtroom } from "./courtroom.js";
 import { Newsroom } from "./newsroom.js";
 import { broadcast } from "./broadcast.js";
@@ -27,13 +27,19 @@ import { showroom } from "./showroom.js";
 import { carCard } from "./cardesk.js";
 import { Rescue } from "./rescue.js";
 import { ambulance } from "./ambulance.js";
+import { Escape, PICKUP_ARRIVAL } from "./escape.js";
+import { alleys, vanAt } from "./alley.js";
+import { hangar } from "./hangar.js";
+import { hideout } from "./hideout.js";
+import { passage } from "./passage.js";
+import { makeCar } from "./car.js";
 
 export function shopRoute(vehicle, target) {
   const style = target.style;
   const curb = { x: target.avenue + target.side * -7.55, z: target.z };
   // Approach along the kerb on the local traffic side, then straighten before stopping.
   const direction = target.side * laneSign;
-  const turn = { x: target.avenue, z: snap(target.z - direction * 60) };
+  const turn = { x: target.avenue, z: snapRoad(target.z - direction * 60) };
   const same = Math.abs(vehicle.x - target.avenue) < 8 &&
     (target.z - vehicle.z) * direction >= 0;
   const nodes = same ? [vehicle] : streetNodes(vehicle, turn);
@@ -158,16 +164,19 @@ export function cityLife(scene, town, vehicle, api) {
     c.s = lo + ((c.s - lo + (hi - lo) / 2) % (hi - lo));
     return seen;
   }
-  const police=new Patrol(ledger,{storage,choose,speedChecks:true,court:true,wanted:criminal,sighted,traffic:()=>[...trafficSim.nearbyCars(),...(rescue.van?[rescue.van]:[])],nearby:p=>patrolNearby(trafficSim.cars,p),walkable:town.walkable,victims:()=>rescue.waiting,aid:v=>rescue.firstAid(v),emit(name,data){
+  const police=new Patrol(ledger,{storage,choose,speedChecks:true,court:true,wanted:criminal,sighted,armed:()=>!!state.gun,crashDelay:60,traffic:()=>[...trafficSim.nearbyCars(),...(rescue.van?[rescue.van]:[])],nearby:p=>patrolNearby(trafficSim.cars,p),walkable:town.walkable,victims:()=>rescue.waiting,aid:v=>rescue.firstAid(v),emit(name,data){
     if(name==="bust"){
       // Caught: the bag goes back, and the police know what was in it.
       if(police.robbed)police.robbed.amount=heist.loot||police.robbed.amount;
       heist.settle();
+      escape.abort();
       // Caught running means standing still, not climbing into the car.
       if(api.walker()){api.interrupt();say("Busted")}
     }
     // With the next call already on its way, the bag is not safe yet.
     if(name==="lost" && heist.response===Infinity)payoff=heist.settle();
+    if(name==="lost" && data?.ambushed)escape.settled();
+    if(name==="chase" || name==="bust")escape.tempt();
     if(name==="bust")report("arrest");
     else if(name==="lost")report("lost",data??{});
     else if(name==="chase")report("chase");
@@ -236,6 +245,282 @@ export function cityLife(scene, town, vehicle, api) {
     wanted = -1,
     patrol = false;
   wear(state.jacket);
+  // ---- Escape, alleys, van, taxi, plane and gunfight --------------------------
+  const alleyList = alleys(town.shops, town.buildings);
+  const nearestAlley = (p) => alleyList.reduce((a, b) => (!a || distance(b, p) < distance(a, p) ? b : a), null);
+  let alleyPin = null,
+    taxiSpot = null,
+    pickupRun = null,
+    cabDrive = null,
+    flightCut = null,
+    hp = 100,
+    fireCool = 0,
+    aimTimer = 0,
+    hurtFlash = 0;
+  const COP_GUN = { range: 34, burst: 3, every: 0.24, pause: 1.9, spread: 0.14, team: "police", power: 14 };
+  const MY_GUN = { range: 42, burst: 1, every: 0.22, pause: 0.28, spread: 0.02, team: "player", power: 36 };
+  const cabColor = hired.find((m) => m.id === "taxi").colors[0][1];
+  const smugglerVan = makeCar(scene);
+  smugglerVan.set("van", 0x3a3f45);
+  smugglerVan.car.visible = false;
+  const waitingTaxi = makeCar(scene);
+  waitingTaxi.set("taxi", cabColor);
+  waitingTaxi.car.visible = false;
+  const cabbieDraw = pedestrian(scene, "cabbie");
+  const cabbie = { steps: 0, progress: 0, remaining: 0, offset: 0, bob: 0, x: 0, z: 0, yaw: 0, pose: "waiting" };
+  const contactDraw = pedestrian(scene, "criminal");
+  const contactMan = { steps: 0, progress: 0, remaining: 0, offset: 0, bob: 0, x: 0, z: 0, yaw: 0, pose: "seated", lift: 0.32 };
+  const escape = new Escape(ledger, region, worlds, (name, data) => {
+    if (name === "text") {
+      if (data.from) {
+        $("gps").classList.add("unread");
+        if ($("phone").hidden || $("texts")?.hidden) {
+          say(data.from + ": " + data.text);
+          force.sound?.ding?.();
+        }
+      }
+      os.text?.(data);
+    } else if (name === "van") {
+      say("The van is here · F to get in");
+    } else if (name === "pickup") {
+      const me = shop ? outside : api.walker() ?? vehicle;
+      const yaw = me.yaw ?? 0;
+      const fx = -Math.sin(yaw),
+        fz = -Math.cos(yaw);
+      const rx = Math.cos(yaw),
+        rz = -Math.sin(yaw);
+      // Pull up right alongside the player's car from 32 m ahead so it's right in view.
+      const side = -laneSign;
+      const endX = me.x + rx * (side * 3.4) + fx * 2.5;
+      const endZ = me.z + rz * (side * 3.4) + fz * 2.5;
+      pickupRun = {
+        start: { x: endX + fx * 32, z: endZ + fz * 32 },
+        end: { x: endX, z: endZ },
+        yaw: yaw + Math.PI,
+      };
+      say("Pickup cab pulling up right next to you");
+    } else if (name === "pickupReady") {
+      if (!shop && !force.room && !police.custody && !fade && pickupRun) {
+        if (!api.walker()) api.exitCar();
+        const w = api.walker();
+        if (w) w.yaw = bearing(w, pickupRun.end);
+      }
+      say("The cab is here · Sprint to it · C to jump in (50s)");
+    } else if (name === "pickupMissed") {
+      pickupRun = null;
+      say("You missed the cab · It drove off");
+    } else if (name === "guide") {
+      const a = nearestAlley(shop ? outside : api.walker() ?? vehicle);
+      if (a) {
+        alleyPin = { x: a.front - a.side * 12, z: a.z, alley: a };
+        say("Nearest alley marked on Maps · Tap Alley to walk there");
+      }
+    } else if (name === "identity") {
+      force.sound?.paper?.();
+      say("New identity · " + data);
+    } else if (name === "gun") {
+      force.sound?.cuffs?.();
+      say("Pistol taken · Space or Click to shoot");
+    } else if (name === "stage") {
+      if (data !== "alley") alleyPin = null;
+      os.text?.();
+    }
+  });
+  function placeTaxi(at) {
+    taxiSpot = at ? { x: at.x, z: at.z, yaw: at.yaw ?? 0 } : null;
+  }
+  function guideAlley() {
+    const a = alleyPin?.alley ?? nearestAlley(shop ? outside : api.walker() ?? vehicle);
+    if (!a) return say("No alley nearby");
+    alleyPin = { x: a.front - a.side * 12, z: a.z, alley: a };
+    leave();
+    api.interrupt();
+    if (!api.walker()) api.exitCar();
+    const w = api.walker();
+    const plan = footpath(w, "Alley", api.allowed, { x: alleyPin.x, z: alleyPin.z });
+    if (plan) {
+      api.route(plan);
+      w.startSteps = w.steps;
+      w.start({ run: true });
+      say("Heading into the alley");
+    } else say("Alley marked on Maps · Walk inside");
+  }
+  function enterHideout() {
+    const door = town.shops.find((s) => s.style === FLATS) ?? town.shops[0];
+    const w = api.walker();
+    if (w && door) {
+      w.x = door.x + door.side * 1.4;
+      w.z = door.z;
+      w.yaw = (-door.side * Math.PI) / 2;
+    }
+    enter({ ...door, style: HIDEOUT });
+  }
+  function finishFlight() {
+    if (!flightCut) return;
+    const to = escape.state.to;
+    flightCut = null;
+    document.body.classList.remove("film");
+    escape.land("air");
+    try {
+      sessionStorage.setItem("racer-world", to);
+      sessionStorage.setItem("racer-landing", "1");
+    } catch {}
+    location.reload();
+  }
+  function finishCabDrive() {
+    if (!cabDrive || cabDrive.done) return;
+    cabDrive.done = true;
+    const at = cabDrive.at;
+    dim("Undisclosed location", "The hangar", 1.5, () => {
+      cabDrive = null;
+      pickupRun = null;
+      const w = api.walker();
+      if (w) w.hidden = false;
+      escape.board();
+      enter({ style: HANGAR, x: at.x, z: at.z, side: 1 });
+    });
+  }
+  function startCabDrive(at) {
+    const start = pickupRun?.end ?? { x: at.x, z: at.z };
+    const avenue = snapRoad(start.x);
+    const farZ = start.z > -180 ? start.z - 180 : start.z + 180;
+    const goal = { x: avenue + 120, z: snapRoad(farZ) };
+    const nodes = streetNodes(start, goal);
+    const plan = followRoad("Undisclosed hangar", nodes.length > 1 ? nodes : [start, { x: start.x, z: farZ }]);
+    if (!api.walker()) api.exitCar();
+    const w = api.walker();
+    if (w) {
+      w.stop();
+      w.hidden = true;
+    }
+    cabDrive = {
+      plan,
+      s: 0,
+      speed: 3,
+      x: start.x,
+      z: start.z,
+      yaw: pickupRun?.yaw ?? 0,
+      at,
+      done: false,
+    };
+    say("In the cab · Driving to the undisclosed hangar · Space to skip");
+  }
+  function pickDestination(then) {
+    if (escape.state.to && escape.state.to !== region) return then();
+    const modal = $("departures");
+    modal.replaceChildren();
+    const title = document.createElement("h2");
+    title.textContent = "Migrate  /  Where are we flying?";
+    modal.append(title);
+    for (const key of escape.places) {
+      const dest = worlds[key];
+      const btn = document.createElement("button");
+      btn.textContent = dest.code + "     " + dest.city;
+      btn.onclick = () => {
+        modal.close();
+        escape.state.to = key;
+        ledger.save();
+        then();
+      };
+      modal.append(btn);
+    }
+    const close = document.createElement("button");
+    close.textContent = "Cancel";
+    close.onclick = () => modal.close();
+    modal.append(close);
+    modal.showModal();
+  }
+  function boardCab() {
+    if (api.paused() || fade || heist.busy || police.custody || shop || cabDrive) return false;
+    const at = api.walker() ?? vehicle;
+    if (escape.stage === "pickup" && escape.ready && pickupRun && distance(at, pickupRun.end) < 12) {
+      boardPickup(at);
+      return true;
+    }
+    if (escape.stage === "taxi" && taxiSpot && distance(at, taxiSpot) < 12) {
+      escape.ride();
+      dim("Taxi", "Heading to your brother’s place", 2.4, () => {
+        escape.arrived();
+        taxiSpot = null;
+        if (!api.walker()) api.exitCar();
+        enterHideout();
+      });
+      return true;
+    }
+    return false;
+  }
+  function boardPickup(at) {
+    if (cabDrive) return;
+    startCabDrive(at);
+  }
+  function spawnPickup() {
+    if (escape.busy || shop || force.room || police.custody) return false;
+    return escape.callPickup();
+  }
+  function openSeaPicker() {
+    const modal = $("departures");
+    modal.replaceChildren();
+    const title = document.createElement("h2");
+    title.textContent = "Open sea  /  Cross the water";
+    modal.append(title);
+    for (const key of escape.places) {
+      const dest = worlds[key];
+      const btn = document.createElement("button");
+      btn.textContent = dest.code + "     " + dest.city + "   ·   By sea";
+      btn.onclick = () => {
+        modal.close();
+        if (!escape.sail(key)) return;
+        dim("Open sea", "Crossing to " + dest.city, 2.8, () => {
+          escape.land("sea");
+          try {
+            sessionStorage.setItem("racer-world", key);
+            sessionStorage.setItem("racer-landing", "1");
+          } catch {}
+          location.reload();
+        });
+      };
+      modal.append(btn);
+    }
+    const close = document.createElement("button");
+    close.textContent = "Stay here";
+    close.onclick = () => modal.close();
+    modal.append(close);
+    modal.showModal();
+  }
+  function shoot() {
+    const w = api.walker();
+    if (!state.gun || !w || shop || force.room || police.custody || fade || escape.arriving || fireCool > 0) return false;
+    fireCool = MY_GUN.pause;
+    aimTimer = 0.85;
+    const standing = police.officers.filter((o) => !o.down);
+    const fx = -Math.sin(w.yaw),
+      fz = -Math.cos(w.yaw);
+    let best = null,
+      bestScore = Infinity;
+    for (const o of standing) {
+      const dx = o.x - w.x,
+        dz = o.z - w.z,
+        d = Math.hypot(dx, dz);
+      if (d > MY_GUN.range || d < 0.5) continue;
+      const dot = (dx * fx + dz * fz) / d;
+      if (dot < 0.35 && d > 16) continue;
+      const score = d * (1.4 - Math.max(0, dot));
+      if (score < bestScore) {
+        best = o;
+        bestScore = score;
+      }
+    }
+    const tx = best ? best.x : w.x + fx * 35,
+      tz = best ? best.z : w.z + fz * 35,
+      ty = best ? 1.3 : 1.35;
+    const yaw = Math.atan2(w.x - tx, w.z - tz);
+    w.aim = { x: tx, z: tz };
+    const from = { x: w.x - Math.sin(yaw) * 0.45, y: 1.42, z: w.z - Math.cos(yaw) * 0.45 };
+    const gap = Math.hypot(tx - from.x, tz - from.z);
+    guns.fire(from, { x: tx, y: ty, z: tz }, MY_GUN, { shot: 0, vx: 0, vz: 0 }, gap);
+    if (police.fighting > 0 && police.fighting < 1.2) force.cue("shots");
+    return true;
+  }
   // Rooms are built the first time somebody walks in.
   const rooms = {};
   const roomFor = (style) => {
@@ -247,6 +532,8 @@ export function cityLife(scene, town, vehicle, api) {
       [BAR]: ["pub", pub],
       [FLATS]: ["flat", flat],
       [NEWS]: ["studio", () => tv.room],
+      [HANGAR]: ["hangar", hangar],
+      [HIDEOUT]: ["hideout", () => hideout(escape)],
     }[style] ?? ["shop", interior];
     return (rooms[kind] ??= build());
   };
@@ -560,8 +847,24 @@ export function cityLife(scene, town, vehicle, api) {
         marine.struck(power);
         api.bumped({ closing: 3.2, at: { x, z }, normal: { x: nx, z: nz }, quiet: true });
       } });
+    const w = api.walker();
+    if (w && !shop && !force.room && police.fighting > 0)
+      list.push({ x: w.x, z: w.z, r: 0.65, team: "player", hit({ power }) {
+        hp = Math.max(0, hp - power);
+        hurtFlash = 0.35;
+        if (hp <= 0) {
+          hp = 100;
+          police.bust();
+        }
+      } });
+    for (const o of police.officers)
+      if (!o.down)
+        list.push({ x: o.x, z: o.z, r: 0.65, team: "police", hit({ power }) {
+          police.wound(o, power);
+        } });
     return list;
   }
+  const nearOpenSea = (sea) => sea.boat && !escape.busy && !police.custody && !fade && (vehicle.z < NORTH + 45 || vehicle.z > SOUTH - 45 || vehicle.x < WEST + 30);
   const hub=terminal(scene,ledger,()=>!!(police.unit || heist.hot || police.custody),say);
   function interact() {
     if (api.paused() || fade || heist.busy) return;
@@ -599,7 +902,42 @@ export function cityLife(scene, town, vehicle, api) {
         leave();
         api.interrupt();
         police.surrender();
+      } else if (spot === "smuggler") {
+        const line = "Plane's fuelled and ready for " + escape.city + ". Step up to the plane or press F again to get in the passenger seat.";
+        room.talked = true;
+        room.man.talking = true;
+        say("Smuggler: “" + line + "”");
+        api.speak(line, "smuggler").then(() => (room.man.talking = false));
+      } else if (spot === "fly") {
+        pickDestination(() => {
+          escape.fly();
+          flightCut = { scene: passage(), t: 0, spoke: false };
+          flightCut.scene.paint(cabColor);
+          document.body.classList.add("film");
+        });
+      } else if (spot === "brother") {
+        const line = "You made it! Whole world's watching you on TV. I got you a new passport and a piece on the table. Grab both, and be ready. I think they traced the cab.";
+        room.man.talking = true;
+        say("Big bro: “" + line + "”");
+        api.speak(line, "brother").then(() => (room.man.talking = false));
+        escape.briefed();
+      } else if (spot === "passport") escape.passport();
+      else if (spot === "pistol") escape.pistol();
+      else if (spot === "door" && shop.style === HIDEOUT) {
+        if (!escape.renamed || !escape.armed) return say("Take the passport and the gun first");
+        const door = shop;
+        escape.go();
+        leave();
+        police.ambush(api.walker(), door);
       } else if (shop.style < HOME || spot === "door") leave();
+    } else if (boardCab()) return;
+    else if (escape.ready && escape.alley && w && distance(w, vanAt(escape.alley, escape.van)) < 6) {
+      dim("Undisclosed location", "Keep your head down", 2.2, () => {
+        escape.board();
+        enter({ style: HANGAR, x: w.x, z: w.z, side: 1 });
+      });
+    } else if (nearOpenSea(api.sea())) {
+      openSeaPicker();
     } else if (hub.interact(w)) return;
     else if (near?.style === FLATS) criminal ? crime() : say(venue(FLATS).name + " · Residents only");
     else if (near && w) enter(near);
@@ -615,7 +953,28 @@ export function cityLife(scene, town, vehicle, api) {
     $("orderDesk").hidden = true;
   };
   return {
-    state,police,force,hub,garage:cars,marine,guns,news,tv,os,report,
+    state,police,force,hub,garage:cars,marine,guns,news,tv,os,report,escape,shoot,placeTaxi,enterHideout,guideAlley,spawnPickup,boardCab,
+    get alleyPin() { return alleyPin; },
+    get ridingCab() { return cabDrive ? { x: cabDrive.x, z: cabDrive.z, yaw: cabDrive.yaw, speed: cabDrive.speed } : null; },
+    skipCabDrive: finishCabDrive,
+    get flying() { return !!flightCut; },
+    get hp() { return hp; },
+    get hurtFlash() { return hurtFlash; },
+    flightFrame(dt, renderer) {
+      if (!flightCut) return false;
+      flightCut.t += dt;
+      const [shot] = flightCut.scene.shot(flightCut.t);
+      if (shot === 2 && !flightCut.spoke) {
+        flightCut.spoke = true;
+        flightCut.scene.talking = true;
+        api.speak("Stay low when we touch down. Your brother has a taxi waiting for you.", "smuggler").then(() => {
+          if (flightCut) flightCut.scene.talking = false;
+        });
+      }
+      if (flightCut.scene.frame(renderer, flightCut.t)) finishFlight();
+      return true;
+    },
+    skipFlight: finishFlight,
     // Pictures for the papers, taken from the frame that was just drawn.
     film(dt, time, target) {
       if (snap && (snap.t -= dt) < 0) {
@@ -639,11 +998,16 @@ export function cityLife(scene, town, vehicle, api) {
       police.afloat = true;
       police.announce("Criminal damage" + police.charge(80, "Criminal damage, railing"));
       report("dive");
-      marine.call(4);
+      marine.call(60);
     },
     // Tyres on the road again after the water.
     ashore(car) {
       police.afloat = false;
+      if (escape.stage === "landing") {
+        escape.ashore();
+        placeTaxi({ x: car.x + (car.x < -100 ? -8 : 8), z: car.z + 6, yaw: 0 });
+        say("Ashore · A taxi is waiting nearby");
+      }
       if (!marine.phase) return;
       const seconds = Math.round((story.seconds ?? 0) + marine.seconds);
       marine.stand("ashore");
@@ -706,6 +1070,7 @@ export function cityLife(scene, town, vehicle, api) {
       heist.reset();
       marine.reset();
       guns.reset();
+      escape.abort();
       police.afloat = false;
       story = {};
       rescue.reset();
@@ -713,6 +1078,8 @@ export function cityLife(scene, town, vehicle, api) {
       fleeing = false;
       fade = null;
       payoff = 0;
+      hp = 100;
+      fireCool = aimTimer = hurtFlash = 0;
     },
     cancel() {
       ledger.cancel();
@@ -840,9 +1207,16 @@ export function cityLife(scene, town, vehicle, api) {
           sea.v.z += shove.z;
         }
       }
+      fireCool = Math.max(0, fireCool - dt);
+      aimTimer = Math.max(0, aimTimer - dt);
+      hurtFlash = Math.max(0, hurtFlash - dt);
+      if (w && !shop && !force.room && police.fighting > 0) {
+        for (const o of police.shooters)
+          guns.aim(o, { x: o.x, y: 1.45, z: o.z }, { x: w.x, y: 1.3, z: w.z, vx: 0, vz: 0 }, COP_GUN, dt);
+      } else hp = Math.min(100, hp + 10 * dt);
       guns.update(dt, targets(sea), (x, z) => !sea.mode && !town.walkable(x, z) && !onRoad(x, z));
       tracers.update(dt, guns.bullets, !shop && !force.room);
-      police.lenient=!!twister?.alive;
+      police.lenient=!!twister?.alive || escape.arriving;
       let event=police.update(dt,vehicle,mph,shop?outside:w,shop?(heist.shop===shop&&heist.hot?"robbery":true):false);
       if(payoff){
         ledger.earn("Robbery",payoff);
@@ -851,6 +1225,98 @@ export function cityLife(scene, town, vehicle, api) {
         payoff=0;
       }
       w=api.walker();
+      if (w) {
+        w.armed = !!state.gun && !shop && !force.room;
+        if (aimTimer <= 0) w.aim = null;
+      }
+      const outdoors = !shop && !force.room;
+      escape.update(dt, {
+        walker: outdoors ? w : null,
+        hunted: !!(police.unit || heist.hot || marine.phase),
+        alley: outdoors && w ? nearestAlley(w) : null,
+      });
+      if (escape.stage === "coming" && escape.alley && outdoors) {
+        const vp = vanAt(escape.alley, escape.van);
+        smugglerVan.car.visible = true;
+        smugglerVan.car.position.set(vp.x, 0, vp.z);
+        smugglerVan.car.rotation.y = vp.yaw;
+        smugglerVan.roll(vp.speed * dt * (vp.reversing ? -1 : 1), 0);
+      } else smugglerVan.car.visible = false;
+      if (cabDrive && outdoors) {
+        cabDrive.speed = Math.min(18, cabDrive.speed + 7 * dt);
+        cabDrive.s = Math.min(cabDrive.plan.length, cabDrive.s + cabDrive.speed * dt);
+        const pts = cabDrive.plan.path;
+        let i = 1;
+        while (i < pts.length - 1 && pts[i].s < cabDrive.s) i++;
+        const a = pts[i - 1],
+          b = pts[i] ?? a,
+          span = Math.max(0.001, b.s - a.s),
+          k = Math.min(1, Math.max(0, (cabDrive.s - a.s) / span));
+        const nx = a.x + (b.x - a.x) * k,
+          nz = a.z + (b.z - a.z) * k;
+        if (Math.hypot(nx - cabDrive.x, nz - cabDrive.z) > 0.01) {
+          const want = Math.atan2(cabDrive.x - nx, cabDrive.z - nz);
+          cabDrive.yaw += angle(want - cabDrive.yaw) * Math.min(1, dt * 8);
+        }
+        cabDrive.x = nx;
+        cabDrive.z = nz;
+        if (w) {
+          w.x = nx;
+          w.z = nz;
+          w.yaw = cabDrive.yaw;
+        }
+        waitingTaxi.car.visible = true;
+        waitingTaxi.car.position.set(nx, 0, nz);
+        waitingTaxi.car.rotation.y = cabDrive.yaw;
+        waitingTaxi.roll(cabDrive.speed * dt, 0);
+        if (waitingTaxi.rig?.hazards) waitingTaxi.rig.hazards.visible = false;
+        const sin = Math.sin(cabDrive.yaw),
+          cos = Math.cos(cabDrive.yaw);
+        contactMan.x = nx + cos * 0.42 - sin * 0.1;
+        contactMan.z = nz - sin * 0.42 - cos * 0.1;
+        contactMan.yaw = cabDrive.yaw;
+        contactDraw(contactMan, true, time);
+        cabbieDraw(cabbie, false, time);
+        if (cabDrive.s >= Math.min(cabDrive.plan.length, 195)) finishCabDrive();
+      } else if (escape.stage === "pickup" && pickupRun && outdoors) {
+        const u = Math.min(1, Math.max(0, escape.van / PICKUP_ARRIVAL));
+        const e = 1 - (1 - u) ** 2.4;
+        const px = pickupRun.start.x + (pickupRun.end.x - pickupRun.start.x) * e;
+        const pz = pickupRun.start.z + (pickupRun.end.z - pickupRun.start.z) * e;
+        const spd = u < 1 ? (32 * 2.4 * (1 - u) ** 1.4) / PICKUP_ARRIVAL : 0;
+        waitingTaxi.car.visible = true;
+        waitingTaxi.car.position.set(px, 0, pz);
+        waitingTaxi.car.rotation.y = pickupRun.yaw;
+        waitingTaxi.roll(spd * dt, 0);
+        if (waitingTaxi.rig?.hazards) waitingTaxi.rig.hazards.visible = Math.sin(time * 9) > 0;
+        // The other criminal riding in the passenger seat.
+        const sin = Math.sin(pickupRun.yaw),
+          cos = Math.cos(pickupRun.yaw);
+        contactMan.x = px + cos * 0.42 - sin * 0.1;
+        contactMan.z = pz - sin * 0.42 - cos * 0.1;
+        contactMan.yaw = pickupRun.yaw;
+        contactDraw(contactMan, true, time);
+        cabbieDraw(cabbie, false, time);
+      } else if (escape.stage === "taxi" && outdoors) {
+        if (!taxiSpot) {
+          const me = w ?? vehicle;
+          taxiSpot = { x: me.x + 5, z: me.z - 2, yaw: 0 };
+        }
+        waitingTaxi.car.visible = true;
+        waitingTaxi.car.position.set(taxiSpot.x, 0, taxiSpot.z);
+        waitingTaxi.car.rotation.y = taxiSpot.yaw;
+        if (waitingTaxi.rig?.hazards) waitingTaxi.rig.hazards.visible = Math.sin(time * 7) > 0;
+        const me = w ?? vehicle;
+        cabbie.x = taxiSpot.x + Math.cos(taxiSpot.yaw) * 1.75;
+        cabbie.z = taxiSpot.z - Math.sin(taxiSpot.yaw) * 1.75;
+        cabbie.yaw = Math.atan2(cabbie.x - me.x, cabbie.z - me.z);
+        cabbieDraw(cabbie, true, time);
+        contactDraw(contactMan, false, time);
+      } else {
+        waitingTaxi.car.visible = false;
+        cabbieDraw(cabbie, false, time);
+        contactDraw(contactMan, false, time);
+      }
       rescue.update(dt);
       force.update(dt,time,!shop && !force.room);
       drawRescue(dt,time,!shop && !force.room,day);
@@ -860,8 +1326,10 @@ export function cityLife(scene, town, vehicle, api) {
       if(event){say(event);lastEvent=event}
       const alert=$("patrolAlert"),jailed=police.custody==="jail";
       const left=jailed?police.scene.nights-police.served:0;
-      const message=jailed?left+(left===1?" night left":" nights left"):marine.instruction||police.instruction||heist.instruction+(heist.response<Infinity && !(shop && (shop.style===JEWELER || shop.style===BAR || shop.style===FLATS) && !fleeing)?(w?" · Get to your car":" · Drive"):"");
-      alert.classList.toggle("countdown",heist.response<Infinity && !police.instruction);
+      const gunHud = police.fighting > 0 && w && outdoors ? "Gunfight · HP " + Math.ceil(hp) + "% · Space / Click to shoot" : "";
+      const cabHud = cabDrive ? "In the cab · Heading to the hangar · Space to skip" : "";
+      const message=jailed?left+(left===1?" night left":" nights left"):cabHud||gunHud||escape.instruction||marine.instruction||police.instruction||heist.instruction+(heist.response<Infinity && !(shop && (shop.style===JEWELER || shop.style===BAR || shop.style===FLATS) && !fleeing)?(w?" · Get to your car":" · Drive"):"");
+      alert.classList.toggle("countdown",heist.response<Infinity && !police.instruction && !gunHud && !escape.instruction);
       if(heist.response<Infinity)alert.style.setProperty("--remaining", (100*heist.response/heist.delay)+"%");
       if(alert.textContent!==message)alert.textContent=message;
       alert.hidden=!message;
@@ -872,8 +1340,10 @@ export function cityLife(scene, town, vehicle, api) {
         lastEvent="";
       }
       document.body.classList.toggle("pursuit",(!!police.unit || marine.phase==="chase") && !force.room);
+      document.body.classList.toggle("hurt", hurtFlash > 0);
       near = null;
       let hint = "",
+        hintKey = "F",
         offer = "";
       if (jailed) {
         hint = force.room.spot(w)?.hint ?? "";
@@ -895,6 +1365,16 @@ export function cityLife(scene, town, vehicle, api) {
           if (spot?.id === "case" && !heist.broken(shop).includes(spot.index)) offer = "Smash the case";
         }
         if (spot?.id !== "counter") $("orderDesk").hidden = true;
+      } else if (escape.stage === "pickup" && escape.ready && pickupRun && distance(w ?? vehicle, pickupRun.end) < 12) {
+        hint = "Jump in the cab";
+        hintKey = "C";
+      } else if (escape.ready && escape.alley && w && distance(w, vanAt(escape.alley, escape.van)) < 6) {
+        hint = "Get in the van";
+      } else if (escape.stage === "taxi" && taxiSpot && distance(w ?? vehicle, taxiSpot) < 12) {
+        hint = "Get in the taxi";
+        hintKey = "C";
+      } else if (nearOpenSea(sea)) {
+        hint = "Cross the open sea";
       } else if (w && !police.scene) {
         const n = nearestShop(town.shops, w);
         if (n && distance(n, w) < 5) {
@@ -903,20 +1383,22 @@ export function cityLife(scene, town, vehicle, api) {
         }
       }
       hub.update(w??vehicle,dt,heist.clock);
-      if(!shop && !police.scene && hub.spot(w)) hint=hub.spot(w);
-      if (heist.busy || fade || fleeing) hint = offer = "";
+      if(!shop && !police.scene && !hint && hub.spot(w)) hint=hub.spot(w);
+      if (heist.busy || fade || fleeing || cabDrive) hint = offer = "";
       const illegal = $("crime");
       illegal.hidden = !offer || !$("orderDesk").hidden || !$("phone").hidden;
       if (offer && illegal.textContent !== "X · " + offer) illegal.textContent = "X · " + offer;
       illegal.classList.toggle("bail", jailed);
       const button = $("interact");
       button.hidden = !hint || !$("orderDesk").hidden || !$("phone").hidden;
-      if (hint && button.textContent !== "F · " + hint)
-        button.textContent = "F · " + hint;
-      $("leaveRoom").hidden = !shop || !$("carDesk").hidden || heist.busy || !!fade || !$("phone").hidden;
+      if (hint && button.textContent !== hintKey + " · " + hint)
+        button.textContent = hintKey + " · " + hint;
+      $("leaveRoom").hidden = !shop || shop.style === HANGAR || shop.style === HIDEOUT || !$("carDesk").hidden || heist.busy || !!fade || !$("phone").hidden;
       const status =
         currency +
         state.cash +
+        (state.alias ? " · " + state.alias : "") +
+        (state.gun ? " · Armed" : "") +
         (heist.loot ? " · Bag " + currency + heist.loot : "") +
         (state.job === null ? "" : " · " + businesses[state.job].role) +
         (!w && patrol && !police.custody ? " · Patrol nearby" : "");

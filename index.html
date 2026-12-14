@@ -109,6 +109,11 @@
               <path d="M3 17v-5l2.5-5.5h13L21 12v5zM3 12h18M5 17v2.5M19 17v2.5M6.5 14.6h2M15.5 14.6h2" /></svg
             >Cars
           </button>
+          <button data-page="texts">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" /></svg
+            >Texts
+          </button>
         </div>
         <button class="novaLaunch" data-page="nova">
           <span class="orb"></span> Ask Nova <span>›</span>
@@ -146,6 +151,10 @@
       <div class="appScreen scrollApp" id="jobs" hidden></div>
       <div class="appScreen scrollApp" id="wallet" hidden></div>
       <div class="appScreen scrollApp" id="cars" hidden></div>
+      <div class="appScreen" id="texts" hidden>
+        <div id="textLog" role="log" aria-live="polite"></div>
+        <div id="textReplies"></div>
+      </div>
       <div class="appScreen" id="nova" hidden>
         <div id="novaEngine">LFM3 · Whisper</div>
         <div id="messages" role="log" aria-live="polite">

@@ -103,7 +103,7 @@ test("police boats always come, catch whoever stops and lose whoever outruns the
   assert.deepEqual(run(0), ["called", "chase", "bust"]);
   assert.deepEqual(run(1), ["called", "chase", "fire", "lost"]);
 });
-test("under fire, weaving keeps the engine alive and going straight does not", () => {
+test("under fire at sea, weaving dodges sloppy shots that hit a straight run", () => {
   const flight = (weave) => {
     const seen = [],
       police = new Marine((name) => seen.push(name)),
@@ -132,6 +132,6 @@ test("under fire, weaving keeps the engine alive and going straight does not", (
   };
   const straight = flight(false),
     weaving = flight(true);
-  assert.equal(straight[0], "bust", JSON.stringify([straight, weaving]));
+  assert.ok(straight[1] < weaving[1], JSON.stringify([straight, weaving]));
   assert.equal(weaving[0], "lost", JSON.stringify([straight, weaving]));
 });

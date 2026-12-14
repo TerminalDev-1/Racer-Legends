@@ -78,10 +78,10 @@ import { cockpit } from "./cabin.js";
 import { ocean } from "./water.js";
 import { Walker } from "./explore.js";
 import { KM, MAX_SPEED, stepVoice } from "./commands.js";
-import { save } from "./mode.js";
+import { criminal, save } from "./mode.js";
 import { Voyage } from "./voyage.js";
 import { fleet } from "./fleet.js";
-import { WATER, bridges, slipAt } from "./river.js";
+import { WATER, bridges, slipAt, slips } from "./river.js";
 import { voices } from "./voices.js";
 import { microphone } from "./microphone.js";
 const cabin = cockpit(scene),
@@ -1284,6 +1284,20 @@ addEventListener("focusin", e => {
 });
 onkeydown = (e) => {
   if (life.hub.busy) return;
+  if (life.flying) {
+    if (e.code === "Space" && !e.repeat) {
+      e.preventDefault();
+      life.skipFlight();
+    }
+    return;
+  }
+  if (life.ridingCab) {
+    if (e.code === "Space" && !e.repeat) {
+      e.preventDefault();
+      life.skipCabDrive();
+    }
+    return;
+  }
   if (start.open) {
     if (!e.repeat) start.key(e.code);
     return e.preventDefault();
@@ -1297,8 +1311,9 @@ onkeydown = (e) => {
     e.preventDefault();
   }
   if (e.repeat) return;
+  if (e.code === "KeyC" && $("phone").hidden && life.boardCab()) return;
   if (e.code === "KeyF" && $("phone").hidden) {
-    if (walker) life.interact();
+    if (walker || !$("interact").hidden) life.interact();
     else act({ mode: "Exit" });
     return;
   }
@@ -1319,6 +1334,11 @@ onkeydown = (e) => {
   if (e.code === "Space" && life.police.custody === "court") {
     e.preventDefault();
     return hurry();
+  }
+  if (e.code === "Space" && walker && life.state.gun && !life.room && !paused && $("phone").hidden) {
+    e.preventDefault();
+    life.shoot();
+    return;
   }
   if (isMovementKey(e.code) || e.code.startsWith("Shift")) keys.press(e.code);
   if (isMovementKey(e.code)) life.takeover();
@@ -1441,12 +1461,16 @@ function draw() {
   cabin.root.position.set(-laneSign * 0.31, 1.12 + model.eye, 0).applyEuler(car.rotation).add(car.position);
   cabin.root.rotation.copy(car.rotation);
   boats.hull(car, ride.rig, third || walker || sea.film ? sea.k : 0);
-  avatar(life.police.scene?.water ? null : walker, footThird, sky.climate.seconds);
+  avatar(life.police.scene?.water || life.ridingCab ? null : walker, footThird, sky.climate.seconds);
   if (sea.film) {
     const { x, y, z, look: at, fov } = boats.shot(sea, vehicle);
     cam.position.set(x, y, z);
     cam.lookAt(at.x, at.y, at.z);
     filmed = fov;
+  } else if (life.ridingCab) {
+    const cab = life.ridingCab;
+    cam.position.set(cab.x + 6.8 * Math.sin(cab.yaw), 2.35, cab.z + 6.8 * Math.cos(cab.yaw));
+    cam.lookAt(cab.x - 4 * Math.sin(cab.yaw), 1.15, cab.z - 4 * Math.cos(cab.yaw));
   } else if (walker && held()) {
     // Watch the arrest from the right, then walk behind them to the cruiser.
     // On a narrow pavement, from the left.
@@ -1622,6 +1646,12 @@ function frame(now) {
   if(life.hub.boarding){
     motor?.(0,false,true,false,0);
     if(!life.hub.frame(dt,walker,renderer,sky.climate.seconds)) draw();
+    return;
+  }
+  if (life.flying) {
+    motor?.(0, false, true, false, 0);
+    life.force.silence();
+    life.flightFrame(dt, renderer);
     return;
   }
   if (paused) {
@@ -1974,7 +2004,25 @@ if(globalThis.sessionStorage?.getItem("racer-arrival")){
   seat(true);
   Object.assign(walker,{x:gate-3,z:aisle,yaw:Math.PI/2});
   say("Welcome to "+world.city+"  ·  Walk straight out to your car");
+} else if (globalThis.sessionStorage?.getItem("racer-landing") || life.escape.stage === "landing" || life.escape.stage === "taxi") {
+  try { sessionStorage.removeItem("racer-landing"); } catch {}
+  if (life.escape.stage === "landing") {
+    const s = slips[0];
+    Object.assign(vehicle, { x: s.x + s.out * 28, z: s.z, yaw: s.out < 0 ? -Math.PI / 2 : Math.PI / 2 });
+    sea.settle();
+    say("Arrived in " + world.city + " · Take the slipway ashore");
+  } else {
+    seat(true);
+    life.placeTaxi({ x: walker.x + 4.5, z: walker.z - 6, yaw: 0 });
+    say("Arrived in " + world.city + " · Your brother’s taxi is waiting");
+  }
 }
+renderer.domElement.addEventListener("pointerdown", (e) => {
+  if (e.button === 0 && !paused && $("phone").hidden && walker && life.state.gun && !life.room && !life.flying) {
+    audio();
+    life.shoot();
+  }
+});
 drive(life.garage.current.id, life.garage.paint()[1]);
 if (life.garage.gift) say("A gift: your new " + model.name + "  ·  C for your cars");
 sky.update(0, water, pavement);
@@ -1992,10 +2040,12 @@ const start = menu({
     document.body.classList.remove("choosing");
     if (paused) act({ mode: "Resume" });
     audio();
+    if (criminal && !life.escape.busy) life.spawnPickup();
   },
 });
 renderer.setAnimationLoop(frame);
 if (!skipMenu()) start.show();
+else if (criminal && !life.escape.busy) life.spawnPickup();
 // Development handle for visual and behaviour checks; stripped from builds.
 if (import.meta.env.DEV)
   window.game = {

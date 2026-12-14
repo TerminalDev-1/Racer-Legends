@@ -99,7 +99,10 @@ export const home = { name: "Bayview Apartments", short: "home" };
 export const DEALER = 101,
   COURT = 102,
   NEWS = 103,
-  FLATS = 110;
+  FLATS = 110,
+  // Rooms without a sign on the door.
+  HIDEOUT = 111,
+  HANGAR = 112;
 // Blocks of flats around the city. Residents only, unless you can open a lock.
 export const flats = { uk: "Canbury Court", pk: "Gulberg Apartments", in: "Sea View Apartments", us: "Hudson Apartments" }[region];
 export const venues = [
@@ -108,7 +111,7 @@ export const venues = [
   { style: NEWS, name: "RLN News", x: 60, z: 300, side: 1, also: /\brln\b|\bnews ?(?:station|room|studio|building|centre|center|desk)\b|\btv (?:station|studio)\b|\bbroadcasting\b/ },
 ];
 export const venueAt = (x, z) => venues.find((v) => v.x === x && v.z === z);
-export const venue = (style) => (style === HOME ? home : style === FLATS ? { name: flats, style } : style > HOME ? venues.find((v) => v.style === style) : businesses[style]);
+export const venue = (style) => (style === HOME ? home : style === FLATS ? { name: flats, style } : style === HIDEOUT ? { name: "Your brother’s place", style } : style === HANGAR ? { name: "Undisclosed location", style } : style > HOME ? venues.find((v) => v.style === style) : businesses[style]);
 
 export function economy(storage) {
   const key = "pacific-career-v1";

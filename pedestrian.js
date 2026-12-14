@@ -594,6 +594,24 @@ export function pedestrian(scene, outfit = "") {
   // A phone in the right hand, for whoever needs one.
   const mobile = part(limbs[1].forearm, new T.BoxGeometry(0.075, 0.15, 0.011), new T.MeshStandardMaterial({ color: 0x11141a, roughness: 0.25, metalness: 0.4 }), 0.0, -0.35, -0.045);
   mobile.visible = false;
+  // A pistol along the right forearm, so it points wherever the arm does.
+  const pistol = new T.Group();
+  {
+    const metal = new T.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.35, metalness: 0.7 }),
+      piece = (w, h, d, y, z) => {
+        const m = new T.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.006), metal);
+        m.position.set(0, y, z);
+        m.castShadow = true;
+        pistol.add(m);
+      };
+    piece(0.03, 0.2, 0.036, -0.09, -0.03); // the slide
+    piece(0.024, 0.15, 0.03, -0.07, 0.0); // the frame
+    piece(0.028, 0.045, 0.1, -0.005, 0.035); // the grip
+    piece(0.012, 0.03, 0.03, -0.055, 0.03); // the trigger guard
+    pistol.position.set(0, -0.34, -0.02);
+    limbs[1].forearm.add(pistol);
+    pistol.visible = false;
+  }
   fuse(root, [shade, mouth, mobile]);
   // Bend an arm so that its hand ends up at a point in the world.
   const down = new T.Vector3(0, -1, 0),
@@ -659,6 +677,12 @@ export function pedestrian(scene, outfit = "") {
       root.rotation.set(Math.PI / 2, w.bed.yaw, 0, "YXZ");
     }
     if (w.lift) root.position.y += w.lift;
+    // Standing still, the whole body turns to whoever is being aimed at. On the
+    // move only the upper half does.
+    const aim = w.aim && !w.held ? w.aim : null,
+      toward = aim ? Math.atan2(w.x - aim.x, w.z - aim.z) : 0;
+    if (aim && !moving) root.rotation.y = toward;
+    pistol.visible = !!w.armed && !w.down && !w.held;
     let reach = 0;
     body.rotation.x = sprint ? -0.36 : run ? -0.21 : moving ? -0.068 : -0.016 + 0.009 * Math.sin(time * 2);
     body.rotation.y = moving ? 0.115 * Math.cos(phase) : 0;
@@ -789,6 +813,13 @@ export function pedestrian(scene, outfit = "") {
         thigh.rotation.x = s > 0 ? 0.12 : 1.5;
         shin.rotation.x = s > 0 ? -1.72 : -1.42;
         foot.rotation.x = s > 0 ? 0.2 : -0.08;
+      } else if (w.pose === "hurt") {
+        // Down on the ground, one leg stretched out, holding on to it.
+        thigh.rotation.x = s > 0 ? 1.42 : 1.95;
+        shin.rotation.x = s > 0 ? -0.06 : -1.75;
+        foot.rotation.x = s > 0 ? 0.1 : -0.18;
+        arm.rotation.set(s > 0 ? 0.62 : -0.62, 0, s * (s > 0 ? 0.02 : 0.3));
+        forearm.rotation.set(s > 0 ? 0.42 : 0.12, 0, s > 0 ? -0.2 : 0);
       } else if (w.pose === "lift") {
         thigh.rotation.x = 0.62;
         shin.rotation.x = -0.98;
@@ -821,6 +852,9 @@ export function pedestrian(scene, outfit = "") {
     if (w.pose === "kneel") {
       body.rotation.x = -0.56 + 0.025 * Math.sin(time * 2.1);
       head.rotation.x = -0.18;
+    } else if (w.pose === "hurt") {
+      body.rotation.x = 0.16 + 0.05 * Math.sin(time * 2.6);
+      head.rotation.set(-0.3 + 0.07 * Math.sin(time * 1.3), 0.16 * Math.sin(time * 0.8), 0);
     } else if (w.pose === "lift") {
       body.rotation.x = -0.62 + 0.5 * Math.min(1, (w.reach?.[0].y ?? 0) / 0.9);
     } else if (w.pose === "push") body.rotation.x -= 0.1;
@@ -845,7 +879,7 @@ export function pedestrian(scene, outfit = "") {
     } else if (w.pose === "film") head.rotation.x = -0.05;
     shade.visible = !seated && w.pose !== "asleep" && !w.lift;
     const bent = w.pose === "inspect" && (time * 0.5) % 2 > 1;
-    const low = { kneel: 0.5, lift: 0.8 }[w.pose] ?? (bent ? 0.84 : undefined);
+    const low = { kneel: 0.5, lift: 0.8, hurt: 0.15 }[w.pose] ?? (bent ? 0.84 : undefined);
     hip.position.y = low ?? (seated ? 0.545 : reach + 0.093 + (run ? 0.12 * Math.cos(phase) ** 2 : 0));
     if (w.duck) {
       // Bend at the knees and the waist to get under the roof of a car.
@@ -868,6 +902,20 @@ export function pedestrian(scene, outfit = "") {
     if (w.pose === "dizzy") toHead(limbs[1], 0.08, 0.2, -0.13);
     else if (w.pose === "phone") toHead(limbs[1], 0.15, 0.11, -0.02);
     else if (w.pose === "inspect" && !bent) for (const limb of limbs) toHead(limb, limb.s * 0.12, 0.25, 0.01);
+    if (aim) {
+      // Both hands up at eye level, arms straight, sights on them.
+      const twist = Math.max(-1.35, Math.min(1.35, Math.atan2(Math.sin(toward - root.rotation.y), Math.cos(toward - root.rotation.y))));
+      body.rotation.y = twist;
+      body.rotation.x = -0.06;
+      head.rotation.set(0, 0, 0);
+      for (const limb of limbs) {
+        const a = toward;
+        brow.set(w.x - Math.sin(a) * 0.5, root.position.y + 1.43 - (limb.s < 0 ? 0.03 : 0), w.z - Math.cos(a) * 0.5);
+        brow.x += Math.cos(a) * (limb.s < 0 ? -0.015 : 0.03);
+        brow.z -= Math.sin(a) * (limb.s < 0 ? -0.015 : 0.03);
+        grab(limb, brow);
+      }
+    }
     mobile.visible = w.pose === "phone" || w.pose === "film";
     if (w.reach) limbs.forEach((limb, i) => w.reach[i] && grab(limb, w.reach[i]));
     const held = w.hold?.marks;

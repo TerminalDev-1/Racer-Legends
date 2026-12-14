@@ -3,10 +3,10 @@ import { FLATS, JEWELER, businesses, venue } from "./career.js";
 
 const BAGGING = 2.8, // seconds to empty a register
   SMASH = 0.75, // and to break into a display case
-  JEWELLERY_RESPONSE = 60,
-  FLAT_RESPONSE = 55, // the neighbours take a moment to find the phone
+  JEWELLERY_RESPONSE = 115,
+  FLAT_RESPONSE = 100, // the neighbours take a moment to find the phone
   PICKING = 3.2, // and you, to open the lock
-  RESPONSE = 30, // from the alarm until the police are on their way
+  RESPONSE = 75, // from the alarm until the police are on their way
   RINGING = 45,
   REFILL = 300; // until there is something to take again
 export const CASES = 4,
