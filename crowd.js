@@ -28,6 +28,10 @@ const hash = (n) => {
   const v = Math.sin(n * 127.1) * 43758.5453;
   return v - Math.floor(v);
 };
+const ease01 = (t) => {
+  const u = Math.max(0, Math.min(1, t));
+  return u * u * (3 - 2 * u);
+};
 const lookOf = (id) => Math.floor(hash(id + 3) * passers.length);
 
 // ---- Everybody in the distance ------------------------------------------------
@@ -229,7 +233,8 @@ export function crowd(scene) {
     // Who is drawn in full, and by which figure.
     cast = new Map();
   let each = 7;
-  return (camera, time, player, fair, crash = null) => {
+  // `siren` is a police car coming through.
+  return (camera, time, player, fair, crash = null, siren = null) => {
     if (!batches) return;
     each = fair > 0.5 ? 7 : 4;
     const here = [];
@@ -263,14 +268,26 @@ export function crowd(scene) {
         staring.set(id, { crash, since: time, at: p, left: 14 + hash(id + 51) * 16, film: hash(id + 53) < 0.6 });
       let { x, z } = p;
       if (here.length >= ROOM || !near(p)) return;
-      // Make room for the player instead of walking through them.
+      // Back from the road when a police car comes past in a hurry.
+      if (siren) {
+        const dx = x - siren.x,
+          dz = z - siren.z,
+          ahead = -dx * Math.sin(siren.yaw) - dz * Math.cos(siren.yaw),
+          side = dx * Math.cos(siren.yaw) - dz * Math.sin(siren.yaw);
+        const near = ease01(1 - Math.abs(side) / 24) * ease01((46 - ahead) / 24) * ease01((ahead + 16) / 12) * Math.min(1, siren.v / 8) * 0.5;
+        x += Math.sign(side) * Math.cos(siren.yaw) * near;
+        z -= Math.sign(side) * Math.sin(siren.yaw) * near;
+      }
+      // Make room for the player instead of walking through them, and more of it
+      // for somebody at full speed.
       if (player) {
         const dx = x - player.x,
           dz = z - player.z,
           d = Math.hypot(dx, dz);
-        if (d < 1.1) {
-          x += (dx / (d || 1)) * (1.1 - d);
-          z += (dz / (d || 1)) * (1.1 - d);
+        const room = player.sprint && player.remaining ? 1.5 : 1.1;
+        if (d < room) {
+          x += (dx / (d || 1)) * (room - d);
+          z += (dz / (d || 1)) * (room - d);
         }
       }
       show(id, x, z, p.yaw, pace, strolled * pace);

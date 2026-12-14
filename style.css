@@ -2464,3 +2464,57 @@ body.hurt:after {
     animation: none;
   }
 }
+/* Who to chase, right on top of them, or at the edge of the screen. */
+#marks {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+#marks div {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: max-content;
+  padding: 4px 10px 5px;
+  margin: 0;
+  border-radius: 9px;
+  background: #0a1220d9;
+  color: #fff;
+  font: 600 13px/1.2 Barlow, sans-serif;
+  translate: -50% -100%;
+}
+#marks div[hidden] {
+  display: none;
+}
+#marks b {
+  color: var(--tone);
+  font: italic 800 17px/1.1 "Barlow Condensed", sans-serif;
+}
+#marks .main {
+  background: var(--tone);
+  color: #160306;
+  font-size: 15px;
+  font-weight: 700;
+}
+#marks .main b {
+  color: #160306;
+  font-size: 22px;
+}
+#marks svg {
+  display: none;
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+#marks .out svg {
+  display: block;
+}
+.choosing #marks,
+.film #marks {
+  display: none;
+}

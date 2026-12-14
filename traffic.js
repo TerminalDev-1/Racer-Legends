@@ -8,6 +8,7 @@ import * as T from "three";
 import { lower, greenhouse, liners, merge, wheel, box } from "./bodywork.js";
 import { grids, block, snap, road, stopSigned } from "./navigation.js";
 import { bridgeAt, bridges, wick } from "./river.js";
+import { clearway, settle } from "./clearway.js";
 
 const DOOR = [-0.74, 0.34]; // where the driver's door begins and ends
 export const patrolRadius = 58;
@@ -92,7 +93,8 @@ function rejoin(c, dt) {
   c.z += stray.z * t;
   c.yaw += stray.yaw * t;
 }
-// `van` is an ambulance with its siren on, and `people` are others in the road.
+// `van` is whoever comes through with a siren on, or a list of them. `people`
+// are others in the road.
 // A car with `halt` set has been told to pull over: it slows down, moves to the
 // kerb and waits there until `halt` is taken away again.
 const toKerb = 1.15; // metres they move over
@@ -103,7 +105,8 @@ export function advanceTraffic(cars, dt, time, player, walker, van = null, peopl
     if (!lanes.has(key)) lanes.set(key, []);
     lanes.get(key).push(c);
   }
-  const onFoot = [walker, ...people];
+  const onFoot = [walker, ...people],
+    urgent = [van].flat().filter(Boolean);
   for (const c of cars) {
     if(c.motion){
       const to=slide(c,c.motion,dt);
@@ -172,8 +175,8 @@ export function advanceTraffic(cars, dt, time, player, walker, van = null, peopl
     // Vehicles already in the junction retain priority and can clear it.
     const reserved = Math.abs((vertical?player.z:player.x)-junction)<16 &&
       Math.abs((vertical?player.x:player.z)-street)<16;
-    // Everybody waits for an ambulance at the junction.
-    const giveWay = van && Math.hypot(van.x - (vertical ? street : junction), van.z - (vertical ? junction : street)) < 42;
+    // Everybody waits for a siren at the junction.
+    const giveWay = urgent.some((u) => Math.hypot(u.x - (vertical ? street : junction), u.z - (vertical ? junction : street)) < (u.reach ?? 42));
     // At a stop sign everybody stops, and then they take turns.
     const signed = !afloat && stopSigned(vertical ? street : junction, vertical ? junction : street);
     if (until < 0) c.waved = false;
@@ -451,10 +454,16 @@ export function traffic(scene) {
   }
   const door = rearDoor(scene, livery, glass);
   let visible = [];
+  const yields=c=>c.id>=0 && !c.suspect;
   return {
     cars,
-    update(dt, time, car, walker, day, units = [], onTrafficImpact, rescue = null) {
-      const near = advanceTraffic(cars, dt, time, car, walker, rescue?.van?.siren ? rescue.van : null, rescue?.people);
+    get solid(){return visible.filter(c=>!yields(c))},
+    get soft(){return visible.filter(yields)},
+    update(dt, time, car, walker, day, units = [], onTrafficImpact, rescue = null, lead = null, people = []) {
+      settle(cars);
+      const near = advanceTraffic(cars, dt, time, car, walker, [rescue?.van?.siren ? rescue.van : null, lead], [...(rescue?.people ?? []), ...people]);
+      // Nobody is in the way of a police car in pursuit.
+      clearway(cars, lead, dt);
       lights(walker ?? car, time);
       visible = cars.filter(
         (c) => {
@@ -473,7 +482,7 @@ export function traffic(scene) {
       );
       // Stop cross traffic at occupied space too, including parked radar cars.
       if(rescue?.van)units=[...units,rescue.van];
-      const occupied=[car,...units];
+      const occupied=lead?[...units]:[car,...units];
       visible=visible.filter(c=>{
         const previous=c.previous;
         const wrapped=!previous||Math.hypot(c.x-previous.x,c.z-previous.z)>15;
@@ -485,7 +494,7 @@ export function traffic(scene) {
             Object.assign(c,hit.at);
             if(c.motion)c.motion=null;
             else if(hit.other===car && c.speed>3)onTrafficImpact?.(c);
-            c.s=c.edge||!c.vertical?c.x:c.z;
+            c.s=c.edge||!c.vertical?c.x-(c.shy?.x??0):c.z-(c.shy?.z??0);
             c.speed=0;
           }
         }
@@ -570,10 +579,13 @@ export function traffic(scene) {
       }
       return near;
     },
+    // The bodywork of a car on its own, to draw it once more.
+    shellOf: (c) => models[kind(c)].body.geometry,
     paintOf: (c) => (c.police ? 0xf4f7ff : colors[(c.id * 7) % colors.length]),
     // Everybody back to normal, for a restart.
     recover() {
       for (const c of cars) {
+        c.shy = null;
         if (!c.dent && !(c.stalled > 0) && !c.stray) continue;
         c.dent = c.motion = c.stray = c.halt = c.casualty = null;
         c.ajar = 0;
@@ -591,8 +603,9 @@ export function traffic(scene) {
       if(d<10 || d>15 || Math.max(Math.abs(to.x-x),Math.abs(to.z-z))>=d)return false;
       return visible.some(c=>!c.edge && c.id>=0 && Math.abs(c.x-x)<10 && Math.abs(c.z-z)<10);
     },
-    contact(from,to) {
-      return sweep(from,to,visible);
+    // `lead` drives among people who get out of the way.
+    contact(from,to,lead=false) {
+      return sweep(from,to,lead?visible.filter(c=>!yields(c)):visible);
     },
   };
 }

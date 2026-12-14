@@ -32,9 +32,6 @@ export class MovementKeys {
     this.held.clear();
     this.pendingMove = this.pendingTurn = 0;
   }
-  get sprint() {
-    return this.held.has("ShiftLeft") || this.held.has("ShiftRight");
-  }
   axis(bindings) {
     let value = 0;
     for (const code of this.held) if (bindings.has(code)) value = bindings.get(code);

@@ -2,6 +2,7 @@ import * as T from "three";
 import { Beat } from "./beat.js";
 import { AMBER, RED, arrow, minimap } from "./minimap.js";
 import { pedestrian } from "./pedestrian.js";
+import { spotlight } from "./spotlight.js";
 import { currency } from "./world.js";
 
 // Puts a shift with the police on the screen: the people being chased and
@@ -29,6 +30,7 @@ export function duty(scene, town, api, options) {
       scene.add(pin, ghost);
       return [pin, ghost];
     });
+  const marks = spotlight(scene, api.camera, options.shellOf);
   const people = [];
   let person = null,
     drawn = null;
@@ -161,6 +163,23 @@ export function duty(scene, town, api, options) {
     api.say(c ? "Target · " + beat.label(c) : "Nobody on the list");
   }
   document.body.classList.add("duty");
+  // Everybody who is wanted or running, and whoever the player is after.
+  let chosen = [];
+  function pick(me) {
+    const { runner, target, stop } = beat;
+    return beat.suspects
+        .filter((c) => (c === target || hexOf(c) === RED) && (runner?.car === c ? !runner.cuffed : c !== stop))
+        .sort((a, b) => (b === target) - (a === target))
+        .slice(0, 4)
+        .map((c) => {
+          const at = runner?.car === c ? runner : c;
+          return {
+            at, car: at === c ? c : null, color: hexOf(c), main: c === target && (c.state === "flee" || at === runner),
+            text: at === runner ? "Running away" : c.state === "yield" ? "Pulling over" : c.kind === "wanted" ? "Wanted" : c.state === "flee" ? "Running" : "Speeding",
+            away: Math.hypot(at.x - me.x, at.z - me.z),
+          };
+        });
+  }
   let visible = false;
   return {
     beat,
@@ -224,12 +243,15 @@ export function duty(scene, town, api, options) {
       if (!can && !closing) talking = null;
       desk.hidden = !(outdoors && (can || closing > 0)) || !$("phone").hidden;
       visible = outdoors && $("phone").hidden;
+      chosen = visible ? pick(me) : [];
+      if (visible) marks.update(chosen, time, day);
+      else marks.hide();
       radar.hidden = !visible;
       const { camera } = api;
       pins.forEach(([pin, ghost], i) => {
         const c = beat.suspects[i],
           at = c && beat.runner?.car === c ? beat.runner : c;
-        pin.visible = ghost.visible = !!c && outdoors && !(beat.runner?.car === c && beat.runner.cuffed) && !(walker && c === beat.stop && c.away < 11);
+        pin.visible = ghost.visible = !!c && outdoors && !(beat.runner?.car === c && beat.runner.cuffed) && !(walker && c === beat.stop && c.away < 11) && !chosen.some((o) => o.at === at);
         if (!pin.visible) return;
         const away = Math.hypot(at.x - camera.position.x, at.z - camera.position.z),
           size = Math.max(at === c ? 0.85 : 0.4, away / 34) * (c === beat.target ? 1.25 : 1);
@@ -247,6 +269,7 @@ export function duty(scene, town, api, options) {
     // After the picture of the street, the map on top of it.
     draw(me, time) {
       if (!visible) return;
+      marks.tags(chosen);
       const list = beat.suspects.slice(0, 4).map((c) => {
         const at = beat.runner?.car === c ? beat.runner : c;
         return {
@@ -255,6 +278,10 @@ export function duty(scene, town, api, options) {
         };
       });
       map.draw(me, list, time, beat.siren ? (Math.sin(time * 9) > 0 ? 1 : 0.35) : 0);
+    },
+    // For everybody who should make way.
+    get lead() {
+      return !api.walker() && beat.urgent;
     },
     get chase() {
       return beat.suspects.some((c) => c.state === "flee" && c.away < 200);

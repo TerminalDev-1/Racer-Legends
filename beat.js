@@ -11,7 +11,8 @@ import { RoadRules } from "./rules.js";
 const MPH = 0.44704,
   SPEEDERS = 2,
   WANTED = 1,
-  SIGHT = 34, // metres ahead in which a siren makes people pull over
+  SIGHT = 34, // metres ahead in which a siren makes a suspect pull over
+  HEARD = 120, // and in which everybody else makes way
   LOST = 300, // metres after which somebody has got away
   KERB = 3.55, // metres from the inside lane to the kerb
   ARREST = 150,
@@ -123,6 +124,15 @@ export class Beat {
   get target() {
     if (this.aim && this.cars.includes(this.aim) && !this.aim.done) return this.aim;
     return null;
+  }
+  // Whether the road belongs to the police car: with the siren on, or with
+  // somebody running from it.
+  get urgent() {
+    return this.siren || this.suspects.some((c) => c.state === "flee" && c.away < 220);
+  }
+  // Somebody to run after.
+  get onFoot() {
+    return !!this.runner && !this.runner.cuffed;
   }
   next() {
     const list = this.suspects.sort((a, b) => a.away - b.away);
@@ -355,21 +365,30 @@ export class Beat {
     if (c.kind === "wanted") this.bail(c);
     else this.say("Get out and walk up to the driver");
   }
-  // The siren makes ordinary people pull over. Whoever the police car stops
-  // behind stays there, and everybody else goes on once it has passed.
+  // Ordinary people pull over for the siren, on both sides of the road and long
+  // before the police car gets there. Whoever it stops behind stays there, and
+  // everybody else goes on once it has passed.
   flag(dt, car, mph, walker) {
     for (const c of this.traffic()) if (c.free > 0) c.free -= dt;
-    if (this.siren && !walker)
+    const { urgent } = this,
+      driving = mph > 2;
+    if (urgent && !walker)
       for (const c of this.traffic()) {
         if (c.free > 0 || c.suspect || c.police || c.motion || c.stalled > 0 || c.halt) continue;
         const { ahead, right } = relative(car, c);
-        if (ahead < 3 || ahead > SIGHT || Math.abs(right) > 6.5 || Math.cos(c.yaw - car.yaw) < 0.7) continue;
+        if (ahead < 3 || ahead > (driving ? HEARD : SIGHT) || Math.abs(right) > 9.5 || Math.abs(Math.cos(c.yaw - car.yaw)) < 0.7) continue;
         c.halt = this;
         this.flagged.push(c);
       }
+    // The closest one in front, going the same way.
+    const first = this.flagged
+      .filter((c) => {
+        const { ahead, right } = relative(car, c);
+        return ahead > 2 && ahead < 30 && Math.abs(right) < 6.5 && Math.cos(c.yaw - car.yaw) > 0.7;
+      })
+      .sort((a, b) => distance(a, car) - distance(b, car))[0];
     this.flagged = this.flagged.filter((c) => {
-      const { ahead, right } = relative(car, c),
-        behind = ahead > 2 && ahead < 30 && Math.abs(right) < 6.5;
+      const { ahead } = relative(car, c);
       if (c === this.stop) return true;
       if (c.ajar) {
         c.ajar = Math.max(0, c.ajar - dt / 0.5);
@@ -379,11 +398,11 @@ export class Beat {
         c.halt = null;
         return false;
       }
-      if (!walker && !this.stop && behind && mph < 2 && c.speed < 0.3 && !this.suspects.some((s) => ["flee", "yield"].includes(s.state))) {
+      if (!walker && !this.stop && c === first && mph < 2 && c.speed < 0.3 && !this.suspects.some((s) => ["flee", "yield"].includes(s.state))) {
         this.stop = this.profile(c);
         return true;
       }
-      if (walker ? distance(c, walker) < 30 : this.siren && ahead > -5 && ahead < SIGHT + 12) return true;
+      if (walker ? distance(c, walker) < 30 : urgent && ahead > -8 && ahead < HEARD + 15) return true;
       c.halt = null;
       return false;
     });

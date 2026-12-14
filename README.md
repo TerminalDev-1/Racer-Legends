@@ -25,11 +25,10 @@ npm run dev -- --host 127.0.0.1 --port 5182
 
 | Key | Action |
 | --- | --- |
-| W or ↑ | Drive or walk forward |
+| W or ↑ | Drive forward. On foot you run by yourself outdoors, and walk indoors |
 | S or ↓ | Brake, then reverse when you keep holding or press again. On foot, walk backwards |
 | A / D or ← / → | Steer. On foot they turn the camera for as long as you hold them |
 | E | Get out or back in |
-| Shift | Sprint on foot |
 | F | Exit the car, enter a building, work at the counter, use things at home |
 | X | Rob the register, smash a display case, post bail |
 | Q / Z | On duty: siren, next target |
@@ -144,12 +143,14 @@ A stranger texts you with a way out of the country. Once your brother has given 
 **Police** puts you in uniform, in a marked car with blue lights:
 
 - **The map.** The panel at the top right shows the city in 3D, turned the way you are driving. An amber arrow is somebody speeding, with their speed. A red one is wanted. The same arrows float over their cars in the street, and those off the map wait at its edge and point the way. **Z** picks the next one, and the card below the map gives the reason, the distance and the direction.
+- **Easy to spot.** Everybody who is wanted or running glows red, through traffic and walls, with a beam of light over them that shows from streets away. A tag says who it is and how far. When they are out of the picture it waits at the edge of the screen and points the way.
+- **The road is yours.** With the siren on, or with somebody running from you, traffic on both sides pulls over well before you get there, junctions wait and people step back from the kerb. You cannot crash: the car steers and brakes by itself before it would hit anything. Only the one you are chasing can be rammed, and that does not hurt your car.
 - **Pull them over.** Get behind a car and turn on the siren with **Q**. Most people stop at the kerb. You can stop anybody in traffic this way, also without a reason.
 - **Chase them.** Every third speeder runs, and everybody who is wanted does. Stay close with the siren on, push them or box them in, and the bar under the card fills up. When it is full they give up, every time. Fall back and it drains. Get too far behind and they are gone.
 - **Talk to the driver.** Get out with **F** and walk up. Check the licence, then write a ticket, send them to court, let them off with a warning or arrest them. Each decision is judged on the facts: how far over the limit they were, whether they ran, and what the computer says about them. Good calls pay. Bad ones get you a complaint.
-- **Make arrests.** Wanted drivers jump out and run when you stop them. They are fast at first and get tired. Sprint after them, **F** for the handcuffs, then walk them to your car.
+- **Make arrests.** Wanted drivers jump out and run when you stop them. They are fast at first and get tired. Hold **W** and you sprint after them at 9 m/s, **F** for the handcuffs, then walk them to your car.
 
-`beat.js` holds the rules of a shift, `duty.js` puts it on the screen, `minimap.js` draws the map and `patrolcar.js` is the car.
+`beat.js` holds the rules of a shift, `duty.js` puts it on the screen, `clearway.js` keeps the road clear and the car in one piece, `spotlight.js` marks the suspects, `minimap.js` draws the map and `patrolcar.js` is the car.
 
 ## In court
 

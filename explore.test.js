@@ -65,9 +65,8 @@ test("taps between frames are sampled once; clearing discards all input", () => 
   assert.deepEqual(k.sample(), { move: 1, turn: 1, pressed: true });
   assert.deepEqual(k.sample(), { move: 0, turn: 0, pressed: false });
   k.press("KeyW");
-  k.press("ShiftRight");
   k.clear();
-  assert.ok(!k.sprint && !k.moving);
+  assert.ok(!k.moving);
 });
 
 test("opposite arrows take priority until released, aliases stay held", () => {
@@ -85,7 +84,7 @@ test("opposite arrows take priority until released, aliases stay held", () => {
   assert.deepEqual(k.sample(), { move: 1, turn: -1, pressed: false });
 });
 
-test("walking covers three metres a second; releasing Shift restores walking", () => {
+test("walking covers three metres a second; after a sprint they walk again", () => {
   for (const fps of [10, 30, 60, 144]) {
     const w = new Walker(0, 0, 0);
     w.start({ manual: true, sprint: true });

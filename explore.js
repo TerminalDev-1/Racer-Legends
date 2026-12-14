@@ -1,8 +1,8 @@
 export const STEP = 0.74;
 // Keep spoken step counts in the same units regardless of the pace.
 export function gait(w) {
-  const rate = w.sprint ? 4.6 : w.run ? 3.7 : 3;
-  const stride = Number.isFinite(w.remaining) ? STEP : w.sprint ? STEP * 1.75 : w.run ? 1.1 : 1;
+  const rate = w.sprint ? (w.dash ? 5.3 : 4.6) : w.run ? 3.7 : 3;
+  const stride = Number.isFinite(w.remaining) ? STEP : w.sprint ? (w.dash ? 1.7 : STEP * 1.75) : w.run ? 1.1 : 1;
   return { rate, stride };
 }
 const phrases = {
@@ -145,6 +145,8 @@ export class Walker {
     this.jog = run;
     this.run = run || sprint;
     this.sprint = sprint;
+    this.dash = false; // an officer right behind somebody: 9 m/s
+    this.held = 0; // seconds since they set off
     this.offset = direction.startsWith("back")
       ? Math.PI
       : direction === "left"

@@ -245,6 +245,7 @@ export function cityLife(scene, town, vehicle, api) {
     walk:(...args)=>police.walk(...args),
     walkable:town.walkable,
     traffic:()=>trafficSim.nearbyCars(),
+    shellOf:(c)=>trafficSim.shellOf(c),
   }):null;
   // Whoever is hurt in a crash, and the ambulance that comes for them.
   const rescue=new Rescue({
@@ -1176,6 +1177,13 @@ export function cityLife(scene, town, vehicle, api) {
     },
     paintOf: trafficSim.paintOf,
     contact: trafficSim.contact,
+    // What the police car has to steer around, and who is getting out of its way.
+    get solid() {
+      return trafficSim.solid.filter((c) => !(c.suspect && ["cruise", "flee", "yield"].includes(c.state)));
+    },
+    get soft() {
+      return trafficSim.soft;
+    },
     yieldAtJunction: trafficSim.yieldAtJunction,
     arrived(target) {
       api.exitCar();
@@ -1395,7 +1403,8 @@ export function cityLife(scene, town, vehicle, api) {
       // Whoever was hit waits there until the police are done.
       for(const c of trafficSim.nearbyCars())if(c.stalled>0 && police.unit && (police.wreck||police.scene))c.stalled=Math.max(c.stalled,5);
       shift?.update(dt,time,mph,shop||force.room?null:w,!shop && !force.room && !sea.mode,day);
-      patrol=trafficSim.update(dt,time,vehicle,shop?null:w,day,shift?[...police.streetCars,...shift.cars]:police.streetCars,api.onTrafficImpact,rescue);
+      patrol=trafficSim.update(dt,time,vehicle,shop?null:w,day,shift?[...police.streetCars,...shift.cars]:police.streetCars,api.onTrafficImpact,rescue,
+        shift?.lead && !sea.mode?{x:vehicle.x,z:vehicle.z,yaw:vehicle.yaw,speed:mph/2.237,curve:api.curve(),reach:42+mph*.8}:null,shift?.beat.runner?[shift.beat.runner]:[]);
       if(event){say(event);lastEvent=event}
       const alert=$("patrolAlert"),jailed=police.custody==="jail";
       const left=jailed?police.scene.nights-police.served:0;

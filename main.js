@@ -81,6 +81,7 @@ import { ocean } from "./water.js";
 import { Walker } from "./explore.js";
 import { KM, MAX_SPEED, stepVoice } from "./commands.js";
 import { criminal, onDuty, save } from "./mode.js";
+import { bend as curl, guard } from "./clearway.js";
 import { Voyage } from "./voyage.js";
 import { fleet } from "./fleet.js";
 import { WATER, bridges, slipAt, slips } from "./river.js";
@@ -286,13 +287,35 @@ function kerb({ x, z, yaw }) {
     at: { x: touching.reduce((n, p) => n + p.x, 0) / touching.length, z: touching.reduce((n, p) => n + p.z, 0) / touching.length },
   };
 }
+// In a pursuit nothing is a crash. Bumping whoever is running pushes them and
+// costs the police car nothing, and everything else turns it along the side.
+function nudge(other, touch, hit, theirs, closing) {
+  const ahead = { x: -Math.sin(vehicle.yaw), z: -Math.cos(vehicle.yaw) },
+    along = (v) => v.x * ahead.x + v.z * ahead.z;
+  if (other?.suspect && ["cruise", "flee", "yield"].includes(other.state)) {
+    speed = Math.min(speed, Math.max(along(theirs), along({ x: hit.a.vx, z: hit.a.vz }), 0) * 3.6);
+    if (closing < 2.5) return false;
+    const back = { at: touch.at, normal: { x: -touch.normal.x, z: -touch.normal.z } },
+      dent = dentOn(other, back, closing);
+    if (dent.power > (other.dent?.power ?? 0)) other.dent = dent;
+    scars.burst(touch, closing, [life.paintOf(other)]);
+    shake = Math.max(shake, Math.min(0.3, closing / 30));
+    if (!muted) life.force.sound?.crash(Math.min(0.7, closing / 18));
+    life.shift.rammed(other, closing);
+    return true;
+  }
+  const slip = Math.abs(ahead.x * touch.normal.z - ahead.z * touch.normal.x);
+  speed = Math.min(speed, Math.max(11, speed * slip));
+  return false;
+}
 function impact(other, touch) {
   const way = reverse ? -1 : 1,
     going = motion ? { x: motion.vx, z: motion.vz } : velocity(vehicle.yaw, (speed / 3.6) * way);
   const theirs = other ? velocity(other.yaw, other.speed || 0) : { x: 0, z: 0 };
   const hit = rebound(vehicle, other, going, theirs, touch, other ? 0.5 : 1);
-  const { closing } = hit,
-    result = accident(speed, vehicle, other, reverse, touch.normal);
+  const { closing } = hit;
+  if (pursuing()) return nudge(other, touch, hit, theirs, closing);
+  const result = accident(speed, vehicle, other, reverse, touch.normal);
   const mph = speed / KM,
     ahead = { x: -Math.sin(vehicle.yaw) * way, z: -Math.cos(vehicle.yaw) * way };
   const along = (v) => v.x * ahead.x + v.z * ahead.z;
@@ -464,6 +487,7 @@ const life = cityLife(scene, town, vehicle, {
   walker: () => walker,
   paused: () => paused,
   stopped: () => speed < 0.2,
+  curve: () => (reverse ? 0 : steer * curl(speed, model.grip)),
   speak,
   quiet,
   renderer,
@@ -476,6 +500,7 @@ const life = cityLife(scene, town, vehicle, {
   listening: () => mic.active(),
   ear: () => ({ x: cam.position.x, z: cam.position.z, yaw: cam.rotation.y }),
   onTrafficImpact(other) {
+    if(pursuing())return;
     if(!walker && !nav && !sea.mode && !held() && !impactTimer && !life.police.scene)impact(other, contact(vehicle, other));
   },
   shake: (amount) => (shake = Math.max(shake, amount)),
@@ -640,7 +665,7 @@ function keyTips(out) {
   const keys = out === "boat"
     ? { W: "Throttle", S: "Astern", "A D": "Steer", G: "Phone", N: "Nova", V: "View" }
     : out
-    ? { "↑ ↓": "Walk", Shift: "Sprint", "← →": "Camera", F: "Use", ...(onDuty ? { "1–5": "Decide", Z: "Next target" } : { X: "Rob" }), V: "View" }
+    ? { "↑ ↓": "Run", "← →": "Camera", F: "Use", ...(onDuty ? { "1–5": "Decide", Z: "Next target" } : { X: "Rob" }), V: "View" }
     : onDuty
     ? { W: "Drive", S: "Brake", "A D": "Steer", Q: "Siren", Z: "Next target", F: "Exit", V: "View" }
     : { W: "Drive", S: "Brake", "A D": "Steer", F: "Exit", G: "Phone", N: "Nova", C: "Cars", V: "View" };
@@ -1326,7 +1351,7 @@ onkeydown = (e) => {
     life.shoot();
     return;
   }
-  if (isMovementKey(e.code) || e.code.startsWith("Shift")) keys.press(e.code);
+  if (isMovementKey(e.code)) keys.press(e.code);
   if (isMovementKey(e.code)) life.takeover();
   const mode = {
     KeyT:
@@ -1398,7 +1423,19 @@ const REACH = 3.4;
 function chased() {
   return life.hot || (life.police.phase === "chase" && !life.police.scene);
 }
-const hurried = () => chased() || keys.sprint;
+// On duty, after somebody who is running away on foot.
+const dashing = () => !life.room && !!life.shift?.beat.onFoot;
+// Outdoors everybody runs by themselves after the first few steps. Indoors, next
+// to a driver at the kerb and with a prisoner it is a walk.
+function hurried() {
+  if (chased() || dashing()) return true;
+  if (!walker?.manual || life.room || held() || walker.offset) return false;
+  const { runner, stop } = life.shift?.beat ?? {};
+  if (runner || (stop && distance(walker, stop) < 9)) return false;
+  return walker.held > 0.35 && distance(walker, vehicle) > 2.8;
+}
+// The police car in pursuit. Others make way for it, and it does not crash.
+const pursuing = () => onDuty && !walker && !sea.mode && !!life.shift?.lead;
 // A and D or the left and right arrows turn the camera smoothly for as long as
 // they are held. While walking, the player turns along with it.
 function pan(dt, turn) {
@@ -1616,7 +1653,7 @@ function draw() {
   sky.position(cam.position, !walker && !third, cam.getWorldDirection(facing));
   showQueue();
   town.update(cam.position, renderer.userDataLowPower,sky.climate.hour);
-  people(cam.position, sky.climate.seconds, walker, sky.climate.day * (1 - sky.climate.rain * 0.7), life.spectacle);
+  people(cam.position, sky.climate.seconds, walker, sky.climate.day * (1 - sky.climate.rain * 0.7), life.spectacle, pursuing() ? { ...vehicle, v: speed / 3.6 } : null);
   gps.update(walker || vehicle, nav);
   renderFrame(null,life.police.unit ?? life.shift?.unit);
   life.shift?.draw(walker ?? vehicle, sky.climate.seconds);
@@ -1698,10 +1735,12 @@ function frame(now) {
   else if (sea.mode && !walker) action = boating(dt, { move, turn });
   else if (walker) {
     const old = walker.steps;
-    // Holding Shift sprints. So does an alarm, without being asked.
     if (walker.remaining) {
+      walker.held += dt;
       walker.sprint = hurried();
-      walker.run = walker.jog || walker.sprint;
+      walker.dash = dashing();
+      // With a prisoner, as fast as they can go in handcuffs.
+      walker.run = walker.jog || walker.sprint || (!!life.shift?.beat.runner && !life.room);
     }
     const result = nav?.foot
       ? followFootpath(walker, nav, dt)
@@ -1782,7 +1821,7 @@ function frame(now) {
       const before=pose(vehicle),progress=nav.s;
       speed = autopilot(vehicle, nav, speed, dt);
       // Yield without consuming any route distance. Resume once the lane clears.
-      const obstruction=life.yieldAtJunction(before,vehicle)||life.contact(before,vehicle);
+      const obstruction=(!pursuing()&&life.yieldAtJunction(before,vehicle))||life.contact(before,vehicle,pursuing());
       if(obstruction){
         Object.assign(vehicle,before);
         nav.s=progress;
@@ -1890,6 +1929,12 @@ function frame(now) {
         const pull =
           (life.police.flat && speed > 8 ? 0.11 * Math.sin(now / 700) : 0) + (speed > 8 ? damage.pull : 0);
         steer += (turn + pull - steer) * (1 - Math.exp(-9 * dt));
+        const hot = pursuing();
+        if (hot && !reverse) {
+          const safe = guard(vehicle, speed, steer, { drivable: road, solid: life.solid, soft: life.soft, grip: model.grip });
+          steer = safe.steer;
+          speed = Math.max(safe.kmh, speed - 60 * dt);
+        }
         const meters = ((speed * dt) / 3.6) * (reverse ? -1 : 1);
         const slices = Math.max(1, Math.ceil(Math.abs(meters)));
         for (let i = 0; i < slices; i++) {
@@ -1898,7 +1943,7 @@ function frame(now) {
             vehicle.yaw + (steer * delta * 0.19 * Math.min(1.12, model.grip)) / (1 + (speed / (38 * model.grip)) ** 2);
           const x = vehicle.x - Math.sin(yaw) * delta,
             z = vehicle.z - Math.cos(yaw) * delta;
-          const hit=life.contact(vehicle,{x,z,yaw});
+          const hit=life.contact(vehicle,{x,z,yaw},hot);
           if(hit){
             if(drivable(hit.at.x,hit.at.z))Object.assign(vehicle,hit.at);
             if(impact(hit.other,contact(vehicle,hit.other)))action="Impact";
@@ -1906,8 +1951,8 @@ function frame(now) {
               // Slide off along the side of it.
               const {normal}=contact(vehicle,hit.other);
               const off={x:vehicle.x+normal.x*.04,z:vehicle.z+normal.z*.04,yaw:vehicle.yaw};
-              off.yaw+=angle(Math.atan2(-normal.x,-normal.z)+Math.sign(angle(vehicle.yaw-Math.atan2(-normal.x,-normal.z))||1)*Math.PI/2-vehicle.yaw)*Math.min(1,dt*5);
-              if(drivable(off.x,off.z)&&!life.contact(vehicle,off))Object.assign(vehicle,off);
+              off.yaw+=angle(Math.atan2(-normal.x,-normal.z)+Math.sign(angle(vehicle.yaw-Math.atan2(-normal.x,-normal.z))||1)*Math.PI/2-vehicle.yaw)*Math.min(1,dt*(hot?9:5));
+              if(drivable(off.x,off.z)&&!life.contact(vehicle,off,hot))Object.assign(vehicle,off);
             }
             break;
           }
@@ -1918,7 +1963,7 @@ function frame(now) {
             action = "Afloat";
             break;
           }
-          if (!drivable(x, z) && sea.dive(vehicle, speed / 3.6, reverse)) break;
+          if (!drivable(x, z) && !hot && sea.dive(vehicle, speed / 3.6, reverse)) break;
           if (!drivable(x, z)) {
             const edge = kerb(vehicle);
             if (impact(null, edge)) action = "Impact";
@@ -1931,9 +1976,9 @@ function frame(now) {
               const to = {
                 x: vehicle.x - Math.sin(run) * step + edge.normal.x * 0.02,
                 z: vehicle.z - Math.cos(run) * step + edge.normal.z * 0.02,
-                yaw: vehicle.yaw + angle(run - vehicle.yaw) * Math.min(1, dt * 4),
+                yaw: vehicle.yaw + angle(run - vehicle.yaw) * Math.min(1, dt * (hot ? 9 : 4)),
               };
-              if (drivable(to.x, to.z) && !life.contact(vehicle, to)) Object.assign(vehicle, to);
+              if (drivable(to.x, to.z) && !life.contact(vehicle, to, hot)) Object.assign(vehicle, to);
             } else action = "Parked";
             if (exit && !speed && !motion) seat(true);
             break;
