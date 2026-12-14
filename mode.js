@@ -1,5 +1,6 @@
-// Two lives, two careers: the civilian and the criminal. Each keeps its own
-// wallet, record, cars and dents. Everything that is saved goes through here.
+// Three lives, three careers: the civilian, the criminal and the police officer.
+// Each keeps its own wallet, record, cars and dents. Everything that is saved
+// goes through here.
 const raw = () => {
   try {
     return globalThis.localStorage;
@@ -8,13 +9,15 @@ const raw = () => {
 export const MODE = "racer-mode";
 export const mode = (() => {
   try {
-    return raw()?.getItem(MODE) === "criminal" ? "criminal" : "civilian";
+    const picked = raw()?.getItem(MODE);
+    return ["criminal", "police"].includes(picked) ? picked : "civilian";
   } catch {
     return "civilian";
   }
 })();
 export const criminal = mode === "criminal";
-const own = (key) => (criminal ? "criminal-" : "") + key;
+export const onDuty = mode === "police";
+const own = (key) => (mode === "civilian" ? "" : mode + "-") + key;
 export const save = {
   getItem: (key) => raw()?.getItem(own(key)) ?? null,
   setItem: (key, value) => raw()?.setItem(own(key), value),

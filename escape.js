@@ -8,8 +8,8 @@ import { depth, ARRIVAL, PULL } from "./alley.js";
 //   asked   "want to migrate?"            ride    on the way to the brother
 //   where   pick a country                brother at his place, to be talked to
 //   alley   find an alley, alone          papers  passport and gun on the table
-//   coming  the van is on its way         armed   the police are outside
-//   hangar  at the plane                  free    you live here now
+//   coming  the van is on its way         armed   car at the door, police coming
+//   hangar  at the plane                  free    they lost you, you live here now
 //   flight  in the air
 //   sea     crossing the open sea         landing the boat is close to the shore
 export const STRANGER = "Unknown number",
@@ -184,7 +184,7 @@ export class Escape {
     if (stage === "alley") return deep > 0 ? "Deeper into the alley" : "";
     if (stage === "coming") return this.ready ? "Get in the van" : "Wait for the van";
     if (stage === "pickup") return this.ready ? "Jump in the cab · " + Math.ceil(this.pickupLeft) + "s" : "Pickup cab on its way";
-    return { landing: "Take the slipway ashore · A taxi is waiting", taxi: "Get in the taxi", papers: "Take what is on the table" }[stage] ?? "";
+    return { landing: "Take the slipway ashore · A taxi is waiting", taxi: "Get in the taxi", papers: this.armed && this.renamed ? "Outside · The car is running" : "Take what is on the table" }[stage] ?? "";
   }
 
   // ---- The way out ------------------------------------------------------------------
@@ -250,13 +250,13 @@ export class Escape {
     this.ledger.save();
     this.emit("gun");
   }
-  // Out of the door, where they are waiting.
+  // Out of the door. A car waits at the kerb and the police are on their way.
   go() {
     if (this.stage === "papers" && this.armed && this.renamed) this.stage = "armed";
   }
   settled() {
     if (this.stage !== "armed") return;
     this.stage = "free";
-    this.text(BROTHER, "heard it from here. you're free. live your life. but they won't stop looking for you, so keep that thing on you.", 5);
+    this.text(BROTHER, "heard it from here. you lost them. you're free. live your life. but they won't stop looking for you, so keep that thing on you.", 5);
   }
 }

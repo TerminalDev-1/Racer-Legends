@@ -42,7 +42,7 @@ const upright = (yaw) => Math.abs(Math.cos(yaw)) > 0.7;
 export class Patrol {
   // Nothing here is random. Every fine, stop, tactic and pursuit is certain
   // once its condition is met, and nobody under the limit gets stopped.
-  // With a tornado about, everybody may drive as fast as they can to get away.
+  // While this is set they have other things to do than look for speeders.
   lenient = false;
   constructor(
     ledger,
@@ -77,7 +77,7 @@ export class Patrol {
     this.officers = [];
     this.fallen = [];
     this.waves = this.fighting = 0;
-    this.ambushed = false;
+    this.ambushed = this.provoked = false;
     this.helper = null;
     this.scene = this.plan = this.strip = null;
     this.flat = this.deciding = this.ran = false;
@@ -120,8 +120,13 @@ export class Patrol {
     this.start("Wanted", "Wanted by the police", undefined, gap, unit);
     return "Recognised by a police car · Run";
   }
-  // They were waiting outside: three cars from along the street, and two
-  // officers who are already out and running.
+  // Somebody fired at them in this pursuit. Before that nobody shoots.
+  provoke() {
+    if (this.unit) this.provoked = true;
+  }
+  // They found the house: three cars come down the street with their lights on.
+  // The way out is the car at the kerb. They are in it for the chase, and only
+  // shoot at somebody who shoots first.
   ambush(walker, shop) {
     if (this.custody) return;
     if (this.unit) this.finish();
@@ -130,24 +135,10 @@ export class Patrol {
     this.record(this.car ?? walker);
     this.approachShop(shop);
     this.ambushed = true;
-    this.start("Wanted", "Fleeing the country", undefined, 62);
+    this.start("Wanted", "Fleeing the country", undefined, 118);
+    if (this.units.length < 3) this.add(150, -3.1);
     this.waves = 1;
-    const yaw = this.trail.at(-1).yaw;
-    for (const [i, u] of this.units.slice(0, 2).entries()) {
-      this.deploy(u, i ? laneSign : -laneSign);
-      const o = this.officers.at(-1);
-      Object.assign(o, this.footing({ x: walker.x + Math.sin(yaw) * (i ? -26 : 24), z: walker.z + Math.cos(yaw) * (i ? -26 : 24) }, walker));
-    }
-    this.announce("They followed you · Fight your way out");
-  }
-  // The closest spot to that one that somebody can stand on.
-  footing(p, { x }) {
-    for (let d = 0; d < 12; d += 0.5)
-      for (const s of [1, -1]) {
-        const at = { x: x + (p.x - x) + s * d, z: p.z };
-        if (this.walkable(at.x, at.z)) return at;
-      }
-    return p;
+    this.announce("They found you · Jump in the car and lose them");
   }
   // Everything with wheels, for the street to draw and collide with.
   get cruisers() {
@@ -180,7 +171,7 @@ export class Patrol {
         this.announce("Radar · "+Math.round(mph)+" mph · Officer responding");
       }
       if(this.boarding?.post!==post){
-        // Back to the radar once a tornado has passed.
+        // Back to the radar once there is time for it again.
         if(!officer.pose && this.walk(officer,post.stand,dt,1.6))Object.assign(officer,post.stand);
         continue;
       }
@@ -204,7 +195,7 @@ export class Patrol {
       return "Radar · "+reading+" mph · "+(this.phase==="chase"?"Police in pursuit":"Pull over");
     }
   }
-  // A tornado: whoever was being stopped for speeding is let go, and an
+  // Whoever was being stopped for speeding is let go, and an
   // officer on the way to a car goes back to their post.
   waive(dt) {
     this.over = this.overTotal = 0;
@@ -219,7 +210,7 @@ export class Patrol {
     if (!this.unit || this.reason !== "Speeding" || this.robbed || this.wreck) return;
     this.settle(false, true);
     this.finish();
-    return "Tornado · Police have let you go";
+    return "Police have let you go";
   }
   get agents() {
     return [
@@ -320,15 +311,15 @@ export class Patrol {
     }else this.add(gap, -3.1);
     this.emit("siren");
     // Nobody asks somebody in a mask to pull over.
-    if (this.wanted) this.pursue(true);
+    if (this.wanted || reason === "Wanted") this.pursue(true);
   }
   pursue(recognized = false) {
     if (this.wanted && this.phase === "chase") return;
     this.phase = "chase";
     this.slow = this.far = 0;
     this.next = 5;
-    if (this.units.length === 1) this.add(this.robbed && !recognized ? 130 : 48, 3);
-    if (this.wanted && this.units.length === 2) this.add(84, -3.1);
+    if (this.units.length === 1) this.add(this.ambushed ? 134 : this.robbed && !recognized ? 130 : 48, 3);
+    if (this.wanted && this.units.length === 2) this.add(this.ambushed ? 150 : 84, -3.1);
     this.emit("chase");
   }
   // A robbery alarm. Two cruisers come for the shop if the robber is on foot
@@ -422,6 +413,26 @@ export class Patrol {
       u.free = false;
     }
   }
+  // A red light, a stop sign or the wrong side of the road, from rules.js.
+  // Like speeding it always costs a fine, and a patrol always comes for it.
+  violation({ title, detail, fine }) {
+    if (this.custody || this.scene || this.wanted || this.lenient || this.afloat) return "";
+    if (this.unit) {
+      // One more for the list. The people behind have other things to do.
+      this.docket.add(title, detail);
+      this.announce(title + " · The police saw it");
+      return this.message;
+    }
+    const prior = this.ledger.state.tickets,
+      event = title + this.charge(fine, title, detail);
+    if (!this.cooldown) this.start(title, detail, prior);
+    this.announce(event + (this.unit ? " · Pull over" : ""));
+    return this.message;
+  }
+  // No mask, but a judge is waiting for them.
+  get warrant() {
+    return !!this.cases.book.warrant;
+  }
   // A crash the player caused, reported by whoever saw it. It always costs a
   // fine and a patrol always comes. Nothing happens for being hit.
   collision({ other = null, mph, closing, at }) {
@@ -453,10 +464,13 @@ export class Patrol {
     return this.message;
   }
   charge(amount, title, detail = "") {
-    this.docket.add(title, detail);
     // Nobody sends a fine to a mask. The court collects later.
-    if (this.wanted && title !== "Court fine") return "";
+    if (this.wanted && title !== "Court fine") {
+      this.docket.add(title, detail);
+      return "";
+    }
     const paid = this.ledger.ticket(amount, title);
+    if (title !== "Court fine") this.docket.add(title, detail, paid);
     return paid ? " · −" + currency + paid : " · Wallet empty";
   }
 
@@ -696,7 +710,7 @@ export class Patrol {
       scene.stage = "talk";
       scene.t = 0;
       // There is nothing to discuss with a mask.
-      if (this.wanted) this.arrest(this.robbed ? "robbery" : "record");
+      if (this.wanted || this.warrant) this.arrest(this.robbed ? "robbery" : "record");
       else this.emit("talk", scene);
       return;
     }
@@ -875,24 +889,29 @@ export class Patrol {
     this.emit("verdict", nights);
   }
   // Walking into the court and asking for it.
-  surrender() {
+  // `hour` is the time it is now, because a hearing only takes the morning.
+  surrender(reason = "surrender", hour = 10.5) {
     if (this.unit || this.custody || !this.docket.count) return false;
-    this.scene = { stage: "summons", t: 0, hold: 0, extra: { amount: 0, nights: 1 }, reason: "surrender" };
+    this.scene = { stage: "summons", t: 0, hold: 0, extra: { amount: 0, nights: 1 }, reason, hours: (hour + 1.5 - BOOKED + 24) % 24 };
     this.emit("summons");
     return true;
   }
   // The trial is over, and everything it dealt with is off the list.
-  sentenced({ nights, amount, free }) {
+  sentenced({ nights, amount, free, refund = 0 }) {
     if (this.scene?.stage !== "court") return;
     const { book } = this.cases;
     book.trials = (book.trials ?? 0) + 1;
     if (free) book.acquitted = (book.acquitted ?? 0) + 1;
     this.docket.clear();
+    book.hearing = null;
+    book.warrant = false;
+    this.cases.save();
+    if (refund) this.ledger.earn("Fine paid back", refund);
     this.emit("sentenced", { nights, amount, free });
     Object.assign(this.scene, { stage: "booked", t: 0, amount, nights });
     if (nights) this.emit("verdict", nights);
     else {
-      this.scene.hours = 16; // out by noon
+      this.scene.hours ??= 16; // out by noon
       this.unlock(free ? "Not guilty" : "Free to go");
     }
   }
@@ -951,7 +970,7 @@ export class Patrol {
       action === "write_ticket"
         ? reason + this.charge(30, reason)
         : action === "give_warning"
-          ? (forgive && this.ledger.forgive() ? "Warning given · Fine cancelled" : "Warning given · Free to go")
+          ? (forgive && this.ledger.forgive() ? (this.docket.drop("speeding"), "Warning given · Fine cancelled") : "Warning given · Free to go")
           : "Check complete · Free to go";
     this.finish();
     this.announce(event);
@@ -963,7 +982,7 @@ export class Patrol {
     this.wreck = this.pendingCrash = null;
     this.collect();
     this.waves = this.fighting = 0;
-    this.ambushed = false;
+    this.ambushed = this.provoked = false;
     for (const post of this.posts) post.unit.active = false;
     for (const unit of this.units) {
       unit.active = false;
@@ -1288,6 +1307,9 @@ export class Patrol {
       this.over = this.overTotal = 0;
       const seen = !this.unit && !this.scene && !this.cooldown && !indoors && !this.lenient && this.sighted(walker || car, !!walker);
       if (seen) event = this.recognise(seen);
+    } else if (this.warrant && !this.unit && !this.scene && !this.cooldown && !this.boarding && !indoors && !this.lenient) {
+      const seen = this.sighted(walker || car, !!walker);
+      if (seen) event = this.recognise(seen);
     } else if (this.lenient) event = this.waive(dt) || event;
     else if(this.speedChecks)event=this.checkSpeed(dt,allowed,mph,walker)||event;
     if (this.wanted || this.lenient || Math.round(mph) <= allowed || walker) {
@@ -1406,7 +1428,7 @@ export class Patrol {
   // The driver bailed out, so the officers do too.
   onFoot(dt, indoors) {
     const { walker } = this;
-    if (this.armed() && !indoors) return this.firefight(dt);
+    if (this.armed() && this.provoked && !indoors) return this.firefight(dt);
     for (const o of this.officers) o.aim = null;
     // They know where a robber is, so hiding in that same shop does not work.
     const trapped = indoors === "robbery",
@@ -1574,12 +1596,13 @@ export class Patrol {
     return event;
   }
   escape() {
+    const { ambushed } = this;
     this.settle(false);
     this.cases.book.escapes++;
     this.cases.save();
     this.docket.add("Evading police", Math.max(5, Math.round(this.chased)) + " seconds");
     this.finish();
-    this.emit("lost");
+    this.emit("lost", { ambushed });
     return "Police lost you";
   }
   get history() {
@@ -1598,6 +1621,7 @@ export class Patrol {
       (this.range > 10 ? Math.round(this.range / 5) * 5 : this.range) + " m";
     if (this.phase === "stop") return this.reason + (this.wreck ? " · Stay at the scene · " : " · Pull over · ") + gap;
     if (this.siege) return "Police at the door · " + Math.ceil(6 - this.siege) + "s";
+    if (this.walker && this.ambushed && !this.officers.length) return "Get in the car · Police " + gap;
     if (this.walker) return (this.officers.length ? "Foot chase · " : "Police arriving · ") + gap;
     if (this.slow > 0) return "Hold still · " + Math.ceil(3 - this.slow) + "s";
     return (

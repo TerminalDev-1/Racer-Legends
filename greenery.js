@@ -31,7 +31,10 @@ function sway(mat, clock, amount, phase) {
       s.fragmentShader
         .replace("#include <color_fragment>", `#include <color_fragment>
  float outer=smoothstep(.16,.5,length(leaf*vec3(1.,1.15,1.)));
- diffuseColor.rgb*=(.5+.95*outer)*(.8+.5*smoothstep(-.4,.4,leaf.y));`)
+ // Gaps between the boughs, sunlit tips, and no two trees quite alike.
+ float bough=sin(leaf.x*17.+world.x)*sin(leaf.y*19.+1.)*sin(leaf.z*16.+world.z);
+ diffuseColor.rgb*=(.34+1.05*outer)*(.66+.62*smoothstep(-.42,.4,leaf.y))*(1.+.3*bough);
+ diffuseColor.rgb*=mix(vec3(1.06,1.,.82),vec3(.9,1.02,1.),.5+.5*sin(dot(floor(world.xz/9.),vec2(3.1,5.7))));`)
         .replace("#include <opaque_fragment>", `outgoingLight+=diffuseColor.rgb*lampGlow(world)*smoothstep(.15,-.65,phase)*.3;
  #include <opaque_fragment>`);
   };
@@ -107,23 +110,27 @@ export function crown(random, clock, phase) {
   // Clumps of foliage on separate boughs, rather than one round ball.
   const list = [],
     boughs = [
-      [0, 0.17, 0, 0.3],
-      [0.22, 0.02, 0.06, 0.25],
-      [-0.2, 0.05, 0.12, 0.26],
-      [0.03, -0.03, -0.23, 0.25],
-      [-0.06, -0.09, 0.2, 0.22],
-      [0.14, -0.13, -0.1, 0.2],
+      [0, 0.25, 0.02, 0.24],
+      [0.17, 0.15, 0.13, 0.21],
+      [-0.16, 0.18, -0.12, 0.22],
+      [0.28, 0.0, -0.04, 0.2],
+      [-0.27, 0.01, 0.1, 0.21],
+      [0.06, 0.02, -0.28, 0.2],
+      [-0.04, 0.0, 0.29, 0.2],
+      [0.18, -0.16, -0.18, 0.16],
+      [-0.2, -0.17, -0.13, 0.17],
+      [0.1, -0.18, 0.19, 0.17],
     ];
   for (const [bx, by, bz, size] of boughs)
-    for (let i = 0; i < 8; i++) {
-      const y = 1 - (2 * (i + 0.5)) / 8,
+    for (let i = 0; i < 9; i++) {
+      const y = 1 - (2 * (i + 0.5)) / 9,
         a = i * 2.39996 + bx * 20,
         r = Math.sqrt(1 - y * y),
         n = new T.Vector3(r * Math.cos(a), y, r * Math.sin(a)),
-        p = new T.Vector3(bx, by, bz).addScaledVector(n, size * (0.52 + random() * 0.2));
+        p = new T.Vector3(bx, by, bz).addScaledVector(n, size * (0.5 + random() * 0.34));
       const look = n.clone().add(new T.Vector3(random() - 0.5, random() * 0.6, random() - 0.5)).normalize(),
         q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), look),
-        w = size * (1.15 + random() * 0.35);
+        w = size * (1.2 + random() * 0.45);
       list.push({ p, q, n, w, h: w });
     }
   // Trunk in metres across and one unit tall, forking into the crown.

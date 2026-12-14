@@ -1,10 +1,9 @@
 import { wardrobe } from "./wardrobe.js";
-import { criminal } from "./mode.js";
-import { world, region } from "./world.js";
+import { mode } from "./mode.js";
 import { district, road, snap } from "./navigation.js";
+import { ARM, BODY, HEAD, HIP, LEG, figure, shoulders } from "./people.js";
 import { slipAt, slipHeight } from "./river.js";
 import * as T from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 // The player's jacket. Every room draws its own copy of the player, so they
@@ -17,563 +16,143 @@ export const jackets = [
   ["Cream", 0xd9cdb4],
   ["Red", 0xa32a2a],
 ];
-const jacketCloth = new T.MeshStandardMaterial({ color: jackets[0][1], roughness: 0.86 });
-export const wear = (index) => jacketCloth.color.setHex(jackets[index % jackets.length][1]);
-
-// Paramedics wear what they wear where the player is.
-const scrubs = { uk: 0x1c5a3a, us: 0x1b2a47, pk: 0xa3272b, in: 0x2a5d8f }[region];
-
-// Parts that never move against each other become one, so a whole person is a
-// few dozen draws instead of two hundred.
-function fuse(root, keep) {
-  const groups = [];
-  root.traverse((o) => o.isGroup && groups.push(o));
-  for (const group of groups) {
-    const sets = new Map();
-    for (const mesh of group.children)
-      if (mesh.isMesh && !mesh.isInstancedMesh && !keep.includes(mesh) && !mesh.children.length) {
-        const key = mesh.material.uuid + mesh.castShadow;
-        if (!sets.has(key)) sets.set(key, []);
-        sets.get(key).push(mesh);
-      }
-    for (const meshes of sets.values()) {
-      if (meshes.length < 2) continue;
-      const [first] = meshes;
-      const one = new T.Mesh(
-        mergeGeometries(
-          meshes.map((mesh) => {
-            mesh.updateMatrix();
-            const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
-            for (const name of Object.keys(g.attributes)) if (!["position", "normal", "uv"].includes(name)) g.deleteAttribute(name);
-            return g.applyMatrix4(mesh.matrix);
-          }),
-        ),
-        first.material,
-      );
-      one.castShadow = first.castShadow;
-      one.receiveShadow = first.receiveShadow;
-      group.remove(...meshes);
-      group.add(one);
-    }
-  }
+const yours = new T.Color(jackets[0][1]);
+export const wear = (index) => yours.setHex(jackets[index % jackets.length][1]);
+// How many of each kind are in a scene, so that no two officers look the same.
+const cast = new WeakMap();
+function someone(scene, outfit) {
+  const entry = wardrobe[outfit] ?? (outfit.startsWith("passenger") ? wardrobe["passenger" + (Number(outfit.slice(9)) % jackets.length)] : wardrobe[""]);
+  if (!Array.isArray(entry)) return entry;
+  if (!cast.has(scene)) cast.set(scene, {});
+  const seen = cast.get(scene);
+  seen[outfit] = (seen[outfit] ?? -1) + 1;
+  return entry[seen[outfit] % entry.length];
 }
 
-export function pedestrian(scene, outfit = "") {
+const metal = (color, roughness, metalness) => new T.MeshStandardMaterial({ color, roughness, metalness }),
+  steel = metal(0xc9d0d6, 0.28, 0.85),
+  gunmetal = metal(0x1b1d21, 0.36, 0.7),
+  polymer = metal(0x0f1012, 0.62, 0),
+  gauze = metal(0xe9e6de, 0.95, 0),
+  gold = metal(0xd9a94a, 0.28, 0.9),
+  glass = metal(0x07090c, 0.08, 0.2);
+
+// For each pose: how far the palms turn down, then the left and the right hand.
+const palms = {
+  table: [1.35, "relaxed", "relaxed"],
+  seated: [1.25, "relaxed", "relaxed"],
+  surrender: [1.5, "flat", "flat"],
+  shut: [1.4, "flat", "flat"],
+  cuffed: [1.5, "relaxed", "relaxed"],
+  cuffing: [0.5, "grip", "grip"],
+  escort: [0.4, "relaxed", "grip"],
+  radar: [0.0, "relaxed", "grip"],
+  bagging: [0.9, "relaxed", "grip"],
+  smash: [0.3, "relaxed", "grip"],
+  rant: [1.0, "flat", "flat"],
+  film: [0.0, "relaxed", "relaxed"],
+  phone: [0.0, "relaxed", "relaxed"],
+  waiting: [1.1, "relaxed", "relaxed"],
+  lift: [0.9, "relaxed", "relaxed"],
+  push: [0.2, "grip", "grip"],
+};
+
+// `outfit` is a name from wardrobe.js, or the clothes themselves. `keen` above 1
+// saves detail: the person looks that many times further away than they are.
+export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
   const police = outfit === "police",
-    inmate = outfit === "inmate",
-    clerk = outfit === "clerk",
-    medic = outfit === "medic",
     // The player is whoever was picked at the start.
-    worn = wardrobe[outfit || (criminal ? "criminal" : "")],
-    masked = !!worn?.mask,
-    plain = inmate || clerk || medic || (!!worn && !masked);
-  // Everybody else is somebody: skin, hair, top and trousers.
-  const look = worn?.look;
+    who = outfit.face ? outfit : someone(scene, outfit || { criminal: "criminal", police: "officer" }[mode] || ""),
+    woman = !!who.woman,
+    booted = who.shoes[0] === "boot";
   const root = new T.Group();
   scene.add(root);
-  const fabric = (color, roughness = 0.86) => new T.MeshStandardMaterial({ color, roughness });
-  const skin = fabric(look?.[0] ?? 0xb37651),
-    hair = fabric(look?.[1] ?? 0x211813),
-    shirt = look
-      ? fabric(look[2])
-      : medic
-        ? fabric(scrubs)
-      : police
-      ? fabric(world.shirt)
-      : inmate
-        ? fabric(0xe8741f)
-        : clerk
-          ? fabric(0xe9e6df)
-          : outfit.startsWith("passenger")
-            ? fabric(jackets[Number(outfit.slice(-1)) % jackets.length][1])
-            : jacketCloth,
-    trim = fabric(0xffb25a),
-    denim = fabric(look?.[3] ?? (medic ? scrubs : police ? 0x131a29 : inmate ? 0xe06a18 : 0x25344b)),
-    black = fabric(0x171d26),
-    white = fabric(masked ? 0x1b1d22 : 0xf0ece4),
-    canvas = fabric(masked ? 0x191b20 : 0x3c5154);
-  if (masked) trim.color.setHex(0x2a2d33);
+  // Women are a little shorter. Their shoulders are narrower as it is.
+  root.scale.setScalar(woman ? 0.945 : 1);
   function joint(parent, x, y, z) {
     const obj = new T.Group();
     obj.position.set(x, y, z);
     parent.add(obj);
     return obj;
   }
-  function part(parent, shape, mat, x, y, z) {
+  function part(parent, shape, mat, x = 0, y = 0, z = 0) {
     const mesh = new T.Mesh(shape, mat);
     parent.add(mesh);
     mesh.position.set(x, y, z);
     mesh.castShadow = mesh.receiveShadow = true;
     return mesh;
   }
-  function oval(parent, mat, x, y, z, w, h, d) {
-    const m = part(parent, new T.SphereGeometry(1, 20, 14), mat, x, y, z);
-    m.scale.set(w, h, d);
-    return m;
-  }
-  function box(parent, mat, x, y, z, w, h, d, r = 0.02) {
-    return part(parent, new RoundedBoxGeometry(w, h, d, 3, r), mat, x, y, z);
-  }
-  function limb(parent, mat, length, top, bottom, depth = 1) {
-    const m = part(parent, new T.CylinderGeometry(top, bottom, length, 18), mat, 0, -length / 2, 0);
-    m.scale.z = depth;
-    oval(parent, mat, 0, 0, 0, top, top, top * depth);
-    oval(parent, mat, 0, -length, 0, bottom, bottom, bottom * depth);
-  }
-  // Robes, suits and whatever else goes over the top.
-  function dress() {
-    const { robe, sash, bands, suit, chain, kurta } = worn;
-    if (robe ?? kurta) {
-      const cloth = fabric(robe ?? kurta, 0.78);
-      cloth.side = T.DoubleSide;
-      const skirt = part(body, new T.CylinderGeometry(0.185, robe ? 0.31 : 0.215, robe ? 0.92 : 0.52, 28, 1, true), cloth, 0, robe ? -0.36 : -0.16, 0.01);
-      skirt.scale.z = 0.8;
-      if (robe) {
-        // Folds that hang from the shoulders.
-        for (const s of [-1, 1])
-          for (let i = 0; i < 3; i++) box(body, cloth, s * (0.075 + i * 0.047), 0.2, -0.143 + i * 0.016, 0.022, 0.6, 0.02, 0.008);
-        for (const s of [-1, 1]) oval(body, cloth, s * 0.18, 0.42, 0.01, 0.1, 0.085, 0.14);
-      }
-    }
-    if (sash) box(body, fabric(sash), 0.085, 0.26, -0.155, 0.075, 0.48, 0.018, 0.008);
-    if (bands) {
-      box(body, white, 0, 0.5, -0.1, 0.13, 0.045, 0.05, 0.014);
-      for (const s of [-1, 1]) box(body, white, s * 0.02, 0.43, -0.162, 0.032, 0.12, 0.008, 0.003).rotation.z = s * 0.12;
-    }
-    if (suit) {
-      // Shirt, tie and lapels.
-      box(body, white, 0, 0.385, -0.137, 0.085, 0.24, 0.018, 0.006);
-      box(body, fabric(suit, 0.6), 0, 0.36, -0.15, 0.034, 0.25, 0.01, 0.004);
-      box(body, white, 0, 0.5, -0.1, 0.12, 0.04, 0.05, 0.012);
-      for (const s of [-1, 1]) {
-        const flap = box(body, shirt, s * 0.068, 0.39, -0.148, 0.05, 0.25, 0.016, 0.006);
-        flap.rotation.z = -s * 0.16;
-      }
-    }
-    if (chain) {
-      const gold = new T.MeshStandardMaterial({ color: 0xe0b64a, roughness: 0.3, metalness: 0.8 });
-      const loop = part(body, new T.TorusGeometry(0.085, 0.006, 8, 30), gold, 0, 0.45, -0.1);
-      loop.rotation.x = 1.15;
-    }
-  }
-  // Vest, duty belt, badge, shoulder radio and the word on the back.
-  function uniform() {
-    const gold = new T.MeshStandardMaterial({
-      color: 0xf2c14e,
-      metalness: 0.7,
-      roughness: 0.3,
-    });
-    const vest = part(
-      body,
-      // The jacket's own outline, a centimetre further out.
-      new T.LatheGeometry(
-        [
-          [0.185, 0.124],
-          [0.206, 0.13],
-          [0.207, 0.2],
-          [0.22, 0.34],
-          [0.233, 0.405],
-          [0.23, 0.418],
-          [0.205, 0.424],
-        ].map(([x, y]) => new T.Vector2(x, y)),
-        40,
-      ),
-      region === "uk" ? fabric(world.police) : black,
-      0,
-      0,
-      0,
-    );
-    vest.scale.z = 0.74;
-    const belt = part(body, new T.CylinderGeometry(0.19, 0.19, 0.055, 28), black, 0, 0.045, 0);
-    belt.scale.z = 0.76;
-    box(body, gold, 0, 0.045, -0.145, 0.05, 0.036, 0.012, 0.005);
-    box(body, gold, -0.085, 0.365, -0.158, 0.044, 0.058, 0.014, 0.01);
-    box(body, black, 0.135, 0.405, -0.135, 0.045, 0.085, 0.04, 0.01);
-    for (const s of [-1, 1]) box(body, black, s * 0.182, 0.02, 0.02, 0.055, 0.12, 0.1, 0.016);
-    const canvas = document.createElement("canvas");
-    canvas.width = 256;
-    canvas.height = 96;
-    const c = canvas.getContext("2d");
-    c.fillStyle = "#101722";
-    c.fillRect(0, 0, 256, 96);
-    c.fillStyle = "#f3f5f8";
-    c.font = "900 62px Arial";
-    c.textAlign = "center";
-    c.fillText("POLICE", 128, 70, 236);
-    const map = new T.CanvasTexture(canvas);
-    map.colorSpace = T.SRGBColorSpace;
-    const word = part(
-      body,
-      new T.PlaneGeometry(0.25, 0.094),
-      new T.MeshStandardMaterial({ map, roughness: 0.8 }),
-      0,
-      0.33,
-      0.172,
-    );
-    word.castShadow = false;
-    const chest = part(body, new T.PlaneGeometry(0.117, 0.044), word.material, 0, 0.343, -0.168);
-    chest.rotation.y = Math.PI;
-    const tape = fabric(0xbbcdd4, 0.32),
-      webbing = fabric(0x283343);
-    // Wrap reflective bands around the tapered vest.
-    for (const [y, r] of [
-      [0.172, 0.21],
-      [0.263, 0.216],
-    ]) {
-      const band = part(body, new T.CylinderGeometry(r + 0.002, r, 0.032, 40, 1, true), tape, 0, y, 0);
-      band.scale.z = 0.74;
-    }
-    box(body, black, 0, 0.229, -0.158, 0.014, 0.211, 0.014, 0.003);
-    for (const side of [-1, 1]) {
-      box(body, webbing, side * 0.143, 0.445, -0.099, 0.064, 0.143, 0.052, 0.012).rotation.x = 0.28;
-      box(body, black, side * 0.179, 0.496, 0, 0.093, 0.027, 0.139, 0.009).rotation.z = -side * 0.32;
-      box(body, white, side * 0.19, 0.508, 0, 0.009, 0.014, 0.113, 0.004).rotation.z = -side * 0.32;
-      box(body, shirt, side * 0.051, 0.495, -0.107, 0.07, 0.089, 0.028, 0.007).rotation.z = -side * 0.47;
-      const pocket = joint(body, side * 0.087, 0.212, -0.144);
-      pocket.rotation.y = -side * 0.4;
-      box(pocket, webbing, 0, 0, 0, 0.105, 0.106, 0.039, 0.009);
-      box(pocket, black, 0, 0.031, -0.02, 0.109, 0.043, 0.013, 0.006);
-      oval(pocket, steel, 0, 0.025, -0.029, 0.006, 0.006, 0.003);
-    }
-    box(body, black, 0, 0.47, -0.127, 0.039, 0.103, 0.021, 0.006);
-    box(body, webbing, 0, 0.51, -0.128, 0.045, 0.036, 0.023, 0.006);
-    for (let j = 0; j < 4; j++)
-      box(body, canvas, 0.135, 0.409 - j * 0.008, -0.156, 0.034, 0.003, 0.003, 0.001);
-    box(body, black, 0.151, 0.461, -0.131, 0.007, 0.065, 0.009, 0.002);
-    box(body, fabric(0x61edac), 0.13, 0.433, -0.156, 0.012, 0.005, 0.003, 0.001);
-    oval(body, denim, -0.085, 0.366, -0.167, 0.017, 0.022, 0.003);
-    oval(body, gold, -0.085, 0.366, -0.17, 0.009, 0.013, 0.002);
-    // Body camera with lens and recording light.
-    box(body, black, 0, 0.283, -0.17, 0.055, 0.06, 0.028, 0.007);
-    oval(body, steel, 0, 0.29, -0.185, 0.017, 0.017, 0.004);
-    oval(body, fabric(0x102031, 0.14), 0, 0.29, -0.189, 0.013, 0.013, 0.003);
-    oval(body, fabric(0xf54434), 0.016, 0.265, -0.185, 0.004, 0.004, 0.002);
-  }
-  const steel = new T.MeshStandardMaterial({
-    color: 0xc9d0d6,
-    metalness: 0.85,
-    roughness: 0.28,
-  });
-  let pack = null;
-  const hip = joint(root, 0, 0.955, 0),
-    body = joint(hip, 0, 0.025, 0);
-  oval(hip, denim, 0, 0.002, 0, 0.182, 0.14, 0.134);
-  // Contoured bomber jacket with ribbed waist and a folded hood.
-  const contour = [
-    [0.147, 0],
-    [0.173, 0.02],
-    [0.176, 0.073],
-    [0.195, 0.11],
-    [0.188, 0.2],
-    [0.205, 0.34],
-    [0.222, 0.423],
-    [0.214, 0.467],
-    [0.16, 0.51],
-    [0.093, 0.54],
-    [0, 0.54],
-  ];
-  const jacket = part(
-    body,
-    new T.LatheGeometry(
-      contour.map(([x, y]) => new T.Vector2(x, y)),
-      32,
-    ),
-    shirt,
-    0,
-    0,
-    0,
-  );
-  jacket.scale.z = 0.72;
-  // Hi-vis jacket, the word on the back, a radio and a stethoscope.
-  function ambulance() {
-    const bright = fabric(region === "us" ? 0xc6f135 : 0xe9ee2f, 0.7),
-      tape = fabric(0xd8e2e6, 0.3);
-    const vest = part(
-      body,
-      new T.LatheGeometry(
-        [
-          [0.187, 0.03],
-          [0.203, 0.11],
-          [0.2, 0.2],
-          [0.216, 0.34],
-          [0.23, 0.405],
-          [0.226, 0.435],
-          [0.2, 0.46],
-        ].map(([x, y]) => new T.Vector2(x, y)),
-        40,
-      ),
-      bright,
-      0,
-      0,
-      0,
-    );
-    vest.scale.z = 0.74;
-    for (const y of [0.1, 0.215]) {
-      const band = part(body, new T.CylinderGeometry(0.214, 0.211, 0.04, 40, 1, true), tape, 0, y, 0);
-      band.scale.z = 0.74;
-    }
-    const canvas = document.createElement("canvas");
-    canvas.width = 256;
-    canvas.height = 72;
-    const c = canvas.getContext("2d");
-    c.fillStyle = region === "us" ? "#1b2a47" : "#174a30";
-    c.fillRect(0, 0, 256, 72);
-    c.fillStyle = "#f5f8f4";
-    c.font = "900 46px Arial";
-    c.textAlign = "center";
-    c.fillText("PARAMEDIC", 128, 53, 238);
-    const map = new T.CanvasTexture(canvas);
-    map.colorSpace = T.SRGBColorSpace;
-    const ink = new T.MeshStandardMaterial({ map, roughness: 0.7 });
-    part(body, new T.PlaneGeometry(0.27, 0.076), ink, 0, 0.335, 0.171).castShadow = false;
-    const chest = part(body, new T.PlaneGeometry(0.112, 0.032), ink, 0.085, 0.36, -0.172);
-    chest.rotation.y = Math.PI;
-    chest.castShadow = false;
-    box(body, black, -0.12, 0.385, -0.15, 0.042, 0.085, 0.036, 0.01);
-    box(body, black, 0, 0.24, -0.154, 0.012, 0.38, 0.012, 0.003);
-    const tube = part(body, new T.TorusGeometry(0.105, 0.008, 8, 28, Math.PI * 1.25), black, 0, 0.44, -0.1);
-    tube.rotation.set(0.5, 0, Math.PI * 0.875);
-    for (const s of [-1, 1]) {
-      box(body, tape, s * 0.14, 0.425, -0.112, 0.04, 0.1, 0.06, 0.01).rotation.x = 0.28;
-      box(body, black, s * 0.19, 0.0, 0.01, 0.06, 0.13, 0.12, 0.016);
-    }
-  }
-  if (!police && !plain) oval(body, shirt, 0, 0.455, 0.094, 0.204, 0.093, 0.122);
-  oval(body, black, 0, 0.507, 0.049, 0.151, 0.055, 0.132);
-  box(body, black, 0, 0.263, -0.141, 0.013, 0.423, 0.011);
-  if (police) uniform();
-  else if (medic) ambulance();
-  else if (worn && !masked && outfit.startsWith("driver")) box(body, shirt, 0, 0.5, -0.1, 0.12, 0.035, 0.05, 0.014);
-  else if (inmate) {
-    // A number across the back and a pocket on the chest.
-    const canvas = document.createElement("canvas");
-    canvas.width = 256;
-    canvas.height = 96;
-    const c = canvas.getContext("2d");
-    c.fillStyle = "#1d1a18";
-    c.font = "900 66px Arial";
-    c.textAlign = "center";
-    c.fillText("PC 2217", 128, 72, 240);
-    const map = new T.CanvasTexture(canvas);
-    map.colorSpace = T.SRGBColorSpace;
-    const word = part(
-      body,
-      new T.PlaneGeometry(0.26, 0.098),
-      new T.MeshStandardMaterial({ map, transparent: true, roughness: 0.85 }),
-      0,
-      0.33,
-      0.158,
-    );
-    word.castShadow = false;
-    box(body, denim, -0.085, 0.345, -0.142, 0.075, 0.08, 0.012, 0.006);
-  } else if (worn && !masked) dress();
-  else if (clerk) {
-    // Apron with a name tag.
-    box(body, black, 0, 0.2, -0.139, 0.25, 0.36, 0.016, 0.006);
-    box(body, trim, 0.06, 0.34, -0.15, 0.06, 0.024, 0.01, 0.004);
-  } else {
-    pack = joint(body, 0, 0, 0);
-    box(pack, canvas, 0, 0.255, 0.162, 0.304, 0.352, 0.146, 0.064);
-    box(pack, black, 0, 0.208, 0.232, 0.264, 0.165, 0.045, 0.022);
-    box(pack, trim, 0, 0.224, 0.257, 0.078, 0.025, 0.006);
-    for (const s of [-1, 1])
-      box(pack, canvas, s * 0.141, 0.333, -0.097, 0.05, 0.335, 0.059).rotation.z = -s * 0.09;
-  }
-  const head = joint(body, 0, 0.528, -0.018);
-  oval(head, skin, 0, 0.027, 0, 0.072, 0.113, 0.073);
-  let mouth;
-  const eyes = [];
-  {
-    const lip = fabric(0x843e31),
-      iris = fabric(0x563321),
-      pupil = fabric(0x130f11, 0.25);
-    const profile = [
-      [0, 0.016],
-      [0.044, 0.021],
-      [0.069, 0.043],
-      [0.088, 0.081],
-      [0.104, 0.122],
-      [0.108, 0.17],
-      [0.102, 0.213],
-      [0.082, 0.253],
-      [0, 0.278],
-    ];
-    const jaw = part(
-      head,
-      new T.LatheGeometry(
-        profile.map(([x, y]) => new T.Vector2(x, y)),
-        36,
-      ),
-      skin,
-      0,
-      0,
-      -0.019,
-    );
-    jaw.scale.z = 1.06;
-    // Ease the chin into the cheeks while keeping the mouth on the face.
-    const positions = jaw.geometry.attributes.position;
-    for (let i = 0; i < positions.count; i++) {
-      const y = positions.getY(i);
-      positions.setZ(i, positions.getZ(i) - Math.max(0, 0.122 - y) * 0.48);
-    }
-    jaw.geometry.computeVertexNormals();
-    oval(head, skin, 0, 0.134, -0.128, 0.014, 0.037, 0.015);
-    oval(head, skin, 0, 0.111, -0.14, 0.018, 0.015, 0.016);
-    oval(head, hair, 0, 0.16, 0.034, 0.109, 0.129, 0.094);
-    // Under a mask there is no face at all.
-    for (const s of masked ? [] : [-1, 1]) {
-      oval(head, skin, s * 0.105, 0.123, 0, 0.018, 0.034, 0.021);
-      oval(head, lip, s * 0.119, 0.124, -0.004, 0.005, 0.02, 0.011);
-      oval(head, hair, s * 0.101, 0.173, 0.002, 0.01, 0.04, 0.028);
-      oval(head, skin, s * 0.013, 0.106, -0.136, 0.012, 0.009, 0.012);
-      oval(head, lip, s * 0.011, 0.102, -0.146, 0.005, 0.002, 0.003);
-      const eye = joint(head, s * 0.041, 0.146, -0.122);
-      eye.rotation.y = -s * 0.34;
-      eyes.push(eye);
-      oval(eye, white, 0, 0, 0, 0.022, 0.0095, 0.006);
-      oval(eye, iris, 0, 0, -0.004, 0.009, 0.009, 0.004);
-      oval(eye, pupil, 0, 0, -0.008, 0.005, 0.006, 0.002);
-      oval(eye, white, 0.003, 0.003, -0.01, 0.002, 0.002, 0.001);
-      oval(eye, hair, 0, 0.008, -0.002, 0.022, 0.002, 0.003);
-      oval(head, hair, s * 0.042, 0.168, -0.125, 0.027, 0.0055, 0.005).rotation.set(0, -s * 0.38, s * 0.1);
-    }
-    if (!masked) oval(head, lip, 0, 0.077, -0.132, 0.03, 0.005, 0.005);
-    mouth = oval(head, pupil, 0, 0.074, -0.136, 0.028, 0.002, 0.003);
-    oval(head, lip, 0, 0.069, -0.131, 0.025, 0.005, 0.005);
-  }
-  if (police) {
-    const peak = fabric(0x131924, 0.35);
-    oval(head, peak, 0, 0.202, -0.117, 0.115, 0.009, 0.084).rotation.x = -0.095;
-    const crown = part(head, new T.CylinderGeometry(0.141, 0.115, 0.067, 40), denim, 0, 0.254, 0);
-    crown.scale.z = 1.1;
-    crown.rotation.x = 0.13;
-    oval(head, denim, 0, 0.281, 0, 0.143, 0.032, 0.156).rotation.x = 0.13;
-    const band = part(head, new T.CylinderGeometry(0.12, 0.117, 0.039, 40), black, 0, 0.222, 0);
-    band.scale.z = 1.14;
-    if (region === "uk") {
-      const checks = new T.InstancedMesh(new T.BoxGeometry(0.012, 0.01, 0.003), white, 64);
-      const tile = new T.Object3D();
-      for (let j = 0; j < 64; j++) {
-        const a = (j * Math.PI) / 32;
-        tile.position.set(0.12 * Math.sin(a), 0.219 + (j % 2) * 0.01, 0.137 * Math.cos(a));
-        tile.rotation.y = a;
-        tile.updateMatrix();
-        checks.setMatrixAt(j, tile.matrix);
-      }
-      head.add(checks);
-    }
-    const badge = part(head, new T.CylinderGeometry(0.026, 0.026, 0.005, 8), trim, 0, 0.26, -0.146);
-    badge.rotation.x = Math.PI / 2;
-    oval(head, denim, 0, 0.26, -0.15, 0.017, 0.018, 0.004);
-    oval(head, trim, 0, 0.26, -0.155, 0.01, 0.012, 0.003);
-  } else {
-    // Hair over the crown, the back of the head and around the ears.
-    oval(head, hair, 0, 0.196, 0.018, 0.114, 0.106, 0.116);
-    oval(head, hair, 0, 0.128, 0.058, 0.1, 0.085, 0.07);
-    if (worn?.long) {
-      oval(head, hair, 0, 0.1, 0.07, 0.115, 0.16, 0.06);
-      for (const s of [-1, 1]) oval(head, hair, s * 0.104, 0.1, 0.022, 0.026, 0.115, 0.05);
-    }
-    if (worn?.beard) {
-      oval(head, hair, 0, 0.05, -0.098, 0.066, 0.042, 0.04);
-      for (const s of [-1, 1]) oval(head, hair, s * 0.08, 0.075, -0.052, 0.022, 0.052, 0.045);
-      oval(head, hair, 0, 0.092, -0.14, 0.036, 0.0065, 0.008);
-    }
-    if (worn?.headset) {
-      const band = part(head, new T.TorusGeometry(0.122, 0.009, 8, 26, Math.PI), black, 0, 0.17, 0);
-      band.rotation.z = 0;
-      for (const s of [-1, 1]) box(head, black, s * 0.122, 0.135, 0, 0.026, 0.07, 0.06, 0.012);
-      const boom = box(head, black, 0.09, 0.08, -0.09, 0.008, 0.008, 0.12, 0.003);
-      boom.rotation.y = 0.5;
-    }
-    if (worn?.wig) {
-      // Horsehair: rolled curls down the sides and a frizzed crown.
-      oval(head, hair, 0, 0.222, 0.005, 0.124, 0.085, 0.134);
-      for (const s of [-1, 1])
-        for (let i = 0; i < 4; i++) {
-          const curl = part(head, new T.CapsuleGeometry(0.019, 0.055, 4, 10), hair, s * 0.122, 0.2 - i * 0.04, 0.012);
-          curl.rotation.x = Math.PI / 2;
-        }
-    }
-    if (masked) {
-      // A smooth hood, and a hem where it meets the collar.
-      oval(head, hair, 0, 0.15, -0.02, 0.116, 0.138, 0.126);
-      part(head, new T.CylinderGeometry(0.08, 0.1, 0.06, 24), hair, 0, 0.0, 0.004);
-    } else if (!plain) {
-      // Baseball cap.
-      oval(head, denim, 0, 0.222, 0.004, 0.12, 0.088, 0.126);
-      const brim = oval(head, denim, 0, 0.212, -0.142, 0.088, 0.009, 0.092);
-      brim.rotation.x = -0.14;
-      oval(head, denim, 0, 0.309, 0.004, 0.012, 0.006, 0.012);
-      for (const s of [-1, 0, 1]) box(head, black, s * 0.05, 0.262 - Math.abs(s) * 0.01, -0.098 + Math.abs(s) * 0.012, 0.002, 0.06, 0.004, 0.001).rotation.x = -0.6;
-    }
-  }
-  // A bandage round the head, for those who needed one.
-  const bandage = new T.Group();
-  if (look || police) {
-    const wrap = part(bandage, new T.CylinderGeometry(0.119, 0.116, 0.042, 32), white, 0, 0.196, 0.004);
-    wrap.scale.z = 1.12;
-    wrap.rotation.x = 0.1;
-    box(bandage, white, 0.055, 0.2, -0.118, 0.05, 0.05, 0.02, 0.006);
-  }
-  bandage.visible = false;
-  head.add(bandage);
-  // Disposable gloves.
-  const palm = masked ? black : medic ? fabric(0x3b74d6, 0.5) : skin;
+  const box = (parent, mat, x, y, z, w, h, d, r = 0.004) => part(parent, new RoundedBoxGeometry(w, h, d, 2, r), mat, x, y, z);
+  const tube = (parent, mat, points, r) => part(parent, new T.TubeGeometry(new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p))), 40, r, 8), mat);
+  const hip = joint(root, 0, HIP, 0),
+    body = joint(hip, 0, BODY, 0),
+    head = joint(body, ...HEAD);
   const limbs = [];
   for (const s of [-1, 1]) {
-    const thigh = joint(hip, s * 0.094, 0, 0);
-    limb(thigh, denim, 0.43, 0.096, 0.073, 1.14);
-    const shin = joint(thigh, 0, -0.43, 0);
-    limb(shin, denim, 0.417, 0.074, 0.054, 1.06);
-    const foot = joint(shin, 0, -0.417, 0);
-    box(foot, black, 0, -0.013, -0.038, 0.137, 0.13, 0.259, 0.058);
-    box(foot, police ? black : white, 0, -0.077, -0.043, 0.145, 0.042, 0.274, 0.017);
-    for (let j = 0; j < 3; j++)
-      box(foot, police ? black : white, 0, 0.037 - j * 0.008, -0.058 - j * 0.023, 0.094, 0.01, 0.012);
-    const arm = joint(body, s * 0.218, 0.422, 0);
-    limb(arm, shirt, 0.292, 0.086, 0.062);
-    if (police) {
-      box(arm, denim, s * 0.081, -0.09, 0, 0.014, 0.086, 0.082, 0.006);
-      oval(arm, trim, s * 0.089, -0.088, 0, 0.005, 0.029, 0.026);
-      oval(arm, denim, s * 0.093, -0.088, 0, 0.003, 0.021, 0.018);
-      part(arm, new T.CylinderGeometry(0.078, 0.075, 0.026, 18), denim, 0, -0.166, 0);
-      box(thigh, denim, s * 0.084, -0.218, 0, 0.035, 0.146, 0.151, 0.01);
-    }
-    arm.rotation.z = s * 0.105;
-    const forearm = joint(arm, 0, -0.292, 0);
-    limb(forearm, shirt, 0.235, 0.065, 0.048);
-    part(forearm, new T.CylinderGeometry(0.051, 0.049, 0.058, 16), black, 0, -0.23, 0);
-    oval(forearm, palm, 0, -0.313, -0.007, 0.044, 0.084, 0.052);
-    oval(forearm, palm, -s * 0.026, -0.303, -0.048, 0.022, 0.043, 0.019);
-    if(police && s===1){
-      const meter=joint(forearm,0,-.324,-.067);
-      meter.rotation.x=-1.5;
-      box(meter,black,0,0,0,.089,.106,.17,.015);
-      box(meter,trim,0,.005,-.045,.094,.099,.026,.007);
-      oval(meter,canvas,0,.005,-.09,.036,.036,.01);
-      box(meter,fabric(0x62d9ae),0,.005,.087,.064,.04,.006,.002);
-      forearm.userData.meter=meter;
+    const thigh = joint(hip, s * LEG.x, 0, 0),
+      shin = joint(thigh, 0, -LEG.thigh, 0),
+      foot = joint(shin, 0, -LEG.shin, 0),
+      arm = joint(body, s * shoulders(woman), ARM.y, 0),
+      forearm = joint(arm, 0, -ARM.upper, 0);
+    // The hand turns on the forearm, as wrists do.
+    const hand = joint(forearm, 0, 0, 0);
+    if (police && s === 1) {
+      // The speed gun: a barrel along the hand, a grip in it and a screen.
+      const meter = joint(hand, -0.018, -0.335, 0);
+      box(meter, polymer, 0, 0, 0.012, 0.026, 0.032, 0.1, 0.008);
+      box(meter, polymer, 0, -0.02, -0.074, 0.074, 0.15, 0.07, 0.012);
+      const lens = part(meter, new T.CylinderGeometry(0.03, 0.033, 0.03, 28), polymer, 0, -0.107, -0.074);
+      part(lens, new T.CylinderGeometry(0.026, 0.026, 0.004, 28), glass, 0, -0.0155, 0);
+      box(meter, metal(0x62d9ae, 0.3, 0), 0, 0.056, -0.074, 0.05, 0.004, 0.034, 0.001);
+      hand.userData.meter = meter;
     }
     // Handcuffs, only there when the pose asks for them.
     const cuff = new T.Group();
-    for (const y of [-0.262, -0.274]) {
-      const loop = new T.Mesh(new T.TorusGeometry(0.05, 0.008, 8, 24), steel);
+    for (const y of [-0.238, -0.246]) {
+      const loop = new T.Mesh(new T.TorusGeometry(0.0335, 0.0042, 8, 28), steel);
       loop.rotation.x = Math.PI / 2;
       loop.position.y = y;
       cuff.add(loop);
     }
     if (s > 0)
-      for (let j = 1; j < 5; j++) {
-        const link = new T.Mesh(new T.TorusGeometry(0.012, 0.0035, 6, 14), steel);
-        link.position.set(-0.05 - j * 0.017, -0.268, 0);
+      for (let j = 1; j < 6; j++) {
+        const link = new T.Mesh(new T.TorusGeometry(0.0085, 0.0022, 6, 14), steel);
+        link.position.set(-0.034 - j * 0.0125, -0.242, 0);
         link.rotation.x = j % 2 ? 0 : Math.PI / 2;
         cuff.add(link);
       }
     cuff.visible = false;
     forearm.add(cuff);
-    limbs.push({ s, thigh, shin, foot, arm, forearm, cuff });
+    limbs.push({ s, thigh, shin, foot, arm, forearm, hand, cuff });
   }
+  const top = who.top[0] === "jacket" ? { ...who, top: ["jacket", { ...who.top[1], ...(who.top[1].color === "yours" && { color: yours }) }] } : who,
+    look = figure({ root, hip, body, head, limbs }, top, keen);
+  if (who.chain) tube(body, gold, [[-0.075, 0.5, 0.012], [-0.078, 0.47, -0.07], [-0.045, 0.4, -0.132], [0, 0.365, -0.142], [0.045, 0.4, -0.132], [0.078, 0.47, -0.07], [0.075, 0.5, 0.012]], 0.0032);
+  if (who.stethoscope) {
+    tube(body, polymer, [[-0.04, 0.3, -0.155], [-0.07, 0.4, -0.142], [-0.086, 0.485, -0.07], [-0.06, 0.52, 0.045], [0.06, 0.52, 0.045], [0.086, 0.485, -0.07], [0.075, 0.4, -0.142], [0.05, 0.27, -0.16]], 0.0052);
+    part(body, new T.CylinderGeometry(0.019, 0.017, 0.011, 24), steel, -0.04, 0.29, -0.158).rotation.x = Math.PI / 2;
+  }
+  if (who.headset) {
+    const band = part(head, new T.TorusGeometry(0.1, 0.006, 8, 30, Math.PI), polymer, 0, 0.165, 0.004);
+    band.scale.y = 1.16;
+    for (const s of [-1, 1]) {
+      const cup = part(head, new T.CylinderGeometry(0.034, 0.03, 0.026, 24), polymer, s * 0.094, 0.138, 0.01);
+      cup.rotation.z = (-s * Math.PI) / 2;
+    }
+    tube(head, polymer, [[-0.1, 0.128, 0.0], [-0.1, 0.095, -0.05], [-0.075, 0.072, -0.1], [-0.035, 0.07, -0.122]], 0.0026);
+    part(head, new T.SphereGeometry(0.0085, 12, 10), polymer, -0.033, 0.07, -0.123);
+  }
+  // A bandage round the head, for those who needed one.
+  const bandage = new T.Group();
+  if (outfit) {
+    const wrap = part(bandage, new T.CylinderGeometry(0.0985, 0.096, 0.042, 40, 1, true), gauze, 0, 0.198, 0.002);
+    wrap.scale.z = 1.17;
+    wrap.rotation.x = 0.1;
+    gauze.side = T.DoubleSide;
+    box(bandage, gauze, 0.05, 0.204, -0.098, 0.05, 0.046, 0.016, 0.006).rotation.y = -0.5;
+  }
+  bandage.visible = false;
+  head.add(bandage);
   const shade = part(
     root,
     new T.PlaneGeometry(1.04, 1.34),
@@ -592,35 +171,40 @@ export function pedestrian(scene, outfit = "") {
   shade.castShadow = false;
   shade.rotation.x = -Math.PI / 2;
   // A phone in the right hand, for whoever needs one.
-  const mobile = part(limbs[1].forearm, new T.BoxGeometry(0.075, 0.15, 0.011), new T.MeshStandardMaterial({ color: 0x11141a, roughness: 0.25, metalness: 0.4 }), 0.0, -0.35, -0.045);
+  const mobile = new T.Group();
+  box(mobile, polymer, 0, 0, 0, 0.0085, 0.15, 0.072, 0.004);
+  box(mobile, glass, -0.0042, 0, 0, 0.0016, 0.144, 0.067, 0.0006);
+  for (const z of [0.018, 0.0]) part(mobile, new T.CylinderGeometry(0.006, 0.006, 0.003, 16), glass, 0.005, 0.056, z).rotation.z = Math.PI / 2;
+  mobile.position.set(-0.03, -0.35, -0.012);
+  limbs[1].hand.add(mobile);
   mobile.visible = false;
-  // A pistol along the right forearm, so it points wherever the arm does.
+  // A pistol in the fist, along the forearm, so it points wherever the arm does.
   const pistol = new T.Group();
   {
-    const metal = new T.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.35, metalness: 0.7 }),
-      piece = (w, h, d, y, z) => {
-        const m = new T.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.006), metal);
-        m.position.set(0, y, z);
-        m.castShadow = true;
-        pistol.add(m);
-      };
-    piece(0.03, 0.2, 0.036, -0.09, -0.03); // the slide
-    piece(0.024, 0.15, 0.03, -0.07, 0.0); // the frame
-    piece(0.028, 0.045, 0.1, -0.005, 0.035); // the grip
-    piece(0.012, 0.03, 0.03, -0.055, 0.03); // the trigger guard
-    pistol.position.set(0, -0.34, -0.02);
-    limbs[1].forearm.add(pistol);
+    const grip = box(pistol, polymer, 0, 0.004, 0.012, 0.025, 0.034, 0.094, 0.007); // in the hand
+    grip.rotation.x = 0.2;
+    box(pistol, polymer, 0, -0.052, -0.036, 0.024, 0.128, 0.02, 0.004); // the frame
+    box(pistol, gunmetal, 0, -0.062, -0.058, 0.0255, 0.182, 0.027, 0.004); // the slide
+    const barrel = part(pistol, new T.CylinderGeometry(0.0068, 0.0068, 0.012, 16), gunmetal, 0, -0.155, -0.056);
+    part(barrel, new T.CylinderGeometry(0.0045, 0.0045, 0.013, 12), polymer);
+    for (const [y, w] of [[-0.145, 0.004], [0.018, 0.012]]) box(pistol, polymer, 0, y, -0.074, w, 0.006, 0.006, 0.001); // the sights
+    for (let i = 0; i < 6; i++) box(pistol, polymer, 0, 0.012 - i * 0.005, -0.058, 0.0262, 0.0018, 0.022, 0.0005);
+    const guard = part(pistol, new T.TorusGeometry(0.016, 0.0025, 6, 20), polymer, 0, -0.036, -0.013);
+    guard.rotation.y = Math.PI / 2;
+    box(pistol, polymer, 0, -0.034, -0.018, 0.005, 0.005, 0.014, 0.001); // the trigger
+    pistol.position.set(-0.02, -0.333, 0.0);
+    limbs[1].hand.add(pistol);
     pistol.visible = false;
   }
-  fuse(root, [shade, mouth, mobile]);
   // Bend an arm so that its hand ends up at a point in the world.
   const down = new T.Vector3(0, -1, 0),
     goal = new T.Vector3(),
     elbow = new T.Vector3(),
     pole = new T.Vector3(),
     brow = new T.Vector3(),
-    undo = new T.Quaternion();
-  function grab({ s, arm, forearm }, at) {
+    undo = new T.Quaternion(),
+    level = new T.Euler();
+  function grab({ s, arm, forearm }, at, [px, py, pz] = [0.5, -1, 0.35]) {
     body.updateWorldMatrix(true, false);
     body.worldToLocal(goal.copy(at)).sub(arm.position);
     const upper = 0.292,
@@ -630,7 +214,7 @@ export function pedestrian(scene, outfit = "") {
     const along = (upper * upper - lower * lower + reach * reach) / (2 * reach),
       out = Math.sqrt(Math.max(0, upper * upper - along * along));
     // Elbows point down and a little outwards.
-    pole.set(s * 0.5, -1, 0.35).addScaledVector(goal, -pole.dot(goal)).normalize();
+    pole.set(s * px, py, pz).addScaledVector(goal, -pole.dot(goal)).normalize();
     elbow.copy(goal).multiplyScalar(along).addScaledVector(pole, out);
     goal.multiplyScalar(reach).sub(elbow).normalize();
     arm.quaternion.setFromUnitVectors(down, elbow.normalize());
@@ -656,13 +240,9 @@ export function pedestrian(scene, outfit = "") {
       easing = 0.55;
     }
     for (const j of joints) j.rotation.set(0, 0, 0);
-    if (pack) pack.visible = !w.held;
+    look.carry(!w.held);
+    look.update(time, { talking: !!w.talking, asleep: w.pose === "asleep" });
     bandage.visible = !!w.bandage;
-    {
-      const blink = 1 - 0.96 * Math.max(0, 1 - Math.abs((time % 4.2) - 3.7) * 11);
-      for (const eye of eyes) eye.scale.y = blink;
-      mouth.scale.y = w.talking ? 0.004 + 0.003 * Math.sin(time * 21) : 0.002;
-    }
     const moving = !!w.remaining,
       run = moving && w.run,
       sprint = run && w.sprint;
@@ -687,7 +267,7 @@ export function pedestrian(scene, outfit = "") {
     body.rotation.x = sprint ? -0.36 : run ? -0.21 : moving ? -0.068 : -0.016 + 0.009 * Math.sin(time * 2);
     body.rotation.y = moving ? 0.115 * Math.cos(phase) : 0;
     head.rotation.x = -body.rotation.x * 0.67;
-    for (const { s, thigh, shin, foot, arm, forearm, cuff } of limbs) {
+    for (const { s, thigh, shin, foot, arm, forearm, hand, cuff } of limbs) {
       const stride = moving ? s * Math.cos(phase) : 0;
       const flex = moving ? Math.max(0, s * Math.sin(phase)) : 0;
       const knee = 0.095 + flex * (sprint ? 1.72 : run ? 1.34 : 0.78);
@@ -695,13 +275,14 @@ export function pedestrian(scene, outfit = "") {
       shin.rotation.x = -knee;
       // Keep the planted sole on the pavement through the full stride.
       reach = Math.max(reach, 0.43 * Math.cos(thigh.rotation.x) + 0.417 * Math.cos(thigh.rotation.x - knee));
-      foot.rotation.x = knee - thigh.rotation.x - 0.44 * flex;
+      // An ankle only goes so far, and less in a boot.
+      foot.rotation.x = Math.max(booted ? -0.45 : -0.75, Math.min(booted ? 0.3 : 0.45, knee - thigh.rotation.x - 0.44 * flex));
       arm.rotation.x = stride * (sprint ? 1.15 : run ? 0.84 : 0.46) - (run ? 0.52 : 0.16);
       forearm.rotation.x = sprint ? 1.5 : run ? 1.18 : 0.27 + flex * 0.18;
       arm.rotation.z = s * 0.105;
       forearm.rotation.z = 0;
       cuff.visible = w.pose === "cuffed" || w.pose === "table";
-      if(forearm.userData.meter)forearm.userData.meter.visible=w.pose==="radar";
+      if (hand.userData.meter) hand.userData.meter.visible = w.pose === "radar";
       if(w.pose==="radar"){
         arm.rotation.set(s>0 ? .92:.53,0,-s*.19);
         forearm.rotation.set(s>0 ? .58:1.07,0,s>0?-.28:.53);
@@ -844,6 +425,18 @@ export function pedestrian(scene, outfit = "") {
       }
     }
     if (w.point > 0) w.point -= 1 / 90;
+    {
+      // Which way the palms turn, and what the fingers hold.
+      const [turn, left, right] = palms[w.pose] ?? [0.4, "relaxed", "relaxed"],
+        busy = aim || w.hold;
+      limbs.forEach(({ s, hand }, i) => {
+        hand.rotation.y = s * (busy ? 0.1 : s > 0 && (w.talking || w.point > 0) ? 0.75 : turn);
+        look.grip(i, busy || (s > 0 && pistol.visible) ? "grip" : s > 0 && w.point > 0 ? "flat" : s > 0 ? right : left);
+      });
+      mobile.rotation.z = w.pose === "film" ? Math.PI / 2 : 0;
+      if (w.pose === "film") mobile.position.set(-0.085, -0.375, -0.02);
+      else mobile.position.set(-0.03, -0.35, -0.012);
+    }
     const seated = w.pose === "table" || w.pose === "seated";
     if (seated) {
       body.rotation.x = -0.1 - 0.22 * (w.lean ?? 0) + 0.008 * Math.sin(time * 1.7);
@@ -880,7 +473,7 @@ export function pedestrian(scene, outfit = "") {
     shade.visible = !seated && w.pose !== "asleep" && !w.lift;
     const bent = w.pose === "inspect" && (time * 0.5) % 2 > 1;
     const low = { kneel: 0.5, lift: 0.8, hurt: 0.15 }[w.pose] ?? (bent ? 0.84 : undefined);
-    hip.position.y = low ?? (seated ? 0.545 : reach + 0.093 + (run ? 0.12 * Math.cos(phase) ** 2 : 0));
+    hip.position.y = low ?? (seated ? 0.545 : reach + 0.099 + (run ? 0.12 * Math.cos(phase) ** 2 : 0));
     if (w.duck) {
       // Bend at the knees and the waist to get under the roof of a car.
       body.rotation.x -= 0.95 * w.duck;
@@ -892,16 +485,16 @@ export function pedestrian(scene, outfit = "") {
         foot.rotation.x = 0.6 * w.duck;
         low = 0.43 * Math.cos(1.05 * w.duck) + 0.417 * Math.cos(0.6 * w.duck);
       }
-      hip.position.y = low + 0.093;
+      hip.position.y = low + 0.099;
     }
     // Hands that have to end up at the head: to hold it, or a phone to the ear.
     const toHead = (limb, x, y, z) => {
       head.updateWorldMatrix(true, false);
-      grab(limb, head.localToWorld(brow.set(x, y, z)));
+      grab(limb, head.localToWorld(brow.set(x, y, z)), w.pose === "phone" ? [0.75, -0.8, -0.55] : undefined);
     };
-    if (w.pose === "dizzy") toHead(limbs[1], 0.08, 0.2, -0.13);
-    else if (w.pose === "phone") toHead(limbs[1], 0.15, 0.11, -0.02);
-    else if (w.pose === "inspect" && !bent) for (const limb of limbs) toHead(limb, limb.s * 0.12, 0.25, 0.01);
+    if (w.pose === "dizzy") toHead(limbs[1], 0.05, 0.2, -0.13);
+    else if (w.pose === "phone") toHead(limbs[1], 0.112, 0.07, -0.035);
+    else if (w.pose === "inspect" && !bent) for (const limb of limbs) toHead(limb, limb.s * 0.085, 0.262, 0.01);
     if (aim) {
       // Both hands up at eye level, arms straight, sights on them.
       const twist = Math.max(-1.35, Math.min(1.35, Math.atan2(Math.sin(toward - root.rotation.y), Math.cos(toward - root.rotation.y))));
@@ -935,6 +528,12 @@ export function pedestrian(scene, outfit = "") {
     });
     if (follow < 1) hip.position.y = height + (hip.position.y - height) * follow;
     height = hip.position.y;
+    // The sights stay level, whatever the wrist has to do for it.
+    if (pistol.visible && aim) {
+      limbs[1].hand.updateWorldMatrix(true, false);
+      limbs[1].hand.getWorldQuaternion(undo).invert();
+      pistol.quaternion.setFromEuler(level.set(Math.PI / 2, toward, 0, "YXZ")).premultiply(undo);
+    } else pistol.quaternion.identity();
     // Where somebody else can take hold of them.
     if (w.held) {
       const m = (w.marks ??= { wrists: [new T.Vector3(), new T.Vector3()], elbow: new T.Vector3(), head: new T.Vector3() });

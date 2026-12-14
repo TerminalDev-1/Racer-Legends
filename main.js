@@ -9,6 +9,7 @@ import { laneSign, region, world } from "./world.js";
 import { cityLife } from "./life.js";
 import { cinema } from "./cinema.js";
 import { pedestrian } from "./pedestrian.js";
+import { watch } from "./people.js";
 import { footpath, followFootpath } from "./footpath.js";
 import { atmosphere, climates } from "./weather.js";
 import { menu, skipMenu } from "./menu.js";
@@ -16,7 +17,7 @@ import { crowd } from "./crowd.js";
 import { sunlight } from "./sunlight.js";
 import { skylight } from "./environment.js";
 import { clouds } from "./clouds.js";
-import { tornado, roar, stages, CORE } from "./tornado.js";
+import { Lightning, bolts, weatherSound } from "./storm.js";
 import { gale } from "./greenery.js";
 import { engine } from "./engine.js";
 import { asphalt } from "./effects.js";
@@ -66,7 +67,8 @@ const ride = makeCar(scene),
   { car, roll } = ride;
 const pavement = asphalt();
 const town = city(scene, pavement, sky.uniforms.phase, sky.uniforms.sunDir, sky.uniforms.time);
-const people = crowd(scene, town.shops);
+const people = crowd(scene);
+watch(cam);
 const avatar = pedestrian(scene);
 let footThird = true;
 const vehicle = { x: 120 + laneSign * 2.2, z: 60, yaw: 0 };
@@ -78,7 +80,7 @@ import { cockpit } from "./cabin.js";
 import { ocean } from "./water.js";
 import { Walker } from "./explore.js";
 import { KM, MAX_SPEED, stepVoice } from "./commands.js";
-import { criminal, save } from "./mode.js";
+import { criminal, onDuty, save } from "./mode.js";
 import { Voyage } from "./voyage.js";
 import { fleet } from "./fleet.js";
 import { WATER, bridges, slipAt, slips } from "./river.js";
@@ -108,7 +110,8 @@ let speed = 0,
   muted = false,
   ctx,
   motor,
-  howl;
+  weather;
+const facing = new T.Vector3();
 const keys = new MovementKeys();
 const gears = new Gears();
 // The trip stays on the dash for a moment after the driver takes over, and
@@ -318,6 +321,21 @@ function impact(other, touch) {
     return false;
   }
 
+  // A police car that pushes a suspect off the road is built for it.
+  if (other?.suspect) {
+    const rest = Math.max(0, along({ x: hit.a.vx, z: hit.a.vz }));
+    speed = Math.min(speed, rest * 3.6);
+    damage.hit(vehicle, touch, closing * 0.3);
+    showDamage();
+    scars.burst(touch, closing, [car.userData.paint, life.paintOf(other)]);
+    const back = { at: touch.at, normal: { x: -touch.normal.x, z: -touch.normal.z } },
+      dent = dentOn(other, back, closing);
+    if (dent.power > (other.dent?.power ?? 0)) other.dent = dent;
+    shake = Math.max(shake, Math.min(0.7, closing / 16));
+    if (!muted) life.force.sound?.crash(Math.min(1, closing / 14));
+    life.shift.rammed(other, closing);
+    return true;
+  }
   life.rescue.crash({ car: other, closing });
   order = null;
   if (nav) nav = null;
@@ -349,9 +367,9 @@ function impact(other, touch) {
   }
   impactTimer = Math.max(impactTimer, closing > 7 ? 9 : 4);
   const what = other?.police ? "Police car" : other ? "Traffic" : "Road edge";
-  if (!thrown) say((result?.label ?? "Collision") + " · " + what);
+  say((result?.label ?? "Collision") + " · " + what);
   // Being hit while standing still is not the player's fault.
-  if (result?.reported && mph > 5) {
+  if (result?.reported && mph > 5 && !onDuty) {
     const event = life.police.collision({ other, mph, closing, at: touch.at });
     if (event) say(event);
   }
@@ -389,64 +407,24 @@ function skidding(dt) {
   if (motion?.still) motion = null;
   if (!motion) recovery = Math.max(recovery, 0.5);
 }
-// ---- Tornado ------------------------------------------------------------------
-const storm = tornado(scene, sky);
-let thrown = 0;
+// ---- Weather ------------------------------------------------------------------
+// Lightning, the thunder that follows it, and what rain and wind sound like
+// from where the player is.
+const lightning = new Lightning(),
+  bolt = bolts(scene);
 function weatherwatch(dt) {
-  const { twister } = storm,
-    wanted = climates[sky.climate.index] === "Tornado",
-    me = walker ?? vehicle;
-  if (wanted && !twister.alive && sky.climate.weatherTime < stages.rope) twister.start({ x: me.x, z: me.z, yaw: heading() });
-  const stage = storm.update(dt, sky.climate.seconds, wanted);
-  if (stage === "start") say("Tornado warning · Forming to the " + twister.heading(me));
-  else if (stage === "touchdown") say("Tornado on the ground · " + Math.round(distance(me, twister) / 10) * 10 + " m to the " + twister.heading(me));
-  else if (stage === "gone") say("The tornado has blown itself out");
-  const wind = twister.wind(me);
-  gale.value += (Math.max(wind.force, 0.35 * twister.grip) - gale.value) * Math.min(1, dt * 2);
-  howl?.(muted || life.room ? 0 : twister.alive ? twister.drop * 0.25 + 0.75 * twister.grip * Math.max(0, 1 - distance(me, twister) / 420) ** 2 : 0);
-  // Anything that meets the funnel goes flying, traffic included.
-  if (twister.grip > 0.5)
-    for (const c of life.cars)
-      if (!c.motion && !c.police && Math.hypot(c.x - twister.x, c.z - twister.z) < CORE) {
-        const gust = twister.wind(c);
-        knock(c, { vx: gust.x * 2.4, vz: gust.z * 2.4, spin: 5 }, dentOn(c, { at: { x: c.x + 0.9, z: c.z + 0.5 }, normal: { x: -1, z: 0 } }, 9));
-      }
-  thrown = Math.max(0, thrown - dt);
-  if (!wind.force || held() || life.hub.busy || sea.film) return;
-  shake = Math.max(shake, wind.force * 0.5);
-  if (walker) {
-    const to = { x: walker.x + wind.x * dt * 0.8, z: walker.z + wind.z * dt * 0.8 };
-    if (!nav && allowed(to.x, to.z)) Object.assign(walker, to);
-    return;
-  }
-  if (sea.boat) {
-    // Round and round, boat or not.
-    sea.v.x += wind.x * dt * 0.9;
-    sea.v.z += wind.z * dt * 0.9;
-    return;
-  }
-  if (wind.inside && !thrown) {
-    thrown = 3.2;
-    order = null;
-    nav = null;
-    conversation.clear();
-    const side = Math.sign(wind.x * Math.cos(vehicle.yaw) - wind.z * Math.sin(vehicle.yaw)) || 1,
-      across = { x: side * Math.cos(vehicle.yaw), z: -side * Math.sin(vehicle.yaw) };
-    damage.hit(vehicle, { at: { x: vehicle.x - across.x * 1.05, z: vehicle.z - across.z * 1.05 }, normal: across }, 10);
-    showDamage();
-    motion = { vx: wind.x * 2.3, vz: wind.z * 2.3, spin: 7 * side };
-    speed = 0;
-    reverse = false;
-    gears.clear();
-    shake = 1;
-    if (!muted) life.force.sound?.crash(0.8);
-    say("The tornado has got your car");
-  } else if (!motion && !nav && wind.force > 0.4) {
-    // Close by, even a car with its brakes on gets dragged.
-    const drag = (wind.force - 0.4) * dt;
-    const to = { x: vehicle.x + wind.x * drag, z: vehicle.z + wind.z * drag, yaw: vehicle.yaw };
-    if (road(to.x, to.z) && !life.contact(vehicle, to)) Object.assign(vehicle, to);
-  }
+  const { climate } = sky,
+    me = walker ?? vehicle,
+    { strike, thunder } = lightning.update(dt, climate.storm);
+  climate.flash = lightning.flash;
+  if (strike) bolt.strike(strike, cam.position);
+  bolt.update(lightning.flash);
+  if (!weather) return;
+  const place = life.room || life.hub.busy ? "indoors" : walker ? "street" : third || sea.boat ? "car" : "cabin";
+  weather.update({ rain: climate.rain, storm: climate.storm, gale: gale.value, place, speed: walker ? 0 : speed / 3.6, quiet: muted || !!sea.film });
+  if (thunder && !muted) weather.thunder(thunder, heading());
+  // A strike nearby can be felt.
+  if (thunder?.far < 450) shake = Math.max(shake, 0.16);
 }
 // Smoke from a ruined engine bay, and the Garage puts everything right.
 function wearAndTear(dt) {
@@ -489,6 +467,7 @@ const life = cityLife(scene, town, vehicle, {
   speak,
   quiet,
   renderer,
+  camera: cam,
   time: () => sky.climate.label.slice(0, 5),
   weather: () => sky.climate.label.split("·").at(-1).trim(),
   forecast: () => climates[(sky.climate.index + 1) % climates.length],
@@ -540,8 +519,12 @@ const life = cityLife(scene, town, vehicle, {
     if (!muted && !quiet && closing > 1.5) life.force.sound?.crash(Math.min(0.6, closing / 14));
   },
   // Whatever the garage says is being driven, here or somewhere else.
-  changeCar(at) {
+  changeCar(at, fresh = false) {
     if (at) Object.assign(vehicle, at);
+    if (fresh) {
+      damage.repair();
+      showDamage();
+    }
     speed = 0;
     order = nav = null;
     const { current } = life.garage;
@@ -635,7 +618,7 @@ function audio() {
   if (!ctx) {
     ctx = new AudioContext();
     motor = engine(ctx);
-    howl = roar(ctx);
+    weather = weatherSound(ctx);
   }
   if (ctx.state !== "running")
     ctx.resume().catch(() => say("Tap to enable audio"));
@@ -657,7 +640,9 @@ function keyTips(out) {
   const keys = out === "boat"
     ? { W: "Throttle", S: "Astern", "A D": "Steer", G: "Phone", N: "Nova", V: "View" }
     : out
-    ? { "↑ ↓": "Walk", Shift: "Sprint", "← →": "Camera", F: "Use", X: "Rob", V: "View" }
+    ? { "↑ ↓": "Walk", Shift: "Sprint", "← →": "Camera", F: "Use", ...(onDuty ? { "1–5": "Decide", Z: "Next target" } : { X: "Rob" }), V: "View" }
+    : onDuty
+    ? { W: "Drive", S: "Brake", "A D": "Steer", Q: "Siren", Z: "Next target", F: "Exit", V: "View" }
     : { W: "Drive", S: "Brake", "A D": "Steer", F: "Exit", G: "Phone", N: "Nova", C: "Cars", V: "View" };
   $("tip").replaceChildren(
     ...Object.entries(keys).map(([key, name]) => {
@@ -788,7 +773,7 @@ const immediate = new Set([
   "Sunny",
   "Cloudy",
   "Fog",
-  "Tornado",
+  "Storm",
   "First",
   "Third",
   "Quiet",
@@ -943,7 +928,7 @@ function perform(next) {
     $("banner").textContent = "Paused";
     if (paused && !life.police.custody) {
       const swap = document.createElement("button");
-      swap.textContent = "Civilian or criminal";
+      swap.textContent = "Switch life";
       swap.onclick = () => start.show();
       $("banner").append(swap);
     }
@@ -1149,15 +1134,14 @@ function perform(next) {
       "Dawn",
       "Rain",
       "Fog",
-      "Tornado",
+      "Storm",
       "Sunny",
       "Cloudy",
     ].includes(mode)
   ) {
     sky.climate.set(mode);
     lightsOn = null;
-    if (mode === "Tornado") storm.twister.age = -1;
-    say(mode === "Evening" ? "Sunset" : mode);
+    say({ Evening: "Sunset", Storm: "Thunderstorm" }[mode] ?? mode);
     return;
   }
   if (mode === "Lights" || mode === "Dark") {
@@ -1317,6 +1301,8 @@ onkeydown = (e) => {
     else act({ mode: "Exit" });
     return;
   }
+  if (onDuty && $("phone").hidden && !paused && !sea.mode && life.shift.key(e.code)) return audio();
+  if (e.code === "KeyX" && onDuty) return;
   if (e.code === "KeyX" && $("phone").hidden) {
     audio();
     life.crime();
@@ -1351,7 +1337,7 @@ onkeydown = (e) => {
           : sky.climate.hour < 18
             ? "Night"
             : "Day",
-    KeyY: ["Cloudy", "Tornado", "Rain", "Fog", "Sunny", "Sunny"][sky.climate.index],
+    KeyY: ["Cloudy", "Rain", "Storm", "Fog", "Sunny", "Sunny"][sky.climate.index],
     KeyG: $("phone").hidden ? "Phone" : "Hide",
     KeyN: !$("phone").hidden && !$("nova").hidden ? "Hide" : "Nova",
     KeyE: walker ? "Enter" : "Exit",
@@ -1495,6 +1481,12 @@ function draw() {
     custodyTime = time;
     cam.position.copy(custodyCam);
     cam.lookAt(walker.x, 1.1, walker.z);
+  } else if (walker && footThird && life.shift?.meeting) {
+    // Both of them in the picture, from the road, over the officer's shoulder.
+    const { x, z, yaw } = life.shift.meeting,
+      out = yaw + laneSign * (Math.PI / 2 + 0.5) + look;
+    cam.position.set(x - 3.5 * Math.sin(out), 1.72 - pitch, z - 3.5 * Math.cos(out));
+    cam.lookAt(x, 0.98, z);
   } else if (walker && footThird) {
     const yaw = walker.yaw + look;
     const offset = T.MathUtils.clamp(pitch, -0.6, 0.65);
@@ -1621,12 +1613,13 @@ function draw() {
     lamp.position.copy(cam.position).y += 0.7;
     lamp.target.position.set(subject.x, 1.1, subject.z);
   }
-  sky.position(cam.position);
+  sky.position(cam.position, !walker && !third, cam.getWorldDirection(facing));
   showQueue();
   town.update(cam.position, renderer.userDataLowPower,sky.climate.hour);
-  people(cam.position, sky.climate.seconds, walker, sky.climate.day * (1 - sky.climate.rain * 0.7), storm.twister, life.drivers, life.spectacle);
+  people(cam.position, sky.climate.seconds, walker, sky.climate.day * (1 - sky.climate.rain * 0.7), life.spectacle);
   gps.update(walker || vehicle, nav);
-  renderFrame(null,life.police.unit);
+  renderFrame(null,life.police.unit ?? life.shift?.unit);
+  life.shift?.draw(walker ?? vehicle, sky.climate.seconds);
 }
 // The TV helicopter sees the car and the driver from outside, whatever the
 // player is looking through.
@@ -1672,7 +1665,7 @@ function frame(now) {
     if (pressed && !walker.manual) act({ mode: move > 0 ? "Walk" : "Back", manual: true });
     walker.steer(move);
   }
-  life.update(dt, sky.climate.seconds, speed / KM, sky.climate.day, storm.twister);
+  life.update(dt, sky.climate.seconds, speed / KM, sky.climate.day, sky.climate.storm > 0.5);
   const conditions = life.clock || world.city + "  ·  " + sky.climate.label;
   if ($("conditions").textContent !== conditions) $("conditions").textContent = conditions;
   if (nav && !nav.foot && (nav.destinationShop || nav.name in places)) {
@@ -1783,6 +1776,9 @@ function frame(now) {
       // A Nova trip yields to a stop and resumes the same route once cleared.
       const limit=nav.limit;
       if(life.police.unit)nav.limit=0;
+      // Red lights and stop signs count for Nova as well, unless you are running.
+      const room=chased()?Infinity:life.rules.room(vehicle,speed/KM,sky.climate.seconds);
+      if(room<Infinity)nav.limit=Math.min(nav.limit??life.police.limit*.443,room<.3?0:Math.sqrt(8*room));
       const before=pose(vehicle),progress=nav.s;
       speed = autopilot(vehicle, nav, speed, dt);
       // Yield without consuming any route distance. Resume once the lane clears.
@@ -1798,7 +1794,7 @@ function frame(now) {
         -1,
         1,
       );
-      action = obstruction ? "Yield" : priorSpeed > speed ? "Brake" : "GPS";
+      action = obstruction || (!speed && room<2) ? "Yield" : priorSpeed > speed ? "Brake" : "GPS";
       if (nav.s >= nav.length) {
         const done = nav;
         nav = null;
@@ -1957,6 +1953,10 @@ function frame(now) {
   );
   $("speed").textContent = walker ? walker.steps : Math.round(speed / KM);
   $("action").textContent = action;
+  const ahead = $("ahead"),
+    coming = walker || sea.mode || life.room ? null : life.rules.sign;
+  if (ahead.className !== (coming ?? "")) ahead.className = coming ?? "";
+  ahead.hidden = !coming;
   const { limit } = life.police,
     sign = $("limit");
   sign.hidden = !!walker || !limit || !!sea.mode;
@@ -1970,7 +1970,8 @@ function frame(now) {
     heading(),
     action === "Brake" ? 2.6 : 0.64,
   );
-  const unit = life.police.unit ?? (life.rescue.van?.active ? life.rescue.van : null);
+  const unit = life.shift?.unit ?? life.police.unit ?? (life.rescue.van?.active ? life.rescue.van : null);
+  ride.rig.beacons?.(!!life.shift?.unit, sky.climate.seconds);
   pavement.userData.beacon.value.set(
     unit?.x ?? 0,
     unit?.z ?? 0,
@@ -2049,7 +2050,7 @@ else if (criminal && !life.escape.busy) life.spawnPickup();
 // Development handle for visual and behaviour checks; stripped from builds.
 if (import.meta.env.DEV)
   window.game = {
-    act, life, gps, sky, vehicle, sea, ride, town, scene, cam, renderer, damage, storm,
+    act, life, gps, sky, vehicle, sea, ride, town, scene, cam, renderer, damage, lightning,
     get motion() { return motion; },
     get walker() {return walker;},
     get nav() { return nav; },

@@ -10,7 +10,7 @@ import { companion, hiring } from "./companion.js";
 import { phrase } from "./minds.js";
 import { places, zone } from "./navigation.js";
 import { command } from "./commands.js";
-import { criminal } from "./mode.js";
+import { criminal, onDuty } from "./mode.js";
 
 const $ = (id) => document.getElementById(id);
 export function apps(act, life, api, show) {
@@ -38,13 +38,32 @@ export function apps(act, life, api, show) {
       home: world.city,
       nova: "Nova",
       maps: "Maps",
-      jobs: criminal ? "Scores" : "Jobs",
+      jobs: criminal ? "Scores" : onDuty ? "Duty" : "Jobs",
       wallet: "Wallet",
       cars: "Cars",
       news: "RLN News",
       texts: "Messages",
     }[name];
     $("goHome").style.visibility = name === "home" ? "hidden" : "visible";
+    if (name === "jobs" && onDuty) {
+      const list = $("jobs"),
+        { beat } = life.shift,
+        { arrests, tickets, warnings, complaints, escaped } = state.duty;
+      list.replaceChildren();
+      add(list, "h2", "Your shift");
+      add(list, "p", arrests + " arrested · " + tickets + " ticketed · " + warnings + " warned · " + escaped + " got away · " + complaints + (complaints === 1 ? " complaint" : " complaints"));
+      for (const c of beat.suspects) {
+        const btn = add(list, "button", "", "shift"),
+          title = add(btn, "div", beat.label(c));
+        add(title, "span", meters(c.away));
+        add(btn, "b", "Go");
+        btn.onclick = () => {
+          beat.aim = c;
+          close();
+        };
+      }
+      return;
+    }
     if (name === "jobs" && criminal) {
       const list = $("jobs");
       list.replaceChildren();
@@ -98,6 +117,7 @@ export function apps(act, life, api, show) {
       const list = $("cars"),
         was = list.scrollTop;
       list.replaceChildren();
+      if (onDuty) return void add(list, "p", "On duty you drive the Interceptor. It belongs to the station, so it is not for sale and neither is anything else.");
       add(list, "p", "Your cars come to wherever you are. New ones are at Legends Motors.");
       const rank = (m) => (life.garage.current === m ? 2 : +life.garage.owns(m.id)); // yours on top
       for (const model of [...models].sort((a, b) => rank(b) - rank(a)))
@@ -218,7 +238,7 @@ export function apps(act, life, api, show) {
     if (!$("phone").hidden && !$("texts").hidden) renderTexts();
     else if (data?.from) document.querySelector('.apps [data-page="texts"]')?.classList.add("unread");
   };
-  if (criminal) document.querySelector('.apps [data-page="jobs"]').lastChild.textContent = "Scores";
+  if (criminal || onDuty) document.querySelector('.apps [data-page="jobs"]').lastChild.textContent = criminal ? "Scores" : "Duty";
   for (const el of document.querySelectorAll("[data-page]"))
     el.onclick = () => page(el.dataset.page);
   $("goHome").onclick = $("homeLine").onclick = () => page("home");
@@ -281,7 +301,7 @@ export function apps(act, life, api, show) {
     "day",
     "night",
     "fog",
-    "tornado",
+    "storm",
     "stop",
     "boost",
     "turn left",
@@ -420,7 +440,7 @@ export function apps(act, life, api, show) {
     const controller = (request = new AbortController()),
       said = tell ? null : line(aloud),
       timeout = setTimeout(() => controller.abort(), 35000),
-      now = tell ? snapshot().split(", ").filter((v) => /^\d+:|^(?:sunny|clear|cloudy|rain|fog|tornado)/.test(v)).join(", ") + (api.state().speed > 8 && !api.state().onFoot ? ", driving" : "") : snapshot();
+      now = tell ? snapshot().split(", ").filter((v) => /^\d+:|^(?:sunny|clear|cloudy|rain|storm|fog)/.test(v)).join(", ") + (api.state().speed > 8 && !api.state().onFoot ? ", driving" : "") : snapshot();
     controller.el = said?.el;
     controller.tell = tell;
     document.body.classList.add("novaThinking");
@@ -547,7 +567,7 @@ export function apps(act, life, api, show) {
     Sunny: "Clear skies. Good day for the waterfront.",
     Cloudy: "Clouds are rolling in.",
     Fog: "Fog's up. Headlights on.",
-    Tornado: "A tornado is forming. Keep your distance and watch the funnel.",
+    Storm: "A thunderstorm is rolling in. Slow down, the roads are soaked.",
     Sunset: "Golden hour. The waterfront looks best right about now.",
     Day: "Daylight again.",
     Night: "Night time. City lights are on.",
@@ -629,12 +649,10 @@ export function apps(act, life, api, show) {
         ? "They're " + police.range + " m back. Stop for three seconds, or stay more than " + police.lead + " m ahead until they lose you."
         : police.unit
           ? "They want you to pull over. Stop and hold still for three seconds."
-          : police.lenient
-            ? "The limit here is " + police.limit + " mph, but there is a tornado about. The police are ignoring speeding until it has gone."
           : "The limit on this road is " + police.limit + " mph. Four seconds over costs " + currency + "25, or " + currency + "60 from 30 over. " + (police.known ? "A nearby patrol will recognise you immediately." : "A patrol will pull you over.");
     if (/^(?:what.*(?:weather|time)|is it (?:raining|sunny|dark)|how's the weather)/.test(q)) {
       const [time, kind] = s.weather.split("·").map((v) => v.trim());
-      return "It's " + time + " and " + ({ Rain: "raining", Fog: "foggy", Tornado: "tornado weather" }[kind] ?? kind.toLowerCase()) + ".";
+      return "It's " + time + " and " + ({ Rain: "raining", Fog: "foggy", Storm: "a thunderstorm" }[kind] ?? kind.toLowerCase()) + ".";
     }
     if (/^how fast/.test(q)) return "The car is doing " + s.speed + " mph.";
     if (/^(?:where am i|where are we|what(?: is|'s) (?:near|around|close)|anything (?:near|around))/.test(q)) {
@@ -698,7 +716,7 @@ export function apps(act, life, api, show) {
     });
   }
   // Carry out a tool the model called, with the same code the buttons use.
-  const skies={rain:"Rain",sunny:"Sunny",cloudy:"Cloudy",fog:"Fog",tornado:"Tornado",day:"Day",sunset:"Evening",night:"Night"};
+  const skies={rain:"Rain",sunny:"Sunny",cloudy:"Cloudy",fog:"Fog",storm:"Storm",day:"Day",sunset:"Evening",night:"Night"};
   const switches={stop:"Stop",drive:"Drive","get in":"Enter","get out":"Exit",horn:"Horn","lights on":"Lights","lights off":"Dark","cancel trip":"Cancel"};
   function use({name,args},spoken){
     if(name==="drive_to"){
@@ -718,6 +736,8 @@ export function apps(act, life, api, show) {
     e.preventDefault();
     submit(field.value);
   };
+  if (onDuty)
+    for (const btn of document.querySelectorAll(".suggestion")) if (/job/.test(btn.textContent)) btn.textContent = "Next target";
   for (const btn of document.querySelectorAll(".suggestion"))
     btn.onclick = () => submit(btn.textContent);
   $("talk").onclick = () => {
@@ -785,6 +805,8 @@ export function apps(act, life, api, show) {
         "homeShift",
         criminal
           ? "Wanted by the police"
+          : onDuty
+          ? "On duty · " + state.duty.arrests + (state.duty.arrests === 1 ? " arrest" : " arrests")
           : state.job === null
           ? "Explore jobs nearby"
           : businesses[state.job].role + " · " + businesses[state.job].name,

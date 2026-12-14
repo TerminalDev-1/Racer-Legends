@@ -9,6 +9,7 @@
     "test": "node --test",
     "dev": "vite",
     "build": "vite build",
+    "people": "node tools/sculpt/index.js",
     "model": "node install-model.js"
   },
   "keywords": [],

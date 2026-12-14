@@ -105,35 +105,41 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky, water) 
       float tap(float x,float y){return texture2D(src,st+vec2(x,y)*texel).r;}
       void main(){gl_FragColor=vec4(vec3(.25*(tap(-1.5,-1.5)+tap(.5,-1.5)+tap(-1.5,.5)+tap(.5,.5))),1.);}`,
   );
-  // Contact shadows at half resolution. The sample pattern repeats every four
-  // pixels, so the four-tap read in the grade averages it out completely.
+  // How much of the open sky each spot can see, at half resolution. The sample
+  // pattern repeats every four pixels, so the four-tap read in the grade
+  // averages it out completely.
   const contact = pass(
-    { zBuffer: { value: frame.depthTexture }, pixels: { value: size }, zRange: { value: new T.Vector2(camera.near, camera.far) }, murky: { value: 0 } },
+    { zBuffer: { value: frame.depthTexture }, pixels: { value: size }, zRange: { value: new T.Vector2(camera.near, camera.far) }, murky: { value: 0 }, slant: { value: new T.Vector2() } },
     `
-      uniform sampler2D zBuffer;uniform vec2 pixels,zRange;uniform float murky;
+      uniform sampler2D zBuffer;uniform vec2 pixels,zRange,slant;uniform float murky;
       float depthAt(vec2 uv){
         float d=texture2D(zBuffer,uv).r;
         return zRange.x*zRange.y/(zRange.y-d*(zRange.y-zRange.x));
       }
+      vec3 spot(vec2 uv,float z){return vec3((uv*2.-1.)*slant,-1.)*z;}
       void main(){
         float z=depthAt(st);
-        if(z>90.){gl_FragColor=vec4(1.);return;}
+        if(z>170.){gl_FragColor=vec4(1.);return;}
+        vec3 p=spot(st,z);
+        // The surface, from whichever neighbours lie on it.
+        vec2 e=2./pixels;
+        float l=depthAt(st-vec2(e.x,0.)),r=depthAt(st+vec2(e.x,0.)),b=depthAt(st-vec2(0.,e.y)),t=depthAt(st+vec2(0.,e.y));
+        vec3 dx=abs(l-z)<abs(r-z)?p-spot(st-vec2(e.x,0.),l):spot(st+vec2(e.x,0.),r)-p,
+             dy=abs(b-z)<abs(t-z)?p-spot(st-vec2(0.,e.y),b):spot(st+vec2(0.,e.y),t)-p;
+        vec3 n=normalize(cross(dx,dy));
         vec2 cell=mod(floor(gl_FragCoord.xy),4.);
         float noise=fract((cell.x+cell.y*4.)*.4375+.03);
-        float range=.07+z*.045;
-        float a=noise*1.047;
-        vec2 dir=vec2(cos(a),sin(a));
-        float total=0.;
-        for(int i=0;i<6;i++){
-          float radius=clamp(pixels.y*(.12+.46*fract(noise*.9+float(i)*.618))/z,2.,48.);
-          vec2 d=dir*radius/pixels;
-          // Opposed samples cancel planar depth slopes while keeping corners.
-          vec2 delta=(z-vec2(depthAt(st+d),depthAt(st-d)))/range;
-          vec2 weight=1.-smoothstep(.6,2.6,abs(delta));
-          total+=clamp(dot(delta,weight)-.06,0.,.85);
-          dir=mat2(.5,.866,-.866,.5)*dir;
+        // Centimetres on a face, metres along a street.
+        float reach=clamp(z*.16,.14,3.2),wide=min(reach/(z*slant.y)*.5,.2),total=0.;
+        for(int i=0;i<11;i++){
+          float k=(float(i)+noise)/11.,a=float(i)*2.39996+noise*6.2832;
+          vec2 uv=st+vec2(cos(a)*slant.y/slant.x,sin(a))*wide*(.06+.94*k*k);
+          vec3 v=spot(uv,depthAt(uv))-p;
+          float d=dot(v,v),near=max(0.,1.-d/(reach*reach));
+          total+=near*near*max(0.,dot(v,n)-.012*z*.12-.004)/sqrt(d+1e-5);
         }
-        gl_FragColor=vec4(vec3(mix(1.-.21*total,1.,max(smoothstep(50.,90.,z),murky*smoothstep(7.,10.,z)))),1.);
+        float open=clamp(1.-total/11.*2.1,0.,1.);
+        gl_FragColor=vec4(vec3(mix(open,1.,max(smoothstep(110.,170.,z),murky*smoothstep(7.,10.,z)))),1.);
       }`,
   );
   const grade = pass(
@@ -156,9 +162,12 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky, water) 
       corner: { value: [new T.Vector3(), new T.Vector3(), new T.Vector3()] },
       sunRay: sky.uniforms.sunDir,
       air: { value: new T.Vector3() },
+      before: { value: new T.Matrix4() },
+      eye: { value: new T.Vector3() },
+      streak: { value: 0 },
     },
     `
-      uniform vec3 corner[3],sunRay,air;
+      uniform vec3 corner[3],sunRay,air,eye;uniform mat4 before;uniform float streak;
       uniform sampler2D colorBuffer,zBuffer,bloomMap,shaftMap,aoMap;
       uniform vec2 pixels,zRange;
       uniform vec3 shaftColor;
@@ -205,18 +214,49 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky, water) 
         float mask=(1.-smoothstep(.63,1.06,d))*step(.58,seed);
         return vec3(q*mask,mask);
       }
+      // The response of a modern camera: bright colours bleach out towards white
+      // instead of turning into neon. (AgX by Troy Sobotka, curve fit by B. Wrensch.)
       vec3 filmic(vec3 c){
-        c*=exposure/.6;
-        c=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*c;
-        c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.4329510)+.238081);
-        c=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*c;
+        c*=exposure*1.5;
+        c=mat3(.6274,.0691,.0164,.3293,.9195,.0880,.0433,.0113,.8956)*c;
+        c=mat3(.856627153315983,.137318972929847,.11189821299995,.0951212405381588,.761241990602591,.0767994186031903,.0482516061458583,.101439036467562,.811302368396859)*c;
+        c=clamp((log2(max(c,1e-10))+12.47393)/16.5,0.,1.);
+        vec3 x2=c*c,x4=x2*x2;
+        c=15.5*x4*x2-40.14*x4*c+31.96*x4-6.868*x2*c+.4298*x2+.1191*c-.00232;
+        // A little more contrast and colour than the neutral look.
+        float l=dot(c,vec3(.2126,.7152,.0722));
+        c=pow(max(l+(c-l)*1.32,0.),vec3(1.36));
+        c=mat3(1.1271005818144368,-.1413297634984383,-.14132976349843826,-.11060664309660323,1.157823702216272,-.11060664309660294,-.016493938717834573,-.016493938717834257,1.2519364065950405)*c;
+        c=pow(max(c,0.),vec3(2.2));
+        c=mat3(1.6605,-.1246,-.0182,-.5876,1.1329,-.1006,-.0728,-.0083,1.1187)*c;
         return clamp(c,0.,1.);
       }
       void main(){
         vec3 col=texture2D(colorBuffer,st).rgb;
         float z=depthAt(st);
+        // The street streaks past while the eye moves. The car it sits in or
+        // follows moves along with it, so anything close stays sharp.
+        if(streak>0.&&z>8.){
+          vec4 was=before*vec4(eye+(corner[0]+corner[1]*(st.x*2.-1.)+corner[2]*(st.y*2.-1.))*z,1.);
+          vec2 trail=(st-(was.xy/was.w*.5+.5))*streak*smoothstep(8.,16.,z);
+          trail*=min(1.,.03/max(length(trail),1e-5));
+          if(dot(trail*pixels,trail*pixels)>1.){
+            float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5,count=1.;
+            for(int i=-3;i<=3;i++){
+              if(i==0)continue;
+              vec2 uv=st+trail*(float(i)+jitter)/6.;
+              if(depthAt(uv)<8.)continue;
+              col+=min(texture2D(colorBuffer,uv).rgb,vec3(24.));count+=1.;
+            }
+            col/=count;
+          }
+        }
         vec2 t=2./pixels;
-        col*=.25*(texture2D(aoMap,st+t).r+texture2D(aoMap,st-t).r+texture2D(aoMap,st+vec2(t.x,-t.y)).r+texture2D(aoMap,st+vec2(-t.x,t.y)).r);
+        float open=.25*(texture2D(aoMap,st+t).r+texture2D(aoMap,st-t).r+texture2D(aoMap,st+vec2(t.x,-t.y)).r+texture2D(aoMap,st+vec2(-t.x,t.y)).r);
+        // What little light gets into a corner has picked up some colour there,
+        // and light straight from the sun or a lamp does not care.
+        open=mix(open,1.,.55*smoothstep(.5,2.6,dot(col,vec3(.3,.5,.2))));
+        col*=mix(vec3(open),sqrt(vec3(open)),vec3(.3,.12,.0));
         // Air lit by the sun. Looking towards it, the far end of a street sinks
         // into warm haze; looking away, it stays clear and a little blue.
         if(z<1200.){
@@ -246,7 +286,7 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky, water) 
         col=filmic(col);
         // Cool shadows against warm light, strongest at golden hour.
         float l=dot(col,vec3(.2126,.7152,.0722));
-        col=mix(vec3(l),col,1.13);
+        col=mix(vec3(l),col,1.04);
         col+=mix(vec3(-.006,.001,.016),vec3(.016,.004,-.016),smoothstep(.12,.72,l))*(.8+warm);
         col=max(col,0.);
         col=mix(12.92*col,1.055*pow(col,vec3(.41667))-.055,step(.0031308,col));
@@ -309,6 +349,7 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky, water) 
     renderer.setRenderTarget(target);
     renderer.render(screen, flat);
   }
+  const earlier = new T.Matrix4();
   const sunView = new T.Vector3(),
     black = new T.Color(0);
   function develop(room) {
@@ -369,7 +410,15 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky, water) 
     grade.uniforms.air.value.set(1, 0.86 - 0.36 * u.warm.value, 0.66 - 0.5 * u.warm.value).multiplyScalar(haze * (0.3 + 0.5 * u.warm.value));
     // Under water, shade in far corners would show through the murk.
     contact.uniforms.murky.value = camera.position.y < WATER ? 1 : 0;
+    contact.uniforms.slant.value.set(slant * camera.aspect, slant);
     draw(contact, corners);
+    // Where everything was a moment ago, for the blur of speed.
+    const { before, eye, streak } = grade.uniforms,
+      moved = eye.value.distanceTo(camera.position);
+    eye.value.copy(camera.position);
+    before.value.copy(earlier);
+    streak.value = room || moved > 3 || moved < 0.12 ? 0 : 0.55 * T.MathUtils.smoothstep(moved, 0.12, 0.4);
+    earlier.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     draw(grade, finished);
     draw(present, null);
   }

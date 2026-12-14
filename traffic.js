@@ -2,12 +2,11 @@ import {sweep,pose,clearance,slide} from "./collisions.js";
 import {dentable} from "./wreck.js";
 import {polish} from "./mirrors.js";
 import {interceptor,policePaint,fittings,rearDoor,cutDoor} from "./interceptor.js";
-import {Dash, doorways, driverSide, shelterFromCar} from "./shelter.js";
 import { links } from "./network.js";
 import { laneSign, region } from "./world.js";
 import * as T from "three";
 import { lower, greenhouse, liners, merge, wheel, box } from "./bodywork.js";
-import { grids, block, snap, road } from "./navigation.js";
+import { grids, block, snap, road, stopSigned } from "./navigation.js";
 import { bridgeAt, bridges, wick } from "./river.js";
 
 const DOOR = [-0.74, 0.34]; // where the driver's door begins and ends
@@ -93,48 +92,11 @@ function rejoin(c, dt) {
   c.z += stray.z * t;
   c.yaw += stray.yaw * t;
 }
-// ---- Leaving the car behind ---------------------------------------------------
-// A tornado is coming: the driver pulls over, gets out, leaves the door open
-// and runs. `c.left` holds where the driver is until they are back.
-const abandon = (c) => {
-  c.lawful ??= c.yaw;
-  c.speed = 0;
-  c.stalled = 1;
-  c.left = { t: 0, open: 0, dash: null, calm: 0 };
-};
-function driverAway(c, dt, alarm, doors) {
-  const { left } = c;
-  left.t += dt;
-  left.calm = alarm ? 0 : left.calm + dt;
-  const wait = 0.5 + (c.id % 5) * 0.22;
-  if (alarm) {
-    left.open = Math.max(left.open, Math.min(1, (left.t - wait) / 0.45));
-    if (left.t < wait + 0.5) return;
-    left.dash ??= new Dash(shelterFromCar(doors, c), 4.7 + (c.id % 7) * 0.17);
-    left.dash.flee(dt);
-    left.homeward = false;
-    return;
-  }
-  // All clear. They walk back to wherever the car is now and drive on.
-  if (left.dash && !left.homeward) {
-    if (left.calm < 2 + ((c.id * 5) % 9)) return;
-    const share = left.dash.s / (left.dash.length || 1);
-    left.dash = new Dash(shelterFromCar(doors, c), 1);
-    left.dash.s = left.dash.length * share;
-    left.homeward = true;
-  }
-  if (left.dash && !left.dash.home(dt, 2)) return;
-  left.dash = null;
-  left.open = Math.max(0, left.open - dt / 0.5);
-  if (!left.open) {
-    c.left = null;
-    c.stalled = 0.01;
-  }
-}
-const toKerb = 1.15; // metres they pull over to the side
 // `van` is an ambulance with its siren on, and `people` are others in the road.
-export function advanceTraffic(cars, dt, time, player, walker, alarm = false, doors = new Map(), van = null, people = []) {
-
+// A car with `halt` set has been told to pull over: it slows down, moves to the
+// kerb and waits there until `halt` is taken away again.
+const toKerb = 1.15; // metres they move over
+export function advanceTraffic(cars, dt, time, player, walker, van = null, people = []) {
   const lanes = new Map();
   for (const c of cars) {
     const key = c.vertical ? c.lane : c.lane + 5000;
@@ -154,14 +116,7 @@ export function advanceTraffic(cars, dt, time, player, walker, alarm = false, do
     }
     if(c.stalled>0){
       c.speed=0;
-      // The driver of a wreck runs as well.
-      if(alarm && !c.left && !c.police && !c.casualty && !c.empty)abandon(c);
       if(c.empty)continue;
-      if(c.left){
-        c.stalled=1;
-        driverAway(c,dt,alarm,doors);
-        continue;
-      }
       c.stalled-=dt;
       if(c.stalled<=0 && c.lawful!==undefined){
         const turn=c.yaw-c.lawful;
@@ -187,11 +142,10 @@ export function advanceTraffic(cars, dt, time, player, walker, alarm = false, do
       const before=c.speed;
       const cruise=edge.dir?19:s>(edge.name?2260:4080)||s<860?13:27;
       c.speed=Math.min(cruise,c.speed+dt*3,Math.sqrt(10*Math.max(0,gap)));
-      if(alarm && !c.police && s>edge.start+60 && s<edge.end-60)c.speed=Math.min(c.speed,Math.max(0,before-(7+c.id%3)*dt));
+      if(c.halt)c.speed=Math.min(c.speed,Math.max(0,before-6*dt));
       c.s+=dir*Math.min(Math.max(0,gap),c.speed*dt);
       if(c.s>edge.end-40)c.s=edge.start+40;
       if(c.s<edge.start+40)c.s=edge.end-40;
-      if(alarm && !c.police && c.speed<.05)abandon(c);
 
       continue;
     }
@@ -202,7 +156,7 @@ export function advanceTraffic(cars, dt, time, player, walker, alarm = false, do
     const afloat = !vertical && bridgeAt(s, lane),
       junction = afloat ? (dir > 0 ? 0 : -240) : snap(s);
     const until = (junction - s) * dir,
-      leaving = alarm && !c.police && (until > 10.5 || until < -13.5);
+      leaving = !!c.halt && (until > 10.5 || until < -13.5);
     if (leaving || c.pull) {
       c.pull = Math.max(0, Math.min(1, (c.pull ?? 0) + ((leaving ? 1 : -1) * c.speed * dt) / 9));
       const out = Math.sign(lane - snap(lane)) * toKerb,
@@ -220,8 +174,12 @@ export function advanceTraffic(cars, dt, time, player, walker, alarm = false, do
       Math.abs((vertical?player.x:player.z)-street)<16;
     // Everybody waits for an ambulance at the junction.
     const giveWay = van && Math.hypot(van.x - (vertical ? street : junction), van.z - (vertical ? junction : street)) < 42;
-    const red = reserved || giveWay || signal(time, vertical) === "red";
+    // At a stop sign everybody stops, and then they take turns.
+    const signed = !afloat && stopSigned(vertical ? street : junction, vertical ? junction : street);
+    if (until < 0) c.waved = false;
+    const red = reserved || giveWay || (signed && !c.waved) || (!c.waved && signal(time, vertical) === "red");
     let gap = red && until > 10 && until < 55 ? until - 11.5 : 99;
+    if (signed && !reserved && !giveWay && until < 13 && until > 10 && c.speed < 0.6 && signal(time, vertical) === "green") c.waved = true;
     for (const p of [player, ...onFoot]) {
       if (!p) continue;
       const ahead = ((vertical ? p.z : p.x) - s) * dir;
@@ -236,12 +194,6 @@ export function advanceTraffic(cars, dt, time, player, walker, alarm = false, do
     }
     const target = Math.min(9 + (c.id % 5), Math.sqrt(8 * Math.max(0, gap)));
     c.speed = Math.max(c.speed - 7 * dt, Math.min(leaving ? 0 : target, c.speed + 3.3 * dt));
-    if (leaving && c.speed < 0.05) {
-      c.lawful = vertical ? (dir === 1 ? Math.PI : 0) : (-dir * Math.PI) / 2;
-      c.pull = 0;
-      abandon(c);
-      continue;
-    }
     c.s += dir * Math.min(Math.max(0, gap), c.speed * dt);
     if (c.s > c.hi + 4) c.s = c.lo - 4;
     if (c.s < c.lo - 4) c.s = c.hi + 4;
@@ -305,9 +257,8 @@ const shapes = {
   },
 };
 
-export function traffic(scene, shops = []) {
+export function traffic(scene) {
   const cars = fleet(),
-    shelters = doorways(shops),
     dummy = new T.Object3D(),
     tone = new T.Color();
   const colors = [
@@ -359,7 +310,7 @@ export function traffic(scene, shops = []) {
   const glow = new T.MeshBasicMaterial();
   // The driver's door, cut out of the very bodywork it hangs on.
   function openDoor(spec, cabin) {
-    const side = driverSide,
+    const side = -laneSign,
       cut = (geometry, low) => cutDoor(geometry, side, low, DOOR[0], DOOR[1]),
       shift = (g, x) => g.clone().translate(side * x, 0, 0),
       panel = cut(lower(spec), 0.31),
@@ -471,7 +422,7 @@ export function traffic(scene, shops = []) {
     poles.count = lenses.count = 0;
     for (const {west,east,north,south} of grids) for (let x = west; x <= east; x += block)
       for (let z = north; z <= south; z += block) {
-        if (Math.hypot(x - pos.x, z - pos.z) > 180) continue;
+        if (stopSigned(x, z) || Math.hypot(x - pos.x, z - pos.z) > 180) continue;
         for (let j = 0; j < 4; j++) {
           const origin = { x, z, yaw: (j * Math.PI) / 2 };
           put(poles, origin, 0xffffff, laneSign * 9.42, 2.86, -9.42, 0.14, 5.72, 0.14);
@@ -502,19 +453,15 @@ export function traffic(scene, shops = []) {
   let visible = [];
   return {
     cars,
-    // Drivers who are out of their cars, for the crowd to draw.
-    get drivers() {
-      return visible.filter((c) => c.left?.dash).map((c) => ({ id: c.id, dash: c.left.dash }));
-    },
-    update(dt, time, car, walker, day, units = [], onTrafficImpact, alarm = false, rescue = null) {
-      const near = advanceTraffic(cars, dt, time, car, walker, alarm, shelters, rescue?.van?.siren ? rescue.van : null, rescue?.people);
+    update(dt, time, car, walker, day, units = [], onTrafficImpact, rescue = null) {
+      const near = advanceTraffic(cars, dt, time, car, walker, rescue?.van?.siren ? rescue.van : null, rescue?.people);
       lights(walker ?? car, time);
       visible = cars.filter(
         (c) => {
           const here = Math.hypot(c.x - (walker ?? car).x, c.z - (walker ?? car).z) < 205;
           // Out of sight it gets towed away and comes back fixed.
           if (!here && (c.dent || c.empty)) {
-            c.dent = c.motion = c.stray = c.left = c.casualty = null;
+            c.dent = c.motion = c.stray = c.halt = c.casualty = null;
             c.ajar = 0;
             c.empty = false;
             if (c.lawful !== undefined) c.yaw = c.lawful;
@@ -568,14 +515,14 @@ export function traffic(scene, shops = []) {
         stamp(model.body, c.police ? 0xffffff : paintOf(c));
         stamp(model.glass);
         stamp(model.dark);
-        const open = c.left?.open || c.ajar;
+        const open = c.ajar;
         if (open && model.door) {
           const { hole, leaf, lining, pane } = model.door;
           stamp(hole);
           // Swing it about its front edge.
-          swing.makeTranslation(driverSide * (w - 0.02), 0, DOOR[0])
-            .multiply(turned.makeRotationY(driverSide * 1.12 * open))
-            .multiply(turned2.makeTranslation(-driverSide * (w - 0.02), 0, -DOOR[0]));
+          swing.makeTranslation(-laneSign * (w - 0.02), 0, DOOR[0])
+            .multiply(turned.makeRotationY(-laneSign * 1.12 * open))
+            .multiply(turned2.makeTranslation(laneSign * (w - 0.02), 0, -DOOR[0]));
           root.multiply(swing);
           stamp(leaf, paintOf(c));
           stamp(lining);
@@ -628,7 +575,7 @@ export function traffic(scene, shops = []) {
     recover() {
       for (const c of cars) {
         if (!c.dent && !(c.stalled > 0) && !c.stray) continue;
-        c.dent = c.motion = c.stray = c.left = c.casualty = null;
+        c.dent = c.motion = c.stray = c.halt = c.casualty = null;
         c.ajar = 0;
         c.empty = false;
         c.stalled = 0;

@@ -12,7 +12,7 @@ const tool = (name, description, properties = {}) => ({
 });
 const choice = (...options) => ({ type: "string", enum: options });
 export const spots = [...new Set([...Object.keys(places), ...Object.values(worlds).flatMap(w=>[...w.sights,w.river]), ...businesses.map((b) => b.name), ...venues.map((v) => v.name), "Home"])];
-export const skies = ["rain", "sunny", "cloudy", "fog", "tornado", "day", "sunset", "night"];
+export const skies = ["rain", "sunny", "cloudy", "fog", "storm", "day", "sunset", "night"];
 
 // Examples are part of the cached prompt, so they cost nothing per question.
 const call = (name, args = {}) =>

@@ -192,6 +192,33 @@
     <div id="film" aria-hidden="true"><span><kbd>Space</kbd>Skip</span></div>
     <div id="carDesk" hidden role="dialog" aria-label="Car details"></div>
     <div id="patrolAlert" hidden role="status"></div>
+    <button id="courtDate" hidden></button>
+    <div id="radar" hidden>
+      <div id="radarMap" aria-label="Police map"></div>
+      <div id="target">
+        <svg id="targetArrow" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 1.5 21 21l-9-5-9 5z" />
+        </svg>
+        <div>
+          <b id="targetWhat"></b>
+          <span id="targetWhere"></span>
+        </div>
+        <i><u id="targetPush"></u></i>
+      </div>
+      <div class="radarKeys">
+        <button id="siren" aria-pressed="false"><kbd>Q</kbd>Siren</button>
+        <button id="nextTarget"><kbd>Z</kbd>Next target</button>
+      </div>
+    </div>
+    <div id="roadside" hidden role="dialog" aria-label="Roadside stop">
+      <div class="roadsideHead">
+        <b id="roadsideName"></b>
+        <span id="roadsideWhy"></span>
+      </div>
+      <p id="roadsideLine" role="status"></p>
+      <p id="roadsideFacts"></p>
+      <div id="roadsideChips"></div>
+    </div>
     <div id="officer" hidden role="dialog" aria-label="Police officer">
       <div class="officerHead">
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -257,12 +284,22 @@
         <b>Police</b> Every road has its own limit, on the signs and next
         to your speed: 70 on the motorway, 20 in Old Town · At or under it nobody
         stops you · Over it for four seconds costs <span class="money"></span>25, or <span class="money"></span>60 from 30 over ·
+        A stop sign costs <span class="money"></span>30 and a red light <span class="money"></span>40 · Tickets come with a date in court: go, or a warrant goes out ·
         Pull over and an officer questions you: talk, type or pick an answer ·
         They check what you say and hear how you say it: an honest mistake or
         panic gets you a warning · Insult them three times and you get handcuffed · Ignore them
         and they chase you with spikes, roadblocks and rams · A long chase ends
         in the interrogation room, then in a cell until you served your nights
         or post bail · Get 170 m away to lose them
+      </p>
+      <p>
+        <b>Police mode</b> Pick Police in the start menu · Amber arrows are
+        speeding, red ones are wanted · Z picks the next one · Q turns the siren
+        on: get behind them and they pull over · Some run: stay close or push
+        them and they give up · F gets you out, walk up to the driver · 1 checks
+        the licence, 2 writes a ticket, 3 sends them to court, 4 is a warning, 5
+        an arrest · Sprint after anybody who runs, F for the handcuffs, then
+        walk them to your car
       </p>
       <p>
         <b>Crashes</b> Hitting another car dents both and costs
@@ -281,7 +318,7 @@
       </p>
       <p>
         <b>Weather</b> T changes time · Y changes weather · Make it rain · Clear
-        skies · Cloudy · Fog · Tornado · Sunrise · Day · Sunset · Night
+        skies · Cloudy · Fog · Thunderstorm · Sunrise · Day · Sunset · Night
       </p>
       <p>
         <b>On foot</b> Walk out and open your phone to get to the garage · Walk
@@ -329,6 +366,7 @@
     <div id="banner" hidden></div>
     <div id="meter">
       <span id="action">READY</span>
+      <div id="ahead" hidden role="img" aria-label="Next junction"><i></i><i></i><i></i><b>STOP</b></div>
       <div id="limit" hidden><span>LIMIT</span><b></b></div>
       <div id="wear" hidden role="img">
         <svg viewBox="0 0 40 64" aria-hidden="true">

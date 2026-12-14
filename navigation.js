@@ -75,6 +75,9 @@ export const places = {
   [world.river]: { x: 0, z: 0 },
 };
 export const snap = (n) => Math.round(n / block) * block;
+// Two out of three junctions have traffic lights. The others have stop signs,
+// for everybody.
+export const stopSigned = (x, z) => ((((x + z) / block) % 3) + 3) % 3 === 2;
 export function inside(x, z, r = 0) {
   if (bridgeAt(x, z, r)) return true;
   if (x > east && segment(x, z, r)) return true;

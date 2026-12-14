@@ -1,3 +1,4 @@
+import { patrolcar } from "./patrolcar.js";
 import { region } from "./world.js";
 
 // Every car you can own. `top` is in mph; `go`, `grip` and `stop` multiply how
@@ -161,11 +162,17 @@ export const hired = [
     look: { wheel: [0.36, 0.23, 6], rim: 0x8b9094, lamps: "wide", tail: "stack", grille: true, rack: false, flares: true },
   },
 ];
-export const modelOf = (id) => models.find((m) => m.id === id) ?? hired.find((m) => m.id === id) ?? models[1];
+export const modelOf = (id) => (id === patrolcar.id ? patrolcar : models.find((m) => m.id === id) ?? hired.find((m) => m.id === id) ?? models[1]);
 
 // What the player owns and drives, kept in the same save as the money.
-export function garage(ledger) {
+export function garage(ledger, duty = false) {
   const { state } = ledger;
+  // An officer drives what the station hands out.
+  if (duty) {
+    state.cars = [patrolcar.id];
+    state.drives = patrolcar.id;
+    state.paints = {};
+  }
   // Everybody gets the new one for nothing, old saves included.
   const gift = !Array.isArray(state.cars);
   if (gift) {

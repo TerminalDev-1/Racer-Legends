@@ -113,17 +113,17 @@ test("two cars, one after the other, and everybody is looked after", () => {
   assert.ok(car.empty && second.empty && !rescue.van);
 });
 test("traffic lets an ambulance through and stops for people in the road", () => {
-  const make = () => ({ id: 1, vertical: true, dir: 1, lane: 114.8, s: 80, lo: 0, hi: 700, speed: 9, x: 114.8, z: 80, yaw: Math.PI });
+  const make = () => ({ id: 1, vertical: true, dir: 1, lane: 114.8, s: 200, lo: 0, hi: 700, speed: 9, x: 114.8, z: 200, yaw: Math.PI });
   const far = { x: 600, z: -900 };
   const at = (van, people) => {
     const car = make();
     // The light is green for this car the whole time.
-    for (let t = 0; t < 4; t += 1 / 30) advanceTraffic([car], 1 / 30, 0.1, far, null, false, new Map(), van, people);
+    for (let t = 0; t < 4; t += 1 / 30) advanceTraffic([car], 1 / 30, 0.1, far, null, van, people);
     return car.s;
   };
-  assert.ok(at(null, []) > 112);
-  assert.ok(at({ x: 130, z: 120 }, []) < 110);
-  assert.ok(at(null, [{ x: 114.5, z: 98 }]) < 95.5);
+  assert.ok(at(null, []) > 232);
+  assert.ok(at({ x: 130, z: 240 }, []) < 230);
+  assert.ok(at(null, [{ x: 114.5, z: 218 }]) < 215.5);
 });
 test("the second officer looks after them until the medics come", () => {
   const ledger = { state: { tickets: 0 }, ticket: () => 0 };

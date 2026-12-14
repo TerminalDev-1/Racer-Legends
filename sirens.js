@@ -378,10 +378,11 @@ export function sirens(ctx) {
       const shift = 343 / (343 - Math.max(-60, Math.min(60, closing)));
       s.saw.frequency.setTargetAtTime(tone * shift, t, 0.012);
       s.air.frequency.setTargetAtTime(900 + 5200 / (1 + away / 22), t, 0.1);
-      s.level.gain.setTargetAtTime(on ? 0.105 / (1 + (away / 34) ** 1.5) : 0, t, on ? 0.05 : 0.22);
+      // From the driver’s seat it comes through the roof, so it is not as loud.
+      s.level.gain.setTargetAtTime(on ? (u.own ? 0.055 : 0.105) / (1 + (away / 34) ** 1.5) : 0, t, on ? 0.05 : 0.22);
       s.pan.pan.setTargetAtTime(Math.max(-0.85, Math.min(0.85, right / Math.max(7, away))), t, 0.08);
       s.motor.frequency.setTargetAtTime(34 + u.speed * 2.1, t, 0.1);
-      s.idle.gain.setTargetAtTime(0.16 / (1 + (away / 9) ** 2), t, 0.1);
+      s.idle.gain.setTargetAtTime(u.own ? 0 : 0.16 / (1 + (away / 9) ** 2), t, 0.1);
     });
   }
   return { update, ...play };

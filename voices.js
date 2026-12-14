@@ -7,6 +7,8 @@ const casts = {
   clerk: { pick: ["Jenny", "Zira", "Libby", "Hazel", "Susan"], rate: 1.3, pitch: 1.25 },
   guard: { pick: ["Mark", "George", "Ryan", "David"], rate: 0.98, pitch: 0.7 },
   driver: { pick: ["Ryan", "George", "Susan", "Hazel", "Libby"], rate: 1.16, pitch: 1.08 },
+  stoppedMan: { pick: ["Mark", "Ryan", "David", "George", "Guy"], rate: 1.14, pitch: 1.06 },
+  stoppedWoman: { pick: ["Zira", "Susan", "Hazel", "Libby", "Sonia"], rate: 1.14, pitch: 1.06 },
   medic: { pick: ["Libby", "Hazel", "Susan", "Jenny", "Zira"], rate: 1.04, pitch: 1.08 },
   anchor0: { pick: ["George", "Guy", "David", "Ryan", "Mark"], rate: 1.1, pitch: 0.95 },
   anchor1: { pick: ["Hazel", "Aria", "Susan", "Zira", "Jenny"], rate: 1.1, pitch: 1.02 },
@@ -47,7 +49,7 @@ export function voices({ muted, hush }) {
       // The TV is never louder than somebody who is really there.
       if (!holder.startsWith("anchor") && speechSynthesis.speaking) return silent();
       if (holder.startsWith("anchor")) speechSynthesis.cancel();
-    } else if (holder.startsWith("anchor") || holder === "nova" || who === "officer" || who === "clerk") speechSynthesis.cancel();
+    } else if (holder.startsWith("anchor") || holder === "nova" || who === "officer" || who === "clerk" || who.startsWith("stopped")) speechSynthesis.cancel();
     holder = who;
     return new Promise((done) => {
       const line = new SpeechSynthesisUtterance(

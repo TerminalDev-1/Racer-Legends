@@ -19,7 +19,7 @@ export function hearing({ room, speak, say, finish, audio }) {
   async function line(who, text, shot = who) {
     const mine = run;
     $("officerName").textContent = names[who];
-    $("officerPlace").textContent = trial.title === "Your Honour" ? "Court Two" : "Part 42";
+    $("officerPlace").textContent = trial.minor ? "Traffic court" : "Court Two";
     $("officerLine").textContent = text;
     $("officerHeard").textContent = "";
     $("officerReply").classList.remove("busy");
@@ -63,12 +63,13 @@ export function hearing({ room, speak, say, finish, audio }) {
   }
   async function hold(info) {
     trial = new Trial({ ...info, title: "Your Honour" });
-    const t = trial;
-    room().begin();
-    await line("clerk", "All rise. Court is now in session.", "wide");
+    const t = trial,
+      traffic = t.minor;
+    room().begin(traffic);
+    await line("clerk", traffic ? "All rise. The traffic court is now in session." : "All rise. Court is now in session.", "wide");
     audio()?.gavel();
     room().gavel();
-    await line("judge", "Be seated. " + (info.record ? "I see we have met before. " : "") + "Let us hear what this is about.");
+    await line("judge", "Be seated. " + (info.record ? "I see we have met before. " : "") + (traffic ? "This is a traffic matter, so there is no jury today. I decide." : "Let us hear what this is about."));
     do {
       const c = t.count;
       await line("clerk", "Count " + (t.at + 1) + ": " + c.name + ". How do you plead?", t.at ? "clerk" : "me");
@@ -94,11 +95,13 @@ export function hearing({ room, speak, say, finish, audio }) {
       await line("judge", "Order! One more word like that and it gets a lot longer.");
     }
     const tried = t.counts.filter((c) => c.plea !== "guilty");
-    if (tried.length) {
+    if (traffic) {
+      for (const c of tried) await line("judge", "On the count of " + c.name + (c.guilty ? ", I find against you." : ", the evidence does not hold. Not guilty."));
+    } else if (tried.length) {
       await line("judge", "Members of the jury, have you reached a verdict?", "jury");
       for (const c of tried) await line("foreman", "On the count of " + c.name + ", we find the defendant … " + (c.guilty ? "guilty." : "not guilty."));
     }
-    await line("judge", t.remark.replace(/fine of (\d+)/, "fine of " + currency + "$1"));
+    await line("judge", t.remark.replace(/(fine of|The) (\d+)/g, "$1 " + currency + "$2"));
     audio()?.gavel();
     room().gavel();
     const result = t.sentence();

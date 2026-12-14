@@ -1,6 +1,6 @@
 import { laneSign } from "./world.js";
 import { segment, links, motorway } from "./network.js";
-import { district, block, followRoad, road, snap } from "./navigation.js";
+import { district, block, followRoad, road, snap, stopSigned } from "./navigation.js";
 
 // Express the next junction and curb in the car's local street coordinates.
 const onStreet = (p) => road(p.x, p.z);
@@ -68,10 +68,13 @@ export function nearby(car, request, buildings, speed = 0) {
     return nav;
   }
   if (request.mode === "Landmark") {
-    const stop = Math.ceil((start + clearance + 16) / block) * block - start - 14;
-    const goal = point(stop, laneSign * 2.2);
-    if (!onStreet(goal) || !onStreet(point(stop + 14, 0))) return;
-    return followRoad("Stop sign", [car, goal]);
+    // The next one on this street. Most junctions have lights instead.
+    for (let stop = Math.ceil((start + clearance + 16) / block) * block - start - 14; ; stop += block) {
+      const goal = point(stop, laneSign * 2.2),
+        junction = point(stop + 14, 0);
+      if (!onStreet(goal) || !onStreet(junction)) return;
+      if (stopSigned(snap(junction.x), snap(junction.z))) return followRoad("Stop sign", [car, goal]);
+    }
   }
   let advance = 20 + clearance;
   if (request.building) {

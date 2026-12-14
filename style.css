@@ -1974,7 +1974,7 @@ nav #novaButton.active {
   display: flex;
   justify-content: center;
   gap: clamp(12px, 2vw, 28px);
-  width: min(860px, 92vw);
+  width: min(1180px, 94vw);
 }
 #menu .life {
   position: relative;
@@ -2001,6 +2001,9 @@ nav #novaButton.active {
 }
 #menu .life.criminal.on {
   box-shadow: 0 0 0 3px #ff3b52, 0 30px 70px #000c;
+}
+#menu .life.police.on {
+  box-shadow: 0 0 0 3px #4d8bff, 0 30px 70px #000c;
 }
 #menu .life canvas {
   position: static;
@@ -2033,6 +2036,9 @@ nav #novaButton.active {
 }
 #menu .life.criminal small {
   color: #ff8793;
+}
+#menu .life.police small {
+  color: #8db4ff;
 }
 #menu > small {
   letter-spacing: 0.04em;
@@ -2155,4 +2161,306 @@ body.hurt:after {
   z-index: 5;
   pointer-events: none;
   box-shadow: inset 0 0 90px 24px #ff1e3088;
+}
+
+/* What the next junction wants from you: a stop sign or the lights. */
+#ahead {
+  position: absolute;
+  right: calc(100% + 60px);
+  bottom: 4px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  width: 24px;
+  height: 58px;
+  border-radius: 9px;
+  background: #10141cd9;
+  box-shadow: inset 0 0 0 1px #ffffff2b;
+}
+#ahead[hidden] {
+  display: none;
+}
+#ahead i {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #ffffff1f;
+}
+#ahead b {
+  display: none;
+}
+#ahead.red i:nth-child(1) {
+  background: #ff3527;
+  box-shadow: 0 0 12px #ff3527;
+}
+#ahead.amber i:nth-child(2) {
+  background: #ffb020;
+  box-shadow: 0 0 12px #ffb020;
+}
+#ahead.green i:nth-child(3) {
+  background: #2be38c;
+  box-shadow: 0 0 12px #2be38c;
+}
+#ahead.stop {
+  width: 52px;
+  height: 52px;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+  clip-path: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%);
+}
+#ahead.stop i {
+  display: none;
+}
+#meter #ahead.stop b {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin: 0;
+  background: #c5251e;
+  color: #fff;
+  font: 800 15px/1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.02em;
+  clip-path: inherit;
+  clip-path: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%);
+}
+/* The date in court, one tap away from a ride there. */
+#courtDate {
+  position: absolute;
+  left: 3vw;
+  top: 132px;
+  width: auto;
+  height: 34px;
+  padding: 0 16px 0 13px;
+  border: 0;
+  border-left: 4px solid #f2c14b;
+  border-radius: 4px 17px 17px 4px;
+  background: #10141ce0;
+  color: #fff;
+  font: 600 14px Barlow, sans-serif;
+  white-space: nowrap;
+}
+#courtDate[hidden],
+.film #courtDate,
+.choosing #courtDate {
+  display: none;
+}
+#courtDate.now {
+  border-color: #ff4438;
+  background: #3a1216e8;
+}
+
+/* On duty: the map, the target and the conversation at the roadside. */
+#radar {
+  position: absolute;
+  right: 3vw;
+  top: calc(4vh + 72px);
+  width: clamp(230px, 23vw, 340px);
+}
+#radar[hidden],
+#roadside[hidden] {
+  display: none;
+}
+#radarMap {
+  position: relative;
+  aspect-ratio: 1.28;
+  overflow: hidden;
+  border-radius: 18px;
+}
+#radarMap span {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 1px 6px 2px;
+  border-radius: 6px;
+  background: #060b14c9;
+  font: 700 11px/1.35 Barlow;
+  white-space: nowrap;
+}
+#radarMap span.on {
+  z-index: 1;
+  font-size: 13px;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+#radarMap span[hidden] {
+  display: none;
+}
+#target {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 10px 14px 12px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #0a1220e6;
+  --tone: #ffa51f;
+}
+#target.red {
+  --tone: #ff4a5c;
+}
+#target.none {
+  --tone: #8391ad;
+}
+#target svg {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  fill: var(--tone);
+}
+#target.none svg {
+  visibility: hidden;
+}
+#target div {
+  min-width: 0;
+}
+#target b {
+  display: block;
+  font: italic 800 23px/1.05 "Barlow Condensed", sans-serif;
+  color: var(--tone);
+}
+#target span {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: #d4dce8;
+}
+#target i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 5px;
+  background: #ffffff1f;
+}
+#target i[hidden] {
+  display: none;
+}
+#target u {
+  display: block;
+  height: 100%;
+  background: var(--tone);
+}
+.radarKeys {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.radarKeys button {
+  flex: 1;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 10px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: #fff;
+  background: #0a1220e6;
+  border-radius: 12px;
+}
+.radarKeys kbd,
+#roadside kbd {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #ffffff22;
+  font: 700 12px/1.4 Barlow;
+}
+#siren[aria-pressed="true"] {
+  background: #2f74ff;
+  animation: siren 0.7s infinite steps(2, jump-none);
+}
+@keyframes siren {
+  to {
+    background: #e0243b;
+  }
+}
+#roadside {
+  position: absolute;
+  left: 50%;
+  bottom: 104px;
+  transform: translateX(-50%);
+  width: min(620px, 92vw);
+  padding: 14px 18px 16px;
+  background: #0b1222f2;
+  border-left: 4px solid #3f78ff;
+  border-radius: 16px;
+  box-shadow: 0 18px 50px #000a;
+  z-index: 3;
+  animation: officerIn 0.28s ease-out;
+}
+.roadsideHead {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 13px;
+  color: #9db8ff;
+}
+.roadsideHead b {
+  font-size: 15px;
+  color: #fff;
+}
+#roadsideLine {
+  margin: 6px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+#roadsideFacts {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: #ffd27a;
+}
+#roadsideFacts:empty {
+  display: none;
+}
+#roadsideChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+#roadsideChips:empty {
+  display: none;
+}
+#roadsideChips button {
+  flex: 1 1 auto;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 13px;
+  font-size: 14px;
+  white-space: nowrap;
+  color: #fff;
+  background: #24304a;
+  border-radius: 10px;
+}
+#roadsideChips button:hover {
+  background: #31426a;
+}
+#roadsideChips button:disabled {
+  opacity: 0.45;
+}
+#roadsideChips .arrest {
+  background: #a81f31;
+}
+#roadsideChips .arrest:hover {
+  background: #c92a3f;
+}
+@media (max-width: 780px) {
+  #radar {
+    width: 190px;
+  }
+  .radarKeys {
+    flex-direction: column;
+  }
+}
+@media (max-height: 560px) {
+  #radar {
+    width: 200px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #siren[aria-pressed="true"] {
+    animation: none;
+  }
 }

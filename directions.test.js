@@ -37,15 +37,16 @@ test("relative stop then park resolves the building after the stop", () => {
     command("drive to that stop and park next to that building on the right"),
   );
   const buildings = [
-    { x: 90, z: -25 },
+    { x: 90, z: -265 },
     { x: 150, z: 30 },
-    { x: 150, z: -30 },
+    { x: 150, z: -270 },
   ];
+  // The two junctions before that one have lights.
   assert.equal(drive(car, nearby(car, order, buildings)), 0);
-  assert.equal(car.z, 14);
+  assert.equal(car.z, -226);
   assert.equal(drive(car, nearby(car, chat.queue.shift(), buildings)), 0);
   assert.equal(car.x, 127.55);
-  assert.equal(car.z, -30);
+  assert.equal(car.z, -270);
   assert.equal(
     nearby(car, command("park next to that building on the right"), []),
     undefined,

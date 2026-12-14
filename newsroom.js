@@ -25,7 +25,7 @@ const desk = {
         ? ["COURTS", "Driver sentenced to " + d.nights + (d.nights === 1 ? " night" : " nights"), "The judge was not impressed. There is also a fine of " + currency + d.amount + "."]
         : ["COURTS", "Driver fined " + currency + d.amount, "No prison this time, but the judge made it clear that there will not be a next one."],
   crash: () => ["TRAFFIC", "Serious crash blocks road", "An ambulance is at the scene of a hard collision. Expect delays, and please do not stop to film it."],
-  tornado: () => ["WEATHER", "Tornado on the ground in " + world.city, "Get indoors, stay away from windows, and leave the car. This is not a drill."],
+  thunder: () => ["WEATHER", "Thunderstorm over " + world.city, "Heavy rain, strong gusts and lightning close to the city. Roads are slippery, so slow down and keep your distance."],
   abroad: (d) => ["WORLD", "Fugitive lands in " + d.city, "The suspect from last night's chase has turned up in " + d.city + ". Local police have been given a description. It says: all black, no face."],
   shootout: (d) => ["BREAKING", "Shootout in " + world.city, "Officers came under fire while trying to arrest a fugitive. " + (d.down ?? "Several") + " are being treated in hospital and will recover."],
 };

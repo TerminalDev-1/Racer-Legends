@@ -32,17 +32,19 @@ npm run dev -- --host 127.0.0.1 --port 5182
 | Shift | Sprint on foot |
 | F | Exit the car, enter a building, work at the counter, use things at home |
 | X | Rob the register, smash a display case, post bail |
+| Q / Z | On duty: siren, next target |
+| 1 – 5 | On duty, with a driver: licence, ticket, court, warning, arrest |
 | G | Phone |
 | N | Nova |
 | V | First or third person |
 | T / Y | Change time / weather |
 | H | List of voice commands |
 
-## Tornadoes
+## Weather
 
-Weather runs in a fixed cycle: sunny, cloudy, tornado, rain, fog. To start a tornado straight away, say or type “start a tornado”, or press **Y** until it comes up. It forms the same way every time: the sky closes over, a funnel comes down about 260 m ahead, touches the ground and passes close by before it ropes out, about a minute and a half in all. Trees thrash, the ground shakes and loose junk circles the base. Drive into the funnel and it throws and dents your car, as it does with traffic. “Stop the tornado” clears the sky.
+Weather runs in a fixed cycle: sunny, cloudy, rain, storm, fog, and cloudy again. Press **Y**, or ask for what you want: "make it rain", "thunderstorm".
 
-When the funnel starts to come down, everybody in town takes cover. Pedestrians stop, look, and run to the nearest shop or home. Drivers pull over, leave the car with the door open and run as well; on the motorway they get off the road and lie low. Once it has gone they walk back and carry on. The police ignore speeding for as long as there is a tornado, and let go of anybody they had stopped for it. Crashes and robberies still count.
+Rain and storms have sound, made as you play rather than from recordings. Rain is a bed of drops that gets heavier with the weather, with a closer patter on the roof when you sit in the car. Storms add wind in gusts and lightning, and the thunder comes as late as its distance says: a crack when the strike is close, a long low rumble when it is far away. It gets quieter indoors and while someone talks. `rain.js` draws the rain and `storm.js` makes the sound.
 
 ## Travel
 
@@ -114,12 +116,14 @@ Reverse to clear a blocked lane. GPS waits for space and resumes the route.
 - Getting caught costs another £45. After a long chase (about half a minute, or any running on foot) you are questioned and then arrested, with short panic as the only exception.
 - Under arrest you are handcuffed, read your rights, walked around the traffic to the cruiser, put in the back seat and questioned again in the interrogation room. V switches between your chair and the security camera. Lies, insults and showing no remorse go on the bill, up to £150, and add nights in jail. Owning up and cooperating keeps it short, and asking for a lawyer ends the interview.
 - Every offence also goes on your record until a court has dealt with it. Paying the fine on the spot does not remove it. Once the list is long enough (eight speeding tickets, or a robbery and two smaller things), the next officer who looks you up arrests you, however polite you are.
+- Red lights and stop signs count too. Running a red light costs £40, rolling through a stop sign £30 and staying on the wrong side of the road £40, and a patrol comes for it. Junctions with stop signs have no lights: come to a full stop at the line, then go. The sign for what is ahead shows next to your speed. Nova and the rest of the traffic obey them as well.
+- Tickets lead to court. Two game hours after the first one you are due at a hearing, and the button at the top tells you when. See below.
 - The morning after the interrogation you stand trial. See below.
 - After a prison sentence you go to a cell. The clock at the top shows jail time, at two seconds per hour. Walk around, sleep on the bunk with **F** to skip to the next morning, or post bail with **X** for £60 per night left. Then you are back next to your car.
 - Stay more than 170 m ahead and they lose you.
 - Sirens, radio chatter, doors, footsteps and impacts come from where they happen, and get quieter while someone talks or the microphone listens.
 
-## Two lives
+## Three lives
 
 The game starts with a choice, with the mouse or with **←**, **→** and **Enter**. You can switch later from the pause screen (**P**). Each life has its own wallet, cars, police record and dents.
 
@@ -135,6 +139,18 @@ The game starts with a choice, with the mouse or with **←**, **→** and **Ent
 
 The bag only becomes your money once the police have lost you.
 
+A stranger texts you with a way out of the country. Once your brother has given you a new passport and a pistol, a car is waiting for you at the kerb with its engine running. The local police have traced you, so get in: they come after you by car, and lose you like any other chase. They only shoot if you fire first.
+
+**Police** puts you in uniform, in a marked car with blue lights:
+
+- **The map.** The panel at the top right shows the city in 3D, turned the way you are driving. An amber arrow is somebody speeding, with their speed. A red one is wanted. The same arrows float over their cars in the street, and those off the map wait at its edge and point the way. **Z** picks the next one, and the card below the map gives the reason, the distance and the direction.
+- **Pull them over.** Get behind a car and turn on the siren with **Q**. Most people stop at the kerb. You can stop anybody in traffic this way, also without a reason.
+- **Chase them.** Every third speeder runs, and everybody who is wanted does. Stay close with the siren on, push them or box them in, and the bar under the card fills up. When it is full they give up, every time. Fall back and it drains. Get too far behind and they are gone.
+- **Talk to the driver.** Get out with **F** and walk up. Check the licence, then write a ticket, send them to court, let them off with a warning or arrest them. Each decision is judged on the facts: how far over the limit they were, whether they ran, and what the computer says about them. Good calls pay. Bad ones get you a complaint.
+- **Make arrests.** Wanted drivers jump out and run when you stop them. They are fast at first and get tired. Sprint after them, **F** for the handcuffs, then walk them to your car.
+
+`beat.js` holds the rules of a shift, `duty.js` puts it on the screen, `minimap.js` draws the map and `patrolcar.js` is the car.
+
 ## In court
 
 Crown Court is a real building on the map. You get there in handcuffs, or you walk in yourself and choose “Face your charges”.
@@ -144,13 +160,17 @@ Crown Court is a real building on the map. You get there in handcuffs, or you wa
 3. You get the last word. An apology takes a night off, insulting the judge adds two.
 4. The foreman reads the verdicts and the judge passes sentence: free to go, a fine, or up to seven nights in prison. What you said in the interrogation room counts too.
 
-**Space** moves to the next line. `docket.js` keeps the record, `trial.js` holds the rules, `hearing.js` runs the session and `courtroom.js` draws it.
+### Traffic court
+
+Speeding, red lights, stop signs and driving on the wrong side end up here as well. You are told when to appear and have two hours to walk in and choose “Face your charges”. A judge hears the case without a jury or handcuffs, and nobody goes to prison for it. Win, and the fines you already paid for it come back. Lose, and you pay a court fine. If you do not turn up, a warrant goes out and any police car that sees you arrests you.
+
+**Space** moves to the next line. `rules.js` watches the road, `summons.js` keeps the appointments, `docket.js` keeps the record, `trial.js` holds the rules, `hearing.js` runs the session and `courtroom.js` draws it.
 
 ## The news
 
 RLN News has its own building with a big screen on the front, and you can walk in and stand behind the cameras in Studio 1. There is one programme, and it is the same everywhere: on the building, on the TV at home and in the **News** app on your phone.
 
-- Every story is something that happened: a robbery, a chase, a crash, a verdict, a tornado. The pictures are taken in the game at that moment, or from the air.
+- Every story is something that happened: a robbery, a chase, a crash, a verdict, a thunderstorm. The pictures are taken in the game at that moment, or from the air.
 - While the police are chasing you, on the road, on foot or on the river, the news goes live. A helicopter circles above you and a reporter talks over the pictures. Press **G** and open News to watch yourself while you drive.
 - Two presenters read the stories out loud, and the weather comes around too.
 
@@ -174,7 +194,7 @@ Pick a shift in Jobs or ask Nova. Go in with **F**, walk to the counter and matc
 
 ## Development
 
-`npm test` runs the test suite. `tests/speech/speech-check.html` on the dev server plays synthetic voice samples through the real audio pipeline.
+`npm test` runs the test suite. The people are sculpted in code: `npm run people` builds `public/people.bin` from the shapes in `tools/sculpt`. `tests/speech/speech-check.html` on the dev server plays synthetic voice samples through the real audio pipeline.
 
 ## License
 

@@ -47,7 +47,7 @@ test("pleading guilty is cheaper than losing, and manners count", () => {
   assert.deepEqual(run(false), run(false));
   const small = new Trial({ charges: [{ kind: "speeding", times: 1 }] });
   small.plead(true);
-  assert.deepEqual(small.sentence(), { nights: 0, amount: 20, free: false });
+  assert.deepEqual(small.sentence(), { nights: 0, amount: 40, free: false });
 });
 test("answers in your own words are understood", () => {
   const t = new Trial({ charges: [{ kind: "railing", times: 1 }] });

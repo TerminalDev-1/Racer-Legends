@@ -258,6 +258,7 @@ export function courtroom() {
     since = 0,
     last = 0,
     hammer = 0,
+    empty = false, // no jury today
     session = false;
   const speakers = { judge: people.judge, clerk: people.clerk, prosecutor: people.prosecutor, defender: people.defender, foreman: jury[3], me };
   return {
@@ -273,8 +274,11 @@ export function courtroom() {
     },
     enter() {},
     // ---- In the dock
-    begin() {
+    // Nobody wears handcuffs for a parking meter, and there is no jury either.
+    begin(traffic = false) {
       session = true;
+      empty = traffic;
+      me.w.pose = traffic ? "waiting" : "cuffed";
       this.cut("wide");
     },
     end() {
@@ -306,7 +310,7 @@ export function courtroom() {
       for (const p of Object.values(people)) p.draw(p.w, session || p === people.clerk, time);
       for (const [i, p] of jury.entries()) {
         p.w.yaw = Math.PI / 2 + 0.1 * Math.sin(time * 0.2 + i * 1.9);
-        p.draw(p.w, session, time + i * 0.7);
+        p.draw(p.w, session && !empty, time + i * 0.7);
       }
       for (const [i, p] of public_.entries()) p.draw(p.w, true, time + i);
       // Counsel look at whoever they are arguing with.

@@ -53,13 +53,13 @@ export function city(scene, pavement, phase, sunDir, clock) {
       batches.get(key).items.push({ color, u, y, v, w, h, l, rotation });
     }
     function tree(u, v, ground = 0) {
-      const height = 3.1 + random() * 1.9;
+      const height = 3.3 + random() * 2.1;
       box(0x6b5a49, u, ground, v, 1, height, 1, stone, canopy.trunk, random() * 6.28);
       if (!ground) {
         box(0x393d39, u, 0.125, v, 1.64, 0.035, 1.64);
         box(0x443a2b, u, 0.147, v, 1.29, 0.03, 1.29);
       }
-      const spread = 5 + random() * 1.7;
+      const spread = 5.7 + random() * 1.9;
       box(
         [0xffffff, 0xe6f0cf, 0xfff0d2, 0xd5e6c6][Math.floor(random() * 4)],
         u,
@@ -239,7 +239,10 @@ export function city(scene, pavement, phase, sunDir, clock) {
             if (region==="in" || (region==="pk" && x+side*60<=120)) {
               palmTree(side * 48, k + 7);
               palmTree(side * 48, k - 13);
-            } else tree(side * 48, k + 7);
+            } else {
+              tree(side * 48, k + 7);
+              if (k) tree(side * 48, k - 13);
+            }
             furniture(side, k);
           }
           if (!site || k) tree(k + 4, side * 48);
@@ -481,7 +484,9 @@ export function city(scene, pavement, phase, sunDir, clock) {
                   box(0x2d4a3a, front + i * 0.135, 0.95, v + sign * 0.95, 0.02, 1.1, 0.22);
                 }
                 box(0x17464a, front + i * 1.6, 3.12, v, 3.3, 0.16, 6.4);
-                box(0xffd79a, front + i * 1.6, 3.02, v, 3, 0.03, 6, bulb);
+                // A pale ceiling with six small lamps let into it.
+                box(0xd8cdb6, front + i * 1.6, 3.02, v, 3, 0.03, 6);
+                for (const out of [0.8, 2.4]) for (const along of [-2, 0, 2]) box(0xffd79a, front + i * out, 3, v + along, 0.2, 0.03, 0.2, bulb);
                 for (const sign of [-1, 1]) {
                   box(0xc9a25a, front + i * 3.05, 1.52, v + sign * 2.95, 0.1, 3.04, 0.1);
                   box(0x3a4145, front + i * 0.75, 0.42, v + sign * 2.35, 0.8, 0.62, 0.8);

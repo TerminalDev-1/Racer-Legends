@@ -1,10 +1,11 @@
 import * as T from "three";
-import { MODE, criminal } from "./mode.js";
+import { MODE, mode } from "./mode.js";
 import { pedestrian } from "./pedestrian.js";
 import { models } from "./models.js";
 import { worlds } from "./world.js";
+import { ready } from "./people.js";
 
-const GO = "racer-go"; // set while the page reloads into the other life
+const GO = "racer-go"; // set while the page reloads into another life
 const peek = (key) => {
   try {
     return JSON.parse(localStorage.getItem(key)) ?? {};
@@ -25,8 +26,14 @@ const lives = [
     line: "Black mask, no face. Rob the bar, break into flats, outrun everyone. Every police car knows you on sight.",
     save: "criminal-pacific-career-v1",
   },
+  {
+    id: "police",
+    name: "Police",
+    line: "Uniform, siren and a map of who is speeding and who is wanted. Pull them over, write tickets, make arrests.",
+    save: "police-pacific-career-v1",
+  },
 ];
-// Straight into the game: after picking the other life, a flight or a landing.
+// Straight into the game: after picking another life, a flight or a landing.
 export const skipMenu = () => {
   try {
     const go = sessionStorage.getItem(GO) || sessionStorage.getItem("racer-arrival") || sessionStorage.getItem("racer-landing");
@@ -37,20 +44,21 @@ export const skipMenu = () => {
   }
 };
 
-// Two portraits, taken with the game's own renderer.
+// Portraits, taken with the game's own renderer.
 function portrait(renderer, who, canvas) {
   const scene = new T.Scene(),
-    bad = who === "criminal";
+    bad = who === "criminal",
+    duty = who === "police";
   const back = Object.assign(document.createElement("canvas"), { width: 64, height: 256 }),
     c = back.getContext("2d"),
     g = c.createLinearGradient(0, 0, 0, 256);
-  for (const [at, color] of bad ? [[0, "#05060a"], [0.62, "#141522"], [1, "#2a0d18"]] : [[0, "#5fa9d8"], [0.6, "#bfe0ea"], [1, "#e9d9b0"]]) g.addColorStop(at, color);
+  for (const [at, color] of bad ? [[0, "#05060a"], [0.62, "#141522"], [1, "#2a0d18"]] : duty ? [[0, "#173a78"], [0.6, "#5d8fd0"], [1, "#d5dfe9"]] : [[0, "#5fa9d8"], [0.6, "#bfe0ea"], [1, "#e9d9b0"]]) g.addColorStop(at, color);
   c.fillStyle = g;
   c.fillRect(0, 0, 64, 256);
   scene.background = new T.CanvasTexture(back);
   scene.background.colorSpace = T.SRGBColorSpace;
-  const draw = pedestrian(scene, who);
-  draw({ x: 0, z: 0, yaw: Math.PI - (bad ? -0.42 : 0.42), steps: 0, progress: 0, remaining: 0, offset: 0, bob: 0, pose: bad ? "" : "waiting" }, true, 1.2);
+  const draw = pedestrian(scene, duty ? "officer" : who);
+  draw({ x: 0, z: 0, yaw: Math.PI - (bad ? -0.42 : duty ? -0.2 : 0.42), steps: 0, progress: 0, remaining: 0, offset: 0, bob: 0, pose: who === "civilian" ? "waiting" : "" }, true, 1.2);
   const light = (color, power, x, y, z) => {
     const l = new T.DirectionalLight(color, power);
     l.position.set(x, y, z);
@@ -96,7 +104,7 @@ export function menu({ renderer, opened, closed }) {
       place = worlds[saved.region ?? "uk"];
     add("h2", life.name);
     add("p", life.line);
-    add("small", place.city + " · " + place.money + (saved.cash ?? 120).toLocaleString("en") + " · " + (models.find((m) => m.id === saved.drives) ?? models[0]).name);
+    add("small", place.city + " · " + place.money + (saved.cash ?? 120).toLocaleString("en") + " · " + (life.id === "police" ? (saved.duty?.arrests ?? 0) + " arrests" : (models.find((m) => m.id === saved.drives) ?? models[0]).name));
     card.append(canvas, text);
     card.onclick = () => pick(i);
     card.onpointerenter = () => mark(i);
@@ -109,7 +117,7 @@ export function menu({ renderer, opened, closed }) {
   }
   function pick(i) {
     const { id } = lives[i];
-    if ((id === "criminal") === criminal) return close();
+    if (id === mode) return close();
     try {
       localStorage.setItem(MODE, id);
       sessionStorage.setItem(GO, "1");
@@ -126,15 +134,18 @@ export function menu({ renderer, opened, closed }) {
       return !root.hidden;
     },
     show() {
-      cards.forEach(({ canvas }, i) => portrait(renderer, lives[i].id, canvas));
-      mark(criminal ? 1 : 0);
+      // Nobody has a face yet while people.bin is still on its way.
+      ready.then(() => cards.forEach(({ canvas }, i) => portrait(renderer, lives[i].id, canvas)));
+      mark(lives.findIndex((life) => life.id === mode));
       root.hidden = false;
       opened();
     },
     // The whole menu works from the keyboard as well.
     key(code) {
-      if (code === "ArrowLeft" || code === "KeyA" || code === "Digit1") mark(0);
-      else if (code === "ArrowRight" || code === "KeyD" || code === "Digit2") mark(1);
+      const digit = /^(?:Digit|Numpad)([1-9])$/.exec(code)?.[1];
+      if (code === "ArrowLeft" || code === "KeyA") mark(Math.max(0, on - 1));
+      else if (code === "ArrowRight" || code === "KeyD") mark(Math.min(lives.length - 1, on + 1));
+      else if (digit <= lives.length) mark(digit - 1);
       else if (code === "Enter" || code === "Space") pick(on);
       else if (code === "Escape") close();
     },

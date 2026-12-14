@@ -52,9 +52,9 @@ export function shortcut(text) {
 
 // "I wish it was raining", "make it look like a storm", "let it be night".
 const skies = [
-  [/\b(?:stop|no more|without)(?: the)? (?:rain|raining|fog|storm|tornado|tornadoes|twister)\b/, "make it clear"],
-  [/\b(?:tornado|tornadoes|twister|cyclone|whirlwind)\b/, "tornado"],
-  [/\b(?:rain|rainy|raining|storm|stormy|drizzle|pour|pouring|wet)\b/, "make it rain"],
+  [/\b(?:stop|no more|without)(?: the)? (?:rain|raining|fog|storm|thunderstorm|thunder|lightning)\b/, "make it clear"],
+  [/\b(?:storm|stormy|thunderstorm|thunder|lightning)\b/, "storm"],
+  [/\b(?:rain|rainy|raining|drizzle|pour|pouring|wet)\b/, "make it rain"],
   [/\b(?:sunny|sunshine|clear|dry)\b/, "make it clear"],
   [/\b(?:fog|foggy|mist|misty)\b/, "fog"],
   [/\b(?:sunset|golden hour|evening|dusk)\b/, "sunset"],
@@ -76,7 +76,7 @@ export function sky(text) {
   if (/\b(?:too|so|way too|damn) (?:bright|sunny)\b/.test(text)) return "night";
   if (
     !/^(?:i wish|i want|i wanna|i need|i'd like|i would like|make|let|set|change|switch|turn|give|put)\b/.test(text) ||
-    !/\b(?:it|it's|weather|time|sky|some|tornado|tornadoes|twister)\b/.test(text)
+    !/\b(?:it|it's|weather|time|sky|some|storm|thunderstorm|thunder|lightning)\b/.test(text)
   )
     return;
   return skies.find(([pattern]) => pattern.test(text))?.[1];

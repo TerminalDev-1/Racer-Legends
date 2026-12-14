@@ -1,6 +1,8 @@
 import * as T from "three";
 import { deck, panorama } from "./clouds.js";
-export const climates = ["Sunny", "Cloudy", "Tornado", "Rain", "Fog", "Cloudy"];
+import { gale } from "./greenery.js";
+import { rainfall } from "./rain.js";
+export const climates = ["Sunny", "Cloudy", "Rain", "Storm", "Fog", "Cloudy"];
 // A minute on the clock takes three seconds, so a whole day is 72 minutes.
 export const daySeconds = 24 * 60 * 3,
   weatherSeconds = 90;
@@ -13,6 +15,7 @@ export class Climate {
   rain = 0;
   fog = 0;
   storm = 0;
+  flash = 0; // of lightning, set by storm.js
   cover = 0.21;
   set(mode) {
     if (mode in { Day: 1, Evening: 1, Night: 1, Dawn: 1 })
@@ -32,8 +35,8 @@ export class Climate {
     }
     const kind = climates[this.index],
       blend = 1 - Math.exp(-dt * 0.36);
-    this.rain += ((kind === "Rain" ? 1 : kind === "Tornado" ? 0.3 : 0) - this.rain) * blend;
-    this.storm += ((kind === "Tornado" ? 1 : 0) - this.storm) * blend;
+    this.rain += ((kind === "Rain" || kind === "Storm" ? 1 : 0) - this.rain) * blend;
+    this.storm += ((kind === "Storm" ? 1 : 0) - this.storm) * blend;
     this.cover +=
       ((kind === "Sunny" ? 0.21 : kind === "Cloudy" ? 0.68 : 0.95) -
         this.cover) *
@@ -52,7 +55,7 @@ export class Climate {
   }
 }
 const skyShader = `
-uniform float time,day,warm,cover,mist,disc,storm;
+uniform float time,day,warm,cover,mist,disc,storm,flash;
 uniform vec3 sunDir;
 uniform sampler2D noiseMap,cloudsBefore,cloudsAfter;
 uniform vec2 slipBefore,slipAfter;
@@ -96,7 +99,7 @@ void main(){
  c+=vec3(.7,.82,1.)*smoothstep(.99972,.99983,-dot(ray,sunDir));
  // The painted clouds, slid along with the wind since they were painted.
  vec4 heap=mix(clouds(cloudsBefore,ray,slipBefore),clouds(cloudsAfter,ray,slipAfter),turn);
- // A tornado sky closes over: cloud behind any gap, no blue and no sun.
+ // A thunderstorm closes the sky: cloud behind any gap, no blue and no sun.
  heap+=vec4(.04+.1*n(ray.xz/max(ray.y,.06)*9.),.42,0.,-heap.a)*vec4(heap.aa*storm,0.,storm);
  float alpha=1.-heap.a,cirrus=heap.b;
  float az=atan(ray.z,ray.x);
@@ -114,9 +117,10 @@ void main(){
  // Rain clouds keep most of the sun for themselves.
  sunlit*=1.-.62*smoothstep(.72,.95,cover);
  skylit=mix(skylit,vec3(.27,.19,.33),warm*day)*(1.-.35*cover);
- // Tornado weather: a low, bruised sky with a sickly green in it.
- sunlit*=mix(vec3(1.),vec3(.42,.46,.4),storm);skylit*=mix(vec3(1.),vec3(.5,.64,.53),storm);
- radiance*=mix(vec3(1.),vec3(.55,.66,.58),storm);
+ // A low, bruised sky. Lightning lights the cloud up from the inside.
+ sunlit*=mix(vec3(1.),vec3(.36,.38,.42),storm);skylit*=mix(vec3(1.),vec3(.46,.52,.6),storm);
+ radiance*=mix(vec3(1.),vec3(.5,.55,.62),storm);
+ skylit+=vec3(.75,.85,1.25)*flash*(.35+1.1*field(vec2(atan(ray.z,ray.x)*3.,h*4.+time*.02)));
  float clear=1.-mist*.9;
  radiance=mix(radiance,radiance+sunlit*.5+skylit*.35,cirrus*.5*clear*(1.-.6*cover));
  // Distant cloud sinks into the air in front of it.
@@ -151,6 +155,7 @@ export function atmosphere(scene, sun, ambient, follow) {
     cover: { value: 0 },
     mist: { value: 0 },
     storm: { value: 0 },
+    flash: { value: 0 },
     disc: { value: 1 },
     sunDir: { value: dir },
     noiseMap: { value: map },
@@ -173,39 +178,13 @@ export function atmosphere(scene, sun, ambient, follow) {
   );
   sky.renderOrder = 500;
   scene.add(sky);
-  const drops = new Float32Array(1600 * 6);
-  for (let i = 0; i < drops.length; i += 6) {
-    drops[i] = Math.random() * 32 - 16;
-    drops[i + 1] = Math.random() * 17 - 4;
-    drops[i + 2] = Math.random() * 32 - 16;
-    drops[i + 3] = drops[i] + 0.056;
-    drops[i + 4] = drops[i + 1] - 0.53;
-    drops[i + 5] = drops[i + 2];
-  }
-  // Leave the near field empty so streaks never pass through the cabin.
-  for (let i = 0; i < drops.length; i += 6)
-    if (Math.hypot(drops[i], drops[i + 2]) < 2.6) {
-      drops[i] += 6;
-      drops[i + 3] += 6;
-    }
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute("position", new T.BufferAttribute(drops, 3));
-  const rain = new T.LineSegments(
-    geometry,
-    new T.LineBasicMaterial({
-      color: 0xc1d9ee,
-      transparent: true,
-      depthWrite: false,
-    }),
-  );
-  rain.frustumCulled = false;
-  scene.add(rain);
+  const rain = rainfall(scene);
   const rgb = (hex) => new T.Color(hex);
   const night = rgb(0x253553),
     blue = rgb(0xcfe4f7),
     gold = rgb(0xffac76),
     dusk = new T.Color(),
-    murk = new T.Color(0.46, 0.56, 0.5),
+    murk = new T.Color(0.46, 0.5, 0.57),
     gray = rgb(0x9bafc2),
     moon = rgb(0xaec7ff),
     white = rgb(0xfff0d9);
@@ -218,6 +197,7 @@ export function atmosphere(scene, sun, ambient, follow) {
     uniforms.cover.value = cover;
     uniforms.mist.value = fog;
     uniforms.storm.value = climate.storm;
+    uniforms.flash.value = climate.flash;
     uniforms.phase.value = day * 2 - 1 - warm * 0.34;
     dir
       // Kept off the zenith, so shadows reach into the streets, yet high
@@ -236,7 +216,7 @@ export function atmosphere(scene, sun, ambient, follow) {
     ambient.groundColor.setRGB(0.33, 0.245, 0.19);
     // Sunny days are all contrast: strong light, deep blue shade. Cloud evens
     // it out again.
-    ambient.intensity = 0.46 + day * (0.14 + 0.48 * cover);
+    ambient.intensity = 0.46 + day * (0.14 + 0.48 * cover) + climate.flash * 3.2;
     sun.color.copy(moon).lerp(white, day).lerp(gold, warm);
     sun.intensity = (0.5 + 8.3 * day) * (1 - Math.max(0, cover - 0.1) * 0.86) * (1 - 0.5 * climate.storm);
     scene.environmentIntensity = 0.75 + day * (0.06 + 0.26 * cover);
@@ -254,21 +234,14 @@ export function atmosphere(scene, sun, ambient, follow) {
     water.rain.value = climate.rain;
     water.rough.value = Math.max(climate.storm, climate.rain * 0.35);
     water.sunlight.value.copy(sun.color).multiplyScalar(sun.intensity * T.MathUtils.smoothstep(Math.abs(elevation), 0, 0.12));
-    rain.visible = climate.rain > 0.015;
-    if (rain.visible) {
-      rain.material.opacity = 0.42 * climate.rain;
-      for (let i = 0; i < drops.length; i += 6) {
-        drops[i + 1] -= dt * 18;
-        if (drops[i + 1] < -4) drops[i + 1] += 17;
-        drops[i + 4] = drops[i + 1] - 0.53;
-      }
-      geometry.attributes.position.needsUpdate = true;
-    }
+    gale.value = Math.max(0.62 * climate.storm, 0.12 * climate.rain);
+    rain.update(seconds, climate, scene.fog.color, gale.value);
   }
-  function position(camera) {
+  // `inside` a car there is no rain right next to the eye.
+  function position(camera, inside = false, view) {
     sky.position.copy(camera);
-    rain.position.copy(camera);
-    follow(camera, dir);
+    rain.follow(camera, inside);
+    follow(camera, dir, view);
   }
   return { climate, uniforms, update, position, material: sky.material, dome: sky };
 }

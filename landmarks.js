@@ -2,7 +2,7 @@ import {clockTower} from "./clock-tower.js";
 import { links } from "./network.js";
 import { laneSign, region, world } from "./world.js";
 import * as T from "three";
-import { grids, block, limitAt } from "./navigation.js";
+import { grids, block, limitAt, stopSigned } from "./navigation.js";
 
 function paint(width, height, draw) {
   const canvas = document.createElement("canvas");
@@ -42,6 +42,7 @@ export function signs(scene) {
           v = Math.round(Math.cos(yaw));
         if (x + u * block < west || x + u * block > east || z + v * block < north || z + v * block > south)
           continue;
+        if (!stopSigned(x, z)) continue;
         posts.push({ x: x + u * 13 + v * laneSign * 9.4, z: z + v * 13 - u * laneSign * 9.4, yaw });
       }
     }

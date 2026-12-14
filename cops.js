@@ -221,7 +221,7 @@ export function cops(scene, police, api) {
       sound?.cell();
       document.body.classList.add("custody");
       globalThis.speechSynthesis?.cancel();
-      blackout(venue(COURT).name, "The next morning");
+      blackout(venue(COURT).name, { hearing: "Traffic court", surrender: "You asked for a hearing" }[police.scene?.reason] ?? "The next morning");
     },
     court(scene) {
       hum?.();
@@ -307,7 +307,7 @@ export function cops(scene, police, api) {
       const { fleet, phase: afloat } = api.marine();
       const siren = afloat === "chase" ? "chase" : !police.unit || police.scene ? "" : police.phase;
       const van = api.ambulance();
-      sound?.update(api.ear(), this.room ? [] : [...(van ? [van] : []), ...fleet, ...police.cruisers], {
+      sound?.update(api.ear(), this.room ? [] : [...(api.siren?.() ? [api.siren()] : []), ...(van ? [van] : []), ...fleet, ...police.cruisers], {
         dt,
         siren,
         quiet: api.muted(),

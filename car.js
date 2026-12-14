@@ -2,6 +2,7 @@ import * as T from "three";
 import { deckAt, lower, greenhouse, liners, merge, wheel, box } from "./bodywork.js";
 import { body, shade } from "./rig.js";
 import { modelOf } from "./models.js";
+import { cruiser, patrolcar } from "./patrolcar.js";
 import { bodyshop, bonnet } from "./wreck.js";
 import { lights } from "./effects.js";
 import { polish } from "./mirrors.js";
@@ -260,7 +261,7 @@ function legend() {
 }
 // One car, ready to look at: for the showroom as well as the road.
 export function forge(id) {
-  const rig = id === "legend" ? legend() : body(modelOf(id));
+  const rig = id === "legend" ? legend() : id === patrolcar.id ? cruiser() : body(modelOf(id));
   rig.root.add(shade());
   rig.root.traverse((o) => {
     if (o.isMesh && !o.material.transparent) o.castShadow = o.receiveShadow = true;
