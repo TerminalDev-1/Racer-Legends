@@ -32,3 +32,26 @@ test("a punch lands in front of whoever throws it", () => {
   const q = fist({ x: 0, z: 0, yaw: Math.PI / 2 });
   assert.ok(q.x < 0 && Math.abs(q.z) < 1e-9);
 });
+
+test("a person who comes over is always the same person, with a reason that fits", async () => {
+  const { persona, reason, reply } = await import("./street.js");
+  assert.deepEqual(persona(1324, true), persona(1324, true));
+  assert.notDeepEqual(persona(1324, true), persona(1386, false));
+  assert.match(persona(5, false).who, /^\w+, (?:a|an) .+, .+$/);
+  const calm = { place: "Kino", car: "Vantor GT", wanted: false, time: "10:00", weather: "cloudy" };
+  for (let id = 0; id < 60; id++) {
+    const r = reason(id, calm);
+    assert.ok(!["warn", "news"].includes(r.id), "only somebody wanted hears about the police");
+    assert.ok(r.open(calm).length > 10 && r.why(calm).length > 5);
+    const hot = reason(id, { ...calm, wanted: true });
+    assert.ok(["warn", "news", "lost", "time"].includes(hot.id));
+  }
+  // Without a place to ask about, nobody is lost.
+  for (let id = 0; id < 40; id++) assert.notEqual(reason(id, { ...calm, place: "", car: "" }).id, "lost");
+  // The backup replies listen for the gist and know when to leave.
+  assert.equal(reply("piss off you weirdo", { reason: "jacket", name: "Dev" }).leave, true);
+  assert.equal(reply("alright, see you later", { reason: "jacket", name: "Dev" }).leave, true);
+  assert.match(reply("what's your name?", { reason: "jacket", name: "Dev" }).say, /^Dev\b/);
+  assert.equal(reply("where did you grow up?", { reason: "bored", name: "Dev", turn: 0 }).leave, false);
+  assert.equal(reply("here you go", { reason: "bus", name: "Dev" }).leave, true);
+});

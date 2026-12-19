@@ -16,6 +16,50 @@ export const KOKORO = new Set([
   "bf_emma", "bf_isabella", "bf_alice", "bf_lily", "bm_george", "bm_lewis", "bm_daniel", "bm_fable",
 ]);
 
+// Kokoro speaks softly, well under the engine, the sirens and the old system
+// voices. Every line is brought up to the same loudness, measured on the
+// speech and not the pauses, and a limiter that looks a few milliseconds ahead
+// keeps the peaks from clipping.
+export function loud(samples, { target = 0.2, ceiling = 0.97, rate = 24000 } = {}) {
+  const frame = Math.round(rate * 0.02);
+  let sum = 0,
+    count = 0,
+    floor = 0;
+  for (let i = 0; i < samples.length; i++) floor = Math.max(floor, Math.abs(samples[i]));
+  floor *= 0.05;
+  for (let start = 0; start < samples.length; start += frame) {
+    let energy = 0,
+      peak = 0;
+    const end = Math.min(samples.length, start + frame);
+    for (let i = start; i < end; i++) {
+      energy += samples[i] * samples[i];
+      peak = Math.max(peak, Math.abs(samples[i]));
+    }
+    if (peak > floor) {
+      sum += energy;
+      count += end - start;
+    }
+  }
+  const out = new Float32Array(samples.length);
+  if (!count) return out;
+  const gain = Math.min(12, target / Math.sqrt(sum / count));
+  // How far each sample must come down to stay under the ceiling...
+  const need = new Float32Array(samples.length);
+  for (let i = 0; i < samples.length; i++) need[i] = Math.min(1, ceiling / (Math.abs(samples[i] * gain) || 1e-9));
+  // ...reached a moment early and let go slowly, so it never clicks.
+  const ahead = Math.round(rate * 0.005),
+    release = Math.exp(-1 / (rate * 0.06));
+  let held = 1;
+  for (let i = 0; i < samples.length; i++) {
+    let want = 1;
+    for (let j = Math.max(0, i - ahead); j <= Math.min(samples.length - 1, i + ahead); j++) want = Math.min(want, need[j]);
+    held = want < held ? want : 1 - (1 - held) * release;
+    held = Math.min(held, 1);
+    out[i] = Math.max(-ceiling, Math.min(ceiling, samples[i] * gain * held));
+  }
+  return out;
+}
+
 // 16-bit mono WAV, which every browser plays.
 export function wav(samples, rate = 24000) {
   const out = Buffer.alloc(44 + samples.length * 2);
@@ -126,7 +170,7 @@ export function voiceServer(server) {
       voice = KOKORO.has(ask.voice) ? ask.voice : "af_heart",
       speed = Math.max(0.7, Math.min(1.4, +ask.speed || 1));
     if (!text) return send(400, {});
-    const file = resolve(SAID, createHash("sha1").update(voice + "|" + speed.toFixed(2) + "|" + text).digest("hex") + ".wav");
+    const file = resolve(SAID, createHash("sha1").update("loud|" + voice + "|" + speed.toFixed(2) + "|" + text).digest("hex") + ".wav");
     const reply = (audio) => {
       res.writeHead(200, { "Content-Type": "audio/wav", "Cache-Control": "no-store" });
       res.end(audio);
@@ -140,7 +184,7 @@ export function voiceServer(server) {
         queue.push({ text, voice, speed, done, fail, gone: () => closed });
         pump();
       });
-      const audio = wav(samples);
+      const audio = wav(loud(samples));
       await mkdir(SAID, { recursive: true });
       const part = file + "." + process.pid + ".part";
       await writeFile(part, audio);

@@ -206,6 +206,20 @@ export async function tone({ asked, said }) {
   const { say } = await think("listener", phrase.listener({ asked, said }), { temperature: 0, maxTokens: 4 });
   return { tone: say.toLowerCase().match(/panic|mistake|calm|joking|rude/)?.[0] ?? "" };
 }
+// One line from somebody on the street. Without `said` they speak first.
+// `leave` means they have had enough and walk on.
+export async function stranger({ who, why, now, said, turns = [] }) {
+  const ask = phrase.stranger({ who, why, now, said }),
+    source = [ask, ...turns.flat()].join("\n");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { calls, raw } = await think("stranger", ask, { turns, temperature: 0.3 + attempt * 0.3, maxTokens: 64 });
+    // A small model sometimes writes its tool out loud: "Walk away. See you."
+    const left = /\bwalk[_ ]away\b/i.test(raw.replace(/<tool_call>[\s\S]*?(?:<\/tool_call>|$)/g, " "));
+    const say = spoken(raw.replace(/<tool_call>[\s\S]*?(?:<\/tool_call>|$)/g, " ").replace(/^\s*\(?walk[_ ]away\)?[.!:,]?\s*/i, ""), true);
+    if (say && grounded(say, source)) return { say, leave: left || calls.some((c) => c.name === "walk_away") };
+  }
+  return { say: "", leave: false };
+}
 export async function dispatch(chase) {
   // The reply starts inside a tool call, so dispatch always picks a tactic.
   const { calls } = await think("dispatch", phrase.dispatch(chase), { temperature: 0, maxTokens: 20, start: "<tool_call>\n<function=" });
@@ -234,6 +248,13 @@ const routes = {
     run: officer,
   },
   "/api/tone": { valid: (b) => short(b.asked, 300) && short(b.said, 300) && b.said.trim(), run: tone },
+  "/api/stranger": {
+    valid: (b) =>
+      short(b.who, 160) && short(b.why, 200) && short(b.now, 200) && (b.said === undefined || (short(b.said, 300) && b.said.trim())) &&
+      Array.isArray(b.turns ?? []) && (b.turns ?? []).length < 9 &&
+      (b.turns ?? []).every((t) => Array.isArray(t) && t.length === 2 && short(t[0], 700) && short(t[1], 300)),
+    run: stranger,
+  },
   "/api/dispatch": {
     valid: (b) =>
       Number.isFinite(b.mph) && Number.isFinite(b.range) && short(b.results, 300) && Array.isArray(b.available) &&

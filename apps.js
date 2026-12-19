@@ -14,6 +14,7 @@ import { anthropic, criminal, onDuty } from "./mode.js";
 import { roast, nextRoast } from "./roast.js";
 import { Gossip, FAST, GAP, contacts, replies as comebacks } from "./gossip.js";
 import { STRANGER } from "./escape.js";
+import { voiceBusy } from "./voices.js";
 
 const $ = (id) => document.getElementById(id);
 export function apps(act, life, api, show) {
@@ -601,8 +602,8 @@ export function apps(act, life, api, show) {
     return (
       !waiting && !speaking && !paused && (!route || remaining > 90) && !document.hidden &&
       !police.unit && !police.scene && !police.custody && !heist.hot && !heist.busy && !police.instruction &&
-      $("orderDesk").hidden && $("guide").hidden && !$("blackout").classList.contains("on") &&
-      document.activeElement !== field && !globalThis.speechSynthesis?.speaking
+      $("orderDesk").hidden && $("guide").hidden && $("stranger").hidden && !$("blackout").classList.contains("on") &&
+      document.activeElement !== field && !globalThis.speechSynthesis?.speaking && !voiceBusy()
     );
   }
   async function speakUp() {

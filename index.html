@@ -258,6 +258,29 @@
         </form>
       </div>
     </div>
+    <div id="stranger" hidden role="dialog" aria-label="Conversation">
+      <div class="strangerHead">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 5h16v10H9l-5 4z" />
+        </svg>
+        <b id="strangerName"></b>
+        <button id="strangerClose" aria-label="Say goodbye">Bye</button>
+      </div>
+      <p id="strangerHeard"></p>
+      <p id="strangerLine" role="status"></p>
+      <div id="strangerReply">
+        <div id="strangerChips"></div>
+        <form id="strangerForm">
+          <input
+            id="strangerText"
+            autocomplete="off"
+            maxlength="200"
+            placeholder="Say something, or just talk with Voice on"
+            aria-label="Answer them"
+          />
+        </form>
+      </div>
+    </div>
     <div id="blackout" role="status">
       <b id="blackoutTitle"></b>
       <span id="blackoutDetail"></span>

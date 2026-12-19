@@ -141,9 +141,14 @@ function kokoro() {
   };
 }
 
+// Whether anybody is talking through Kokoro right now.
+let neuralTalking = () => false;
+export const voiceBusy = () => neuralTalking();
+
 export function voices({ muted, hush }) {
   let holder = "";
   const neural = kokoro();
+  neuralTalking = () => neural.speaking;
   // Resolves when the line has been spoken, or would have been.
   // `more` adds a sentence to the line that is already being spoken.
   // `variant` picks between the voices of a crowd, so one person keeps theirs.

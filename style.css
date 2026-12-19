@@ -3012,3 +3012,120 @@ body.hurt:after {
 #phone #messages button:hover {
   border-color: #d5ff4399;
 }
+
+/* Somebody on the street talking to you. */
+#stranger {
+  position: absolute;
+  left: 50%;
+  bottom: 112px;
+  transform: translateX(-50%);
+  width: min(520px, 92vw);
+  padding: 14px 18px 16px;
+  background: #0d1410ee;
+  border: 1px solid #d5ff4340;
+  border-left: 4px solid #d5ff43;
+  border-radius: 16px;
+  box-shadow: 0 18px 50px #000a;
+  z-index: 3;
+  animation: officerIn 0.28s ease-out;
+}
+#stranger[hidden] {
+  display: none;
+}
+.strangerHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #d7ff8a;
+}
+.strangerHead svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: #d5ff43;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+#strangerClose {
+  margin-left: auto;
+  padding: 4px 11px;
+  font-size: 12px;
+  color: #cfd8cf;
+  background: #ffffff10;
+  border: 1px solid #ffffff26;
+  border-radius: 99px;
+}
+#strangerClose:hover {
+  background: #ffffff1e;
+}
+#strangerLine {
+  margin: 6px 0 0;
+  min-height: 1.4em;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+#strangerHeard {
+  margin: 7px 0 0;
+  font-size: 13px;
+  color: #a9b8a9;
+}
+#strangerHeard:empty {
+  display: none;
+}
+#strangerReply {
+  margin-top: 12px;
+}
+#strangerChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+#strangerChips:empty {
+  display: none;
+}
+#strangerReply.busy #strangerChips {
+  opacity: 0.55;
+}
+#strangerChips button {
+  flex: 1 1 auto;
+  padding: 9px 12px;
+  font-size: 14px;
+}
+#strangerChips button:hover {
+  border-color: #d5ff43;
+}
+#strangerText {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 13px;
+  font: inherit;
+  font-size: 14px;
+  color: #fff;
+  background: #ffffff12;
+  border: 1px solid #ffffff2b;
+  border-radius: 10px;
+}
+#strangerText:focus-visible {
+  outline: 2px solid #d5ff43;
+}
+@media (max-width: 900px) {
+  #stranger {
+    bottom: 96px;
+  }
+  #strangerLine {
+    font-size: 15px;
+  }
+}
+@media (min-width: 1000px) {
+  #stranger {
+    left: auto;
+    right: 48px;
+    bottom: 132px;
+    transform: none;
+    animation: none;
+    width: min(440px, 36vw);
+  }
+}

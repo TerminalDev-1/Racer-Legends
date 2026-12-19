@@ -1541,6 +1541,18 @@ function draw() {
       out = yaw + laneSign * (Math.PI / 2 + 0.5) + look;
     cam.position.set(x - 3.5 * Math.sin(out), 1.72 - pitch, z - 3.5 * Math.cos(out));
     cam.lookAt(x, 0.98, z);
+  } else if (walker && footThird && life.strangers.meeting) {
+    // A chat on the street: side on, both faces in the picture, from whichever
+    // side has pavement to stand on.
+    const them = life.strangers.meeting,
+      mx = (walker.x + them.x) / 2,
+      mz = (walker.z + them.z) / 2,
+      across = Math.atan2(them.x - walker.x, them.z - walker.z) + Math.PI / 2 + look;
+    const side = [1, -1].find((s) => town.walkable(mx + s * 3.2 * Math.sin(across), mz + s * 3.2 * Math.cos(across))) ?? 1;
+    cam.position.set(mx + side * 3.2 * Math.sin(across), 1.62 - pitch, mz + side * 3.2 * Math.cos(across));
+    cam.lookAt(mx, 1.32, mz);
+    // The conversation sits on the right, so they stand a little to the left.
+    if (innerWidth >= 1000) cam.translateX(0.75);
   } else if (walker && footThird) {
     const yaw = walker.yaw + look;
     const offset = T.MathUtils.clamp(pitch, -0.6, 0.65);

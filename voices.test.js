@@ -28,3 +28,22 @@ test("every character has a Kokoro voice that exists", async () => {
   assert.ok(named.length > 15);
   for (const v of named) assert.ok(KOKORO.has(v), v);
 });
+
+test("quiet Kokoro lines are brought up to one loudness without clipping", async () => {
+  const { loud } = await import("./voice-server.js");
+  const rate = 24000,
+    soft = new Float32Array(rate);
+  // Half a second of quiet speech-like tone with a sharp peak, then silence.
+  for (let i = 0; i < rate / 2; i++) soft[i] = 0.05 * Math.sin(i * 0.07) * Math.sin(i * 0.0011);
+  soft[3000] = 0.6;
+  const out = loud(soft);
+  let peak = 0,
+    sum = 0;
+  for (let i = 0; i < rate / 2; i++) {
+    peak = Math.max(peak, Math.abs(out[i]));
+    sum += out[i] * out[i];
+  }
+  assert.ok(peak <= 0.97 + 1e-6, "peak " + peak);
+  assert.ok(Math.sqrt(sum / (rate / 2)) > 0.1, "loud enough");
+  assert.equal(out[rate - 1], 0);
+});

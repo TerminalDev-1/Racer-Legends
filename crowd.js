@@ -223,7 +223,7 @@ export function crowd(scene) {
     // Whoever the player has stopped to talk to, or knocked over.
     met = new Map();
   // Seconds to go over, the whole time down, and to get back up; metres run.
-  const FALL = 0.45, KNOCKED = 4, RISE = 1.3, FLED = 40;
+  const FALL = 0.45, KNOCKED = 4, RISE = 1.3, FLED = 40, STROLL = 1.45;
   let seen = [],
     now = 0;
   let each = 7;
@@ -243,10 +243,50 @@ export function crowd(scene) {
       });
     };
     // `walk` gives the place for a time.
+    // One stretch of a walk off their usual route: towards the player, or back.
+    const stroll = (meet, to, dt) => {
+      const dx = to.x - meet.pos.x,
+        dz = to.z - meet.pos.z,
+        d = Math.hypot(dx, dz),
+        s = Math.min(d, STROLL * dt);
+      if (d > 1e-6) {
+        meet.pos.x += (dx / d) * s;
+        meet.pos.z += (dz / d) * s;
+        meet.heading = Math.atan2(-dx, -dz);
+      }
+      meet.gone += s;
+      return d - s;
+    };
     const step = (walk, id, pace) => {
       const meet = met.get(id);
       if (meet) {
         meet.since ??= time;
+        const dt = Math.min(0.1, time - (meet.last ?? time));
+        meet.last = time;
+        // Somebody who has spotted the player and comes over to talk.
+        if (meet.kind === "approach") {
+          const far = player ? Math.hypot(player.x - meet.pos.x, player.z - meet.pos.z) : Infinity;
+          if (far > 30 || time - meet.since > 25) Object.assign(meet, { kind: "return", since: time });
+          else if (far <= meet.stop)
+            Object.assign(meet, { kind: "talk", since: time, at: { ...meet.pos }, yaw: Math.atan2(meet.pos.x - player.x, meet.pos.z - player.z), left: meet.hold, talking: false, arrived: true });
+          else {
+            stroll(meet, { x: player.x, z: player.z }, dt);
+            if (here.length >= ROOM || !near(meet.pos)) return;
+            return show(id, meet.pos.x, meet.pos.z, meet.heading, STROLL, meet.gone);
+          }
+        }
+        // Done talking, a few steps back to where they left their route.
+        if (meet.kind === "talk" && meet.home && time - meet.since >= meet.left)
+          Object.assign(meet, { kind: "return", since: time, pos: { ...meet.at } });
+        if (meet.kind === "return") {
+          if (stroll(meet, meet.home, dt) > 0.05) {
+            if (here.length >= ROOM || !near(meet.pos)) return;
+            return show(id, meet.pos.x, meet.pos.z, meet.heading, STROLL, meet.gone);
+          }
+          lost.set(id, (lost.get(id) ?? 0) + time - meet.start);
+          met.delete(id);
+          return step(walk, id, pace);
+        }
         const t = time - meet.since,
           { at } = meet;
         if (meet.kind === "talk" && t < meet.left) {
@@ -447,5 +487,27 @@ export function crowd(scene) {
     met.set(who.id, { kind: "knock", at, yaw: Math.atan2(dx, dz), away: { x: dx / d, z: dz / d } });
   };
   update.meeting = (id) => met.get(id);
+  // Somebody walks over to `player` and stops `stop` metres away to talk for up
+  // to `hold` seconds. Nobody crosses a road for it.
+  update.approach = (who, player, { stop = 1.3, hold = 45 } = {}) => {
+    if (met.has(who.id)) return null;
+    for (let i = 1; i < 8; i++) {
+      const f = i / 8;
+      if (road(who.x + (player.x - who.x) * f, who.z + (player.z - who.z) * f)) return null;
+    }
+    const home = { x: who.x, z: who.z };
+    met.set(who.id, { kind: "approach", home, pos: { ...home }, start: now, stop, hold, gone: 0 });
+    return met.get(who.id);
+  };
+  // End a chat now. Whoever came over walks back to their route.
+  update.release = (id) => {
+    const meet = met.get(id);
+    if (meet?.kind === "talk") meet.left = meet.since === undefined ? 0 : now - meet.since;
+    if (meet?.kind === "approach") Object.assign(meet, { kind: "return", since: now });
+  };
+  // Everyone near a spot who is just walking by, for somebody to come over.
+  update.around = (x, z, from, to) =>
+    seen.filter((p) => !met.has(p.id) && !p.pose && p.pace > 0 && p.pace < 2 && Math.hypot(p.x - x, p.z - z) > from && Math.hypot(p.x - x, p.z - z) < to)
+      .map((p) => ({ id: p.id, x: p.x, z: p.z, woman: !!looks[lookOf(p.id)].who.woman }));
   return update;
 }

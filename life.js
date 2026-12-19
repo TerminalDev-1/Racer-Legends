@@ -14,6 +14,8 @@ import { patrolNearby, traffic } from "./traffic.js";
 import { Walker } from "./explore.js";
 import { garage, hired } from "./models.js";
 import { chat, fist, stealable } from "./street.js";
+import { strangers } from "./strangers.js";
+import { speechOrder } from "./speech.js";
 import { Marine, RIFLE } from "./marine.js";
 import { anthropic, criminal, onDuty, save } from "./mode.js";
 import { duty as policeWork } from "./duty.js";
@@ -936,6 +938,25 @@ export function cityLife(scene, town, vehicle, api) {
     clock = 0;
   const stopped = new Map(); // how often each person has been talked to
   const streetFree = (w) => !!w && !shop && !force.room && !police.custody && !police.scene && !heist.busy && !fade && !theft && !escape.busy;
+  // People who come over to talk, and the conversations you start with F.
+  const passersby = strangers({
+    crowd: api.crowd,
+    speak: api.speak,
+    // Nobody stops for a chat while the police are on to you.
+    free: (w) => streetFree(w) && !police.unit && !onDuty && !criminal && !api.paused() && $("phone").hidden && !(w.air > 0),
+    facts() {
+      const open = town.shops.filter((s) => s.style < HOME && s.style !== FLATS);
+      const place = open.length ? venue(open[Math.floor(clock / 97) % open.length].style).name : "";
+      return {
+        city: world.city,
+        time: clockAt(api.hour()),
+        weather: String(api.weather() || "clear").toLowerCase(),
+        wanted: !!(police.unit || heist.hot),
+        place,
+        car: cars.current?.name ?? "",
+      };
+    },
+  });
   function talkTo(p) {
     const w = api.walker(),
       times = stopped.get(p.id) ?? 0;
@@ -954,6 +975,9 @@ export function cityLife(scene, town, vehicle, api) {
     if (!meet) return;
     w.stop();
     w.yaw = Math.atan2(w.x - p.x, w.z - p.z);
+    // An ordinary passer-by is up for a proper chat. Somebody scared, tired of
+    // you or facing a mask just says their piece.
+    if (times < 3 && clock >= scaredUntil && !criminal && !onDuty && !(police.unit || heist.hot)) return passersby.start(p, meet, line);
     meet.talking = true;
     say("“" + line + "”");
     api.speak(line, p.woman ? "stoppedWoman" : "stoppedMan", { variant: p.id }).then(() => (meet.talking = false));
@@ -1045,6 +1069,7 @@ export function cityLife(scene, town, vehicle, api) {
       return;
     }
     if (police.custody) return;
+    if (passersby.open) return;
     if (shop) {
       const spot = room.spot(w)?.id;
       // In a mask, every counter is there to be robbed.
@@ -1223,12 +1248,15 @@ export function cityLife(scene, town, vehicle, api) {
       fleeing = false;
     },
     doors: town.shops,
+    strangers: passersby,
     get hot() {
       return heist.hot;
     },
     // Everything said out loud that is not a driving command.
     hear(text) {
       if (force.hear(text)) return true;
+      // Whoever is talking to you hears it, apart from short orders like "get in".
+      if (passersby.open && !(speechOrder(text) && text.trim().split(/\s+/).length < 4) && passersby.hear(text)) return true;
       const t = text.toLowerCase();
       if (shift && !shop && shift.hear(t)) return true;
       if (
@@ -1425,6 +1453,7 @@ export function cityLife(scene, town, vehicle, api) {
       }
       const outdoors = !shop && !force.room;
       drawStreet(dt, outdoors ? w : null);
+      passersby.tick(dt, outdoors ? w : null);
       if (!onDuty) escape.update(dt, {
         walker: outdoors ? w : null,
         hunted: !!(police.unit || heist.hot || marine.phase),
@@ -1587,7 +1616,7 @@ export function cityLife(scene, town, vehicle, api) {
       if(!shop && !police.scene && !hint && hub.spot(w)) hint=hub.spot(w);
       // Somebody to talk to, or a car to take, when nothing else is here.
       street = null;
-      if (!hint && streetFree(w) && outdoors && !(w.air > 0) && !fleeing && !cabDrive) {
+      if (!hint && streetFree(w) && outdoors && !(w.air > 0) && !fleeing && !cabDrive && !passersby.open) {
         const person = api.crowd.nearest(w.x, w.z, 2.1),
           car = onDuty ? null : stealable(trafficSim.nearbyCars(), w);
         if (person && (!car || person.d < car.d)) {
