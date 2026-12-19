@@ -219,7 +219,13 @@ export function crowd(scene) {
     // Whoever has stopped to look at a crash, and which one they have seen.
     staring = new Map(),
     // Who is drawn in full, and by which figure.
-    cast = new Map();
+    cast = new Map(),
+    // Whoever the player has stopped to talk to, or knocked over.
+    met = new Map();
+  // Seconds to go over, the whole time down, and to get back up; metres run.
+  const FALL = 0.45, KNOCKED = 4, RISE = 1.3, FLED = 40;
+  let seen = [],
+    now = 0;
   let each = 7;
   // `siren` is a police car coming through.
   const update = (camera, time, player, fair, crash = null, siren = null) => {
@@ -227,9 +233,9 @@ export function crowd(scene) {
     each = fair > 0.5 ? 7 : 4;
     const here = [];
     const near = (p) => Math.hypot(p.x - camera.x, p.z - camera.z) < 95;
-    const show = (id, x, z, yaw, pace, gone, film = false) => {
+    const show = (id, x, z, yaw, pace, gone, film = false, pose = null) => {
       here.push({
-        id, x, z, yaw, pace, film,
+        id, x, z, yaw, pace, film, pose,
         gait: (pace ? gone / (pace > 2 ? 1.15 : 0.74) : 0) + hash(id) * 9 + 50,
         // The road, the pavement, or the grass beside a motorway.
         floor: road(x, z) ? 0.02 : district(x, z) || bridgeAt(x, z) ? 0.11 : -0.09,
@@ -238,6 +244,37 @@ export function crowd(scene) {
     };
     // `walk` gives the place for a time.
     const step = (walk, id, pace) => {
+      const meet = met.get(id);
+      if (meet) {
+        meet.since ??= time;
+        const t = time - meet.since,
+          { at } = meet;
+        if (meet.kind === "talk" && t < meet.left) {
+          if (here.length >= ROOM || !near(at)) return;
+          return show(id, at.x, at.z, meet.yaw, 0, 0, false, { talking: meet.talking });
+        }
+        if (meet.kind === "knock") {
+          // Over, flat for a moment, back up, and away from whoever did it.
+          if (t < KNOCKED) {
+            if (here.length >= ROOM || !near(at)) return;
+            const fall = Math.min(1, t / FALL),
+              rise = Math.max(0, (t - (KNOCKED - RISE)) / RISE);
+            return show(id, at.x, at.z, meet.yaw, 0, 0, false, { pose: "down", fall, rise });
+          }
+          const ran = Math.min(FLED, (t - KNOCKED) * 4.6);
+          if (ran < FLED) {
+            const x = at.x + meet.away.x * ran,
+              z = at.z + meet.away.z * ran;
+            if (here.length >= ROOM || !near({ x, z })) return;
+            return show(id, x, z, Math.atan2(-meet.away.x, -meet.away.z), 4.6, ran);
+          }
+          // Gone until the player has moved on.
+          if (!player || Math.hypot(player.x - at.x, player.z - at.z) < 70) return;
+        }
+        // Back to their walk from the very spot they stopped at.
+        lost.set(id, (lost.get(id) ?? 0) + t);
+        met.delete(id);
+      }
       const strolled = time - (lost.get(id) ?? 0);
       const stare = staring.get(id);
       if (stare?.since !== undefined) {
@@ -346,8 +383,12 @@ export function crowd(scene) {
       }
     let hired = false;
     for (const b of batches.values()) b.start();
+    seen = here;
+    now = time;
     for (const p of here) {
       const look = looks[lookOf(p.id)];
+      // Lying in the road is only drawn in full.
+      if (p.pose?.pose && !wanted.has(p.id)) continue;
       if (wanted.has(p.id)) {
         let actor = cast.get(p.id) ?? look.stage.find((a) => !a.busy);
         // Dressing somebody new takes a moment, so one at a time.
@@ -359,7 +400,7 @@ export function crowd(scene) {
           actor.busy = true;
           cast.set(p.id, actor);
           const steps = Math.floor(p.gait);
-          Object.assign(actor.walker, { x: p.x, z: p.z, yaw: p.yaw, offset: 0, steps, progress: p.gait - steps, remaining: p.pace ? 1 : 0, run: p.pace > 2, stride: p.pace > 2 ? 1.15 : 0.74, pose: p.film ? "film" : "" });
+          Object.assign(actor.walker, { x: p.x, z: p.z, yaw: p.yaw, offset: 0, steps, progress: p.gait - steps, remaining: p.pace ? 1 : 0, run: p.pace > 2, sprint: p.pace > 4, stride: p.pace > 2 ? 1.15 : 0.74, pose: p.pose?.pose ?? (p.film ? "film" : ""), fall: p.pose?.fall, rise: p.pose?.rise, talking: !!p.pose?.talking });
           actor.draw(actor.walker, true, time + (p.id % 17));
           continue;
         }
@@ -374,5 +415,37 @@ export function crowd(scene) {
   };
   // Whoever is drawn in full right now, by id: for tags over their heads.
   update.cast = cast;
+  // The person nearest to a spot, if anyone is within reach and on their feet.
+  update.nearest = (x, z, reach = 2) => {
+    let best = null;
+    for (const p of seen) {
+      const d = Math.hypot(p.x - x, p.z - z),
+        meet = met.get(p.id);
+      if (d < reach && (!best || d < best.d) && !(meet && meet.kind === "knock"))
+        best = { id: p.id, x: p.x, z: p.z, d, woman: !!looks[lookOf(p.id)].who.woman };
+    }
+    return best;
+  };
+  // Stop somebody for a chat. They face `from` and stand there for `seconds`.
+  update.talk = (who, from, seconds = 6) => {
+    const meet = met.get(who.id);
+    if (meet?.kind === "knock") return null;
+    if (meet) {
+      meet.left = (meet.since === undefined ? 0 : now - meet.since) + seconds;
+      return meet;
+    }
+    const at = { x: who.x, z: who.z };
+    met.set(who.id, { kind: "talk", at, yaw: Math.atan2(at.x - from.x, at.z - from.z), left: seconds, talking: false });
+    return met.get(who.id);
+  };
+  // A punch: they go over backwards, away from `from`, then run for it.
+  update.knock = (who, from) => {
+    const at = { x: who.x, z: who.z },
+      dx = at.x - from.x,
+      dz = at.z - from.z,
+      d = Math.hypot(dx, dz) || 1;
+    met.set(who.id, { kind: "knock", at, yaw: Math.atan2(dx, dz), away: { x: dx / d, z: dz / d } });
+  };
+  update.meeting = (id) => met.get(id);
   return update;
 }

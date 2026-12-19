@@ -15,7 +15,7 @@ test("natural requests resolve to places and shops", () => {
   assert.equal(to("take me to a coffee shop"), "go to station coffee");
   assert.equal(to("the marina looks nice"), undefined);
 });
-test("Nova narrates a whole trip and looks for work on the way", () => {
+test("Ara narrates a whole trip and looks for work on the way", () => {
   const said = [];
   const plan = { name: "Marina", length: 800, s: 0 };
   const reporter = tripReporter((t) => said.push(t), () => "job tip");
@@ -56,7 +56,7 @@ test("real mishearings from the microphone still reach the right command", () =>
   assert.equal(speechOrder("Accelerate to fifty more per hour.").mph, 50);
   assert.equal(mode("Yo bro, get out."), "Exit");
   assert.equal(speechOrder("Turn right").side, "right");
-  assert.equal(normalizedSpeech("Hey Nova, find me a job."), "find me a job");
+  assert.equal(normalizedSpeech("Hey Ara, find me a job."), "find me a job");
 });
 test("a thinking pause does not cut a longer sentence in half", () => {
   const clips = [];
@@ -72,7 +72,7 @@ test("a thinking pause does not cut a longer sentence in half", () => {
   assert.equal(clips.length, 1);
 });
 
-test("Nova knows the shops by the names people use", () => {
+test("Ara knows the shops by the names people use", () => {
   for (const [said, tool] of [
     ["take me to woolies", "go to woolworths"],
     ["drive to pc world", "go to currys pc world"],
@@ -83,7 +83,7 @@ test("Nova knows the shops by the names people use", () => {
     assert.equal(routeRequest(said)?.tool, tool, said);
 });
 
-test("the dealership, the court and the news station are places Nova drives to", () => {
+test("the dealership, the court and the news station are places Ara drives to", () => {
   for (const [said, tool] of [
     ["take me to the dealership", "go to legends motors"],
     ["drive me to a car dealer", "go to legends motors"],

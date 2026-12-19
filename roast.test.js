@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { roast, reset, playlist, verdict, stories, billboard } from "./roast.js";
 
-test("Nova only goes off when you mention them", () => {
+test("Ara only goes off when you mention them", () => {
   reset();
   assert.equal(roast("take me to the marina"), undefined);
   assert.equal(roast("make it rain"), undefined);

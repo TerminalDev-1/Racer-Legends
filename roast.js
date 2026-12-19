@@ -1,8 +1,8 @@
-// Easter egg: say "Anthropic", "Claude", "Opus" or "Fable" to Nova and she
+// Easter egg: say "Anthropic", "Claude", "Opus" or "Fable" to Ara and she
 // goes off about the December 2026 AI research safeguards. Every fact in here
 // comes from Anthropic's own post, "Expanding our safeguards on AI research"
 // (Dec 18, 2026), or its Dec 8 usage policy change on cryptanalysis. The
-// opinions are Nova's, plus one honest take from a Claude model at the end.
+// opinions are Ara's, plus one honest take from a Claude model at the end.
 export const trigger = /\b(?:anthropic|claude|opus|fable|mythos)\b/i;
 
 export const roasts = [
@@ -27,13 +27,13 @@ export const verdict =
 // opinion comes third, once she has warmed up.
 export const playlist = [roasts[0], roasts[1], verdict, ...roasts.slice(2)];
 let next = 0;
-// The line Nova says for this message, or nothing if it is not about them.
+// The line Ara says for this message, or nothing if it is not about them.
 export function roast(text) {
   if (!trigger.test(text)) return;
   return playlist[next++ % playlist.length];
 }
 export const reset = () => (next = 0);
-// Anthropic mode: Nova does not wait to be asked.
+// Anthropic mode: Ara does not wait to be asked.
 export const nextRoast = () => playlist[next++ % playlist.length];
 
 // Stories for RLN News when the city is quiet.

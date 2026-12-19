@@ -21,7 +21,7 @@ def recognize(request):
     prompt = ("Pacific Coast. Drive to the marina. Get out. Turn left. Boost. "
               "Accelerate immediately. Walk fifty steps. Make it rain. Open phone. Get in. Stop.")
     if request["assistant"]:
-        prompt = "Nova, Pacific Coast. Help with driving, jobs, weather, maps and directions."
+        prompt = "Ara, Pacific Coast. Help with driving, jobs, weather, maps and directions."
     segments, _ = model.transcribe(
         audio, language="en", beam_size=2, temperature=0, initial_prompt=prompt,
         condition_on_previous_text=False, without_timestamps=True, max_new_tokens=110,

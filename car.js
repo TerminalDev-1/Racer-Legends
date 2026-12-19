@@ -304,7 +304,8 @@ export function makeCar(scene) {
     car,
     set(id, color) {
       if (rig) car.remove(rig.root);
-      rig = built[id] ??= build(id);
+      // Every stolen shape is its own body, though they share the one id.
+      rig = built[id === "stolen" ? "stolen " + modelOf(id).name : id] ??= build(id);
       car.add(rig.root);
       rig.paint.color.setHex(color);
       car.userData.paint = color;

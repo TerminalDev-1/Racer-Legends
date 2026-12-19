@@ -34,7 +34,7 @@ test("walk straight to Gate A1 and back to the car", () => {
   assert.ok(!terminalFloor(desk, aisle - 2));
   assert.ok(!terminalFloor(gate + 5, aisle));
 });
-test("Nova and voice driving know the terminal", () => {
+test("Ara and voice driving know the terminal", () => {
   assert.equal(routeRequest("take me to the airport").order.destination, "Airport");
   assert.equal(command("go to airport").destination, "Airport");
   assert.equal(command("go to high street").destination, "High Street");

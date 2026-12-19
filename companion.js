@@ -1,7 +1,7 @@
 import { currency, world } from "./world.js";
 import { meters } from "./copilot.js";
 
-const FIRST = 16, // seconds until Nova says something for the first time
+const FIRST = 16, // seconds until Ara says something for the first time
   EVERY = 38, // quiet seconds between two of her messages
   DRIVING = 9, // the same at the wheel, where she is better company
   AGAIN = 300; // before the same subject may come back
@@ -16,7 +16,7 @@ const sights = {
   ...Object.fromEntries(world.sights.map(name=>[name,"a stop on the "+world.city+" map"])),
 };
 
-// Conversation starters for the road. Nova asks in her own words.
+// Conversation starters for the road. Ara asks in her own words.
 const questions = [
   "What music fits this drive?",
   "How is your day going so far?",
@@ -36,7 +36,7 @@ export const hiring = (job) =>
   job.name + " is looking for a " + job.role + ". The shift pays " + currency + job.pay + " and is " + meters(job.meters) + " away.";
 
 // Everything worth bringing up at the moment, most useful first. `fact` is
-// what is true in the game, and `offer` is what Nova can do about it.
+// what is true in the game, and `offer` is what Ara can do about it.
 export function ideas(s) {
   const list = [];
   const add = (key, fact, label, offer) => list.push({ key, fact, offer: label && { label, ...offer } });
@@ -84,7 +84,7 @@ export function ideas(s) {
   return list;
 }
 
-// Decides when Nova speaks up by herself. Nothing is random: she reacts to
+// Decides when Ara speaks up by herself. Nothing is random: she reacts to
 // what just happened, and otherwise goes through the subjects that fit, the
 // one she has not mentioned for the longest time first.
 export function companion() {

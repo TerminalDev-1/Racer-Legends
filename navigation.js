@@ -89,7 +89,7 @@ export function road(x, z) {
   return !!district(x, z, 1.2) && Math.min(Math.abs(x - snap(x)), Math.abs(z - snap(z))) <= 7.7;
 }
 // The speed limit where a car is, and what people call that road. Signs along
-// the street, the police, Nova and the dashboard all read it from here.
+// the street, the police, Ara and the dashboard all read it from here.
 export function zone({ x, z, yaw = 0 }) {
   const bridge = bridgeAt(x, z);
   if (bridge) return { name: bridge.name, limit: 30 };

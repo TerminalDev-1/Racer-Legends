@@ -7,7 +7,7 @@ const button = $("voice"),
 let session;
 const warm=()=>transcribe(new Int16Array(0)).catch(()=>{});
 
-// `hear` gets sentences outside the driving commands, for Nova to handle.
+// `hear` gets sentences outside the driving commands, for Ara to handle.
 export function microphone(dispatch, disconnected, hear = () => false, first = () => false) {
   let hushed = 0;
   function end(message = "") {
@@ -133,7 +133,7 @@ export function microphone(dispatch, disconnected, hear = () => false, first = (
         for(const v of data)peak=Math.max(peak,Math.abs(v));
         $("level").style.width=Math.min(100,peak*350)+"%";
       };
-      heard.textContent=assistant?"Ask Nova a question":"Say “take me to the marina”";
+      heard.textContent=assistant?"Ask Ara a question":"Say “take me to the marina”";
     } catch (e) {
       console.error(e);
       if (session === s)
@@ -159,7 +159,7 @@ export function microphone(dispatch, disconnected, hear = () => false, first = (
       if (session?.assistant) end();
     },
     active: () => !!session?.recognizer,
-    // Ignore the microphone while Nova talks, so she never answers herself.
+    // Ignore the microphone while Ara talks, so she never answers herself.
     hush(ms) {
       hushed = performance.now() + ms;
     },

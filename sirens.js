@@ -12,9 +12,9 @@ export function sirens(ctx) {
   trim.gain.value = 0.72;
   out.connect(limit).connect(trim).connect(ctx.destination);
 
-  // Two late, dull copies stand in for sound bouncing between buildings.
+  // Two late, softer copies stand in for sound bouncing between buildings.
   const echo = ctx.createGain();
-  echo.gain.value = 0.3;
+  echo.gain.value = 0.11;
   for (const [time, pan] of [
     [0.17, -0.6],
     [0.29, 0.6],
@@ -24,7 +24,7 @@ export function sirens(ctx) {
       side = ctx.createStereoPanner();
     delay.delayTime.value = time;
     dull.type = "lowpass";
-    dull.frequency.value = 1300;
+    dull.frequency.value = 3400;
     side.pan.value = pan;
     echo.connect(delay).connect(dull).connect(side).connect(out);
   }
@@ -32,38 +32,41 @@ export function sirens(ctx) {
   const samples = hiss.getChannelData(0);
   for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
 
-  // A cruiser's speaker: a hard-driven saw through a horn-shaped filter.
-  const curve = Float32Array.from({ length: 257 }, (_, i) =>
-    Math.tanh(((i - 128) / 128) * 2.6),
-  );
+  // A cruiser's speaker: an electronic siren drives a horn with a square
+  // wave, and the horn rounds it off into a clean, piercing tone. Odd
+  // harmonics falling away fast, with a trace of the even ones, sound like it.
+  const reach = 14,
+    real = new Float32Array(reach),
+    imag = new Float32Array(reach);
+  for (let n = 1; n < reach; n++) imag[n] = (n % 2 ? 1 : 0.06) / n ** 1.55;
+  const horn = ctx.createPeriodicWave(real, imag);
   function speaker() {
     const saw = ctx.createOscillator(),
-      drive = ctx.createWaveShaper(),
-      horn = ctx.createBiquadFilter(),
+      thin = ctx.createBiquadFilter(),
+      bell = ctx.createBiquadFilter(),
       air = ctx.createBiquadFilter(),
       level = ctx.createGain(),
       pan = ctx.createStereoPanner();
-    saw.type = "sawtooth";
-    drive.curve = curve;
-    horn.type = "peaking";
-    horn.frequency.value = 1250;
-    horn.Q.value = 0.9;
-    horn.gain.value = 9;
-    air.type = "lowpass";
-    level.gain.value = 0;
-    const thin = ctx.createBiquadFilter();
+    saw.setPeriodicWave(horn);
     thin.type = "highpass";
-    thin.frequency.value = 480;
-    saw.connect(drive).connect(thin).connect(horn).connect(air).connect(level);
+    thin.frequency.value = 420;
+    bell.type = "peaking";
+    bell.frequency.value = 2100;
+    bell.Q.value = 0.8;
+    bell.gain.value = 3.5;
+    air.type = "lowpass";
+    air.Q.value = 0.5;
+    level.gain.value = 0;
+    saw.connect(thin).connect(bell).connect(air).connect(level);
     level.connect(pan).connect(out);
     level.connect(echo);
     // The engine underneath, only audible up close.
     const motor = ctx.createOscillator(),
       low = ctx.createBiquadFilter(),
       idle = ctx.createGain();
-    motor.type = "sawtooth";
+    motor.type = "triangle";
     low.type = "lowpass";
-    low.frequency.value = 260;
+    low.frequency.value = 180;
     idle.gain.value = 0;
     motor.connect(low).connect(idle).connect(pan);
     saw.start();
@@ -72,10 +75,16 @@ export function sirens(ctx) {
   }
   const speakers = [];
 
-  // Siren patterns, as pitch over time in Hz.
-  const wail = (t) => 620 + 900 * (0.5 - 0.5 * Math.cos((t * Math.PI * 2) / 4.4)),
-    yelp = (t) => 640 + 860 * (1 - ((t * 3.3) % 1)),
-    phaser = (t) => 700 + 900 * (1 - ((t * 9) % 1));
+  // Siren patterns, as pitch over time in Hz, the way an electronic siren
+  // sweeps them: a slow wail that rises a little faster than it falls, a
+  // quick yelp up and down, and the rapid piercer for the last few metres.
+  const sweep = (p, up) => {
+      const x = p < up ? p / up : 1 - (p - up) / (1 - up);
+      return x * x * (3 - 2 * x);
+    },
+    wail = (t) => 680 + 880 * sweep((t / 4.2) % 1, 0.46),
+    yelp = (t) => 700 + 860 * sweep((t * 3.1) % 1, 0.5),
+    phaser = (t) => 760 + 760 * sweep((t * 11) % 1, 0.75);
 
   // ---- One-off sounds -------------------------------------------------------
   let ear = { x: 0, z: 0, yaw: 0 };
@@ -330,6 +339,14 @@ export function sirens(ctx) {
         noise(to, { at: at + 0.03, length: 0.5, level: 0.07, type: "lowpass", from: 900, until: 300 });
       }
     },
+    // A fist through the air, and the thud when it lands.
+    punch(hit) {
+      const to = place();
+      noise(to, { length: 0.16, level: 0.22, from: 900, until: 2600, q: 0.7 });
+      if (!hit) return;
+      pitch(to, { at: 0.03, length: 0.12, level: 0.85, from: 140, until: 60 });
+      noise(to, { at: 0.03, length: 0.07, level: 0.6, type: "lowpass", from: 1800, until: 300 });
+    },
     scrape() {
       const to = place();
       noise(to, { length: 0.5, level: 0.3, from: 2600, until: 1500, q: 9 });
@@ -377,12 +394,12 @@ export function sirens(ctx) {
       const tone = (close ? (i % 2 ? phaser : yelp) : i % 2 ? yelp : wail)(s.clock);
       const shift = 343 / (343 - Math.max(-60, Math.min(60, closing)));
       s.saw.frequency.setTargetAtTime(tone * shift, t, 0.012);
-      s.air.frequency.setTargetAtTime(900 + 5200 / (1 + away / 22), t, 0.1);
+      s.air.frequency.setTargetAtTime(2600 + 9000 / (1 + away / 30), t, 0.1);
       // From the driver’s seat it comes through the roof, so it is not as loud.
       s.level.gain.setTargetAtTime(on ? (u.own ? 0.055 : 0.105) / (1 + (away / 34) ** 1.5) : 0, t, on ? 0.05 : 0.22);
       s.pan.pan.setTargetAtTime(Math.max(-0.85, Math.min(0.85, right / Math.max(7, away))), t, 0.08);
       s.motor.frequency.setTargetAtTime(34 + u.speed * 2.1, t, 0.1);
-      s.idle.gain.setTargetAtTime(u.own ? 0 : 0.16 / (1 + (away / 9) ** 2), t, 0.1);
+      s.idle.gain.setTargetAtTime(u.own ? 0 : 0.05 / (1 + (away / 9) ** 2), t, 0.1);
     });
   }
   return { update, ...play };

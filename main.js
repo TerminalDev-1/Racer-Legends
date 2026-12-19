@@ -503,6 +503,8 @@ const life = cityLife(scene, town, vehicle, {
   muted: () => muted,
   listening: () => mic.active(),
   ear: () => ({ x: cam.position.x, z: cam.position.z, yaw: cam.rotation.y }),
+  // Whoever is walking about, to talk to or knock over.
+  crowd: people,
   onTrafficImpact(other) {
     if(pursuing())return;
     if(!walker && !nav && !sea.mode && !held() && !impactTimer && !life.police.scene)impact(other, contact(vehicle, other));
@@ -667,12 +669,12 @@ function tone(frequency, length) {
 // The keys that matter right now, as little keycaps.
 function keyTips(out) {
   const keys = out === "boat"
-    ? { W: "Throttle", S: "Astern", "A D": "Steer", G: "Phone", N: "Nova", V: "View" }
+    ? { W: "Throttle", S: "Astern", "A D": "Steer", G: "Phone", N: "Ara", V: "View" }
     : out
-    ? { "↑ ↓": "Run", "← →": "Camera", F: "Use", ...(onDuty ? { "1–5": "Decide", Z: "Next target" } : { X: "Rob" }), V: "View" }
+    ? { "↑ ↓": "Run", "← →": "Camera", F: "Use", ...(onDuty ? { "1–5": "Decide", Z: "Next target" } : { X: "Rob", Q: "Punch" }), Space: "Jump", V: "View" }
     : onDuty
     ? { W: "Drive", S: "Brake", "A D": "Steer", Q: "Siren", Z: "Next target", F: "Exit", V: "View" }
-    : { W: "Drive", S: "Brake", "A D": "Steer", F: "Exit", G: "Phone", N: "Nova", C: "Cars", V: "View" };
+    : { W: "Drive", S: "Brake", "A D": "Steer", F: "Exit", G: "Phone", N: "Ara", C: "Cars", V: "View" };
   $("tip").replaceChildren(
     ...Object.entries(keys).map(([key, name]) => {
       const item = document.createElement("span");
@@ -760,7 +762,7 @@ function act(next) {
       "Close",
       "Phone",
       "Hide",
-      "Nova",
+      "Ara",
       "Cars",
       "QueueStatus",
       "UndoQueue",
@@ -902,8 +904,8 @@ function perform(next) {
     !(mode === "Target" && next.mph > 0)
   )
     nav = null;
-  if (mode === "Phone" || mode === "Hide" || mode === "Nova" || mode === "Cars" || mode === "News") {
-    gps.show(mode !== "Hide", { Nova: "nova", Cars: "cars", News: "news" }[mode] ?? "home");
+  if (mode === "Phone" || mode === "Hide" || mode === "Ara" || mode === "Cars" || mode === "News") {
+    gps.show(mode !== "Hide", { Ara: "nova", Cars: "cars", News: "news" }[mode] ?? "home");
     if (!nav && !exit && !walker?.remaining && conversation.queue.length)
       advance();
     else if (mode === "Hide" && !nav)
@@ -1355,6 +1357,11 @@ onkeydown = (e) => {
     life.shoot();
     return;
   }
+  // On foot, Q throws a punch.
+  if (e.code === "KeyQ" && walker && !paused && $("phone").hidden) {
+    life.punch();
+    return;
+  }
   // On foot, Space jumps.
   if (e.code === "Space" && walker && !paused && $("phone").hidden && !held() && !nav?.foot) {
     e.preventDefault();
@@ -1374,7 +1381,7 @@ onkeydown = (e) => {
             : "Day",
     KeyY: ["Cloudy", "Rain", "Storm", "Fog", "Sunny", "Sunny"][sky.climate.index],
     KeyG: $("phone").hidden ? "Phone" : "Hide",
-    KeyN: !$("phone").hidden && !$("nova").hidden ? "Hide" : "Nova",
+    KeyN: !$("phone").hidden && !$("nova").hidden ? "Hide" : "Ara",
     KeyE: walker ? "Enter" : "Exit",
     KeyV: (walker ? footThird : third) ? "First" : "Third",
     KeyP: paused ? "Resume" : "Pause",
@@ -1824,10 +1831,10 @@ function frame(now) {
     }else if (nav) {
       const priorSpeed = speed;
       const oldYaw = vehicle.yaw;
-      // A Nova trip yields to a stop and resumes the same route once cleared.
+      // A Ara trip yields to a stop and resumes the same route once cleared.
       const limit=nav.limit;
       if(life.police.unit)nav.limit=0;
-      // Red lights and stop signs count for Nova as well, unless you are running.
+      // Red lights and stop signs count for Ara as well, unless you are running.
       const room=chased()?Infinity:life.rules.room(vehicle,speed/KM,sky.climate.seconds);
       if(room<Infinity)nav.limit=Math.min(nav.limit??life.police.limit*.443,room<.3?0:Math.sqrt(8*room));
       const before=pose(vehicle),progress=nav.s;

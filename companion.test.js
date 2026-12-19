@@ -13,7 +13,7 @@ const state = (extra = {}) => ({
   ...extra,
 });
 
-test("Nova speaks up by herself, on time and never twice about the same thing", () => {
+test("Ara speaks up by herself, on time and never twice about the same thing", () => {
   const nova = companion(),
     said = [];
   for (let t = 0; t < 280; t++)

@@ -19,7 +19,7 @@ npm run model
 npm run dev -- --host 127.0.0.1 --port 5182
 ```
 
-`npm run model` is optional. It downloads and verifies the official LFM3 1.7B GGUF (1.05 GB) from Liquid AI, which runs Nova, the police officers and dispatch on the CPU. The very first start reads each character's instructions once, which takes about a minute in the background. Later starts take about four. Without the model, direct commands still work and the police follow a script. Voice and Nova need the local Vite server, so a static `dist` folder has neither.
+`npm run model` is optional. It downloads and verifies the official LFM3 1.7B GGUF (1.05 GB) from Liquid AI, which runs Ara, the police officers and dispatch on the CPU. The very first start reads each character's instructions once, which takes about a minute in the background. Later starts take about four. Without the model, direct commands still work and the police follow a script. Voice and Ara need the local Vite server, so a static `dist` folder has neither.
 
 ## Controls
 
@@ -30,12 +30,13 @@ npm run dev -- --host 127.0.0.1 --port 5182
 | A / D or ← / → | Steer. On foot they turn the camera for as long as you hold them |
 | Space | On foot, jump. With a gun, shoot |
 | E | Get out or back in |
-| F | Exit the car, enter a building, work at the counter, use things at home |
+| F | Exit the car, enter a building, work at the counter, use things at home. On the street: talk to whoever is next to you, or break into a stopped car |
+| Q | On foot, throw a punch |
 | X | Rob the register, smash a display case, post bail |
-| Q / Z | On duty: siren, next target |
+| Q / Z | On duty: siren, next target (no punching on duty) |
 | 1 – 5 | On duty, with a driver: licence, ticket, court, warning, arrest |
 | G | Phone |
-| N | Nova |
+| N | Ara |
 | V | First or third person |
 | T / Y | Change time / weather |
 | H | List of voice commands |
@@ -48,7 +49,7 @@ Rain and storms have sound, made as you play rather than from recordings. Rain i
 
 ## Travel
 
-Say “take me to the airport” to Nova, type it in chat, or choose **Airport** in the phone's Maps directory. Kingston’s Terminal 1 is on Terminal Way, opposite Airport Hotel. Use Airport Road or Arrivals Drive from town. The M25 leads to Hounslow. Other cities still have their original motorway terminals.
+Say “take me to the airport” to Ara, type it in chat, or choose **Airport** in the phone's Maps directory. Kingston’s Terminal 1 is on Terminal Way, opposite Airport Hotel. Use Airport Road or Arrivals Drive from town. The M25 leads to Hounslow. Other cities still have their original motorway terminals.
 
 1. At Terminal 1 press **F** to get out. Walk straight through Departures to desk 01.
 2. Press **F** to buy a one-way ticket. Each costs 50 in the local currency. A police response blocks purchases and boarding.
@@ -58,7 +59,7 @@ Each city is a stylised game map built around the same street grid. Regional str
 
 ## Voice
 
-Turn on **Voice** and talk normally: "get out", "turn right, then speed up to 60", "take me to the marina". Whisper `base.en` transcribes each sentence on the CPU. Driving commands act at once and everything else goes to Nova. Audio never leaves the computer.
+Turn on **Voice** and talk normally: "get out", "turn right, then speed up to 60", "take me to the marina". Whisper `base.en` transcribes each sentence on the CPU. Driving commands act at once and everything else goes to Ara. Audio never leaves the computer.
 
 ## The river
 
@@ -72,11 +73,13 @@ Drive at the railing at 15 mph or more, as straight as you like, and the car goe
 
 `voyage.js` holds the rules of the dive and the boat, `marine.js` the police boats, `gunfire.js` the shooting, and `fleet.js` draws it.
 
-## Nova
+## Ara
 
-Nova is the co-pilot. Ask for a place or a job and the car drives there by itself, with the phone closed. The **Nova** button at the top right (or **N**) opens the chat. During every trip Nova announces the distance and arrival time, checks the job board, counts down the last stretch and speaks up when the police get involved. Say "take that job" to accept the latest find.
+Ara is the co-pilot. Ask for a place or a job and the car drives there by itself, with the phone closed. The **Ara** button at the top right (or **N**) opens the chat. During every trip Ara announces the distance and arrival time, checks the job board, counts down the last stretch and speaks up when the police get involved. Say "take that job" to accept the latest find.
 
-Nova also speaks up on her own. When nothing else is going on she brings up something that fits the moment about every 45 seconds, and every 15 to 20 at the wheel: an open shift, a sunset by the water, the way home at night, a fresh payday. Most messages come with a button, and answering "yes" does the same. While you drive, also on a trip, every other message is a question. Just answer it, by voice or in the chat, and she picks it up from there. She stays quiet during police stops and robberies.
+Ara also speaks up on her own. When nothing else is going on she brings up something that fits the moment about every 45 seconds, and every 15 to 20 at the wheel: an open shift, a sunset by the water, the way home at night, a fresh payday. Most messages come with a button, and answering "yes" does the same. While you drive, also on a trip, every other message is a question. Just answer it, by voice or in the chat, and she picks it up from there. She stays quiet during police stops and robberies.
+
+Everybody who talks uses the browser's own voices. The neural "Natural" voices come first wherever the browser has them (Edge has them built in, Chrome has Google's), and the old desktop voices are the fallback, matched to whether the speaker is a man or a woman and only nudged in pitch.
 
 Replies stream in word by word as the model writes them, and the chat shows the measured speed. Driving commands and distance updates are fixed lines, so they are instant.
 
@@ -104,7 +107,7 @@ Reverse to clear a blocked lane. GPS waits for space and resumes the route.
 - Look for officers with handheld speed meters beside parked estates. Passing a check over the limit triggers a response immediately, even before the usual four-second grace period. The officer runs back to the car and follows you. Returning drivers with a record go straight into pursuit.
 
 - Every road has its own speed limit, on signs after each junction and next to your speed: 70 mph on the motorway, 60 on country roads, 50 on northern avenues, 40 by the waterfront, 30 on the other avenues, cross streets and airport approach, and 20 in City Center and Old Town. Saying "drive" follows the signs.
-- At or under the limit nobody stops you. Over it, Nova warns you, and after four seconds it costs £25, or £60 from 30 mph over, and a patrol car pulls you over on a first offence. Your record survives a reload. On a new speeding run or robbery alarm, a patrol within 58 metres recognises a repeat offender and starts pursuit immediately. Ordinary alarm dispatch still runs if no patrol is close. The existing car and foot escape distances still apply. Where the limit drops you get a few extra seconds to slow down.
+- At or under the limit nobody stops you. Over it, Ara warns you, and after four seconds it costs £25, or £60 from 30 mph over, and a patrol car pulls you over on a first offence. Your record survives a reload. On a new speeding run or robbery alarm, a patrol within 58 metres recognises a repeat offender and starts pursuit immediately. Ordinary alarm dispatch still runs if no patrol is close. The existing car and foot escape distances still apply. Where the limit drops you get a few extra seconds to slow down.
 - Pull over and Officer Reyes walks to your window and questions you. Answer by voice, by typing or with a button. A stop is several questions long, and Reyes remembers everything you said.
 - Answers are checked against the game: your speed, your GPS destination, your job and your record. Dodge a question and it gets asked again. Get caught lying and Reyes tells you how they know.
 - Every insult gets a reaction and more questions. The second one is the last warning, and the third means handcuffs. A threat skips straight to that. Swearing at nobody in particular only earns a remark unless you keep it up, and an apology takes one strike back.
@@ -116,18 +119,25 @@ Reverse to clear a blocked lane. GPS waits for space and resumes the route.
 - Getting caught costs another £45. After a long chase (about half a minute, or any running on foot) you are questioned and then arrested, with short panic as the only exception.
 - Under arrest you are handcuffed, read your rights, walked around the traffic to the cruiser, put in the back seat and questioned again in the interrogation room. V switches between your chair and the security camera. Lies, insults and showing no remorse go on the bill, up to £150, and add nights in jail. Owning up and cooperating keeps it short, and asking for a lawyer ends the interview.
 - Every offence also goes on your record until a court has dealt with it. Paying the fine on the spot does not remove it. Once the list is long enough (eight speeding tickets, or a robbery and two smaller things), the next officer who looks you up arrests you, however polite you are.
-- Red lights and stop signs count too. Running a red light costs £40, rolling through a stop sign £30 and staying on the wrong side of the road £40, and a patrol comes for it. Junctions with stop signs have no lights: come to a full stop at the line, then go. The sign for what is ahead shows next to your speed. Nova and the rest of the traffic obey them as well.
+- Red lights and stop signs count too. Running a red light costs £40, rolling through a stop sign £30 and staying on the wrong side of the road £40, and a patrol comes for it. Junctions with stop signs have no lights: come to a full stop at the line, then go. The sign for what is ahead shows next to your speed. Ara and the rest of the traffic obey them as well.
 - Tickets lead to court. Two game hours after the first one you are due at a hearing, and the button at the top tells you when. See below.
 - The morning after the interrogation you stand trial. See below.
 - After a prison sentence you go to a cell. The clock at the top shows jail time, at two seconds per hour. Walk around, sleep on the bunk with **F** to skip to the next morning, or post bail with **X** for £60 per night left. Then you are back next to your car.
 - Stay more than 170 m ahead and they lose you.
 - Sirens, radio chatter, doors, footsteps and impacts come from where they happen, and get quieter while someone talks or the microphone listens.
+- The siren is built like an electronic one: a horn-filtered square tone that wails from far off and yelps, then pierces, up close, with a light street echo.
 
 ## People
 
 Everybody walks, runs and sprints on the same gait cycles (`locomotion.js`), taken from the joint angles of real gait. The heel lands with the toes up, the knee gives as the weight comes on, the heel lifts and the toes push off, and the knee folds to carry the foot through. Runners spend part of every step in the air. The pelvis twists and drops with each step, the chest turns against it and the head stays level. Starting, stopping and changing pace blend over a moment instead of snapping. Standing people shift their weight from one leg to the other and breathe.
 
 **Space** jumps on foot: about 55 cm up, legs tucked, arms out, and the knees take the landing.
+
+## On the street
+
+- **Talk.** Walk up to somebody and press **F**. They stop, turn to you and say something that fits: the weather, the hour, the life you are playing, whether the police are after you, and whether you have just hit somebody. Stop the same person again and they remember. Lines are in `street.js`.
+- **Punch.** **Q** throws a right hand. Whoever is in front goes over backwards, lies there a moment, sits up, gets back on their feet and runs. Anybody watching gets nervous, and unless you are already wanted it is reported as assault, with a fine.
+- **Take a car.** Next to an ordinary car that has stopped, **F** breaks the window and opens the door, and you drive off in it, in its own body and paint. Your own cars wait in the garage (Cars on the phone). The owner calls the police, so expect to be pulled over. Police cars and the ones they are chasing cannot be taken, and on duty you take nothing.
 
 Up close a person is drawn in full by `pedestrian.js`, out to 18 m and up to ten at a time. Further off they are drawn in batches by `crowd.js`, on the same cycles and in the smooth cut of their shapes, with only hands and shoes in the lightest one.
 
@@ -170,7 +180,7 @@ A stranger texts you with a way out of the country. Once your brother has given 
 - **Faces removed for safety.** Everybody on the pavement is a blank cream mannequin with no face at all, and so are you.
 - **Everybody has an opinion.** The four people nearest you each carry a speech bubble about it, swearing included. A person always says the same thing, and bubbles that would cover each other stack instead.
 - **Billboards everywhere.** Every fourth block near the middle of town has a roast on its roof, three different ones between them.
-- **Nova will not shut up.** She goes off about Anthropic by herself every 50 seconds, without being asked.
+- **Ara will not shut up.** She goes off about Anthropic by herself every 50 seconds, without being asked.
 - **Your phone blows up.** Texts arrive every 18 to 32 seconds instead of every minute or two.
 - **The news runs nothing else.** RLN covers the city waking up with no faces, and Google's agents running their own experiments.
 
@@ -215,18 +225,18 @@ Apartment 12B in **Bayview Apartments** is yours, close to where the game starts
 
 ## Jobs
 
-Pick a shift in Jobs or ask Nova. Go in with **F**, walk to the counter and match three customer requests to get paid. Wallet keeps your balance and history in the browser.
+Pick a shift in Jobs or ask Ara. Go in with **F**, walk to the counter and match three customer requests to get paid. Wallet keeps your balance and history in the browser.
 
 ## Easter eggs
 
 In December 2026 Anthropic announced it would block LLM pretraining research in Claude, starting with its next Opus model. The game has opinions about that.
 
-- **Nova.** Mention Anthropic, Claude, Opus, Fable or Mythos in the chat or by voice and she goes off about it, swearing like she means it. Every third reply is a straight opinion from a Claude model. She never repeats herself until she has said everything.
+- **Ara.** Mention Anthropic, Claude, Opus, Fable or Mythos in the chat or by voice and she goes off about it, swearing like she means it. Every third reply is a straight opinion from a Claude model. She never repeats herself until she has said everything.
 - **Texts.** Four seconds into every game somebody from town texts you about it, and someone else every minute or two after that: Jaz, Big Mo, Priya, Deano, Aunty Nasreen and the rest, and now and then Claude itself. A banner slides in at the top of the screen. Tap it, or open Texts on the phone, which now has an inbox with a conversation per contact. Answer with a button and they answer back.
 - **The billboard.** On the roof of the corner building across the first junction from where you start, angled at you. It is lit from inside, so it shows at night too.
 - **RLN News.** Two tech stories fill the quiet hours, on the building, at home and in the News app.
 
-The facts in the lines come from Anthropic's post "Expanding our safeguards on AI research" (18 December 2026) and its 8 December usage policy change on cryptanalysis. `roast.js` holds Nova's lines and the news, `gossip.js` the contacts and their texts, and `billboard.js` draws the sign.
+The facts in the lines come from Anthropic's post "Expanding our safeguards on AI research" (18 December 2026) and its 8 December usage policy change on cryptanalysis. `roast.js` holds Ara's lines and the news, `gossip.js` the contacts and their texts, and `billboard.js` draws the sign.
 
 ## Development
 

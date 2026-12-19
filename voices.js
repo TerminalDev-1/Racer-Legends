@@ -1,21 +1,25 @@
-// System voices for everyone who talks. Nova, the officer and dispatch each
+// System voices for everyone who talks. Ara, the officer and dispatch each
 // get their own, in order of preference, and the microphone ignores all of them.
+// The neural "Natural" voices come first wherever the browser has them (Edge
+// has them built in, Chrome has Google's); the old desktop voices are the
+// fallback. Pitch only moves a little: bending an old voice far makes it
+// sound broken, not like somebody else.
 const casts = {
-  nova: { pick: ["Aria", "Jenny", "Sonia", "Hazel", "Zira"], rate: 1.07, pitch: 1 },
-  officer: { pick: ["Guy", "David", "George", "Ryan", "Mark"], rate: 1.02, pitch: 0.86 },
-  judge: { pick: ["George", "Ryan", "Susan", "David", "Mark"], rate: 0.96, pitch: 0.78 },
-  clerk: { pick: ["Jenny", "Zira", "Libby", "Hazel", "Susan"], rate: 1.3, pitch: 1.25 },
-  guard: { pick: ["Mark", "George", "Ryan", "David"], rate: 0.98, pitch: 0.7 },
-  driver: { pick: ["Ryan", "George", "Susan", "Hazel", "Libby"], rate: 1.16, pitch: 1.08 },
-  stoppedMan: { pick: ["Mark", "Ryan", "David", "George", "Guy"], rate: 1.14, pitch: 1.06 },
-  stoppedWoman: { pick: ["Zira", "Susan", "Hazel", "Libby", "Sonia"], rate: 1.14, pitch: 1.06 },
-  medic: { pick: ["Libby", "Hazel", "Susan", "Jenny", "Zira"], rate: 1.04, pitch: 1.08 },
-  anchor0: { pick: ["George", "Guy", "David", "Ryan", "Mark"], rate: 1.1, pitch: 0.95 },
-  anchor1: { pick: ["Hazel", "Aria", "Susan", "Zira", "Jenny"], rate: 1.1, pitch: 1.02 },
-  anchor2: { pick: ["Ryan", "Mark", "Susan", "David"], rate: 1.2, pitch: 1.08 },
-  dispatch: { pick: ["Susan", "Zira", "Libby", "Mark", "Hazel"], rate: 1.22, pitch: 1.08 },
-  smuggler: { pick: ["Mark", "David", "George", "Ryan"], rate: 0.98, pitch: 0.78 },
-  brother: { pick: ["Ryan", "Guy", "George", "David"], rate: 1.06, pitch: 0.94 },
+  nova: { pick: ["Sonia Online", "Libby Online", "Ava Online", "Emma Online", "Aria Online", "Jenny Online", "Google UK English Female", "Hazel", "Zira"], rate: 1.04, pitch: 1 },
+  officer: { pick: ["Ryan Online", "Thomas Online", "Guy Online", "Google UK English Male", "George", "David", "Mark"], rate: 1.02, pitch: 0.96 },
+  judge: { pick: ["Thomas Online", "Brian Online", "Christopher Online", "George", "David", "Mark"], rate: 0.95, pitch: 0.92 },
+  clerk: { pick: ["Maisie Online", "Libby Online", "Jenny Online", "Susan", "Zira", "Hazel"], rate: 1.12, pitch: 1.04 },
+  guard: { pick: ["Eric Online", "Guy Online", "Ryan Online", "Mark", "George", "David"], rate: 0.97, pitch: 0.92 },
+  driver: { pick: ["Andrew Online", "Ryan Online", "Google UK English Male", "Mark", "George", "David"], rate: 1.1, pitch: 1.03 },
+  stoppedMan: { pick: ["Andrew Online", "Brian Online", "Eric Online", "Google UK English Male", "Mark", "David", "George"], rate: 1.08, pitch: 1.02 },
+  stoppedWoman: { pick: ["Maisie Online", "Emma Online", "Ava Online", "Google UK English Female", "Susan", "Zira", "Hazel"], rate: 1.08, pitch: 1.03 },
+  medic: { pick: ["Libby Online", "Michelle Online", "Jenny Online", "Hazel", "Susan", "Zira"], rate: 1.03, pitch: 1.02 },
+  anchor0: { pick: ["Thomas Online", "Christopher Online", "Guy Online", "George", "David", "Mark"], rate: 1.06, pitch: 0.98 },
+  anchor1: { pick: ["Sonia Online", "Aria Online", "Michelle Online", "Hazel", "Susan", "Zira"], rate: 1.06, pitch: 1 },
+  anchor2: { pick: ["Ryan Online", "Steffan Online", "Eric Online", "Mark", "David", "George"], rate: 1.1, pitch: 1.02 },
+  dispatch: { pick: ["Libby Online", "Michelle Online", "Susan", "Zira", "Hazel"], rate: 1.12, pitch: 1.02 },
+  smuggler: { pick: ["Eric Online", "Christopher Online", "Guy Online", "Mark", "David", "George"], rate: 0.96, pitch: 0.92 },
+  brother: { pick: ["Ryan Online", "Andrew Online", "Guy Online", "George", "David", "Mark"], rate: 1.04, pitch: 0.98 },
 };
 // Firefox loads its voices only after the first request for them.
 globalThis.speechSynthesis?.getVoices();
@@ -34,14 +38,14 @@ export function voices({ muted, hush }) {
     if (muted() || !globalThis.speechSynthesis) return silent();
     const english = speechSynthesis
       .getVoices()
-      .filter((v) => v.localService && v.lang.startsWith("en"));
+      .filter((v) => v.lang.startsWith("en") && (v.localService || /Natural|Online|Google/.test(v.name)));
     const cast = casts[who];
     const voice =
       cast.pick
         .map((name) => english.find((v) => v.name.includes(name)))
         .find(Boolean) ?? english[0];
     if (!voice) return silent();
-    // The police talk over Nova. Nova waits until they are done.
+    // The police talk over Ara. Ara waits until they are done.
     if (who === "nova") {
       if (holder && holder !== "nova" && speechSynthesis.speaking) return silent();
       if (speechSynthesis.pending && !more) speechSynthesis.cancel();

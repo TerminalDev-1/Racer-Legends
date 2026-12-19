@@ -51,7 +51,7 @@ export function routeRequest(text) {
   };
 }
 
-// Nova rides along on every trip, however it was started: voice, chat, the
+// Ara rides along on every trip, however it was started: voice, chat, the
 // map or a job. Updates read the live route, so a cancelled or replaced trip
 // cannot leave a stale message behind.
 export function tripReporter(report, scout = () => "") {

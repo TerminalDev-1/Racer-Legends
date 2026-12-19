@@ -36,7 +36,7 @@ Where it lives:
 
 **Asked for:** no Stop button in the bottom bar.
 
-Remove only the button (`#stop` in `index.html`, its handler in `main.js` and its CSS). Saying "stop" and Nova's stop tool must keep working.
+Remove only the button (`#stop` in `index.html`, its handler in `main.js` and its CSS). Saying "stop" and Ara's stop tool must keep working.
 
 ### 2.3 F gets you out of the car
 
@@ -61,9 +61,9 @@ What it needs:
 - British road signs: round, with a red ring. Speeds are in mph in the UK, so the speedometer stays as it is.
 - British police cars, uniforms and wording.
 - Pounds instead of dollars while in the UK.
-- New place names for Nova. Her places, examples and facts are in `minds.js` and `companion.js`, and `places` in `navigation.js` feeds most of the game.
+- New place names for Ara. Her places, examples and facts are in `minds.js` and `companion.js`, and `places` in `navigation.js` feeds most of the game.
 
-Jobs, robberies, the apartment, police interviews, jail and Nova all have to keep working on the new map.
+Jobs, robberies, the apartment, police interviews, jail and Ara all have to keep working on the new map.
 
 ## 4. Highway and open roads
 
@@ -86,7 +86,7 @@ What to know before starting:
 
 How it should play:
 
-1. Drive there by the highway, or ask Nova to take you.
+1. Drive there by the highway, or ask Ara to take you.
 2. Park and walk into the terminal.
 3. Pick a destination and pay for a ticket from your wallet. If you cannot afford it, you cannot fly.
 4. Walk to the gate. Other passengers are walking, queueing and waiting there too.
@@ -100,7 +100,7 @@ Useful existing parts: `interior.js`, `jeweler.js` and `home.js` for walk-in roo
 
 **Suggestions:**
 
-- Nova reacts to the trip and chats during the flight.
+- Ara reacts to the trip and chats during the flight.
 - A window seat with the ground falling away at take-off.
 - The flight also covers the loading time of the next map.
 
@@ -143,7 +143,7 @@ Each step should end with a game that works, is tested and is pushed.
 - Nothing important depends on chance. If something should happen, it happens every time.
 - Test in the real game, look at screenshots honestly, and fix visible flaws before showing the result. `npm test` and `npm run build` must pass.
 - Talmeez plays in Firefox, so check there as well as in Chromium.
-- Keep the frame rate close to 60 fps while Nova is talking. The language model shares the CPU with the game.
+- Keep the frame rate close to 60 fps while Ara is talking. The language model shares the CPU with the game.
 - Do not lose the player's save (`pacific-career-v1` and `pacific-police-v1` in the browser). If its format changes, carry the old data over.
-- Nova and the police run on the local LFM3 model. Facts come from the game, and the model only words them.
+- Ara and the police run on the local LFM3 model. Facts come from the game, and the model only words them.
 - The project stays proprietary, © Talmeez Ahmad. Check the licence of every model, texture and sound before using it.

@@ -33,7 +33,7 @@ export function utterances(emit, assistant=false, started=()=>{}){
 }
 
 export async function transcribe(pcm,assistant=false,signal){
-  const response=await fetch("/api/whisper",{method:"POST",headers:{"Content-Type":"audio/pcm","X-Nova":assistant?"1":"0"},body:pcm,signal});
+  const response=await fetch("/api/whisper",{method:"POST",headers:{"Content-Type":"audio/pcm","X-Ara":assistant?"1":"0"},body:pcm,signal});
   if(!response.ok)throw Error("Whisper unavailable");
   return (await response.json()).text??"";
 }
@@ -41,7 +41,7 @@ export async function transcribe(pcm,assistant=false,signal){
 export function normalizedSpeech(raw){
   return raw.toLowerCase().trim().replace(/[.,!?]+$/,"").replace(/[-,]/g," ")
     .replace(/^(?:(?:yo|bro|brother|man|so|alright|just|um|uh|hey|okay|ok) +)+(?=\S)/,"")
-    .replace(/^nova[ .:]+/,"").replace(/\s+/g," ").trim()
+    .replace(/^(?:nova|ara|arra|ahra|aura|era|ra)[ .:]+/,"").replace(/\s+/g," ").trim()
     .replace(/^drive (left|right)$/,"turn $1")
     .replace(/^(?:get|hit|it|make) rain(?:ed)?$/,"make it rain")
     .replace(/^blow down$/,"slow down")

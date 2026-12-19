@@ -852,7 +852,7 @@ button:focus-visible {
   height: 3.3em;
   gap: 0.7em;
 }
-/* Nova: a drop of warm cream with a slow rainbow moving inside. She turns
+/* Ara: a drop of warm cream with a slow rainbow moving inside. She turns
    faster and breathes while she is thinking. */
 .orb {
   position: relative;
@@ -1064,7 +1064,7 @@ button:focus-visible {
     font-size: 2vh;
   }
 }
-/* Nova's live caption: the co-pilot talks here while the phone stays away. */
+/* Ara's live caption: the co-pilot talks here while the phone stays away. */
 #novaLive {
   position: absolute;
   left: 50%;
@@ -1501,7 +1501,7 @@ nav button {
   backdrop-filter: blur(14px) saturate(1.4);
   box-shadow: inset 0 0 0 1px #ffffff24;
 }
-/* Nova has her own button at the top. */
+/* Ara has her own button at the top. */
 nav #novaButton {
   position: relative;
   width: auto;
@@ -2790,4 +2790,225 @@ body.hurt:after {
   100% {
     transform: rotate(360deg) scale(1);
   }
+}
+
+/* ---- Phone ----------------------------------------------------------------
+   A slimmer handset in the game's own colours: a dark glass home screen with
+   the lime accent, the clock and the money up top, six big apps and Ara in
+   a bar at the bottom. Apps open under a plain header with a back arrow. */
+#phone {
+  border: 5px solid #06080b;
+  border-radius: 13.5% / 6.9%;
+  background: #0b1016;
+  box-shadow:
+    0 0 0 1px #5c6470,
+    0 0 0 2.5px #1b2129,
+    inset 0 0 0 1px #ffffff14,
+    0 26px 60px #000a;
+}
+#phone:has(#home:not([hidden])) {
+  background:
+    radial-gradient(120% 55% at 110% -5%, #d5ff4338, transparent 60%),
+    radial-gradient(90% 60% at -20% 105%, #2fd3c533, transparent 65%),
+    repeating-linear-gradient(118deg, transparent 0 46%, #ffffff06 46% 47.5%, transparent 47.5% 52%),
+    linear-gradient(170deg, #141c26, #0a0f15 60%, #070a0e);
+}
+#home:before {
+  content: none;
+}
+.phoneHead {
+  font-size: 0.92em;
+  letter-spacing: 0.01em;
+}
+.phoneHead span {
+  height: 1.75em;
+  top: -0.15em;
+}
+/* On the home screen only the close button stays, out of the way. */
+#phone:has(#home:not([hidden])) .osBar {
+  top: 6.6%;
+  justify-content: flex-end;
+}
+#phone:has(#home:not([hidden])) #pageTitle {
+  display: none;
+}
+#phone .osBar {
+  top: 6.8%;
+  left: 5%;
+  right: 5%;
+  justify-content: flex-start;
+  gap: 0.55em;
+}
+#pageTitle {
+  flex: 1;
+  font-size: 1.32em;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#phone .osBar button {
+  display: grid;
+  place-items: center;
+  width: 1.85em;
+  height: 1.85em;
+  font-size: 1.15em;
+  line-height: 1;
+  color: #eef3f8;
+  background: #ffffff14;
+  border: 1px solid #ffffff1c;
+}
+#phone .osBar button:hover {
+  background: #ffffff26;
+}
+#home {
+  inset: 12% 0 5%;
+  justify-content: flex-start;
+  gap: 4.2%;
+  padding: 0 7%;
+  text-align: left;
+}
+.lock {
+  padding: 0.4em 0.1em 0;
+}
+#lockClock {
+  font-size: 4.6em;
+  font-weight: 250;
+  letter-spacing: -0.06em;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+#forecast {
+  margin: 0.45em 0 0;
+  font-size: 0.95em;
+  font-weight: 600;
+  color: #c9d4df;
+  text-shadow: none;
+}
+#forecast:before {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.5em;
+  border-radius: 50%;
+  background: var(--lime);
+  box-shadow: 0 0 8px var(--lime);
+  vertical-align: 0.08em;
+}
+#phone #balanceCard {
+  position: relative;
+  overflow: hidden;
+  padding: 1em 1.15em 1.05em;
+  gap: 0.2em;
+  background: linear-gradient(135deg, #ffffff17, #ffffff08);
+  border: 1px solid #ffffff1f;
+  border-radius: 1.35em;
+  backdrop-filter: blur(16px);
+  text-align: left;
+}
+#phone #balanceCard:after {
+  content: "";
+  position: absolute;
+  right: -1.6em;
+  top: -1.6em;
+  width: 5.4em;
+  height: 5.4em;
+  border-radius: 50%;
+  background: radial-gradient(circle, #d5ff4355, transparent 68%);
+}
+#balanceCard span:first-child {
+  font-size: 0.74em;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #9fb0c0;
+}
+#balanceCard b {
+  font-size: 2.15em;
+  font-weight: 750;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+#homeShift {
+  color: var(--lime) !important;
+  font-weight: 650;
+}
+.apps {
+  grid-template-columns: repeat(3, 1fr);
+  row-gap: 0.95em;
+  margin-top: 0.4em;
+}
+#phone .apps button {
+  gap: 0.5em;
+  font-size: 0.86em;
+  font-weight: 650;
+  color: #e9eef4;
+}
+.apps svg {
+  width: 4.1em;
+  height: 4.1em;
+  padding: 1em;
+  border-radius: 1.25em;
+  stroke-width: 1.7;
+  box-shadow:
+    inset 0 1px 0 #ffffff55,
+    inset 0 -2px 6px #0003,
+    0 6px 14px #0006;
+}
+.apps [data-page="maps"] svg {
+  background: linear-gradient(150deg, #4fa3ff, #1d5fe0);
+}
+.apps [data-page="jobs"] svg {
+  background: linear-gradient(150deg, #ffb547, #ef6a2c);
+}
+.apps [data-page="news"] svg {
+  background: linear-gradient(150deg, #ff5d6c, #c3203a);
+}
+.apps [data-page="wallet"] svg {
+  background: linear-gradient(150deg, #e2ff5c, #9fd11c);
+  color: #17200a;
+  stroke: #17200a;
+}
+.apps [data-page="cars"] svg {
+  background: linear-gradient(150deg, #7c8a9c, #3b4656);
+}
+.apps [data-page="texts"] svg {
+  background: linear-gradient(150deg, #43e08a, #12a157);
+}
+.apps [data-page="texts"].unread:after {
+  top: -0.2em;
+  right: 1.1em;
+  box-shadow: 0 0 0 2px #0b1016;
+}
+#phone .novaLaunch {
+  margin-top: auto;
+  justify-content: flex-start;
+  padding: 0 0.55em;
+  height: 3.2em;
+  color: #dfe6ee;
+  font-weight: 650;
+  background: #ffffff12;
+  border: 1px solid #ffffff1f;
+  backdrop-filter: blur(14px);
+}
+#phone .novaLaunch span:last-child {
+  margin-left: auto;
+  margin-right: 0.45em;
+  color: #9fb0c0;
+}
+#phone .novaLaunch:hover {
+  background: #ffffff1d;
+}
+.appScreen {
+  inset: 13.5% 0 5%;
+}
+#phone #messages button {
+  background: #ffffff0f;
+  border: 1px solid #ffffff1f;
+  color: #e6edf4;
+}
+#phone #messages button:hover {
+  border-color: #d5ff4399;
 }

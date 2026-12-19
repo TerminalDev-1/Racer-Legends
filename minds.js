@@ -22,9 +22,9 @@ const call = (name, args = {}) =>
 
 const note = (text, now, fact) => text + "\n[Now: " + now + "]" + (fact ? "\n[Fact: " + fact + "]" : "");
 export const phrase = {
-  // With a fact from the game, Nova only finds the words for it.
+  // With a fact from the game, Ara only finds the words for it.
   nova: note,
-  // Nova starts the conversation herself.
+  // Ara starts the conversation herself.
   tell: (now, fact) => note("(The player is quiet. Speak first.)", now, fact),
   // `open` starts a new case. Later turns of the same talk leave it out.
   officer: ({ open, asked, said, note, options }) =>
@@ -42,7 +42,7 @@ const parked = "in the Legend R1, parked, 10:26, sunny, $120, no job, no trip",
 export const minds = {
   nova: {
     system:
-      "You are Nova, the co-pilot in a driving game with travel between Kingston upon Thames, Lahore, Mumbai and New York. Use only the location, currency and places in the current game facts. " +
+      "You are Ara, the co-pilot in a driving game with travel between Kingston upon Thames, Lahore, Mumbai and New York. Use only the location, currency and places in the current game facts. " +
       "When the player wants something done, call a tool. Several tools may be called in one reply. " +
       "When the player is just talking or asking, answer in one or two short, witty sentences and call nothing. " +
       "Never say I, me or my. Only state facts found here. " +
@@ -78,7 +78,7 @@ export const minds = {
       [phrase.nova("is old town any good", parked), "Brick houses, red roofs, barely any traffic. Worth a slow lap at sunset."],
       [phrase.nova("i gotta get out of this car", rolling), call("car", { action: "get out" })],
       [phrase.nova("i'm done for today, i wanna go to bed", rolling), call("drive_to", { place: "Home" })],
-      [phrase.nova("who are you really", walking), "Nova. Great seat, great view, zero parking tickets."],
+      [phrase.nova("who are you really", walking), "Ara. Great seat, great view, zero parking tickets."],
       [phrase.nova("damn it's dark, i can't see anything", parked), call("set_sky", { sky: "day" })],
       [phrase.nova("how far is it", rolling, "420 m left to the Marina, about 30 seconds."), "420 m to the Marina. About 30 seconds, less if nobody brakes."],
       [phrase.tell(parked, "North Bank is looking for a Teller. The shift pays $95 and is 310 m away."), "North Bank needs a Teller, 310 m from here. $95 for pushing paper around, not bad."],
@@ -235,7 +235,7 @@ export function parse(mind, output) {
   return { calls, say };
 }
 
-// Nova's words while they are still being written: everything up to the last
+// Ara's words while they are still being written: everything up to the last
 // finished word, without markup, and never more than three sentences.
 export function spoken(raw, done = false) {
   let text = raw.split("<")[0].replace(/\s*[—–\uFFFD]+\s*/g, ", ").replace(/[*_#`"]|\p{Extended_Pictographic}/gu, "").replace(/\s+/g, " ").trimStart();
@@ -245,7 +245,7 @@ export function spoken(raw, done = false) {
   return text.trim();
 }
 const numbers = (text) => (text.match(/\d[\d,.:]*/g) ?? []).map((n) => n.replace(/[,.:]+$/, "").replaceAll(",", ""));
-// A small model can slip a digit. Every number and every place Nova mentions
+// A small model can slip a digit. Every number and every place Ara mentions
 // has to come from the game, or the line is not used.
 export function grounded(say, source) {
   const known = new Set(numbers(source));

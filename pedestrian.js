@@ -5,6 +5,10 @@ import { ARM, BODY, HEAD, HIP, LEG, figure, shoulders } from "./people.js";
 import { slipAt, slipHeight } from "./river.js";
 import { locomote, THIGH, SHIN, SOLE } from "./locomotion.js";
 import { gait } from "./explore.js";
+const ease01 = (x) => {
+  const t = Math.min(1, Math.max(0, x));
+  return t * t * (3 - 2 * t);
+};
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
@@ -77,6 +81,7 @@ const palms = {
   waiting: [1.1, "relaxed", "relaxed"],
   lift: [0.9, "relaxed", "relaxed"],
   push: [0.2, "grip", "grip"],
+  punch: [0.9, "grip", "grip"],
 };
 
 // `outfit` is a name from wardrobe.js, or the clothes themselves. `keen` above 1
@@ -254,14 +259,18 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
     clock = time;
     if ((w.pose ?? "") !== posed) {
       posed = w.pose ?? "";
-      easing = 0.55;
+      // A punch is over in a moment, so it gets into its guard faster.
+      easing = posed === "punch" ? 0.12 : 0.55;
     }
     for (const j of joints) j.rotation.set(0, 0, 0);
     // In police hands. A walker also counts how long it has been on the move
     // in `held`, which is not the same thing.
     const caught = w.held === true;
     look.carry(!caught);
-    look.update(time, { talking: !!w.talking, asleep: w.pose === "asleep" });
+    look.update(time, { talking: !!w.talking, asleep: w.pose === "asleep" || (w.pose === "down" && (w.fall ?? 1) > 0.5 && !(w.rise > 0)) });
+    // A punch: out straight in the first half of the swing, back to the guard
+    // in the second.
+    const jab = w.pose === "punch" ? Math.sin(Math.PI * Math.min(1, (w.swing ?? 0) / 0.5)) : 0;
     bandage.visible = !!w.bandage;
     const moving = !!w.remaining,
       run = moving && w.run,
@@ -284,6 +293,21 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
       // Flat on the back, with the head where the pillow is.
       root.position.set(w.bed.x, w.bed.y, w.bed.z);
       root.rotation.set(Math.PI / 2, w.bed.yaw, 0, "YXZ");
+    }
+    // Getting up from the ground: sit up first, then feet under and stand.
+    const rise = w.pose === "down" ? Math.min(1, Math.max(0, w.rise ?? 0)) : 0,
+      sitting = ease01(rise / 0.45),
+      standing = ease01((rise - 0.45) / 0.55);
+    if (w.pose === "down" && !rise) {
+      // Knocked off their feet: over backwards, and flat on the back.
+      const t = ease01(w.fall ?? 1);
+      root.rotation.set((Math.PI / 2) * t, w.yaw, 0, "YXZ");
+      root.position.y += 0.13 * t;
+    } else if (rise) {
+      // The feet stay where they were; the hips come forward over them.
+      const back = (THIGH + SHIN) * (1 - standing);
+      root.position.x += Math.sin(w.yaw) * back;
+      root.position.z += Math.cos(w.yaw) * back;
     }
     if (w.lift) root.position.y += w.lift;
     // Standing still, the whole body turns to whoever is being aimed at. On the
@@ -350,7 +374,12 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
         const hit = Math.min(1, w.swing ?? 0);
         arm.rotation.set(hit < 0.45 ? 1.9 : 0.75, 0, 0.06);
         forearm.rotation.set(hit < 0.45 ? 1.5 : 0.35, 0, 0);
-      } else if (w.pose === "asleep") {
+      } else if (w.pose === "punch") {
+        // Fists up by the chin. The right one goes straight out.
+        const hit = s > 0 ? jab : 0;
+        arm.rotation.set(0.95 + 0.62 * hit, 0, s * (0.32 - 0.24 * hit));
+        forearm.rotation.set(1.9 - 1.78 * hit, 0, -s * (0.55 - 0.45 * hit));
+      } else if (w.pose === "asleep" || w.pose === "down") {
         thigh.rotation.x = 0.02;
         shin.rotation.x = -0.06;
         foot.rotation.x = 0.3;
@@ -496,15 +525,35 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
       body.rotation.x = -0.1 + 0.04 * Math.sin(time * 5);
       head.rotation.x = 0.04 + 0.05 * Math.sin(time * 7);
     } else if (w.pose === "film") head.rotation.x = -0.05;
-    shade.visible = !seated && w.pose !== "asleep" && !w.lift;
+    else if (w.pose === "punch") {
+      // The shoulder goes in with the fist.
+      body.rotation.y += 0.42 * jab;
+      head.rotation.y -= 0.3 * jab;
+      body.rotation.x -= 0.06 + 0.05 * jab;
+    }
+    shade.visible = !seated && w.pose !== "asleep" && w.pose !== "down" && !w.lift;
     const bent = w.pose === "inspect" && (time * 0.5) % 2 > 1;
     const low = { kneel: 0.5, lift: 0.8, hurt: 0.15 }[w.pose] ?? (bent ? 0.84 : undefined);
     hip.position.y = low ?? (seated ? 0.545 : stand);
     // Poses that put the legs somewhere of their own sit square on the hips.
-    if (low !== undefined || seated || /^(asleep|propped|dizzy)$/.test(w.pose ?? "")) {
+    if (low !== undefined || seated || /^(asleep|down|propped|dizzy)$/.test(w.pose ?? "")) {
       hip.rotation.set(0, 0, 0);
       hip.position.x = 0;
       body.rotation.z = 0;
+    }
+    if (rise) {
+      const tuck = Math.sin(Math.PI * standing);
+      for (const { s, thigh, shin, foot, arm, forearm } of limbs) {
+        thigh.rotation.set(1.5 * (1 - standing) + 0.45 * tuck, 0, s * 0.05);
+        shin.rotation.set(-1.9 * tuck, 0, 0);
+        foot.rotation.set(Math.max(-0.8, Math.min(0.48, -(thigh.rotation.x + shin.rotation.x))) * standing, 0, 0);
+        // Hands behind on the ground to sit up, then on the knees to stand.
+        arm.rotation.set(-0.55 * (1 - sitting) + (0.75 * tuck - 0.1) * sitting, 0, s * 0.18);
+        forearm.rotation.set(0.15 + 0.6 * tuck, 0, 0);
+      }
+      body.rotation.x = (Math.PI / 2) * (1 - sitting) - 0.55 * tuck;
+      head.rotation.x = -0.35 * (1 - sitting) + 0.2 * tuck;
+      hip.position.y = 0.12 + (stand - 0.12) * standing;
     }
     // A jump: legs tuck up on the way, reach down for the ground, then the knees
     // take the landing.
@@ -586,7 +635,7 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
       }
     }
     easing = Math.max(0, easing - dt);
-    const follow = easing && dt < 0.5 ? 1 - Math.exp(-dt * 10) : 1;
+    const follow = easing && dt < 0.5 ? 1 - Math.exp(-dt * (posed === "punch" ? 45 : 10)) : 1;
     joints.forEach((j, i) => {
       if (follow < 1) j.quaternion.slerpQuaternions(shown[i], j.quaternion, follow);
       shown[i].copy(j.quaternion);

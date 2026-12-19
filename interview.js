@@ -293,7 +293,7 @@ export const bank = {
   alone: {
     ask: () => "Was anybody else in on this?",
     press: () => "Anybody else involved? Yes or no.",
-    chips: () => ["No, just me", "My co-pilot Nova", "I want a name for yours"],
+    chips: () => ["No, just me", "My co-pilot Ara", "I want a name for yours"],
     judge: (a) =>
       /nova|co.?pilot|passenger|friend/i.test(a.said)
         ? { verdict: "odd", line: "Nobody else was in that car. I checked." }

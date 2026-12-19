@@ -45,8 +45,8 @@
       </div>
 
       <nav>
-        <button id="novaButton" title="Nova (N)" aria-label="Open Nova">
-          <span class="orb"></span>Nova
+        <button id="novaButton" title="Ara (N)" aria-label="Open Ara">
+          <span class="orb"></span>Ara
         </button>
         <button id="gps" title="Phone (G)" aria-label="Open phone">
           <svg viewBox="0 0 24 24">
@@ -87,8 +87,10 @@
         <button id="hidePhone" aria-label="Close phone">×</button>
       </div>
       <div class="appScreen" id="home">
-        <div id="lockClock">10:00</div>
-        <div id="forecast"></div>
+        <div class="lock">
+          <div id="lockClock">10:00</div>
+          <div id="forecast"></div>
+        </div>
         <button id="balanceCard" data-page="wallet">
           <span>Available balance</span><b id="homeCash"></b
           ><span id="homeShift"></span>
@@ -98,13 +100,6 @@
             <svg viewBox="0 0 24 24">
               <path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16" /></svg
             >Maps
-          </button>
-          <button data-page="nova">
-            <svg viewBox="0 0 24 24">
-              <path
-                d="M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z"
-              /></svg
-            >Nova
           </button>
           <button data-page="jobs">
             <svg viewBox="0 0 24 24">
@@ -135,7 +130,7 @@
           </button>
         </div>
         <button class="novaLaunch" data-page="nova">
-          <span class="orb"></span> Ask Nova <span>›</span>
+          <span class="orb"></span> Ask Ara <span>›</span>
         </button>
       </div>
       <div class="appScreen" id="maps" hidden>
@@ -191,10 +186,10 @@
           <input
             id="askText"
             autocomplete="off"
-            placeholder="Ask Nova…"
+            placeholder="Ask Ara…"
             maxlength="300"
-            aria-label="Ask Nova"
-          /><button aria-label="Send to Nova">↑</button>
+            aria-label="Ask Ara"
+          /><button aria-label="Send to Ara">↑</button>
         </form>
       </div>
       <button id="homeLine" aria-label="Home screen"></button>
@@ -273,14 +268,14 @@
     </button>
     <div id="novaLive" hidden role="status">
       <span class="orb"></span>
-      <div><b>Nova</b><span id="novaLiveText"></span></div>
+      <div><b>Ara</b><span id="novaLiveText"></span></div>
       <button id="novaOffer" hidden></button>
     </div>
     <div id="backlog" role="status" hidden></div>
     <div id="guide" hidden>
       <h2>Voice commands</h2>
       <p>
-        <b>Flying</b> Ask Nova to take you to the airport. F exits the car.
+        <b>Flying</b> Ask Ara to take you to the airport. F exits the car.
         Walk to desk 01, press F and buy a ticket for 50. Walk to Gate A1 and
         press F to board. Travel is suspended during police activity.
       </p>
@@ -290,8 +285,8 @@
         pay
       </p>
       <p>
-        <b>Nova</b> With Voice on, just ask: Take me to the airport · Find me a
-        job · Take that job · How far is it · Where are we · Nova drives, keeps
+        <b>Ara</b> With Voice on, just ask: Take me to the airport · Find me a
+        job · Take that job · How far is it · Where are we · Ara drives, keeps
         you posted and speaks up with ideas by herself · Say yes or tap the
         button to take one · N opens the chat
       </p>

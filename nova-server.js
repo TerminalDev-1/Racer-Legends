@@ -26,7 +26,7 @@ async function load() {
   // Answers come straight away; the long reasoning mode stays off.
   const bias = new TokenBias(model.tokenizer);
   for (const token of model.tokenize("<think>", true)) bias.set(token, "never");
-  // Nova talks about the player and the city, never about herself. Those words
+  // Ara talks about the player and the city, never about herself. Those words
   // are simply not available to her, so nothing has to be taken back later.
   const modest = new TokenBias(model.tokenizer),
     plain = new TokenBias(model.tokenizer);
@@ -151,7 +151,7 @@ async function recall(name, turns) {
   await sequence.takeCheckpoint();
 }
 
-// One reply from Nova. `write` gets the whole line so far each time it grows.
+// One reply from Ara. `write` gets the whole line so far each time it grows.
 // With a `fact` she words an answer the game already knows, and with `tell`
 // she is the one who starts talking.
 export async function nova({ text, state, fact, tell, turns = [] }, { signal, write = () => {} } = {}) {
@@ -242,7 +242,7 @@ const routes = {
   },
 };
 export function assistantServer(server) {
-  let aside = null; // Nova's small talk, which makes room for anything else
+  let aside = null; // Ara's small talk, which makes room for anything else
   for (const [url, { valid, run, stream }] of Object.entries(routes))
     server.middlewares.use(url, async (req, res) => {
       res.setHeader("Content-Type", "application/json");
@@ -258,7 +258,7 @@ export function assistantServer(server) {
           queue(async () => {
             const { heads } = await boot();
             for (const head of Object.values(heads)) await ready(head);
-          }).catch((e) => console.error("Nova:", e.message));
+          }).catch((e) => console.error("Ara:", e.message));
         return send(200, { available, model: label });
       }
       if (req.method !== "POST" || !req.headers["content-type"]?.startsWith("application/json")) return send(405, {});
@@ -280,7 +280,7 @@ export function assistantServer(server) {
           if (waiting > 1) return send(429, {});
           aside = left;
         } else aside?.abort();
-        // Nova's reply goes out word by word, one JSON object per line.
+        // Ara's reply goes out word by word, one JSON object per line.
         const write = stream && ((text) => res.writableEnded || res.write(JSON.stringify({ text }) + "\n"));
         if (stream) res.setHeader("Content-Type", "application/x-ndjson");
         const answer = await queue(() => {

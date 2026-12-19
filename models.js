@@ -1,5 +1,6 @@
 import { patrolcar } from "./patrolcar.js";
 import { region } from "./world.js";
+import { streetShapes } from "./streetcars.js";
 
 // Every car you can own. `top` is in mph; `go`, `grip` and `stop` multiply how
 // hard it accelerates, turns and brakes; `soft` is how badly a crash bends it.
@@ -162,6 +163,32 @@ export const hired = [
     look: { wheel: [0.36, 0.23, 6], rim: 0x8b9094, lamps: "wide", tail: "stack", grille: true, rack: false, flares: true },
   },
 ];
+// A car taken off the street keeps the body and the paint it had in traffic,
+// and drives like the nearest car of that kind. Traffic comes in four shapes.
+const STREET = { suv: "fenland", sedan: "taxi", hatch: "pike", van: "van" };
+const LOOKS = {
+  sedan: { wheel: [0.33, 0.21, 10], rim: 0xb9bec2, lamps: "round", tail: "blocks", grille: "wide" },
+  hatch: { wheel: [0.33, 0.22, 7], rim: 0xc2c6ca, lamps: "blade", tail: "bar" },
+  suv: { wheel: [0.33, 0.24, 6], rim: 0x8b9094, lamps: "wide", tail: "stack", grille: true },
+  van: { wheel: [0.33, 0.23, 6], rim: 0x8b9094, lamps: "wide", tail: "stack", grille: true },
+};
+export const stolen = { id: "stolen" };
+hired.push(stolen);
+export function steal(kind, color) {
+  const base = [...models, ...hired].find((m) => m.id === (STREET[kind] ?? "taxi"));
+  for (const key of Object.keys(stolen)) delete stolen[key];
+  Object.assign(stolen, base, {
+    id: "stolen",
+    name: "Stolen " + { suv: "SUV", sedan: "saloon", hatch: "hatchback", van: "van" }[kind],
+    kind: "Taken off the street",
+    price: 0,
+    top: Math.min(base.top, 132),
+    colors: [["Original paint", color]],
+    spec: streetShapes[kind] ?? base.spec,
+    look: LOOKS[kind] ?? { ...base.look, sign: null, band: undefined },
+  });
+  return stolen.id;
+}
 export const modelOf = (id) => (id === patrolcar.id ? patrolcar : models.find((m) => m.id === id) ?? hired.find((m) => m.id === id) ?? models[1]);
 
 // What the player owns and drives, kept in the same save as the money.
@@ -181,8 +208,21 @@ export function garage(ledger, duty = false) {
     state.paints = {};
     ledger.save();
   }
+  // A stolen car is remembered across a reload, or forgotten if the save
+  // lost track of it.
+  if (state.drives === "stolen") {
+    if (state.stolen) steal(state.stolen.kind, state.stolen.color);
+    else state.drives = state.cars[0];
+  }
   return {
     gift,
+    // Whatever was just taken off the street becomes the car you drive. Your
+    // own cars wait in the garage.
+    steal(kind, color) {
+      state.drives = steal(kind, color);
+      state.stolen = { kind, color };
+      ledger.save();
+    },
     get owned() {
       return state.cars;
     },

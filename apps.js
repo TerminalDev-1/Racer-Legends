@@ -39,7 +39,7 @@ export function apps(act, life, api, show) {
       screen.hidden = screen.id !== name;
     $("pageTitle").textContent = {
       home: world.city,
-      nova: "Nova",
+      nova: "Ara",
       maps: "Maps",
       jobs: criminal ? "Scores" : onDuty ? "Duty" : "Jobs",
       wallet: "Wallet",
@@ -221,7 +221,7 @@ export function apps(act, life, api, show) {
     }
     life.force?.sound?.ding?.();
   }, Math.random, anthropic ? FAST : GAP);
-  // Anthropic mode: Nova rants on her own, about every 50 seconds.
+  // Anthropic mode: Ara rants on her own, about every 50 seconds.
   let rant = 12;
   let toastTimer = 0;
   function toast(name, text) {
@@ -438,10 +438,10 @@ export function apps(act, life, api, show) {
   const agent = companion();
   const turns = []; // the last things said, so a "why?" makes sense to her
   let hideTimer, lastJob, offer, request, engine = false, ticked = 0,
-    asked = 0, // until when an answer to Nova's question may come in
+    asked = 0, // until when an answer to Ara's question may come in
     warned = 0,
     clean = 0; // metres since the last ticket
-  // One message from Nova, in the chat and in the caption on screen. `write`
+  // One message from Ara, in the chat and in the caption on screen. `write`
   // shows the words as they come in, and the voice follows sentence by sentence.
   function line(aloud) {
     const el = bubble("");
@@ -498,7 +498,7 @@ export function apps(act, life, api, show) {
     line(aloud).end(text, next);
   }
   $("novaOffer").onclick = () => offer?.run();
-  // What Nova knows about the player at this moment.
+  // What Ara knows about the player at this moment.
   function snapshot() {
     const { weather, onFoot, speed, route, remaining } = api.state();
     return [
@@ -521,7 +521,7 @@ export function apps(act, life, api, show) {
       body: JSON.stringify(body),
       signal,
     });
-    if (!res.ok) throw Error("Nova " + res.status);
+    if (!res.ok) throw Error("Ara " + res.status);
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     let rest = "",
       last;
@@ -535,12 +535,12 @@ export function apps(act, life, api, show) {
         if (!last.calls) onText(last.text);
       }
     }
-    if (!last?.calls) throw Error("Nova stopped early");
+    if (!last?.calls) throw Error("Ara stopped early");
     if (last.rate) $("novaEngine").textContent = engine + " · On device · " + last.rate + " tokens/s";
     return last;
   }
   // Ask the model and show the answer while it is being written. With a `fact`
-  // the content is settled and only the words are Nova's.
+  // the content is settled and only the words are Ara's.
   async function converse({ text = "", fact, tell = false, next }, aloud, finish) {
     if (fact && !engine) return announce(fact, aloud, next);
     waiting = true;
@@ -646,7 +646,7 @@ export function apps(act, life, api, show) {
     };
     if ((await converse({ fact, tell: true, next }, true)) === undefined && engine) agent.retry(idea);
   }
-  // Nova looks through the real job board while the car drives itself.
+  // Ara looks through the real job board while the car drives itself.
   function scout(plan) {
     if (state.job !== null) {
       const b = businesses[state.job];
@@ -722,7 +722,7 @@ export function apps(act, life, api, show) {
       life.accept(job.style, job.near);
     }, spoken);
   }
-  // Facts that come straight from the game. Nova words them, but never has to
+  // Facts that come straight from the game. Ara words them, but never has to
   // guess a distance or a balance.
   function answer(q) {
     const s = api.state();

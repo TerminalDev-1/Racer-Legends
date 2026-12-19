@@ -13,8 +13,9 @@ import { jackets, pedestrian, wear } from "./pedestrian.js";
 import { patrolNearby, traffic } from "./traffic.js";
 import { Walker } from "./explore.js";
 import { garage, hired } from "./models.js";
+import { chat, fist, stealable } from "./street.js";
 import { Marine, RIFLE } from "./marine.js";
-import { criminal, onDuty, save } from "./mode.js";
+import { anthropic, criminal, onDuty, save } from "./mode.js";
 import { duty as policeWork } from "./duty.js";
 import { pub, WALLETS } from "./pub.js";
 import { flat, LOOT } from "./flat.js";
@@ -925,6 +926,116 @@ export function cityLife(scene, town, vehicle, api) {
   const getaway = (w) => !!w && police.ambushed && !shop && !police.scene && distance(w, vehicle) < 16;
   const nearOpenSea = (sea) => sea.boat && !escape.busy && !police.custody && !fade && (vehicle.z < NORTH + 45 || vehicle.z > SOUTH - 45 || vehicle.x < WEST + 30);
   const hub=terminal(scene,ledger,()=>!!(police.unit || heist.hot || police.custody),say);
+
+  // ---- On the street: talking, punching and taking cars ----------------------
+  let street = null, // who or what F would act on right now
+    swing = 0, // seconds into a punch, or 0
+    landed = false,
+    theft = null, // a car being broken into
+    scaredUntil = 0, // after a punch, people nearby keep their distance
+    clock = 0;
+  const stopped = new Map(); // how often each person has been talked to
+  const streetFree = (w) => !!w && !shop && !force.room && !police.custody && !police.scene && !heist.busy && !fade && !theft && !escape.busy;
+  function talkTo(p) {
+    const w = api.walker(),
+      times = stopped.get(p.id) ?? 0;
+    stopped.set(p.id, times + 1);
+    const line = chat({
+      id: p.id,
+      times,
+      city: world.city,
+      weather: api.weather(),
+      hour: api.hour(),
+      mode: onDuty ? "police" : criminal ? "criminal" : anthropic ? "anthropic" : "",
+      wanted: !!(police.unit || heist.hot),
+      scared: clock < scaredUntil,
+    });
+    const meet = api.crowd.talk(p, w, 2.2 + line.length * 0.07);
+    if (!meet) return;
+    w.stop();
+    w.yaw = Math.atan2(w.x - p.x, w.z - p.z);
+    meet.talking = true;
+    say("“" + line + "”");
+    api.speak(line, p.woman ? "stoppedWoman" : "stoppedMan").then(() => (meet.talking = false));
+  }
+  // Q on foot: a right hand at whoever is in front.
+  function punch() {
+    const w = api.walker();
+    if (api.paused() || !streetFree(w) || swing || w.air > 0 || onDuty) return false;
+    swing = 1e-4;
+    landed = false;
+    w.stop();
+    w.pose = "punch";
+    w.swing = 0;
+    force.sound?.punch?.(false);
+    return true;
+  }
+  function blow(w) {
+    const at = fist(w),
+      p = api.crowd.nearest(at.x, at.z, 0.85);
+    if (!p) return;
+    api.crowd.knock(p, w);
+    force.sound?.punch?.(true);
+    scaredUntil = clock + 20;
+    api.shake?.(0.25);
+    if (criminal || police.wanted) return say("Knocked them down");
+    const fine = police.charge(80, "Assault", "Punched somebody in " + world.city);
+    say("Knocked them down · Assault reported" + fine);
+  }
+  // Glass first, then the door, then the car is yours to drive.
+  function breakIn(c) {
+    const w = api.walker();
+    theft = { c, t: 0 };
+    c.speed = 0;
+    c.stalled = Math.max(c.stalled ?? 0, 3);
+    w.stop();
+    w.yaw = Math.atan2(w.x - c.x, w.z - c.z);
+    w.pose = "smash";
+    w.swing = 0;
+    say("Breaking in…");
+  }
+  function drawStreet(dt, w) {
+    clock += dt;
+    if (swing) {
+      swing += dt;
+      if (w) w.swing = swing / 0.42;
+      if (!landed && swing > 0.16 && w) {
+        landed = true;
+        blow(w);
+      }
+      if (swing > 0.42 || !w) {
+        swing = 0;
+        if (w?.pose === "punch") w.pose = "";
+      }
+    }
+    if (theft) {
+      const { c } = theft;
+      theft.t += dt;
+      if (w) w.swing = theft.t / 0.55;
+      if (theft.t > 0.3 && !theft.glass) {
+        theft.glass = true;
+        force.sound?.glass?.();
+      }
+      c.ajar = Math.max(0, Math.min(1, (theft.t - 0.55) / 0.45));
+      if (theft.t > 1.15 || !w) {
+        theft = null;
+        if (!w) return;
+        w.pose = "";
+        c.taken = true;
+        c.ajar = 0;
+        c.stalled = 0;
+        cars.steal(trafficSim.kindOf(c), trafficSim.colorOf(c));
+        api.changeCar({ x: c.x, z: c.z, yaw: c.yaw }, true);
+        api.seatCar();
+        force.sound?.door?.();
+        if (criminal || police.wanted) say(cars.current.name + " · Drive");
+        else {
+          const event = police.violation({ title: "Car theft", detail: "Stole a car in " + world.city, fine: 250 });
+          say(event || cars.current.name + " · The owner is calling the police");
+        }
+      }
+    }
+  }
   function interact() {
     if (api.paused() || fade || heist.busy) return;
     const w = api.walker();
@@ -1004,6 +1115,8 @@ export function cityLife(scene, town, vehicle, api) {
     } else if (nearOpenSea(api.sea())) {
       openSeaPicker();
     } else if (hub.interact(w)) return;
+    else if (street?.person && streetFree(w)) talkTo(street.person);
+    else if (street?.car && streetFree(w)) breakIn(street.car);
     else if (near?.style === FLATS) criminal ? crime() : say(venue(FLATS).name + " · Residents only");
     else if (near && w) enter(near);
     else if (!w) api.exitCar();
@@ -1101,6 +1214,7 @@ export function cityLife(scene, town, vehicle, api) {
     },
     accept,
     interact,
+    punch,
     crime,
     leave,
     heist,
@@ -1310,6 +1424,7 @@ export function cityLife(scene, town, vehicle, api) {
         if (aimTimer <= 0) w.aim = null;
       }
       const outdoors = !shop && !force.room;
+      drawStreet(dt, outdoors ? w : null);
       if (!onDuty) escape.update(dt, {
         walker: outdoors ? w : null,
         hunted: !!(police.unit || heist.hot || marine.phase),
@@ -1470,6 +1585,20 @@ export function cityLife(scene, town, vehicle, api) {
       }
       hub.update(w??vehicle,dt,heist.clock);
       if(!shop && !police.scene && !hint && hub.spot(w)) hint=hub.spot(w);
+      // Somebody to talk to, or a car to take, when nothing else is here.
+      street = null;
+      if (!hint && streetFree(w) && outdoors && !(w.air > 0) && !fleeing && !cabDrive) {
+        const person = api.crowd.nearest(w.x, w.z, 2.1),
+          car = onDuty ? null : stealable(trafficSim.nearbyCars(), w);
+        if (person && (!car || person.d < car.d)) {
+          street = { person };
+          hint = "Talk";
+        } else if (car) {
+          street = { car: car.car };
+          hint = "Break into the car";
+        }
+      }
+
       if (heist.busy || fade || fleeing || cabDrive) hint = offer = "";
       const illegal = $("crime");
       illegal.hidden = !offer || !$("orderDesk").hidden || !$("phone").hidden;

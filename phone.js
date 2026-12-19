@@ -14,7 +14,7 @@ export function phone(act, life, api) {
     last = 0;
   const os = apps(act, life, api, show);
   get("gps").onclick = () => act({ mode: panel.hidden ? "Phone" : "Hide" });
-  get("novaButton").onclick = () => act({ mode: !panel.hidden && !get("nova").hidden ? "Hide" : "Nova" });
+  get("novaButton").onclick = () => act({ mode: !panel.hidden && !get("nova").hidden ? "Hide" : "Ara" });
   get("hidePhone").onclick = () => act({ mode: "Hide" });
   get("speak").onclick = () => get("voice").click();
   get("cancelRoute").onclick = () => act({ mode: "Cancel" });
