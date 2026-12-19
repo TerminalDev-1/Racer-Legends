@@ -19,6 +19,8 @@ npm run model
 npm run dev -- --host 127.0.0.1 --port 5182
 ```
 
+`npm run voice` downloads Kokoro-82M (the full-precision ONNX model, 326 MB) from Hugging Face into `data/models/kokoro`; the launcher runs it on the first start. The full-precision model is used because on a laptop CPU it speaks about three times as fast as the 92 MB quantised one.
+
 `npm run model` is optional. It downloads and verifies the official LFM3 1.7B GGUF (1.05 GB) from Liquid AI, which runs Ara, the police officers and dispatch on the CPU. The very first start reads each character's instructions once, which takes about a minute in the background. Later starts take about four. Without the model, direct commands still work and the police follow a script. Voice and Ara need the local Vite server, so a static `dist` folder has neither.
 
 ## Controls
@@ -79,7 +81,7 @@ Ara is the co-pilot. Ask for a place or a job and the car drives there by itself
 
 Ara also speaks up on her own. When nothing else is going on she brings up something that fits the moment about every 45 seconds, and every 15 to 20 at the wheel: an open shift, a sunset by the water, the way home at night, a fresh payday. Most messages come with a button, and answering "yes" does the same. While you drive, also on a trip, every other message is a question. Just answer it, by voice or in the chat, and she picks it up from there. She stays quiet during police stops and robberies.
 
-Everybody who talks uses the browser's own voices. The neural "Natural" voices come first wherever the browser has them (Edge has them built in, Chrome has Google's), and the old desktop voices are the fallback, matched to whether the speaker is a man or a woman and only nudged in pitch.
+Everybody who talks has a human voice from **Kokoro**, an 82M-parameter neural speech model that runs offline on the CPU inside the dev server. Ara, Officer Reyes, dispatch, the judge, the news anchors and the people on the street each get their own British or American voice, and every stranger keeps the same voice each time you meet them. A line is made sentence by sentence, so the first words play while the rest are still being made: a new line starts in under two seconds, and anything said before comes back at once from `data/voices`. Without Kokoro, or if it fails, the browser's voices take over: the neural "Natural" voices wherever the browser has them (Edge has them built in, Chrome has Google's), else the old desktop voices, matched to whether the speaker is a man or a woman.
 
 Replies stream in word by word as the model writes them, and the chat shows the measured speed. Driving commands and distance updates are fixed lines, so they are instant.
 

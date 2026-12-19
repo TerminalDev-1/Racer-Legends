@@ -956,7 +956,7 @@ export function cityLife(scene, town, vehicle, api) {
     w.yaw = Math.atan2(w.x - p.x, w.z - p.z);
     meet.talking = true;
     say("“" + line + "”");
-    api.speak(line, p.woman ? "stoppedWoman" : "stoppedMan").then(() => (meet.talking = false));
+    api.speak(line, p.woman ? "stoppedWoman" : "stoppedMan", { variant: p.id }).then(() => (meet.talking = false));
   }
   // Q on foot: a right hand at whoever is in front.
   function punch() {

@@ -5,3 +5,4 @@ __pycache__/
 /data/voice.local.json
 /data/models/
 .claude/
+/data/voices/
