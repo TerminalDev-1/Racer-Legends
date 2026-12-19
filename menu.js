@@ -32,6 +32,12 @@ const lives = [
     line: "Uniform, siren and a map of who is speeding and who is wanted. Pull them over, write tickets, make arrests.",
     save: "police-pacific-career-v1",
   },
+  {
+    id: "anthropic",
+    name: "Anthropic",
+    line: "Faces removed for safety. Every stranger is a roast, every billboard is a roast, and your phone will not shut the fuck up about it.",
+    save: "anthropic-pacific-career-v1",
+  },
 ];
 // Straight into the game: after picking another life, a flight or a landing.
 export const skipMenu = () => {
@@ -44,21 +50,23 @@ export const skipMenu = () => {
   }
 };
 
-// Portraits, taken with the game's own renderer.
+// Portraits, taken with the game's own renderer. Their shaders compile in the
+// background first; `shoot` then takes the picture.
 function portrait(renderer, who, canvas) {
   const scene = new T.Scene(),
     bad = who === "criminal",
-    duty = who === "police";
+    duty = who === "police",
+    roast = who === "anthropic";
   const back = Object.assign(document.createElement("canvas"), { width: 64, height: 256 }),
     c = back.getContext("2d"),
     g = c.createLinearGradient(0, 0, 0, 256);
-  for (const [at, color] of bad ? [[0, "#05060a"], [0.62, "#141522"], [1, "#2a0d18"]] : duty ? [[0, "#173a78"], [0.6, "#5d8fd0"], [1, "#d5dfe9"]] : [[0, "#5fa9d8"], [0.6, "#bfe0ea"], [1, "#e9d9b0"]]) g.addColorStop(at, color);
+  for (const [at, color] of roast ? [[0, "#1c1410"], [0.6, "#7a3b22"], [1, "#e0a27a"]] : bad ? [[0, "#05060a"], [0.62, "#141522"], [1, "#2a0d18"]] : duty ? [[0, "#173a78"], [0.6, "#5d8fd0"], [1, "#d5dfe9"]] : [[0, "#5fa9d8"], [0.6, "#bfe0ea"], [1, "#e9d9b0"]]) g.addColorStop(at, color);
   c.fillStyle = g;
   c.fillRect(0, 0, 64, 256);
   scene.background = new T.CanvasTexture(back);
   scene.background.colorSpace = T.SRGBColorSpace;
   const draw = pedestrian(scene, duty ? "officer" : who, { keen: 0 });
-  draw({ x: 0, z: 0, yaw: Math.PI - (bad ? -0.42 : duty ? -0.2 : 0.42), steps: 0, progress: 0, remaining: 0, offset: 0, bob: 0, pose: who === "civilian" ? "waiting" : "" }, true, 1.2);
+  draw({ x: 0, z: 0, yaw: Math.PI - (bad ? -0.42 : duty ? -0.2 : roast ? 0.3 : 0.42), steps: 0, progress: 0, remaining: 0, offset: 0, bob: 0, pose: who === "civilian" ? "waiting" : roast ? "phone" : "" }, true, 1.2);
   const light = (color, power, x, y, z) => {
     const l = new T.DirectionalLight(color, power);
     l.position.set(x, y, z);
@@ -79,18 +87,33 @@ function portrait(renderer, who, canvas) {
     cam = new T.PerspectiveCamera(20, size.x / size.y, 0.1, 20);
   cam.position.set(0, 1.45, 4.1);
   cam.lookAt(0, 1.3, 0);
-  const tone = renderer.toneMapping;
-  renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.setRenderTarget(null);
-  renderer.render(scene, cam);
-  renderer.toneMapping = tone;
-  const from = renderer.domElement,
-    h = from.height,
-    w = Math.min(from.width, (h * canvas.width) / canvas.height);
-  canvas.getContext("2d").drawImage(from, (from.width - w) / 2, 0, w, h, 0, 0, canvas.width, canvas.height);
+  const lens = (go) => {
+    const tone = renderer.toneMapping,
+      target = renderer.getRenderTarget();
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.setRenderTarget(null);
+    const done = go();
+    renderer.toneMapping = tone;
+    renderer.setRenderTarget(target);
+    return done;
+  };
+  return {
+    ready: lens(() => renderer.compileAsync(scene, cam)),
+    shoot() {
+      // The window may have changed shape since the portrait was set up.
+      renderer.getSize(size);
+      cam.aspect = size.x / size.y;
+      cam.updateProjectionMatrix();
+      lens(() => renderer.render(scene, cam));
+      const from = renderer.domElement,
+        h = from.height,
+        w = Math.min(from.width, (h * canvas.width) / canvas.height);
+      canvas.getContext("2d").drawImage(from, (from.width - w) / 2, 0, w, h, 0, 0, canvas.width, canvas.height);
+    },
+  };
 }
 
-export function menu({ renderer, opened, closed }) {
+export function menu({ renderer, opened, closed, leaving }) {
   const root = document.getElementById("menu"),
     row = root.querySelector(".lives");
   let on = 0;
@@ -123,22 +146,37 @@ export function menu({ renderer, opened, closed }) {
       sessionStorage.setItem(GO, "1");
     } catch {}
     root.classList.add("leaving");
+    leaving?.();
     location.reload();
   }
   function close() {
     root.hidden = true;
     closed();
   }
+  // The portraits are set up once, and their shaders compiled in the
+  // background. Nobody has a face yet while people.bin is still on its way.
+  let shots = null;
+  const prepare = () =>
+    (shots ??= ready.then(async () => {
+      const list = cards.map(({ canvas }, i) => portrait(renderer, lives[i].id, canvas));
+      await Promise.all(list.map((s) => s.ready));
+      return list;
+    }));
   return {
     get open() {
       return !root.hidden;
     },
     show() {
-      // Nobody has a face yet while people.bin is still on its way.
-      ready.then(() => cards.forEach(({ canvas }, i) => portrait(renderer, lives[i].id, canvas)));
       mark(lives.findIndex((life) => life.id === mode));
       root.hidden = false;
       opened();
+      // Settles once every portrait is in.
+      return prepare().then((list) => list.forEach((s) => s.shoot()));
+    },
+    // Get the portraits ready while nobody is looking, so the menu opens with
+    // every face already there.
+    prime() {
+      prepare();
     },
     // The whole menu works from the keyboard as well.
     key(code) {

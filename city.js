@@ -11,6 +11,8 @@ import { bridgeAt, slipAt } from "./river.js";
 import { garage, limits, signs, skyline } from "./landmarks.js";
 import { facade, hip, masonry } from "./facade.js";
 import * as T from "three";
+import { roastBoard, spot as roastSpot, extra as roastExtra } from "./billboard.js";
+import { anthropic } from "./mode.js";
 import { grids, block, east, north, south, places, parkAt, inside } from "./navigation.js";
 
 export function city(scene, pavement, phase, sunDir, clock) {
@@ -185,7 +187,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
   const quay = waterfront(scene, { group, random, street, board, stone, round });
   for (const {west,east,north,south} of grids) for (let z=north+60; z<south; z+=block) {
     for (let x = west+60; x < east; x += block) {
-      const { box, tree, palmTree, furniture, lamp, finish } = group(x, z);
+      const { root, box, tree, palmTree, furniture, lamp, finish } = group(x, z);
       const workshop = x === 180 && z === -60;
       const park = parkAt(x,z), site = siteAt(x,z);
       if(site==="terminal"){
@@ -312,6 +314,10 @@ export function city(scene, pavement, phase, sunDir, clock) {
               l: l / 2 + 0.38,
             });
             box(0x51565e, u, h + 0.16, v, w + 0.5, 0.32, l + 0.5);
+            if (x === roastSpot.block[0] && z === roastSpot.block[1] && i === roastSpot.corner[0] && j === roastSpot.corner[1])
+              roastBoard(root, { x: u, z: v + l / 2 - 4.5, y: h + 0.32 });
+            else if (anthropic && i === roastSpot.corner[0] && j === roastSpot.corner[1] && roastExtra(x, z) > 0)
+              roastBoard(root, { x: u, z: v + l / 2 - 4.5, y: h + 0.32 }, roastExtra(x, z), 0);
             if(region==="in" && !residence) {
               // Projecting sunshades and stepped pastel parapets along the sea.
               const accent=[0x28787b,0xc16c46,0x6278a4,0xb18844][Math.abs((x+z)/120+i+j)%4];

@@ -3,6 +3,8 @@ import { mode } from "./mode.js";
 import { district, road, snap } from "./navigation.js";
 import { ARM, BODY, HEAD, HIP, LEG, figure, shoulders } from "./people.js";
 import { slipAt, slipHeight } from "./river.js";
+import { locomote, THIGH, SHIN, SOLE } from "./locomotion.js";
+import { gait } from "./explore.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
@@ -37,6 +39,26 @@ const metal = (color, roughness, metalness) => new T.MeshStandardMaterial({ colo
   gold = metal(0xd9a94a, 0.28, 0.9),
   glass = metal(0x07090c, 0.08, 0.2);
 
+// Shapes that every person carries (the cuffs, the pistol, the phone) are the
+// same for everybody, so they are made once and shared.
+const kept = new Map();
+const keep = (key, make) => {
+  let g = kept.get(key);
+  if (!g) kept.set(key, (g = make()));
+  return g;
+};
+const roundBox = (w, h, d, r) => keep("box" + [w, h, d, r], () => new RoundedBoxGeometry(w, h, d, 2, r));
+const cylinder = (...a) => keep("cyl" + a, () => new T.CylinderGeometry(...a));
+const torus = (...a) => keep("torus" + a, () => new T.TorusGeometry(...a));
+const sphere = (...a) => keep("ball" + a, () => new T.SphereGeometry(...a));
+const blob = new T.PlaneGeometry(1.04, 1.34),
+  dusk = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    vertexShader: "varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: "varying vec2 st;void main(){float d=length(st-.5);gl_FragColor=vec4(.015,.02,.035,.46*(1.-smoothstep(.0,.5,d)));}",
+  });
+
 // For each pose: how far the palms turn down, then the left and the right hand.
 const palms = {
   table: [1.35, "relaxed", "relaxed"],
@@ -63,7 +85,7 @@ const palms = {
 export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
   const police = outfit === "police",
     // The player is whoever was picked at the start.
-    who = outfit.face ? outfit : someone(scene, outfit || { criminal: "criminal", police: "officer" }[mode] || ""),
+    who = outfit.face ? outfit : someone(scene, outfit || { criminal: "criminal", police: "officer", anthropic: "anthropic" }[mode] || ""),
     woman = !!who.woman,
     booted = who.shoes[0] === "boot";
   const root = new T.Group();
@@ -83,8 +105,8 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
     mesh.castShadow = mesh.receiveShadow = true;
     return mesh;
   }
-  const box = (parent, mat, x, y, z, w, h, d, r = 0.004) => part(parent, new RoundedBoxGeometry(w, h, d, 2, r), mat, x, y, z);
-  const tube = (parent, mat, points, r) => part(parent, new T.TubeGeometry(new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p))), 40, r, 8), mat);
+  const box = (parent, mat, x, y, z, w, h, d, r = 0.004) => part(parent, roundBox(w, h, d, r), mat, x, y, z);
+  const tube = (parent, mat, points, r) => part(parent, keep("tube" + points + r, () => new T.TubeGeometry(new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p))), 40, r, 8)), mat);
   const hip = joint(root, 0, HIP, 0),
     body = joint(hip, 0, BODY, 0),
     head = joint(body, ...HEAD);
@@ -102,22 +124,22 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
       const meter = joint(hand, -0.018, -0.335, 0);
       box(meter, polymer, 0, 0, 0.012, 0.026, 0.032, 0.1, 0.008);
       box(meter, polymer, 0, -0.02, -0.074, 0.074, 0.15, 0.07, 0.012);
-      const lens = part(meter, new T.CylinderGeometry(0.03, 0.033, 0.03, 28), polymer, 0, -0.107, -0.074);
-      part(lens, new T.CylinderGeometry(0.026, 0.026, 0.004, 28), glass, 0, -0.0155, 0);
+      const lens = part(meter, cylinder(0.03, 0.033, 0.03, 28), polymer, 0, -0.107, -0.074);
+      part(lens, cylinder(0.026, 0.026, 0.004, 28), glass, 0, -0.0155, 0);
       box(meter, metal(0x62d9ae, 0.3, 0), 0, 0.056, -0.074, 0.05, 0.004, 0.034, 0.001);
       hand.userData.meter = meter;
     }
     // Handcuffs, only there when the pose asks for them.
     const cuff = new T.Group();
     for (const y of [-0.238, -0.246]) {
-      const loop = new T.Mesh(new T.TorusGeometry(0.0335, 0.0042, 8, 28), steel);
+      const loop = new T.Mesh(torus(0.0335, 0.0042, 8, 28), steel);
       loop.rotation.x = Math.PI / 2;
       loop.position.y = y;
       cuff.add(loop);
     }
     if (s > 0)
       for (let j = 1; j < 6; j++) {
-        const link = new T.Mesh(new T.TorusGeometry(0.0085, 0.0022, 6, 14), steel);
+        const link = new T.Mesh(torus(0.0085, 0.0022, 6, 14), steel);
         link.position.set(-0.034 - j * 0.0125, -0.242, 0);
         link.rotation.x = j % 2 ? 0 : Math.PI / 2;
         cuff.add(link);
@@ -131,22 +153,22 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
   if (who.chain) tube(body, gold, [[-0.075, 0.5, 0.012], [-0.078, 0.47, -0.07], [-0.045, 0.4, -0.132], [0, 0.365, -0.142], [0.045, 0.4, -0.132], [0.078, 0.47, -0.07], [0.075, 0.5, 0.012]], 0.0032);
   if (who.stethoscope) {
     tube(body, polymer, [[-0.04, 0.3, -0.155], [-0.07, 0.4, -0.142], [-0.086, 0.485, -0.07], [-0.06, 0.52, 0.045], [0.06, 0.52, 0.045], [0.086, 0.485, -0.07], [0.075, 0.4, -0.142], [0.05, 0.27, -0.16]], 0.0052);
-    part(body, new T.CylinderGeometry(0.019, 0.017, 0.011, 24), steel, -0.04, 0.29, -0.158).rotation.x = Math.PI / 2;
+    part(body, cylinder(0.019, 0.017, 0.011, 24), steel, -0.04, 0.29, -0.158).rotation.x = Math.PI / 2;
   }
   if (who.headset) {
-    const band = part(head, new T.TorusGeometry(0.1, 0.006, 8, 30, Math.PI), polymer, 0, 0.165, 0.004);
+    const band = part(head, torus(0.1, 0.006, 8, 30, Math.PI), polymer, 0, 0.165, 0.004);
     band.scale.y = 1.16;
     for (const s of [-1, 1]) {
-      const cup = part(head, new T.CylinderGeometry(0.034, 0.03, 0.026, 24), polymer, s * 0.094, 0.138, 0.01);
+      const cup = part(head, cylinder(0.034, 0.03, 0.026, 24), polymer, s * 0.094, 0.138, 0.01);
       cup.rotation.z = (-s * Math.PI) / 2;
     }
     tube(head, polymer, [[-0.1, 0.128, 0.0], [-0.1, 0.095, -0.05], [-0.075, 0.072, -0.1], [-0.035, 0.07, -0.122]], 0.0026);
-    part(head, new T.SphereGeometry(0.0085, 12, 10), polymer, -0.033, 0.07, -0.123);
+    part(head, sphere(0.0085, 12, 10), polymer, -0.033, 0.07, -0.123);
   }
   // A bandage round the head, for those who needed one.
   const bandage = new T.Group();
   if (outfit) {
-    const wrap = part(bandage, new T.CylinderGeometry(0.0985, 0.096, 0.042, 40, 1, true), gauze, 0, 0.198, 0.002);
+    const wrap = part(bandage, cylinder(0.0985, 0.096, 0.042, 40, 1, true), gauze, 0, 0.198, 0.002);
     wrap.scale.z = 1.17;
     wrap.rotation.x = 0.1;
     gauze.side = T.DoubleSide;
@@ -154,28 +176,14 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
   }
   bandage.visible = false;
   head.add(bandage);
-  const shade = part(
-    root,
-    new T.PlaneGeometry(1.04, 1.34),
-    new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      vertexShader:
-        "varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader:
-        "varying vec2 st;void main(){float d=length(st-.5);gl_FragColor=vec4(.015,.02,.035,.46*(1.-smoothstep(.0,.5,d)));}",
-    }),
-    0,
-    0.013,
-    0,
-  );
+  const shade = part(root, blob, dusk, 0, 0.013, 0);
   shade.castShadow = false;
   shade.rotation.x = -Math.PI / 2;
   // A phone in the right hand, for whoever needs one.
   const mobile = new T.Group();
   box(mobile, polymer, 0, 0, 0, 0.0085, 0.15, 0.072, 0.004);
   box(mobile, glass, -0.0042, 0, 0, 0.0016, 0.144, 0.067, 0.0006);
-  for (const z of [0.018, 0.0]) part(mobile, new T.CylinderGeometry(0.006, 0.006, 0.003, 16), glass, 0.005, 0.056, z).rotation.z = Math.PI / 2;
+  for (const z of [0.018, 0.0]) part(mobile, cylinder(0.006, 0.006, 0.003, 16), glass, 0.005, 0.056, z).rotation.z = Math.PI / 2;
   mobile.position.set(-0.03, -0.35, -0.012);
   limbs[1].hand.add(mobile);
   mobile.visible = false;
@@ -186,11 +194,11 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
     grip.rotation.x = 0.2;
     box(pistol, polymer, 0, -0.052, -0.036, 0.024, 0.128, 0.02, 0.004); // the frame
     box(pistol, gunmetal, 0, -0.062, -0.058, 0.0255, 0.182, 0.027, 0.004); // the slide
-    const barrel = part(pistol, new T.CylinderGeometry(0.0068, 0.0068, 0.012, 16), gunmetal, 0, -0.155, -0.056);
-    part(barrel, new T.CylinderGeometry(0.0045, 0.0045, 0.013, 12), polymer);
+    const barrel = part(pistol, cylinder(0.0068, 0.0068, 0.012, 16), gunmetal, 0, -0.155, -0.056);
+    part(barrel, cylinder(0.0045, 0.0045, 0.013, 12), polymer);
     for (const [y, w] of [[-0.145, 0.004], [0.018, 0.012]]) box(pistol, polymer, 0, y, -0.074, w, 0.006, 0.006, 0.001); // the sights
     for (let i = 0; i < 6; i++) box(pistol, polymer, 0, 0.012 - i * 0.005, -0.058, 0.0262, 0.0018, 0.022, 0.0005);
-    const guard = part(pistol, new T.TorusGeometry(0.016, 0.0025, 6, 20), polymer, 0, -0.036, -0.013);
+    const guard = part(pistol, torus(0.016, 0.0025, 6, 20), polymer, 0, -0.036, -0.013);
     guard.rotation.y = Math.PI / 2;
     box(pistol, polymer, 0, -0.034, -0.018, 0.005, 0.005, 0.014, 0.001); // the trigger
     pistol.position.set(-0.02, -0.333, 0.0);
@@ -222,12 +230,20 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
     forearm.quaternion.setFromUnitVectors(down, goal.applyQuaternion(undo.copy(arm.quaternion).invert()));
   }
   // The way from one pose to the next takes a moment.
-  const joints = [body, head, ...limbs.flatMap((l) => [l.thigh, l.shin, l.foot, l.arm, l.forearm])],
+  const joints = [body, head, ...limbs.flatMap((l) => [l.thigh, l.shin, l.foot, l.arm, l.forearm]), hip],
     shown = joints.map(() => new T.Quaternion());
   let posed = "",
     easing = 0,
     clock = 0,
     height = 0;
+  // How far into moving (0 standing, 1 on the move) and how fast (0 walk, 1
+  // run, 2 sprint), eased so that nobody snaps from one to the other. The step
+  // count stays where it was while they come to a stop.
+  let go = 0,
+    pace = 0,
+    cycle = 0;
+  const seed = Math.random() * 10,
+    rig = { hip, body, head, limbs };
   return (w, show, time) => {
     root.visible = !!w && show && !w.hidden;
     if (!root.visible) {
@@ -241,13 +257,25 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
       easing = 0.55;
     }
     for (const j of joints) j.rotation.set(0, 0, 0);
-    look.carry(!w.held);
+    // In police hands. A walker also counts how long it has been on the move
+    // in `held`, which is not the same thing.
+    const caught = w.held === true;
+    look.carry(!caught);
     look.update(time, { talking: !!w.talking, asleep: w.pose === "asleep" });
     bandage.visible = !!w.bandage;
     const moving = !!w.remaining,
       run = moving && w.run,
       sprint = run && w.sprint;
     const phase = (w.steps + w.progress) * Math.PI;
+    {
+      const k = dt >= 0.5 ? 1 : 1 - Math.exp(-dt * 7);
+      go += ((moving ? 1 : 0) - go) * k;
+      if (moving) {
+        pace += ((w.dash || sprint ? 2 : run ? 1 : 0) - pace) * (dt >= 0.5 ? 1 : 1 - Math.exp(-dt * 5));
+        cycle = w.steps + w.progress;
+      }
+      if (go < 0.002) go = 0;
+    }
     const curb =
       !road(w.x, w.z) && (w.x < -9 || (district(w.x, w.z) && Math.min(Math.abs(w.x - snap(w.x)), Math.abs(w.z - snap(w.z))) > 9));
     root.position.set(w.x, (curb ? 0.12 : 0.01) + slipHeight(slipAt(w.x, w.z)?.along ?? 0), w.z);
@@ -260,28 +288,25 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
     if (w.lift) root.position.y += w.lift;
     // Standing still, the whole body turns to whoever is being aimed at. On the
     // move only the upper half does.
-    const aim = w.aim && !w.held ? w.aim : null,
+    const aim = w.aim && !caught ? w.aim : null,
       toward = aim ? Math.atan2(w.x - aim.x, w.z - aim.z) : 0;
     if (aim && !moving) root.rotation.y = toward;
-    pistol.visible = !!w.armed && !w.down && !w.held;
-    let reach = 0;
-    body.rotation.x = sprint ? -0.36 : run ? -0.21 : moving ? -0.068 : -0.016 + 0.009 * Math.sin(time * 2);
-    body.rotation.y = moving ? 0.115 * Math.cos(phase) : 0;
-    head.rotation.x = -body.rotation.x * 0.67;
+    pistol.visible = !!w.armed && !w.down && !caught;
+    // Walking, running and standing about: see locomotion.js.
+    hip.position.x = 0;
+    const stride0 = w.stride ?? gait(w).stride,
+      stand = locomote(rig, {
+        cycle,
+        go,
+        pace,
+        size: stride0 / (0.74 + 0.36 * Math.min(1, pace) + 0.25 * Math.max(0, pace - 1)),
+        time,
+        seed,
+        booted,
+      });
     for (const { s, thigh, shin, foot, arm, forearm, hand, cuff } of limbs) {
       const stride = moving ? s * Math.cos(phase) : 0;
       const flex = moving ? Math.max(0, s * Math.sin(phase)) : 0;
-      const knee = 0.095 + flex * (sprint ? 1.72 : run ? 1.34 : 0.78);
-      thigh.rotation.x = 0.05 - stride * (sprint ? 0.95 : run ? 0.69 : 0.425) + flex * (sprint ? 0.62 : 0.38);
-      shin.rotation.x = -knee;
-      // Keep the planted sole on the pavement through the full stride.
-      reach = Math.max(reach, 0.43 * Math.cos(thigh.rotation.x) + 0.417 * Math.cos(thigh.rotation.x - knee));
-      // An ankle only goes so far, and less in a boot.
-      foot.rotation.x = Math.max(booted ? -0.45 : -0.75, Math.min(booted ? 0.3 : 0.45, knee - thigh.rotation.x - 0.44 * flex));
-      arm.rotation.x = stride * (sprint ? 1.15 : run ? 0.84 : 0.46) - (run ? 0.52 : 0.16);
-      forearm.rotation.x = sprint ? 1.5 : run ? 1.18 : 0.27 + flex * 0.18;
-      arm.rotation.z = s * 0.105;
-      forearm.rotation.z = 0;
       cuff.visible = w.pose === "cuffed" || w.pose === "table";
       if (hand.userData.meter) hand.userData.meter.visible = w.pose === "radar";
       if(w.pose==="radar"){
@@ -474,7 +499,46 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
     shade.visible = !seated && w.pose !== "asleep" && !w.lift;
     const bent = w.pose === "inspect" && (time * 0.5) % 2 > 1;
     const low = { kneel: 0.5, lift: 0.8, hurt: 0.15 }[w.pose] ?? (bent ? 0.84 : undefined);
-    hip.position.y = low ?? (seated ? 0.545 : reach + 0.099 + (run ? 0.12 * Math.cos(phase) ** 2 : 0));
+    hip.position.y = low ?? (seated ? 0.545 : stand);
+    // Poses that put the legs somewhere of their own sit square on the hips.
+    if (low !== undefined || seated || /^(asleep|propped|dizzy)$/.test(w.pose ?? "")) {
+      hip.rotation.set(0, 0, 0);
+      hip.position.x = 0;
+      body.rotation.z = 0;
+    }
+    // A jump: legs tuck up on the way, reach down for the ground, then the knees
+    // take the landing.
+    const air = w.air > 0 ? w.air : 0;
+    if (air || w.land > 0) {
+      const up = air ? Math.min(1, (w.airTime ?? 0) / 0.16) : 0,
+        reaching = air && w.vy < 0 ? Math.min(1, -w.vy / 3.2) : 0,
+        tuck = up * (1 - 0.65 * reaching),
+        // The knees give most a moment after touching down, then straighten.
+        give = air ? 0 : 0.85 * Math.sin(Math.PI * Math.min(1, Math.max(0, 1 - w.land)));
+      hip.rotation.set(0, hip.rotation.y * (1 - up), 0);
+      hip.position.x *= 1 - up;
+      let ground = 0;
+      for (const { s, thigh, shin, foot, arm, forearm } of limbs) {
+        const lead = s > 0 ? 1 : 0.6;
+        thigh.rotation.set(thigh.rotation.x + (0.95 * lead - thigh.rotation.x) * tuck + 0.68 * give, 0, s * 0.04 * tuck);
+        shin.rotation.set(shin.rotation.x + (-1.45 * lead - shin.rotation.x) * tuck - 1.25 * give, 0, 0);
+        const sole = thigh.rotation.x + shin.rotation.x;
+        foot.rotation.set(air ? foot.rotation.x + (-0.35 - foot.rotation.x) * tuck : Math.max(-0.8, Math.min(0.48, -sole)), 0, 0);
+        ground = Math.max(ground, THIGH * Math.cos(thigh.rotation.x) + SHIN * Math.cos(thigh.rotation.x + shin.rotation.x));
+        if (!w.pose && !aim) {
+          // Arms swing up with the jump and out for balance.
+          const lift = Math.max(tuck, give * 0.5);
+          arm.rotation.set(arm.rotation.x + ((s > 0 ? 0.5 : 0.38) - arm.rotation.x) * lift, 0, s * (0.105 + 0.42 * lift));
+          forearm.rotation.set(forearm.rotation.x + (0.8 - forearm.rotation.x) * lift, 0, 0);
+        }
+      }
+      body.rotation.x += -0.1 * tuck - 0.3 * give;
+      head.rotation.x += 0.08 * tuck + 0.18 * give;
+      hip.position.y = air ? stand : ground + SOLE;
+    }
+    root.position.y += air;
+    shade.position.y = 0.013 - air;
+    shade.scale.setScalar(1 - Math.min(0.45, air * 0.6));
     if (w.duck) {
       // Bend at the knees and the waist to get under the roof of a car.
       body.rotation.x -= 0.95 * w.duck;
@@ -536,7 +600,7 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
       pistol.quaternion.setFromEuler(level.set(Math.PI / 2, toward, 0, "YXZ")).premultiply(undo);
     } else pistol.quaternion.identity();
     // Where somebody else can take hold of them.
-    if (w.held) {
+    if (caught) {
       const m = (w.marks ??= { wrists: [new T.Vector3(), new T.Vector3()], elbow: new T.Vector3(), head: new T.Vector3() });
       limbs.forEach(({ forearm }, i) => {
         forearm.updateWorldMatrix(true, false);

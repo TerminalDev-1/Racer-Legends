@@ -1,4 +1,5 @@
 import { region, world } from "./world.js";
+import { anthropic } from "./mode.js";
 // Who everybody is and what they wear. `pedestrian(scene, name)` looks names up
 // here. Faces, hair and clothes are named after the parts in tools/sculpt.
 const gold = 0xd9a94a;
@@ -57,6 +58,12 @@ export const passers = [
   passer(5, "jacket", { color: 0xc9b79c, second: 0x5a4c3a }, 0xe0b08e, 0x5b3520, 0x4b6f78, 0x1d2638, tan),
   passer(5, "jacket", { color: 0x8a3f4e, second: 0x24161b }, 0x80523a, 0x100c0a, 0x2a160a, 0x23262d, pale),
 ];
+// Anthropic mode: faces removed for safety. Up close everybody on the pavement
+// has a smooth mannequin head with nothing on it (people.js). Further off the
+// crowd keeps its usual builds, all in mannequin cream, which reads the same.
+export const MASK = 0xe2d7c4;
+const faceless = (who) => ({ ...who, hairColour: MASK, skin: 0xd8ccb9, beard: false, blank: true });
+if (anthropic) passers.forEach((who, i) => (passers[i] = faceless(who)));
 
 // ---- Uniforms ----------------------------------------------------------------
 const force = {
@@ -101,6 +108,7 @@ const you = { face: "ravi", skin: 0xb88462, hairColour: 0x17100c, iris: 0x3f2613
 export const wardrobe = {
   "": { ...you, hair: "under", hat: ["cap", { color: 0x25344b, second: 0xe8e2d4 }], top: ["jacket", { color: "yours", second: 0x1b1d22 }], legs: jeans(0x26395a), shoes: trainers(0xeceae4, 0xf4f2ee, 0x9aa3ab), pack: { color: 0x3c5154, second: 0x24302f, third: 0xd98a3c } },
   criminal: { ...you, hair: "balaclava", hairColour: 0x15161a, top: ["jacket", { color: 0x17181c, second: 0x101114 }], hood: { color: 0x131418 }, legs: work(0x121317), shoes: boots, gloves: { color: 0x101113, rough: 0.9 }, pack: { color: 0x1a1c21, second: 0x121317, third: 0x2a2d33 } },
+  anthropic: faceless({ ...you, top: ["tee", { color: 0xc8643c, second: 0xf2e6d6, pattern: 1 }], legs: jeans(0x26395a), shoes: trainers(0xeceae4, 0xf4f2ee, 0x9aa3ab) }),
   inmate: { ...you, hair: "crop", top: ["shirt", { color: 0xd9661a, word: 2 }], legs: slacks(0xcf5f16), shoes: trainers(0xdedad0, 0xe9e6df, 0xcac6bc) },
   police: officers.map(uniform),
   // The player, on duty.

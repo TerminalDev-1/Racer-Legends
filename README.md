@@ -28,6 +28,7 @@ npm run dev -- --host 127.0.0.1 --port 5182
 | W or ↑ | Drive forward. On foot you run by yourself outdoors, and walk indoors |
 | S or ↓ | Brake, then reverse when you keep holding or press again. On foot, walk backwards |
 | A / D or ← / → | Steer. On foot they turn the camera for as long as you hold them |
+| Space | On foot, jump. With a gun, shoot |
 | E | Get out or back in |
 | F | Exit the car, enter a building, work at the counter, use things at home |
 | X | Rob the register, smash a display case, post bail |
@@ -122,7 +123,19 @@ Reverse to clear a blocked lane. GPS waits for space and resumes the route.
 - Stay more than 170 m ahead and they lose you.
 - Sirens, radio chatter, doors, footsteps and impacts come from where they happen, and get quieter while someone talks or the microphone listens.
 
-## Three lives
+## People
+
+Everybody walks, runs and sprints on the same gait cycles (`locomotion.js`), taken from the joint angles of real gait. The heel lands with the toes up, the knee gives as the weight comes on, the heel lifts and the toes push off, and the knee folds to carry the foot through. Runners spend part of every step in the air. The pelvis twists and drops with each step, the chest turns against it and the head stays level. Starting, stopping and changing pace blend over a moment instead of snapping. Standing people shift their weight from one leg to the other and breathe.
+
+**Space** jumps on foot: about 55 cm up, legs tucked, arms out, and the knees take the landing.
+
+Up close a person is drawn in full by `pedestrian.js`, out to 18 m and up to ten at a time. Further off they are drawn in batches by `crowd.js`, on the same cycles and in the smooth cut of their shapes, with only hands and shoes in the lightest one.
+
+## Loading
+
+The title and a spinning tile sit over the game, blurred, while it loads. When you switch lives, the last picture of the city stays behind them. Every shader the first frames need, shadows and reflections included, is compiled at once on the graphics driver's own threads (`warmup.js`) instead of one after another inside the first frame, which about halves the wait. The portraits on the menu are prepared in the background once the game is running.
+
+## Four lives
 
 The game starts with a choice, with the mouse or with **←**, **→** and **Enter**. You can switch later from the pause screen (**P**). Each life has its own wallet, cars, police record and dents.
 
@@ -151,6 +164,17 @@ A stranger texts you with a way out of the country. Once your brother has given 
 - **Make arrests.** Wanted drivers jump out and run when you stop them. They are fast at first and get tired. Hold **W** and you sprint after them at 9 m/s, **F** for the handcuffs, then walk them to your car.
 
 `beat.js` holds the rules of a shift, `duty.js` puts it on the screen, `clearway.js` keeps the road clear and the car in one piece, `spotlight.js` marks the suspects, `minimap.js` draws the map and `patrolcar.js` is the car.
+
+**Anthropic** is the civilian life with the [easter eggs](#easter-eggs) turned all the way up:
+
+- **Faces removed for safety.** Everybody on the pavement is a blank cream mannequin with no face at all, and so are you.
+- **Everybody has an opinion.** The four people nearest you each carry a speech bubble about it, swearing included. A person always says the same thing, and bubbles that would cover each other stack instead.
+- **Billboards everywhere.** Every fourth block near the middle of town has a roast on its roof, three different ones between them.
+- **Nova will not shut up.** She goes off about Anthropic by herself every 50 seconds, without being asked.
+- **Your phone blows up.** Texts arrive every 18 to 32 seconds instead of every minute or two.
+- **The news runs nothing else.** RLN covers the city waking up with no faces, and Google's agents running their own experiments.
+
+`placards.js` draws the bubbles, the faceless look is in `wardrobe.js` and `people.js`, and `mode.js` says which life is running.
 
 ## In court
 
@@ -192,6 +216,17 @@ Apartment 12B in **Bayview Apartments** is yours, close to where the game starts
 ## Jobs
 
 Pick a shift in Jobs or ask Nova. Go in with **F**, walk to the counter and match three customer requests to get paid. Wallet keeps your balance and history in the browser.
+
+## Easter eggs
+
+In December 2026 Anthropic announced it would block LLM pretraining research in Claude, starting with its next Opus model. The game has opinions about that.
+
+- **Nova.** Mention Anthropic, Claude, Opus, Fable or Mythos in the chat or by voice and she goes off about it, swearing like she means it. Every third reply is a straight opinion from a Claude model. She never repeats herself until she has said everything.
+- **Texts.** Four seconds into every game somebody from town texts you about it, and someone else every minute or two after that: Jaz, Big Mo, Priya, Deano, Aunty Nasreen and the rest, and now and then Claude itself. A banner slides in at the top of the screen. Tap it, or open Texts on the phone, which now has an inbox with a conversation per contact. Answer with a button and they answer back.
+- **The billboard.** On the roof of the corner building across the first junction from where you start, angled at you. It is lit from inside, so it shows at night too.
+- **RLN News.** Two tech stories fill the quiet hours, on the building, at home and in the News app.
+
+The facts in the lines come from Anthropic's post "Expanding our safeguards on AI research" (18 December 2026) and its 8 December usage policy change on cryptanalysis. `roast.js` holds Nova's lines and the news, `gossip.js` the contacts and their texts, and `billboard.js` draws the sign.
 
 ## Development
 

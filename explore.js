@@ -1,4 +1,7 @@
 export const STEP = 0.74;
+// A standing jump clears about 55 cm and lasts about 0.6 s.
+export const JUMP = 3.8,
+  GRAVITY = 13;
 // Keep spoken step counts in the same units regardless of the pace.
 export function gait(w) {
   const rate = w.sprint ? (w.dash ? 5.3 : 4.6) : w.run ? 3.7 : 3;
@@ -130,7 +133,35 @@ export class Walker {
     this.yaw = angle;
     this.steps = 0;
     this.offset = 0;
+    // Jumping: height off the ground, upward speed, seconds in the air, and
+    // how much of the landing is still in the knees (1 just landed, 0 done).
+    this.air = 0;
+    this.vy = 0;
+    this.airTime = 0;
+    this.land = 0;
     this.stop();
+  }
+  // Off both feet. A sprinter goes a little higher.
+  jump(power = 1) {
+    if (this.air > 0 || this.land > 0.55) return false;
+    this.vy = JUMP * power;
+    this.air = 1e-4;
+    this.airTime = 0;
+    this.land = 0;
+    return true;
+  }
+  // Gravity, every frame. "Landed" on the frame the feet touch down.
+  fall(dt) {
+    if (this.land > 0) this.land = Math.max(0, this.land - dt / 0.34);
+    if (!(this.air > 0)) return;
+    this.airTime += dt;
+    // Exact under constant gravity, so the jump is the same at any frame rate.
+    this.air += this.vy * dt - 0.5 * GRAVITY * dt * dt;
+    this.vy -= GRAVITY * dt;
+    if (this.air > 0) return;
+    this.air = this.vy = 0;
+    this.land = 1;
+    return "Landed";
   }
   stop() {
     this.manual = false;

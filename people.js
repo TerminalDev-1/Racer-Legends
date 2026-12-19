@@ -145,8 +145,20 @@ export function figure(j, who, keen = 1) {
       return part;
     };
     const flesh = skin(who.skin, who.hairColour);
-    if (who.face) {
-      add("head-" + who.face, skin(who.skin, who.hairColour, { speak }), j.head);
+    if (who.blank) {
+      // A mannequin's head: smooth, with nothing on the front at all.
+      const doll = new T.MeshStandardMaterial({ color: who.skin, roughness: 0.48 });
+      const egg = new T.Mesh(new T.SphereGeometry(1, 40, 28), doll),
+        neck = new T.Mesh(new T.CylinderGeometry(0.044, 0.06, 0.15, 24), doll);
+      egg.scale.set(0.087, 0.115, 0.097);
+      egg.position.set(0, 0.13, -0.012);
+      neck.position.set(0, 0.0, 0.004);
+      for (const m of [egg, neck]) {
+        m.castShadow = m.receiveShadow = true;
+        j.head.add(m);
+      }
+    } else if (who.face) add("head-" + who.face, skin(who.skin, who.hairColour, { speak }), j.head);
+    if (who.face && !who.blank) {
       const white = eyeball(who.iris ?? 0x4a2c18);
       for (const s of [-1, 1]) {
         const m = new T.Mesh(ball, white),
@@ -161,7 +173,7 @@ export function figure(j, who, keen = 1) {
       }
     }
     const kind = { buzz: 1, curls: 2, balaclava: 3, wig: 4 }[who.hair] ?? 0;
-    if (who.hair) add("hair-" + who.face + "-" + who.hair, hairy(who.hairColour, kind, kind === 3 ? speak : null), j.head);
+    if (who.hair && !who.blank) add("hair-" + who.face + "-" + who.hair, hairy(who.hairColour, kind, kind === 3 ? speak : null), j.head);
     if (who.beard) add("beard-" + who.face, hairy(who.beardColour ?? who.hairColour, 1, speak), j.head, { last: 1, shadow: false });
     if (who.hat) add("hat-" + who.hat[0], wearing(who.hat[0], who.hat[1]), j.head);
     if (who.hood) add("hat-hood", wearing("hood", who.hood), j.body).m.position.set(...HEAD);

@@ -10,7 +10,10 @@ import { companion, hiring } from "./companion.js";
 import { phrase } from "./minds.js";
 import { places, zone } from "./navigation.js";
 import { command } from "./commands.js";
-import { criminal, onDuty } from "./mode.js";
+import { anthropic, criminal, onDuty } from "./mode.js";
+import { roast, nextRoast } from "./roast.js";
+import { Gossip, FAST, GAP, contacts, replies as comebacks } from "./gossip.js";
+import { STRANGER } from "./escape.js";
 
 const $ = (id) => document.getElementById(id);
 export function apps(act, life, api, show) {
@@ -141,7 +144,12 @@ export function apps(act, life, api, show) {
       list.scrollTop = was;
     }
     if (name === "news") headlines();
-    if (name === "texts") renderTexts();
+    if (name === "texts") {
+      // From the home screen it opens on the inbox, from a banner on that conversation.
+      thread = jump;
+      jump = null;
+      renderTexts();
+    }
     if (name === "wallet") {
       const list = $("wallet");
       list.replaceChildren();
@@ -197,13 +205,63 @@ export function apps(act, life, api, show) {
     }
   }
   let lastTyping = "";
+  // Texts: an inbox of conversations, and one conversation at a time.
+  let thread = null,
+    jump = null;
+  const gossip = new Gossip(globalThis.localStorage, (name, data) => {
+    if (name !== "text" || !data.from) return;
+    const open = !$("phone").hidden && !$("texts").hidden;
+    if (open) {
+      if (thread === data.name) gossip.read(data.name);
+      renderTexts();
+    } else {
+      document.querySelector('.apps [data-page="texts"]')?.classList.add("unread");
+      $("gps").classList.add("unread");
+      toast(data.name, data.text);
+    }
+    life.force?.sound?.ding?.();
+  }, Math.random, anthropic ? FAST : GAP);
+  // Anthropic mode: Nova rants on her own, about every 50 seconds.
+  let rant = 12;
+  let toastTimer = 0;
+  function toast(name, text) {
+    const el = $("textToast");
+    el.querySelector(".avatar").textContent = name[0];
+    el.querySelector(".avatar").style.background = contacts[name] ?? "#5a6b80";
+    el.querySelector("b").textContent = name;
+    el.querySelector(".toastText").textContent = text;
+    el.hidden = false;
+    document.body.classList.add("texting");
+    el.classList.remove("in");
+    void el.offsetWidth;
+    el.classList.add("in");
+    el.onclick = () => {
+      el.hidden = true;
+      document.body.classList.remove("texting");
+      jump = name;
+      show(true, "texts");
+    };
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.hidden = true;
+      document.body.classList.remove("texting");
+    }, 5500);
+  }
+  function avatar(parent, name, color) {
+    const a = add(parent, "span", name === STRANGER ? "?" : name[0], "avatar");
+    a.style.background = color ?? "#5a6b80";
+    return a;
+  }
   function renderTexts() {
     const log = $("textLog"),
       replies = $("textReplies"),
       esc = life.escape;
-    document.querySelector('.apps [data-page="texts"]')?.classList.remove("unread");
-    $("gps").classList.remove("unread");
     log.replaceChildren();
+    replies.replaceChildren();
+    $("pageTitle").textContent = thread ?? "Messages";
+    if (thread === null) return inbox(log);
+    if (thread !== STRANGER) return conversation(log, replies);
+    document.querySelector('.apps [data-page="texts"]')?.classList.remove("unread");
     if (!esc.log.length && !esc.typing) {
       add(log, "p", "No messages yet. If the heat gets too high, you have a contact.", "textEmpty");
     }
@@ -220,7 +278,6 @@ export function apps(act, life, api, show) {
     }
     lastTyping = esc.typing;
     log.scrollTop = log.scrollHeight;
-    replies.replaceChildren();
     for (const [id, label] of esc.replies) {
       const btn = add(replies, "button", label, "textReply");
       btn.onclick = () => {
@@ -231,17 +288,67 @@ export function apps(act, life, api, show) {
       };
     }
   }
+  function inbox(log) {
+    $("gps").classList.remove("unread");
+    const rows = [...gossip.inbox];
+    const esc = life.escape,
+      last = esc.log.at(-1);
+    // The stranger stays on top: that one can get you out of the country.
+    rows.unshift({
+      name: STRANGER,
+      last: { from: last?.from, text: esc.typing ? "typing…" : last?.text ?? "If the heat gets too high, text me." },
+      unread: !!esc.typing || (!!last?.from && !seenStranger),
+    });
+    if (!rows.some((r) => r.unread)) document.querySelector('.apps [data-page="texts"]')?.classList.remove("unread");
+    for (const row of rows) {
+      const item = add(log, "button", "", "thread" + (row.unread ? " unread" : ""));
+      avatar(item, row.name, row.color);
+      const body = add(item, "span", "", "threadBody");
+      add(body, "b", row.name);
+      add(body, "span", (row.last.from ? "" : "You: ") + row.last.text, "threadLast");
+      item.onclick = () => {
+        thread = row.name;
+        if (row.name === STRANGER) seenStranger = true;
+        else gossip.read(row.name);
+        renderTexts();
+      };
+    }
+  }
+  let seenStranger = !life.escape.log.at(-1)?.from;
+  function conversation(log, replies) {
+    gossip.read(thread);
+    for (const m of gossip.threads[thread] ?? []) add(log, "p", m.text, m.from ? "msg" : "msg mine");
+    if (gossip.typing === thread) add(log, "p", "typing…", "msg typing");
+    lastTyping = gossip.typing;
+    log.scrollTop = log.scrollHeight;
+    if (thread === "Claude" || gossip.queue.length) return;
+    for (const [id, label] of comebacks) {
+      const btn = add(replies, "button", label, "textReply");
+      btn.onclick = () => {
+        gossip.reply(thread, id);
+        renderTexts();
+      };
+    }
+  }
   life.os.change = () => {
     if (!$("phone").hidden && !$("news").hidden) headlines();
   };
   life.os.text = (data) => {
+    if (data?.from) seenStranger = !$("phone").hidden && !$("texts").hidden && thread === STRANGER;
     if (!$("phone").hidden && !$("texts").hidden) renderTexts();
     else if (data?.from) document.querySelector('.apps [data-page="texts"]')?.classList.add("unread");
   };
   if (criminal || onDuty) document.querySelector('.apps [data-page="jobs"]').lastChild.textContent = criminal ? "Scores" : "Duty";
   for (const el of document.querySelectorAll("[data-page]"))
     el.onclick = () => page(el.dataset.page);
-  $("goHome").onclick = $("homeLine").onclick = () => page("home");
+  $("homeLine").onclick = () => page("home");
+  // Inside a conversation, back goes to the inbox first.
+  $("goHome").onclick = () => {
+    if (!$("texts").hidden && thread !== null) {
+      thread = null;
+      renderTexts();
+    } else page("home");
+  };
   for (const app of ["maps", "wallet", "jobs", "cars", "news", "texts"])
     tools.set("open " + app, () => page(app));
   tools.set("enter building", () => {
@@ -691,6 +798,8 @@ export function apps(act, life, api, show) {
     bubble(text,true);
     const normalized=normalizedSpeech(text).replace(/^please /,"").replace(/^(?:can|could|would) (?:you|we) (?:please |just )?/,"").replace(/ please$/,"");
     const current=api.state();
+    const burn=roast(text);
+    if(burn)return announce(burn,spoken);
     if(/\b(?:don't|do not|never|not|instead of)\b/.test(normalized))return announce("Okay, nothing changed.",spoken);
     const known=answer(normalized);
     if(known)return converse({text,fact:known},spoken);
@@ -784,6 +893,11 @@ export function apps(act, life, api, show) {
       reporter.tick({...s,indoors:!!life.shop},!!life.police.unit,dt);
       heed(s,dt);
       if(!s.paused&&agent.tick(dt,free(),state.history,s.onFoot?0:s.speed))speakUp();
+      if(!s.paused&&!document.body.classList.contains("choosing"))gossip.update(dt);
+      if(anthropic&&!s.paused&&!life.police.unit&&!document.body.classList.contains("choosing")&&(rant-=dt)<0){
+        rant=50;
+        announce(nextRoast());
+      }
     },
     update() {
       const set = (id, text) => {
@@ -799,7 +913,7 @@ export function apps(act, life, api, show) {
         const line = life.news.program.says || life.news.program.story?.headline || "";
         if (says && says.textContent !== line) says.textContent = line;
       }
-      if (!$("texts").hidden && life.escape.typing !== lastTyping) renderTexts();
+      if (!$("texts").hidden && (thread === STRANGER ? life.escape.typing : gossip.typing) !== lastTyping) renderTexts();
       set("homeCash", currency + state.cash);
       set(
         "homeShift",

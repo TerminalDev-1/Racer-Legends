@@ -37,5 +37,5 @@ test("the programme goes round through every story and the weather", () => {
     if (n.program.story) heads.add(n.program.story.headline);
   }
   assert.deepEqual([...shots].sort(), ["anchor", "photo", "weather"]);
-  assert.equal(heads.size, 4);
+  assert.equal(heads.size, 5);
 });

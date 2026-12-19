@@ -9,7 +9,8 @@ import { laneSign, region, world } from "./world.js";
 import { cityLife } from "./life.js";
 import { cinema } from "./cinema.js";
 import { pedestrian } from "./pedestrian.js";
-import { watch } from "./people.js";
+import { ready, watch } from "./people.js";
+import { precompile } from "./warmup.js";
 import { footpath, followFootpath } from "./footpath.js";
 import { atmosphere, climates } from "./weather.js";
 import { menu, skipMenu } from "./menu.js";
@@ -68,6 +69,8 @@ const ride = makeCar(scene),
 const pavement = asphalt();
 const town = city(scene, pavement, sky.uniforms.phase, sky.uniforms.sunDir, sky.uniforms.time);
 const people = crowd(scene);
+// Anthropic mode: a speech bubble over everybody close by.
+const roastTags = anthropic ? placards(people.cast, cam, renderer.domElement) : null;
 watch(cam);
 const avatar = pedestrian(scene);
 let footThird = true;
@@ -80,7 +83,8 @@ import { cockpit } from "./cabin.js";
 import { ocean } from "./water.js";
 import { Walker } from "./explore.js";
 import { KM, MAX_SPEED, stepVoice } from "./commands.js";
-import { criminal, onDuty, save } from "./mode.js";
+import { anthropic, criminal, onDuty, save } from "./mode.js";
+import { placards } from "./placards.js";
 import { bend as curl, guard } from "./clearway.js";
 import { Voyage } from "./voyage.js";
 import { fleet } from "./fleet.js";
@@ -1351,6 +1355,12 @@ onkeydown = (e) => {
     life.shoot();
     return;
   }
+  // On foot, Space jumps.
+  if (e.code === "Space" && walker && !paused && $("phone").hidden && !held() && !nav?.foot) {
+    e.preventDefault();
+    if (walker.jump(walker.remaining && walker.sprint ? 1.12 : 1)) tone(150, 0.08);
+    return;
+  }
   if (isMovementKey(e.code)) keys.press(e.code);
   if (isMovementKey(e.code)) life.takeover();
   const mode = {
@@ -1541,14 +1551,14 @@ function draw() {
     range = Math.max(1, range);
     cam.position.set(
       walker.x + range * Math.sin(yaw),
-      Math.max(0.6, 2.02 - offset * 2) + walker.bob * 0.24,
+      Math.max(0.6, 2.02 - offset * 2) + walker.bob * 0.24 + (walker.air ?? 0) * 0.8,
       walker.z + range * Math.cos(yaw),
     );
     cam.rotation.set(offset * 0.65 - 0.21, yaw, 0, "YXZ");
     // Make room for the conversation, so both officers can be seen.
     if (stage === "talk" && innerWidth >= 1000) cam.translateX(range * 0.3);
   } else if (walker) {
-    cam.position.set(walker.x, 1.67 + walker.bob, walker.z);
+    cam.position.set(walker.x, 1.67 + walker.bob + (walker.air ?? 0) - 0.12 * Math.sin(Math.PI * (1 - (walker.land ?? 0))) * (walker.land > 0 ? 1 : 0), walker.z);
     cam.rotation.set(pitch - 0.08, walker.yaw, 0, "YXZ");
   } else if (third && stage === "talk") {
     // Like a film: from in front of the car, with the officer at the window
@@ -1654,6 +1664,7 @@ function draw() {
   showQueue();
   town.update(cam.position, renderer.userDataLowPower,sky.climate.hour);
   people(cam.position, sky.climate.seconds, walker, sky.climate.day * (1 - sky.climate.rain * 0.7), life.spectacle, pursuing() ? { ...vehicle, v: speed / 3.6 } : null);
+  roastTags?.(paused || !!sea.film || document.body.classList.contains("film") || document.body.classList.contains("choosing"));
   gps.update(walker || vehicle, nav);
   renderFrame(null,life.police.unit ?? life.shift?.unit);
   life.shift?.draw(walker ?? vehicle, sky.climate.seconds);
@@ -1745,7 +1756,8 @@ function frame(now) {
     const result = nav?.foot
       ? followFootpath(walker, nav, dt)
       : walker.update(dt, allowed);
-    if (old !== walker.steps) tone(82, 0.13);
+    if (old !== walker.steps && !walker.air) tone(82, 0.13);
+    if (walker.fall?.(dt) === "Landed") tone(64, 0.18);
 
     if (result === "Arrived") {
       const { board } = nav;
@@ -2077,6 +2089,20 @@ relight(0);
 // Who are you today? The city waits behind the menu.
 const start = menu({
   renderer,
+  // Into another life: the page reloads, so keep a picture of the city for
+  // the loading screen to blur.
+  leaving() {
+    try {
+      draw();
+      const from = renderer.domElement,
+        shot = Object.assign(document.createElement("canvas"), { width: 480, height: Math.round((480 * from.height) / from.width) });
+      shot.getContext("2d").drawImage(from, 0, 0, shot.width, shot.height);
+      sessionStorage.setItem("racer-shot", shot.toDataURL("image/jpeg", 0.72));
+    } catch {}
+    loading.hidden = false;
+    loading.classList.add("live");
+    loading.classList.remove("gone");
+  },
   opened() {
     paused = true;
     $("banner").hidden = true;
@@ -2089,13 +2115,34 @@ const start = menu({
     if (criminal && !life.escape.busy) life.spawnPickup();
   },
 });
-renderer.setAnimationLoop(frame);
-if (!skipMenu()) start.show();
-else if (criminal && !life.escape.busy) life.spawnPickup();
+// Up behind the loading screen: the people, then every shader at once, then
+// a couple of frames for whatever only the first frame asks for.
+const loading = $("loading");
+(async () => {
+  await ready;
+  try {
+    last = performance.now() - 16;
+    await precompile(renderer, () => frame(performance.now()));
+  } catch (e) {
+    console.warn("Shaders will compile as they are needed", e);
+  }
+  last = performance.now();
+  renderer.setAnimationLoop(frame);
+  let menuUp = null;
+  if (!skipMenu()) menuUp = start.show();
+  else if (criminal && !life.escape.busy) life.spawnPickup();
+  const next = () => new Promise((go) => requestAnimationFrame(() => go()));
+  await next();
+  loading.classList.add("live");
+  await Promise.all([menuUp, next().then(next)]);
+  loading.classList.add("gone");
+  setTimeout(() => loading.classList.contains("gone") && (loading.hidden = true), 800);
+  if (!menuUp) setTimeout(() => start.prime(), 1500);
+})();
 // Development handle for visual and behaviour checks; stripped from builds.
 if (import.meta.env.DEV)
   window.game = {
-    act, life, gps, sky, vehicle, sea, ride, town, scene, cam, renderer, damage, lightning,
+    act, life, gps, sky, vehicle, sea, ride, town, scene, cam, renderer, damage, lightning, people,
     get motion() { return motion; },
     get walker() {return walker;},
     get nav() { return nav; },

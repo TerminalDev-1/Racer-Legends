@@ -2005,6 +2005,9 @@ nav #novaButton.active {
 #menu .life.police.on {
   box-shadow: 0 0 0 3px #4d8bff, 0 30px 70px #000c;
 }
+#menu .life.anthropic.on {
+  box-shadow: 0 0 0 3px #f08a5a, 0 30px 70px #000c;
+}
 #menu .life canvas {
   position: static;
   display: block;
@@ -2039,6 +2042,9 @@ nav #novaButton.active {
 }
 #menu .life.police small {
   color: #8db4ff;
+}
+#menu .life.anthropic small {
+  color: #ffb08a;
 }
 #menu > small {
   letter-spacing: 0.04em;
@@ -2142,6 +2148,8 @@ nav #novaButton.active {
   justify-content: flex-end;
 }
 #phone #textReplies .textReply {
+  height: auto;
+  line-height: 1.25;
   padding: 0.55em 0.92em;
   border-radius: 1.1em;
   background: #27c76f28;
@@ -2152,6 +2160,177 @@ nav #novaButton.active {
 }
 #phone #textReplies .textReply:hover {
   background: #27c76f45;
+}
+/* The inbox: one row per conversation. */
+#textLog .thread {
+  flex: none;
+  height: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  width: 100%;
+  padding: 0.6em 0.55em;
+  border: 0;
+  border-bottom: 1px solid #ffffff14;
+  border-radius: 0;
+  background: none;
+  color: #f0f5fa;
+  text-align: left;
+  cursor: pointer;
+}
+#textLog .thread:hover {
+  background: #ffffff0d;
+}
+#textLog .avatar,
+#textToast .avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.3em;
+  height: 2.3em;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.95em;
+}
+#textLog .threadBody {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15em;
+}
+#textLog .threadBody b {
+  font-size: 0.92em;
+}
+#textLog .threadLast {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #9cb0c9;
+  font-size: 0.8em;
+}
+#textLog .thread.unread .threadLast {
+  color: #e8f0fa;
+  font-weight: 600;
+}
+#textLog .thread.unread:after {
+  content: "";
+  flex: none;
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  background: #1d8cf8;
+}
+/* A new text slides in at the top, like on a real phone. */
+#textToast {
+  position: absolute;
+  z-index: 30;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(430px, 92vw);
+  height: auto;
+  padding: 11px 14px;
+  border: 1px solid #ffffff22;
+  border-radius: 20px;
+  background: #141b25;
+  box-shadow: 0 14px 40px #0007;
+  color: #f0f5fa;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+#textToast[hidden] {
+  display: none;
+}
+#textToast.in {
+  animation: toastIn 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -24px);
+  }
+}
+#textToast .toastBody {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+#textToast .toastHead {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+}
+#textToast small {
+  color: #8ea5c2;
+  font-size: 12px;
+}
+#textToast .toastText {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: #d6e0ec;
+}
+/* The status pill underneath waits until the banner is gone. */
+body.texting #notice {
+  visibility: hidden;
+}
+.film #textToast,
+.choosing #textToast {
+  display: none;
+}
+/* Anthropic mode: what the people near you think of it. */
+/* Just above the 3D canvas (z -2) and under every bit of HUD and phone. */
+#placards {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+#placards[hidden] {
+  display: none;
+}
+#placards .placard {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 210px;
+  padding: 7px 11px 8px;
+  border: 2px solid #c8643c;
+  border-radius: 12px;
+  background: #fff7ee;
+  color: #2a1a12;
+  font: 700 13px/1.25 Barlow, Arial, sans-serif;
+  text-align: center;
+  white-space: normal;
+  box-shadow: 0 6px 18px #0005;
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+/* The little tail pointing down at whoever is talking. */
+#placards .placard:after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: #fff7ee;
+  border: solid #c8643c;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 /* Brief red edge flash when taking gunfire. */
 body.hurt:after {
@@ -2517,4 +2696,98 @@ body.hurt:after {
 .choosing #marks,
 .film #marks {
   display: none;
+}
+
+/* ---- Loading ------------------------------------------------------------------
+   Over everything while the city is built and its shaders compile: the title,
+   a white tile turning inside a spinning ring, and the game blurred behind it.
+   Only transforms and opacity animate, so it keeps moving on the compositor
+   while the page itself is busy. */
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: #fff;
+  background: #0a0d1359;
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  transition:
+    opacity 0.7s ease,
+    visibility 0s linear 0.7s;
+}
+#loading[hidden] {
+  display: none;
+}
+#loading .shot {
+  position: absolute;
+  inset: -60px;
+  background: radial-gradient(circle at 50% 34%, #1e2c42, #07090e 76%) center / cover no-repeat;
+  filter: blur(22px) brightness(0.72) saturate(1.15);
+  transition: opacity 0.6s ease;
+}
+/* The live city is drawn behind it now, and blurred by the backdrop. */
+#loading.live .shot {
+  opacity: 0;
+}
+#loading.gone {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+#loading .loader {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(26px, 5.4vh, 48px);
+  transform: translateY(-2vh);
+}
+#loading strong {
+  font-size: clamp(40px, 6.6vw, 92px);
+  text-shadow: 0 4px 34px #000a;
+  white-space: nowrap;
+}
+#loading .spinner {
+  position: relative;
+  width: 58px;
+  height: 58px;
+}
+#loading .spinner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 3px solid #ffffff24;
+  border-top-color: #fff;
+  border-right-color: #fff;
+  will-change: transform;
+  animation: loading-ring 0.85s linear infinite;
+}
+#loading .spinner b {
+  position: absolute;
+  inset: 17px;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 22px #ffffff9c;
+  will-change: transform;
+  animation: loading-tile 1.4s cubic-bezier(0.7, 0, 0.3, 1) infinite;
+}
+@keyframes loading-ring {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes loading-tile {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(0.7);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
 }

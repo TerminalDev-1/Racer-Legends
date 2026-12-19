@@ -4,6 +4,7 @@ import { bridgeAt, bridges, wick } from "./river.js";
 import { pedestrian } from "./pedestrian.js";
 import { ARM, BODY, HEAD, HIP, LEG, ready, rest, shape, shoulders } from "./people.js";
 import { passers } from "./wardrobe.js";
+import { locomote } from "./locomotion.js";
 
 // People walk laps of their block. Positions are a pure function of time, so
 // only the blocks near the camera cost anything. Whoever is close by is a full
@@ -49,7 +50,9 @@ function body(who) {
   for (const s of [0, 1]) list.push(["shoe", 4, 13 + s, !s], ["hand-relaxed", 0, 15 + s, !s]);
   const position = [], normal = [], shade = [], bone = [], weight = [], slot = [], index = [];
   for (const [name, colour, rigid, flip] of list) {
-    const part = shape(name, 3),
+    // Hands and shoes are a few pixels from this far, so they stay at the
+    // lightest cut. Everything else keeps its rounded outline.
+    const part = shape(name, rigid > 12 ? 3 : 2),
       { position: p, normal: n, shade: d, skinIndex: b, skinWeight: w } = part.attributes,
       first = slot.length,
       side = flip ? -1 : 1;
@@ -172,38 +175,23 @@ function puppet(woman) {
   return { root, hip, body, head, limbs, inverses: rest(woman) };
 }
 // The walk of pedestrian.js, without everything else that it can do.
-function stride({ root, hip, body, head, limbs }, p, tall) {
-  const phase = p.gait * Math.PI,
-    moving = p.pace > 0,
+function stride(joints, p, tall, time) {
+  const { root, hip, limbs } = joints,
     run = p.pace > 2;
   root.position.set(p.x, p.floor, p.z);
   root.rotation.y = p.yaw;
   root.scale.setScalar(tall);
-  body.rotation.set(run ? -0.21 : moving ? -0.068 : -0.016, moving ? 0.115 * Math.cos(phase) : 0, 0);
-  head.rotation.x = -body.rotation.x * 0.67;
-  let reach = 0;
-  for (const { s, thigh, shin, foot, arm, forearm } of limbs) {
-    const step = moving ? s * Math.cos(phase) : 0,
-      flex = moving ? Math.max(0, s * Math.sin(phase)) : 0,
-      knee = 0.095 + flex * (run ? 1.34 : 0.78);
-    thigh.rotation.x = 0.05 - step * (run ? 0.69 : 0.425) + flex * 0.38;
-    shin.rotation.x = -knee;
-    reach = Math.max(reach, 0.43 * Math.cos(thigh.rotation.x) + 0.417 * Math.cos(thigh.rotation.x - knee));
-    foot.rotation.x = Math.max(-0.75, Math.min(0.45, knee - thigh.rotation.x - 0.44 * flex));
-    if (p.film) {
+  hip.position.y = locomote(joints, { cycle: p.gait, go: p.pace > 0 ? 1 : 0, pace: run ? 1 : 0, size: run ? 1.05 : 1, time, seed: p.id % 10 });
+  if (p.film)
+    for (const { s, arm, forearm } of limbs) {
       arm.rotation.set(1.02, 0, -s * 0.16);
       forearm.rotation.set(0.82, 0, -s * 0.3);
-    } else {
-      arm.rotation.set(step * (run ? 0.84 : 0.46) - (run ? 0.52 : 0.16), 0, s * 0.105);
-      forearm.rotation.set(run ? 1.18 : 0.27 + flex * 0.18, 0, 0);
     }
-  }
-  hip.position.y = reach + 0.099 + (run ? 0.12 * Math.cos(phase) ** 2 : 0);
   root.updateMatrixWorld(true);
 }
 
-const CLOSE = 15, // metres within which somebody is drawn in full
-  FULL = 9; // and how many of them at most
+const CLOSE = 18, // metres within which somebody is drawn in full
+  FULL = 10; // and how many of them at most
 export function crowd(scene) {
   // Standing in for people who have not been loaded yet would look worse than
   // an empty street for a moment.
@@ -234,7 +222,7 @@ export function crowd(scene) {
     cast = new Map();
   let each = 7;
   // `siren` is a police car coming through.
-  return (camera, time, player, fair, crash = null, siren = null) => {
+  const update = (camera, time, player, fair, crash = null, siren = null) => {
     if (!batches) return;
     each = fair > 0.5 ? 7 : 4;
     const here = [];
@@ -365,13 +353,13 @@ export function crowd(scene) {
         // Dressing somebody new takes a moment, so one at a time.
         if (!actor && !hired) {
           hired = true;
-          look.stage.push((actor = { draw: pedestrian(scene, look.who, { keen: 2.2 }), walker: {} }));
+          look.stage.push((actor = { draw: pedestrian(scene, look.who, { keen: 1.7 }), walker: {} }));
         }
         if (actor) {
           actor.busy = true;
           cast.set(p.id, actor);
           const steps = Math.floor(p.gait);
-          Object.assign(actor.walker, { x: p.x, z: p.z, yaw: p.yaw, offset: 0, steps, progress: p.gait - steps, remaining: p.pace ? 1 : 0, run: p.pace > 2, pose: p.film ? "film" : "" });
+          Object.assign(actor.walker, { x: p.x, z: p.z, yaw: p.yaw, offset: 0, steps, progress: p.gait - steps, remaining: p.pace ? 1 : 0, run: p.pace > 2, stride: p.pace > 2 ? 1.15 : 0.74, pose: p.film ? "film" : "" });
           actor.draw(actor.walker, true, time + (p.id % 17));
           continue;
         }
@@ -379,9 +367,12 @@ export function crowd(scene) {
       const b = batches.get(look.build);
       if (b.full) continue;
       const joints = puppets[!!look.who.woman];
-      stride(joints, p, look.tall);
+      stride(joints, p, look.tall, time + (p.id % 17));
       b.add(joints, look.colours);
     }
     for (const b of batches.values()) b.done();
   };
+  // Whoever is drawn in full right now, by id: for tags over their heads.
+  update.cast = cast;
+  return update;
 }

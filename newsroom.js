@@ -1,13 +1,19 @@
 import { currency, world } from "./world.js";
+import { stories as tech, more } from "./roast.js";
+import { anthropic } from "./mode.js";
 
 // What Racer Legends News reports. Every story is something that happened in
 // the game, and when the police are after somebody it is on air live.
 const KEEP = 8;
 const pads = [
+  tech[0],
   { id: "pad-motors", kicker: "BUSINESS", headline: "Legends Motors opens its doors in " + world.city, text: "The new showroom has seven cars on the floor. The fastest one costs two thousand, and the queue goes round the block." },
   { id: "pad-river", kicker: "CITY", headline: world.river + " busier than ever", text: "Slipways on both banks are open all day. The council asks drivers to use them, and not the railing." },
   { id: "pad-traffic", kicker: "TRAFFIC", headline: "Roads moving well across " + world.city, text: "No long queues this hour. Speed checks are out on the main avenues, so watch the signs." },
+  tech[1],
 ];
+// In Anthropic mode the quiet hours are all about one company.
+if (anthropic) pads.splice(0, pads.length, more[0], tech[0], more[1], tech[1]);
 // What to say about each kind of event. `d` is what is known about it.
 const desk = {
   dive: () => ["BREAKING", "Car crashes through river railing", "A car has gone straight through the railing and into the " + world.river + ". Witnesses say it came back up as a boat. We are checking that."],

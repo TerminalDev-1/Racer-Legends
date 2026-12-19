@@ -11,6 +11,25 @@
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
+    <!-- Up from the first paint until the city is built and its shaders are
+         compiled. It spins on the compositor, so it keeps turning while the
+         page is busy. -->
+    <div id="loading" role="status" aria-label="Loading">
+      <div class="shot"></div>
+      <div class="loader">
+        <strong><i>///</i> RACER LEGENDS</strong>
+        <div class="spinner" aria-hidden="true"><b></b></div>
+      </div>
+    </div>
+    <script>
+      // Behind it, blurred: the last picture before the page reloaded.
+      try {
+        const shot = sessionStorage.getItem("racer-shot");
+        sessionStorage.removeItem("racer-shot");
+        if (shot && /^data:image\/jpeg;base64,[\w+/=]+$/.test(shot))
+          document.querySelector("#loading .shot").style.backgroundImage = "url(" + shot + ")";
+      } catch {}
+    </script>
     <dialog id="departures" aria-label="Buy a ticket"></dialog>
     <div id="boarding" hidden></div>
     <div id="menu" hidden role="dialog" aria-label="Choose who you are">
@@ -248,6 +267,10 @@
       <b id="blackoutTitle"></b>
       <span id="blackoutDetail"></span>
     </div>
+    <button id="textToast" hidden aria-live="polite">
+      <span class="avatar"></span>
+      <span class="toastBody"><span class="toastHead"><b></b><small>now</small></span><span class="toastText"></span></span>
+    </button>
     <div id="novaLive" hidden role="status">
       <span class="orb"></span>
       <div><b>Nova</b><span id="novaLiveText"></span></div>
