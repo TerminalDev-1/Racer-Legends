@@ -21,6 +21,16 @@ export const onDuty = mode === "police";
 // Plays like the civilian life, with the roasts turned all the way up.
 export const anthropic = mode === "anthropic";
 const own = (key) => (mode === "civilian" ? "" : mode + "-") + key;
+// A clean slate for every life: wallets, records, cars, dents, warrants, news
+// and messages. Only the choice of life survives.
+export const progress = (key) => key !== MODE && (key.startsWith("racer-") || key.includes("pacific-"));
+export function wipe() {
+  for (const store of [raw(), globalThis.sessionStorage]) {
+    try {
+      for (const key of Object.keys(store ?? {})) if (progress(key)) store.removeItem(key);
+    } catch {}
+  }
+}
 export const save = {
   getItem: (key) => raw()?.getItem(own(key)) ?? null,
   setItem: (key, value) => raw()?.setItem(own(key), value),

@@ -240,7 +240,8 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
   let posed = "",
     easing = 0,
     clock = 0,
-    height = 0;
+    height = 0,
+    talk = 0; // how far the talking hand is up, eased in and out
   // How far into moving (0 standing, 1 on the move) and how fast (0 walk, 1
   // run, 2 sprint), eased so that nobody snaps from one to the other. The step
   // count stays where it was while they come to a stop.
@@ -275,6 +276,7 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
     const moving = !!w.remaining,
       run = moving && w.run,
       sprint = run && w.sprint;
+    talk = dt >= 0.5 ? (w.talking && !moving ? 1 : 0) : talk + ((w.talking && !moving ? 1 : 0) - talk) * (1 - Math.exp(-dt * 6));
     const phase = (w.steps + w.progress) * Math.PI;
     {
       const k = dt >= 0.5 ? 1 : 1 - Math.exp(-dt * 7);
@@ -465,12 +467,17 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
         arm.rotation.set(0.16, 0, s * 0.12);
         forearm.rotation.set(0.95, 0, -s * 0.85);
       }
-      // Talk with the right hand. Point with it when insulted.
-      if (s > 0 && w.talking && !moving) {
-        const seated = w.pose === "seated";
-        arm.rotation.x += seated ? 0.05 : 0.25 + 0.06 * Math.sin(time * 3.1);
-        forearm.rotation.x = (seated ? 1.3 : 1.15) + 0.2 * Math.sin(time * 4.7);
-        forearm.rotation.z *= 0.4;
+      // Talk with the right hand: it eases up into a loose open palm and
+      // stays there, with a small beat now and then on a stressed word and
+      // quiet stretches in between, never a steady pump. Point when insulted.
+      if (s > 0 && talk > 0.01) {
+        const seated = w.pose === "seated",
+          t = time + seed,
+          phrase = Math.max(0, Math.sin(t * 0.83) + 0.6 * Math.sin(t * 0.31 + 1.7) - 0.45),
+          beat = Math.min(1, phrase) * Math.max(0, Math.sin(t * 2.6) * Math.sin(t * 1.07 + 0.4));
+        arm.rotation.x += talk * ((seated ? 0.03 : 0.14) + 0.06 * beat);
+        forearm.rotation.x += talk * ((seated ? 1.08 : 1.02) + 0.16 * beat - forearm.rotation.x);
+        forearm.rotation.z *= 1 - 0.55 * talk;
       }
       if (s > 0 && w.point > 0 && !moving) {
         const up = Math.min(1, w.point * 2);
@@ -485,18 +492,20 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
       const [turn, left, right] = palms[w.pose] ?? [0.4, "relaxed", "relaxed"],
         busy = aim || w.hold;
       limbs.forEach(({ s, hand }, i) => {
-        hand.rotation.y = s * (busy ? 0.1 : s > 0 && (w.talking || w.point > 0) ? 0.75 : turn);
+        hand.rotation.y = s * (busy ? 0.1 : s > 0 && w.point > 0 ? 0.75 : s > 0 ? turn + (0.75 - turn) * talk : turn);
         look.grip(i, busy || (s > 0 && pistol.visible) ? "grip" : s > 0 && w.point > 0 ? "flat" : s > 0 ? right : left);
       });
       mobile.rotation.z = w.pose === "film" ? Math.PI / 2 : 0;
       if (w.pose === "film") mobile.position.set(-0.085, -0.375, -0.02);
       else mobile.position.set(-0.03, -0.35, -0.012);
     }
-    const seated = w.pose === "table" || w.pose === "seated";
+    const seated = w.pose === "table" || w.pose === "seated",
+      // A small nod that comes and goes with the sentence, not a bobble.
+      nod = talk * 0.03 * Math.sin((time + seed) * 2.3) * (0.4 + 0.6 * Math.abs(Math.sin((time + seed) * 0.7)));
     if (seated) {
       body.rotation.x = -0.1 - 0.22 * (w.lean ?? 0) + 0.008 * Math.sin(time * 1.7);
-      head.rotation.x = -body.rotation.x * 0.5 + (w.talking ? 0.035 * Math.sin(time * 6.1) : 0);
-    } else if (w.talking && !moving) head.rotation.x += 0.045 * Math.sin(time * 5.3);
+      head.rotation.x = -body.rotation.x * 0.5 + nod;
+    } else head.rotation.x += nod;
     if (w.pose === "kneel") {
       body.rotation.x = -0.56 + 0.025 * Math.sin(time * 2.1);
       head.rotation.x = -0.18;

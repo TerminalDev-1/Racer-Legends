@@ -1,5 +1,5 @@
 import * as T from "three";
-import { MODE, mode } from "./mode.js";
+import { MODE, mode, wipe } from "./mode.js";
 import { pedestrian } from "./pedestrian.js";
 import { models } from "./models.js";
 import { worlds } from "./world.js";
@@ -152,7 +152,31 @@ export function menu({ renderer, opened, closed, leaving }) {
   function close() {
     root.hidden = true;
     closed();
+    arm(false);
   }
+  // Wiping every life takes two presses, so nobody does it by accident.
+  const reset = root.querySelector(".reset");
+  let armed = 0,
+    timer = 0;
+  function arm(on) {
+    clearTimeout(timer);
+    armed = on ? performance.now() : 0;
+    if (on) timer = setTimeout(() => arm(false), 4000);
+    reset.classList.toggle("armed", on);
+    reset.textContent = on ? "Erase every life? Press again" : "Reset progress";
+  }
+  function erase() {
+    if (!armed || performance.now() - armed > 4000) return arm(true);
+    wipe();
+    root.classList.add("leaving");
+    leaving?.();
+    // The loading screen's picture of the old city goes with everything else.
+    try {
+      sessionStorage.removeItem("racer-shot");
+    } catch {}
+    location.reload();
+  }
+  reset.onclick = erase;
   // The portraits are set up once, and their shaders compiled in the
   // background. Nobody has a face yet while people.bin is still on its way.
   let shots = null;
@@ -185,7 +209,8 @@ export function menu({ renderer, opened, closed, leaving }) {
       else if (code === "ArrowRight" || code === "KeyD") mark(Math.min(lives.length - 1, on + 1));
       else if (digit <= lives.length) mark(digit - 1);
       else if (code === "Enter" || code === "Space") pick(on);
-      else if (code === "Escape") close();
+      else if (code === "Escape") armed ? arm(false) : close();
+      else if (code === "Delete" || code === "Backspace") erase();
     },
   };
 }

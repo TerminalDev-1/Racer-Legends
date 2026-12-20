@@ -2054,6 +2054,29 @@ nav #novaButton.active {
   display: inline-block;
   margin: 0 3px 0 10px;
 }
+#menu .reset {
+  margin-top: calc(-1 * clamp(6px, 1.6vh, 18px));
+  padding: 8px 18px;
+  border: 1px solid #ffffff2e;
+  border-radius: 999px;
+  background: #ffffff0d;
+  color: #b7c1d0;
+  font: 700 13px/1 "Barlow", sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+#menu .reset:not(.armed):hover,
+#menu .reset:not(.armed):focus-visible {
+  border-color: #ffffff66;
+  color: #fff;
+}
+#menu .reset.armed {
+  border-color: #ff5a4e;
+  background: #ff5a4e26;
+  color: #ffb1aa;
+}
 #banner button {
   margin: 12px auto 0;
 }

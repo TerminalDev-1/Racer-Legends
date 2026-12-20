@@ -153,6 +153,8 @@ The title and a spinning tile sit over the game, blurred, while it loads. When y
 
 The game starts with a choice, with the mouse or with **←**, **→** and **Enter**. You can switch later from the pause screen (**P**). Each life has its own wallet, cars, police record and dents.
 
+**Reset progress**, under the cards, wipes every life back to a fresh start: wallets, cars, dents, warrants, court dates, news and messages. Press it twice (or **Delete** twice) within four seconds; the first press turns it red and asks again. `wipe()` in `mode.js` clears every `racer-` and `pacific-` key except the chosen life.
+
 **Civilian** is the life described in the rest of this file.
 
 **Criminal** puts you in a black mask with no face:
