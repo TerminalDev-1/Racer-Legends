@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Patrol } from "./patrol.js";
 import { economy } from "./career.js";
-import { CityChase, HEAT, topSpeed, crew, clock } from "./citychase.js";
+import { CityChase, HEAT, topSpeed, crew, clock, catchUp } from "./citychase.js";
 
 const memory = () => {
   const data = {};
@@ -57,6 +57,7 @@ test("the chase starts after the head start and the heat climbs with time", () =
 test("heat makes cruisers faster, but a fast car outruns low heat", () => {
   assert.ok(topSpeed(1) < 69 && topSpeed(HEAT) > topSpeed(1));
   assert.ok(crew(HEAT) > crew(1));
+  assert.ok(catchUp(1) < catchUp(HEAT) && catchUp(HEAT) < 1, "a faster car always pulls away");
   const s = setup();
   play(s, 9, 30);
   assert.equal(s.run.stage, "chase");

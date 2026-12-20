@@ -67,6 +67,7 @@ const blob = new T.PlaneGeometry(1.04, 1.34),
 const palms = {
   table: [1.35, "relaxed", "relaxed"],
   seated: [1.25, "relaxed", "relaxed"],
+  ride: [1.3, "grip", "grip"],
   surrender: [1.5, "flat", "flat"],
   shut: [1.4, "flat", "flat"],
   cuffed: [1.5, "relaxed", "relaxed"],
@@ -250,7 +251,7 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
     cycle = 0;
   const seed = Math.random() * 10,
     rig = { hip, body, head, limbs };
-  return (w, show, time) => {
+  const draw = (w, show, time) => {
     root.visible = !!w && show && !w.hidden;
     if (!root.visible) {
       clock = 0;
@@ -354,6 +355,14 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
         // A firm grip on their arm.
         arm.rotation.set(0.28, 0, 0.34);
         forearm.rotation.set(0.75, 0, 0.1);
+      } else if (w.pose === "ride") {
+        // On a motorcycle: knees round the tank, feet back on the pegs. The
+        // hands are put on the grips by `reach`.
+        thigh.rotation.set(1.02, 0, s * 0.42);
+        shin.rotation.x = -1.52;
+        foot.rotation.x = 0.42;
+        arm.rotation.set(0.9, 0, s * 0.15);
+        forearm.rotation.set(0.5, 0, 0);
       } else if (w.pose === "table" || w.pose === "seated") {
         thigh.rotation.x = 1.5;
         shin.rotation.x = -1.45;
@@ -499,10 +508,14 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
       if (w.pose === "film") mobile.position.set(-0.085, -0.375, -0.02);
       else mobile.position.set(-0.03, -0.35, -0.012);
     }
-    const seated = w.pose === "table" || w.pose === "seated",
+    const seated = w.pose === "table" || w.pose === "seated" || w.pose === "ride",
       // A small nod that comes and goes with the sentence, not a bobble.
       nod = talk * 0.03 * Math.sin((time + seed) * 2.3) * (0.4 + 0.6 * Math.abs(Math.sin((time + seed) * 0.7)));
-    if (seated) {
+    if (w.pose === "ride") {
+      // Tucked forward over the tank, eyes on the road.
+      body.rotation.x = -0.42;
+      head.rotation.x = 0.34;
+    } else if (seated) {
       body.rotation.x = -0.1 - 0.22 * (w.lean ?? 0) + 0.008 * Math.sin(time * 1.7);
       head.rotation.x = -body.rotation.x * 0.5 + nod;
     } else head.rotation.x += nod;
@@ -669,4 +682,7 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
       head.localToWorld(m.head.set(0, 0.3, 0.02));
     }
   };
+  // The head joint, for something worn over the head, like a bike helmet.
+  draw.head = head;
+  return draw;
 }

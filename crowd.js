@@ -453,6 +453,10 @@ export function crowd(scene) {
     }
     for (const b of batches.values()) b.done();
   };
+  // An empty street: nobody is drawn at all.
+  update.hide = () => {
+    if (batches) for (const b of batches.values()) b.start(), b.done();
+  };
   // Whoever is drawn in full right now, by id: for tags over their heads.
   update.cast = cast;
   // The person nearest to a spot, if anyone is within reach and on their feet.

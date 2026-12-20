@@ -709,3 +709,19 @@ test("officers of a wreck arrest a driver who stops next to them", () => {
   const log = drive(patrol, car, 12, 0);
   assert.ok(log.some((m) => m.startsWith("Busted")), log.join(" | "));
 });
+
+test("City Chase sends motorcycles, which go down from a light knock and leave one rider", () => {
+  const patrol = new Patrol(economy(), { storage: memory(), wanted: true, arcade: true, bikes: true, limit: () => 30 });
+  const car = { x: 122, z: 340, yaw: 0 };
+  drive(patrol, car, 1, 0);
+  for (let i = 0; i < 3; i++) patrol.add(40 + i * 20, i % 2 ? 3 : -3.1);
+  const bikes = patrol.units.filter((u) => u.bike);
+  assert.ok(bikes.length >= 1, "a bike in the chase");
+  assert.ok(patrol.units.some((u) => !u.bike), "and still a car");
+  const bike = bikes[0];
+  assert.ok(bike.halfWidth < 0.6 && bike.halfLength < 1.3, "a bike is narrow");
+  patrol.units.unshift(...patrol.units.splice(patrol.units.indexOf(bike), 1));
+  assert.equal(patrol.rammed(bike, 6), true, "a 13 mph knock is enough");
+  assert.ok(bike.wrecked);
+  assert.equal(patrol.stranded.filter((o) => o.unit === bike).length, 1, "one rider");
+});

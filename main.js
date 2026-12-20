@@ -83,7 +83,7 @@ import { cockpit } from "./cabin.js";
 import { ocean } from "./water.js";
 import { Walker } from "./explore.js";
 import { KM, MAX_SPEED, stepVoice } from "./commands.js";
-import { anthropic, criminal, onDuty, save } from "./mode.js";
+import { anthropic, criminal, onDuty, cityChase, save } from "./mode.js";
 import { placards } from "./placards.js";
 import { bend as curl, guard } from "./clearway.js";
 import { Voyage } from "./voyage.js";
@@ -140,6 +140,7 @@ let motion = null, // sliding after a hit, until the tyres grip again
   smoking = 0,
   repairing = 0;
 // The car in use: its body, how it drives and the dents it already had.
+let chaseStage = null;
 let model = modelOf("legend");
 function drive(id, color) {
   model = modelOf(id);
@@ -363,7 +364,8 @@ function impact(other, touch) {
     life.shift.rammed(other, closing);
     return true;
   }
-  life.rescue.crash({ car: other, closing });
+  // City Chase has nobody to rescue: no civilians and no ambulance.
+  if (!cityChase) life.rescue.crash({ car: other, closing });
   order = null;
   if (nav) nav = null;
   conversation.clear();
@@ -377,7 +379,7 @@ function impact(other, touch) {
     else if (dent.power > (other.dent?.power ?? 0)) other.dent = dent;
     // A cruiser in the chase is stunned by a knock and wrecked by a hard one.
     const wrecked = other.police && other.id < 0 && life.police.rammed(other, closing);
-    if (wrecked) say("Cruiser wrecked · Officers on foot");
+    if (wrecked) say(other.bike ? "Bike down · Rider on foot" : "Cruiser wrecked · Officers on foot");
     else if (other.police && !other.wrecked) other.active = true;
     other.speed = 0;
   }
@@ -1697,7 +1699,9 @@ function draw() {
   sky.position(cam.position, !walker && !third, cam.getWorldDirection(facing));
   showQueue();
   town.update(cam.position, renderer.userDataLowPower,sky.climate.hour);
-  people(cam.position, sky.climate.seconds, walker, sky.climate.day * (1 - sky.climate.rain * 0.7), life.spectacle, pursuing() ? { ...vehicle, v: speed / 3.6 } : null);
+  // City Chase clears the pavements.
+  if (cityChase) people.hide();
+  else people(cam.position, sky.climate.seconds, walker, sky.climate.day * (1 - sky.climate.rain * 0.7), life.spectacle, pursuing() ? { ...vehicle, v: speed / 3.6 } : null);
   roastTags?.(paused || !!sea.film || document.body.classList.contains("film") || document.body.classList.contains("choosing"));
   gps.update(walker || vehicle, nav);
   renderFrame(null,life.police.unit ?? life.shift?.unit);
@@ -1748,6 +1752,13 @@ function frame(now) {
     walker.steer(move);
   }
   life.update(dt, sky.climate.seconds, speed / KM, sky.climate.day, sky.climate.storm > 0.5);
+  // Every City Chase run starts in a straight car.
+  const run = life.chase?.stage;
+  if (run === "ready" && chaseStage !== "ready" && damage.dents.length) {
+    damage.repair();
+    showDamage();
+  }
+  chaseStage = run;
   const conditions = life.clock || world.city + "  ·  " + sky.climate.label;
   if ($("conditions").textContent !== conditions) $("conditions").textContent = conditions;
   if (nav && !nav.foot && (nav.destinationShop || nav.name in places)) {
@@ -1969,11 +1980,12 @@ function frame(now) {
           model.top * KM,
         );
       }
-      // A bent car is slower and wants to go its own way.
-      if (damage.pace < 1) speed = Math.min(speed, model.top * KM * damage.pace * damage.pace);
+      // A bent car is slower and wants to go its own way. Not in City Chase:
+      // the dents stay, the speed does not go.
+      if (damage.pace < 1 && !cityChase) speed = Math.min(speed, model.top * KM * damage.pace * damage.pace);
       if (!nav && !walker) {
         const pull =
-          (life.police.flat && speed > 8 ? 0.11 * Math.sin(now / 700) : 0) + (speed > 8 ? damage.pull : 0);
+          (life.police.flat && speed > 8 ? 0.11 * Math.sin(now / 700) : 0) + (speed > 8 && !cityChase ? damage.pull : 0);
         steer += (turn + pull - steer) * (1 - Math.exp(-9 * dt));
         const hot = pursuing();
         if (hot && !reverse) {

@@ -12,11 +12,14 @@ const LEVEL = 35; // seconds of being chased per heat level
 const START = 8; // head start, in seconds
 const BREATHER = 18; // seconds of quiet after losing them
 
-// How fast cruisers may go, in metres per second, at each heat level. A
-// Vantor S tops out near 69: level 1 is easy to outrun, level 6 is not.
+// How fast cruisers may go, in metres per second, at each heat level, before
+// `catchUp` lets them chase a faster car.
 export const topSpeed = (heat) => 36 + heat * 4.5;
 // How many cruisers chase you at once.
 export const crew = (heat) => Math.min(7, 1 + heat);
+// The share of the player's speed they can match: 82% at one star, 95% at six.
+// A faster car always pulls away, just slower as the heat goes up.
+export const catchUp = (heat) => 0.795 + heat * 0.026;
 
 export const clock = (seconds) => {
   const s = Math.max(0, Math.floor(seconds));
@@ -39,6 +42,7 @@ export class CityChase {
     Object.assign(this, { stage: "ready", t: START, time: 0, heat: 1, chased: 0, escapes: 0, wrecks: 0, over: 0 });
     const { police } = this;
     police.top = topSpeed(1);
+    police.catchUp = catchUp(1);
     // A new run starts on clear streets, whatever was going on before.
     if (police.unit && !police.custody) police.finish();
     police.truce = true;
@@ -104,6 +108,7 @@ export class CityChase {
       event = "Heat " + heat + " · More units, faster cars";
     }
     police.top = topSpeed(this.heat);
+    police.catchUp = catchUp(this.heat);
     // Keep the numbers up: wrecked or lost cars are replaced, a few seconds
     // apart, always from behind.
     const want = crew(this.heat),

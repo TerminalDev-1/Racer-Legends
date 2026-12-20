@@ -160,8 +160,11 @@ The game starts with a choice, with the mouse or with **←**, **→** and **Ent
 **Civilian** is the life described in the rest of this file.
 
 **City Chase** is a survival mode. There is no job, no fines and no court:
+- **Empty streets.** No pedestrians, no civilian traffic and no ambulances. The only cars on the road are police.
+- **Every car is yours.** You start in the Legend R1, a petrol supercar you can hear, and **C** swaps to any car in the showroom. Dents show, but they never slow you down, and every run starts with the car repaired.
 - You get an eight-second head start. Then every cop in the city comes for you.
-- **Heat** goes up a star every 35 seconds you are chased, up to six. Each star adds a unit (from two up to seven) and about 4.5 mph to their top speed. A fast car can outrun one star, but by six stars they keep up with almost anything.
+- **Police motorcycles.** Every other unit after the first car is a bike: quicker than the cars, but one knock (about 11 mph) puts it on its side. The rider gets up and keeps chasing on foot, helmet still on. Bikes never stop to pick up stranded officers, so a car is sent when somebody is waiting. `motorbike.js` draws them.
+- **Heat** goes up a star every 35 seconds you are chased, up to six. Each star adds a unit (from two up to seven) and about 10 mph to their top speed. They can also keep up with a share of your speed: 82% at one star, up to 95% at six. A faster car always pulls away, but at high heat it takes good driving, not just a long straight.
 - **Fair, not easy.** Cruisers never run into the back of you on purpose, and a wreck costs them a car until backup arrives. Lose them (170 m) and you get an 18-second breather at the same heat.
 - **Busted** ends the run. Nobody arrests you: the bar at the top shows how long you lasted, and after six seconds a new run starts on clear streets.
 - The card on the menu shows your best time and how many runs you have played. `citychase.js` holds the rules, and they are saved under `pacific-chase-v1`, so **Reset progress** clears them too.

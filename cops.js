@@ -2,6 +2,7 @@ import { world } from "./world.js";
 import { COURT, venue } from "./career.js";
 import * as T from "three";
 import { pedestrian } from "./pedestrian.js";
+import { motorbikes } from "./motorbike.js";
 import { pullover } from "./pullover.js";
 import { sirens } from "./sirens.js";
 import { station } from "./station.js";
@@ -69,6 +70,7 @@ export function cops(scene, police, api) {
   // Enough for two crews at a stop and the crews of a few wrecked cars.
   const officers = Array.from({ length: 10 }, () => pedestrian(scene, "police"));
   const sentries = [0,1].map(()=>pedestrian(scene,"police"));
+  const bikes = motorbikes(scene);
   const spikes = new T.Group();
   const steel = new T.MeshStandardMaterial({ color: 0xc8ccd2, metalness: 0.8, roughness: 0.35 }),
     strap = new T.MeshStandardMaterial({ color: 0x15181c, roughness: 0.9 }),
@@ -331,7 +333,10 @@ export function cops(scene, police, api) {
       const nearby=police.standby.filter(({officer:o})=>focus && Math.hypot(o.x-focus.x,o.z-focus.z)<120);
       sentries.forEach((draw,i)=>draw(nearby[i]?.officer,outdoors,time));
       const { agents } = police;
-      officers.forEach((draw, i) => draw(agents[i], outdoors, time));
+      // Motorcycle riders are drawn with their bikes, helmets and all.
+      const walking = agents.filter((o) => !o.unit?.bike);
+      officers.forEach((draw, i) => draw(walking[i], outdoors, time));
+      bikes(police.cruisers, time, outdoors, dt, (u) => agents.find((o) => o.unit === u) ?? null);
       // Leave the strip on the road for a moment after it has been used.
       if (police.strip && police.strip !== shown) {
         shown = police.strip;

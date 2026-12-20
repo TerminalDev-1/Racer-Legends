@@ -211,8 +211,8 @@ export function advanceTraffic(cars, dt, time, player, walker, van = null, peopl
 
 const shapes = { ...streetShapes, police: interceptor };
 
-export function traffic(scene) {
-  const cars = fleet(),
+export function traffic(scene, { civilians = true } = {}) {
+  const cars = fleet().filter((c) => civilians || c.police),
     dummy = new T.Object3D(),
     tone = new T.Color();
   const colors = [
@@ -458,8 +458,8 @@ export function traffic(scene) {
       door(units.find((u) => u.door));
       for (const mesh of fleetMeshes) mesh.count = 0;
       for (const c of visible) {
-        // The ambulance is drawn with its crew.
-        if (c.ambulance) continue;
+        // The ambulance is drawn with its crew, and motorcycles by motorbike.js.
+        if (c.ambulance || c.bike) continue;
         const name = kind(c),
           model = models[name],
           { w, front, nose, tail, arches, rows } = model.spec,

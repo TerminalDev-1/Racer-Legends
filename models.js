@@ -192,8 +192,18 @@ export function steal(kind, color) {
 export const modelOf = (id) => (id === patrolcar.id ? patrolcar : models.find((m) => m.id === id) ?? hired.find((m) => m.id === id) ?? models[1]);
 
 // What the player owns and drives, kept in the same save as the money.
-export function garage(ledger, duty = false) {
+export function garage(ledger, duty = false, chase = false) {
   const { state } = ledger;
+  // City Chase hands you every car in the showroom, and starts you in the
+  // Legend R1: a petrol engine you can hear, and nothing quicker but the Apex.
+  if (chase) {
+    const first = !state.chaseCars;
+    state.cars = models.map((m) => m.id);
+    if (first || !state.cars.includes(state.drives)) state.drives = "legend";
+    state.paints ??= {};
+    state.chaseCars = true;
+    ledger.save();
+  }
   // An officer drives what the station hands out.
   if (duty) {
     state.cars = [patrolcar.id];

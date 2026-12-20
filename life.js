@@ -70,14 +70,15 @@ export function shopRoute(vehicle, target) {
 import {terminal} from "./terminal.js";
 export function cityLife(scene, town, vehicle, api) {
   const $ = (id) => document.getElementById(id);
-  const trafficSim = traffic(scene);
+  // City Chase clears the streets: only police cars are on the road.
+  const trafficSim = traffic(scene, { civilians: !cityChase });
   let storage;
   try {
     storage = save;
   } catch {}
   const ledger = economy(storage),
     state = ledger.state,
-    cars = garage(ledger, onDuty),
+    cars = garage(ledger, onDuty, cityChase),
     houses = homes(ledger),
     pcs = machines(ledger);
   // The door of the house you live in, in Kingston; elsewhere the apartment.
@@ -183,7 +184,7 @@ export function cityLife(scene, town, vehicle, api) {
   }
   // City Chase keeps its own score, and hears how each chase ends.
   let chaseRun=null;
-  const police=new Patrol(ledger,{storage,choose,speedChecks:!onDuty&&!cityChase,court:!onDuty&&!cityChase,wanted:criminal||cityChase,arcade:cityChase,sighted,armed:()=>!!state.gun,crashDelay:60,traffic:()=>[...trafficSim.nearbyCars(),...(rescue.van?[rescue.van]:[])],nearby:p=>patrolNearby(trafficSim.cars,p),walkable:town.walkable,victims:()=>rescue.waiting,aid:v=>rescue.firstAid(v),emit(name,data){
+  const police=new Patrol(ledger,{storage,choose,speedChecks:!onDuty&&!cityChase,court:!onDuty&&!cityChase,wanted:criminal||cityChase,arcade:cityChase,bikes:cityChase,sighted,armed:()=>!!state.gun,crashDelay:60,traffic:()=>[...trafficSim.nearbyCars(),...(rescue.van?[rescue.van]:[])],nearby:p=>patrolNearby(trafficSim.cars,p),walkable:town.walkable,victims:()=>rescue.waiting,aid:v=>rescue.firstAid(v),emit(name,data){
     if(name==="bust"){
       // Caught: the bag goes back, and the police know what was in it.
       if(police.robbed)police.robbed.amount=heist.loot||police.robbed.amount;
@@ -1247,6 +1248,7 @@ export function cityLife(scene, town, vehicle, api) {
     $("orderDesk").hidden = true;
   };
   return {
+    get chase() { return chaseRun; },
     state,police,force,hub,shift,rules,summons,garage:cars,houses,pcs,buyHouse,goToHouse,useComputer,
     get computing() { return !!computing; },marine,guns,news,tv,os,report,escape,shoot,placeTaxi,enterHideout,guideAlley,spawnPickup,boardCab,
     get alleyPin() { return alleyPin; },
