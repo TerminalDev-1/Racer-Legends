@@ -59,7 +59,7 @@ export function engine(ctx) {
     );
     wind.gain.setTargetAtTime(0.038 + speed * 0.00048, t, 0.08);
     const level =
-      ((load ? 0.32 : speed ? 0.225 : 0.146) * (electric ? (speed ? 0.5 : 0) : 1) * (mic ? 0.68 : 1)) /
+      ((load ? 0.32 : speed ? 0.225 : 0.146) * (electric ? (speed ? 0.5 : 0.28) : 1) * (mic ? 0.68 : 1)) /
       (1 + distance * 0.24);
     master.gain.setTargetAtTime(quiet ? 0 : level, t, 0.032);
   };
