@@ -375,7 +375,10 @@ function impact(other, touch) {
       dent = dentOn(other, back, closing);
     if (other.id >= 0) knock(other, hit.b, dent);
     else if (dent.power > (other.dent?.power ?? 0)) other.dent = dent;
-    if (other.police) other.active = true;
+    // A cruiser in the chase is stunned by a knock and wrecked by a hard one.
+    const wrecked = other.police && other.id < 0 && life.police.rammed(other, closing);
+    if (wrecked) say("Cruiser wrecked · Officers on foot");
+    else if (other.police && !other.wrecked) other.active = true;
     other.speed = 0;
   }
   shake = Math.max(shake, Math.min(1, closing / 14));
@@ -1478,9 +1481,15 @@ function allowed(x, z) {
 }
 let filmed = 50; // the lens of the cutscene camera
 let unseen = false; // set by the development stepper to skip the rendering
+function nearPlane(near) {
+  if (cam.near === near) return;
+  cam.near = near;
+  cam.updateProjectionMatrix();
+}
 function draw() {
   if (unseen) return;
   if (life.room) {
+    nearPlane(0.09);
     const room = life.draw(cam, footThird, sky.climate.seconds, pitch, look);
     if (!room.environment) {
       const studio = new T.PMREMGenerator(renderer);
@@ -1644,6 +1653,10 @@ function draw() {
     cam.lookAt(u, v, w);
     if (fov) cam.fov = fov;
   }
+  // Up close (in the cabin, or looking out of your own eyes) the camera needs
+  // to see things a hand's width away. Behind the car it does not, and a
+  // further near plane makes depth far more precise across the whole city.
+  cam.near = cabin.root.visible || (walker && !footThird) ? 0.09 : walker ? 0.2 : 0.35;
   cam.updateProjectionMatrix();
   // Below the surface everything fades into green.
   const under = cam.position.y < WATER - 0.12;

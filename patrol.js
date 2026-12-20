@@ -44,11 +44,15 @@ export class Patrol {
   // once its condition is met, and nobody under the limit gets stopped.
   // While this is set they have other things to do than look for speeders.
   lenient = false;
+  // While this is set nothing starts a chase: City Chase's head start.
+  truce = false;
   constructor(
     ledger,
-    { storage, speedChecks = false, traffic, nearby = () => false, walkable = () => true, victims = () => [], aid, emit = () => {}, choose, limit = limitAt, patience = PATIENCE, court = false, wanted = false, sighted = () => null, armed = () => false, crashDelay = 0 } = {},
+    { storage, speedChecks = false, traffic, nearby = () => false, walkable = () => true, victims = () => [], aid, emit = () => {}, choose, limit = limitAt, patience = PATIENCE, court = false, wanted = false, sighted = () => null, armed = () => false, crashDelay = 0, arcade = false } = {},
   ) {
-    Object.assign(this, { ledger, speedChecks, traffic, nearby, walkable, victims, aid, emit, choose, patience, court, posted: limit, wanted, sighted, armed, crashDelay });
+    // `arcade` is City Chase: being caught ends the run, with no cuffs,
+    // cell, fines or court.
+    Object.assign(this, { ledger, speedChecks, traffic, nearby, walkable, victims, aid, emit, choose, patience, court, posted: limit, wanted, sighted, armed, crashDelay, arcade });
     this.cases = casebook(storage);
     // Everything no judge has seen yet.
     this.docket = docket(this.cases.book, () => this.cases.save());
@@ -76,6 +80,11 @@ export class Patrol {
     this.leaving = [];
     this.officers = [];
     this.fallen = [];
+    // Cruisers rammed out of the chase, and the officers who climbed out.
+    this.wrecks = [];
+    this.stranded = [];
+    this.backup = 0; // seconds until the next car called in arrives
+    this.calls = 0; // cars still to come
     this.waves = this.fighting = 0;
     this.ambushed = this.provoked = false;
     this.helper = null;
@@ -142,7 +151,7 @@ export class Patrol {
   }
   // Everything with wheels, for the street to draw and collide with.
   get cruisers() {
-    return [...this.units, ...this.props, ...this.leaving.map((l) => l.unit)];
+    return [...this.units, ...this.props, ...this.wrecks.filter((u) => !this.units.includes(u)), ...this.leaving.map((l) => l.unit)];
   }
   get standby(){
     return this.posts.filter(p=>!p.away);
@@ -215,6 +224,7 @@ export class Patrol {
   get agents() {
     return [
       ...this.officers,
+      ...this.stranded,
       ...this.fallen,
       ...this.leaving.map((l) => l.officer).filter(Boolean),
       ...(this.helper ? [this.helper] : []),
@@ -267,30 +277,94 @@ export class Patrol {
     }
     this.units.push(u);
   }
-  place(u) {
+  // Where the trail puts a cruiser `s` metres along it, `lane` to the side.
+  spot(s, lane) {
+    const i = this.trail.findIndex((p) => p.s >= s);
+    const b = this.trail.at(i),
+      a = this.trail[Math.max(0, i - 1)];
+    const t = Math.min(1, (s - a.s) / (b.s - a.s || 1));
+    const at = {
+      x: a.x + t * (b.x - a.x),
+      z: a.z + t * (b.z - a.z),
+      yaw: a.yaw + t * angle(b.yaw - a.yaw),
+    };
+    // Past the end of the trail a cruiser is in front of the player.
+    const beyond = Math.min(0, this.travel - s);
+    let next = local(at, lane, beyond);
+    // Stay on the same carriageway when following a bend or a narrow slip road.
+    if (at.x > 728 && !district(at.x, at.z)) {
+      const edge = segment(at.x, at.z);
+      const trunk = edge?.name ? edge : motorway;
+      if (!road(next.x, next.z) || (divided(at.x, trunk) && (next.z - trunk.at(next.x)) * (at.z - trunk.at(at.x)) < 0)) next = { x: at.x, z: at.z };
+    }
+    return { ...next, yaw: at.yaw };
+  }
+  // `dt` is given while a cruiser is really driving in a chase. Without it the
+  // cruiser is put exactly where the trail says, as on a stop.
+  place(u, dt = 0) {
     if (!u.free) {
-      const i = this.trail.findIndex((p) => p.s >= u.s);
-      const b = this.trail.at(i),
-        a = this.trail[Math.max(0, i - 1)];
-      const t = Math.min(1, (u.s - a.s) / (b.s - a.s || 1));
-      const at = {
-        x: a.x + t * (b.x - a.x),
-        z: a.z + t * (b.z - a.z),
-        yaw: a.yaw + t * angle(b.yaw - a.yaw),
-      };
-      // Past the end of the trail a cruiser is in front of the player.
-      const beyond = Math.min(0, this.travel - u.s);
-      let next=local(at,u.lane,beyond);
-      // Stay on the same carriageway when following a bend or a narrow slip road.
-      if (at.x > 728 && !district(at.x,at.z)) {
-        const edge=segment(at.x,at.z);
-        const trunk=edge?.name ? edge : motorway;
-        if(!road(next.x,next.z) || (divided(at.x,trunk) &&
-          (next.z-trunk.at(next.x))*(at.z-trunk.at(at.x))<0))next={x:at.x,z:at.z};
-      }
-      Object.assign(u,next,{yaw:at.yaw});
+      const goal = this.spot(u.s, u.lane);
+      if (dt && u.driven) this.motor(u, goal, dt);
+      else Object.assign(u, goal);
     }
     u.vertical = upright(u.yaw);
+  }
+  // A cruiser in a chase drives: it turns no tighter than a car can, speeds
+  // up and brakes like one, and goes where the trail goes by aiming a little
+  // way along it. Knocked off its line, it drives back instead of jumping.
+  motor(u, goal, dt) {
+    const { car } = this;
+    // In front of the player it only knows which way the player was going.
+    // If they turn off, it cannot turn with them: it overshoots and brakes.
+    if (u.s > this.travel + 1 && Math.abs(angle(car.yaw - u.yaw)) > 0.55) {
+      if (this.plan?.name === "box_in" && u === this.unit) this.settle(false);
+      u.free = true;
+      u.drift = 0;
+      u.speed = u.v ?? u.speed;
+      return;
+    }
+    const v0 = u.v ?? u.speed;
+    if (u.stun > 0) {
+      u.v = Math.max(0, v0 - 30 * dt);
+      Object.assign(u, local(u, 0, -u.v * dt));
+      return;
+    }
+    const look = this.spot(Math.min(u.s + 4 + v0 * 0.35, Math.max(u.s, this.travel + 2)), u.lane),
+      dx = look.x - u.x,
+      dz = look.z - u.z;
+    // Lined up with the goal itself once there, otherwise at the look-ahead point.
+    const want = Math.hypot(dx, dz) > 0.8 ? Math.atan2(-dx, -dz) : goal.yaw,
+      error = angle(want - u.yaw),
+      rate = Math.max(1.4, v0) / (5.5 + v0 * 0.1);
+    u.yaw += Math.max(-rate * dt, Math.min(rate * dt, error));
+    // Keep up with the goal: faster when behind it, slower when past it.
+    const behind = relative(u, goal).ahead,
+      far = Math.hypot(goal.x - u.x, goal.z - u.z);
+    let target = Math.max(0, Math.min(u.speed * 1.3 + 8, u.speed + behind * 1.6));
+    if (Math.abs(error) > 1.1) target = Math.min(target, 5);
+    // Never into the back of the car it is chasing.
+    const them = relative(u, car);
+    if (Math.abs(them.right) < 2 && them.ahead > 0 && them.ahead < 25)
+      target = Math.min(target, Math.max(0, this.mph * MPH + (them.ahead - 5.4) * 2));
+    u.v = v0 + Math.max(-24 * dt, Math.min(13 * dt, target - v0));
+    const next = local(u, 0, -u.v * dt);
+    if (road(next.x, next.z) || !road(u.x, u.z)) Object.assign(u, next);
+    else u.v *= 0.5;
+    // A goal running away from the car comes back to it, so the chase picks up
+    // from where the cruiser really is.
+    if (far > 16) {
+      u.s -= (far - 16) * 0.5;
+      u.speed = Math.min(u.speed, u.v + 6);
+    }
+  }
+  // The trail point nearest a cruiser that went its own way, or null.
+  rejoin(u) {
+    let best = null;
+    for (const p of this.trail) {
+      const d = distance(p, u);
+      if (d < 45 && (!best || d < best.d)) best = { s: p.s, d };
+    }
+    return best;
   }
   // `prior` is the ticket count before this stop, which is what a record shows.
   start(reason, detail = reason, prior = this.ledger.state.tickets, gap = 34, parked = null) {
@@ -436,7 +510,7 @@ export class Patrol {
   // A crash the player caused, reported by whoever saw it. It always costs a
   // fine and a patrol always comes. Nothing happens for being hit.
   collision({ other = null, mph, closing, at }) {
-    if (this.custody || this.scene) return "";
+    if (this.custody || this.scene || (this.truce && !this.unit)) return "";
     const police = !!other?.police,
       impact = Math.max(1, Math.round(closing / MPH));
     // A second bump in the same crash is the same crash.
@@ -477,8 +551,9 @@ export class Patrol {
   // ---- Driving -------------------------------------------------------------
   follow(dt, mph) {
     const chase = this.phase === "chase",
-      top = chase ? 62 : 34;
+      top = chase ? this.top ?? 62 : 34;
     this.units.forEach((u, index) => {
+      if (u.wrecked) return;
       if (u.free) {
         // Cutting in: slide across to the player's line while braking.
         u.speed = Math.max(0, u.speed - 7.5 * dt);
@@ -487,14 +562,42 @@ export class Patrol {
         const next = local(u, slide, -u.speed * dt);
         if (road(next.x, next.z)) Object.assign(u, next);
         else u.speed = 0;
-        // Once the player is past it, it joins the pursuit from behind.
+        // Once the player is past it, it joins the pursuit from behind, from
+        // the nearest bit of the player's path. One that overshot a turn
+        // drives back to it.
         const { right, ahead } = relative(this.car, u);
-        if (ahead < -5) {
-          u.free = false;
-          u.lane = right;
-          u.s = Math.max(this.trail[0].s, this.travel + ahead);
+        u.loose = (u.loose ?? 0) + dt;
+        // In a chase it brakes first: a car cannot turn round at speed.
+        if (chase ? u.speed < 3 && u.loose > 0.8 : ahead < -5) {
+          const back = chase ? this.rejoin(u) : { s: this.travel + ahead };
+          if (back) {
+            u.free = false;
+            u.loose = 0;
+            u.lane = chase ? 0 : right;
+            u.s = Math.max(this.trail[0].s, Math.min(this.travel - 2, back.s));
+            u.v = u.speed;
+          } else if (u.loose > 8 && distance(u, this.car) > 70) {
+            // Lost: it goes home, and another car is called in.
+            this.units = this.units.filter((v) => v !== u);
+            u.active = false;
+            this.leaving.push({ unit: u, t: 2 });
+            this.call(1, 6);
+            return;
+          }
         }
         return this.place(u);
+      }
+      u.driven = chase;
+      // Stopped to pick up officers whose own car is wrecked.
+      if (u.pickup) {
+        u.speed = Math.max(0, u.speed - 16 * dt);
+        this.place(u, dt);
+        return this.board(u, dt);
+      }
+      if (u.stun > 0) {
+        u.stun -= dt;
+        u.speed = 0;
+        return this.place(u, dt);
       }
       // On a stop the cruiser parks behind; in a chase the two flank the car.
       const hold = u.hold ?? (chase ? 4.5 + index * 2.5 : 8.4);
@@ -504,7 +607,15 @@ export class Patrol {
         u.blocked = 0;
       }
       if (this.travel - u.s < 13) u.detour = 0;
-      const lane = u.want ?? (chase ? (index ? 3 : -3.1) : u.detour || laneSign * 0.3);
+      // Stuck behind somebody in a chase: pull out to the other side and
+      // go round them.
+      if (chase && u.blocked > 0.5 && !(u.dodge > 0)) {
+        u.dodge = 3;
+        u.swap = (u.want ?? (index ? 3 : -3.1)) > 0 ? -3.1 : 3;
+        u.blocked = 0;
+      }
+      if (u.dodge > 0) u.dodge -= dt;
+      const lane = u.dodge > 0 ? u.swap : u.want ?? (chase ? (index ? 3 : -3.1) : u.detour || laneSign * 0.3);
       const gap = this.travel - u.s;
       const desired = Math.min(
         top,
@@ -518,10 +629,12 @@ export class Patrol {
       // A player backing up pushes the cruiser behind them back as well.
       if (!chase && this.travel - u.s < 6.6) u.s = this.travel - 6.6;
       u.lane +=
-        (lane - u.lane) * Math.min(1, dt * 1.5) * Math.max(u.detour ? 0.5 : 0, Math.min(1, u.speed / 4));
-      this.place(u);
+        (lane - u.lane) * Math.min(1, dt * 1.5) * Math.max(u.detour || u.dodge > 0 ? 0.5 : 0, Math.min(1, u.speed / 4));
+      this.place(u, dt);
+      if (chase) this.spotCrew(u);
     });
     const { unit } = this;
+    if (!unit) return;
     this.range = unit.free
       ? Math.round(distance(unit, this.car))
       : Math.max(0, Math.round(this.travel - unit.s));
@@ -530,6 +643,146 @@ export class Patrol {
     return Math.min(
       ...[...this.units, ...this.props].map((u) => distance(u, p)),
     );
+  }
+
+  // ---- Wrecked cruisers -------------------------------------------------------
+  // The player hit a cruiser. A knock stuns it for a moment; a hard one, or
+  // enough knocks, wrecks it. A wreck stays where it is, dented, and its two
+  // officers get out and come after the player on foot.
+  rammed(u, closing) {
+    if (!this.units.includes(u) || u.wrecked) return false;
+    u.health = (u.health ?? 1) - closing / 15;
+    u.stun = Math.min(2.4, 0.5 + closing * 0.11);
+    u.speed = u.v = 0;
+    if (closing >= 12 || u.health <= 0) return this.disable(u), true;
+    return false;
+  }
+  disable(u) {
+    const lead = u === this.unit;
+    this.units = this.units.filter((v) => v !== u);
+    if (lead && this.plan) this.settle(false, true);
+    Object.assign(u, { wrecked: true, active: false, speed: 0, v: 0, free: false, driven: false, pickup: null });
+    delete u.hold;
+    delete u.want;
+    this.wrecks.push(u);
+    for (const side of [-laneSign, laneSign]) {
+      const o = { unit: u, side, yaw: u.yaw, steps: 0, progress: 0, remaining: 0, offset: 0, bob: 0, stage: "run", t: 0, ...local(u, side * 1.5, -0.2) };
+      this.stranded.push(o);
+      this.emit("door", o);
+    }
+    this.emit("wrecked", u);
+    // Every car taken out of a chase is replaced, a little later.
+    if (this.phase === "chase") this.call(1, this.units.length ? 7 : 4);
+    this.announce("Cruiser wrecked · Officers on foot");
+  }
+  // Ask for `count` more cars, the first in `delay` seconds.
+  call(count, delay) {
+    this.calls += count;
+    this.backup = this.backup > 0 ? Math.min(this.backup, delay) : delay;
+  }
+  // Cars that were called in arrive from behind, along the player's path,
+  // and pass the stranded officers on the way so they can pick them up.
+  reinforce(dt) {
+    if (!this.calls || this.phase !== "chase" || this.walker) return;
+    if ((this.backup -= dt) > 0) return;
+    const length = this.travel - this.trail[0].s,
+      waiting = this.stranded.filter((o) => o.stage === "wait" || o.stage === "radio"),
+      spots = waiting.map((o) => this.rejoin(o)).filter(Boolean),
+      past = spots.length ? this.travel - Math.min(...spots.map((p) => p.s)) + 35 : 0;
+    const gap = Math.max(70, Math.min(length - 4, past || 90));
+    this.add(Math.max(40, gap), this.units.length % 2 ? 3 : -3.1);
+    this.calls--;
+    this.backup = 6;
+    this.emit("backup");
+  }
+  // A cruiser that drives past officers waiting at the roadside stops for them.
+  spotCrew(u) {
+    if (u.picked) return;
+    const near = this.stranded.filter((o) => o.stage !== "run" && distance(o, u) < 11);
+    if (!near.length) return;
+    // Both officers of that wreck: nobody is left behind.
+    const crew = this.stranded.filter((o) => o.unit === near[0].unit && distance(o, u) < 45);
+    for (const o of crew) o.stage = "wait";
+    u.pickup = { crew, t: 0 };
+  }
+  board(u, dt) {
+    const { pickup } = u;
+    pickup.t += dt;
+    if ((u.v ?? 0) > 1.2 && pickup.t < 6) return;
+    pickup.crew = pickup.crew.filter((o) => {
+      const door = local(u, o.side * 1.5, -0.2);
+      if (!this.walk(o, door, dt, 4.4) && pickup.t < 12) return true;
+      this.emit("door", o);
+      this.stranded = this.stranded.filter((x) => x !== o);
+      return false;
+    });
+    if (pickup.crew.length) return;
+    u.pickup = null;
+    u.picked = true;
+    this.announce("Officers picked up · Back in the chase");
+  }
+  // What the officers of a wrecked cruiser do. They run at a car that is
+  // slow enough to catch, give up on one that gets away, radio it in and
+  // wait at the roadside for a lift.
+  strand(dt, mph) {
+    const { car, walker } = this;
+    if (walker && this.phase === "chase" && this.stranded.length && !this.scene) {
+      // On foot, they join the foot chase with their own car as the one
+      // they will put the suspect in.
+      for (const o of this.stranded.splice(0)) {
+        o.unit.empty = false;
+        if (!this.units.includes(o.unit)) this.units.push(o.unit);
+        this.officers.push(o);
+      }
+      return;
+    }
+    let close = null;
+    for (const o of this.stranded) {
+      o.t += dt;
+      const door = local(car, o.side * 1.6, -0.4),
+        away = distance(o, car);
+      if (o.stage === "run") {
+        o.pose = "";
+        if (this.phase === "chase" && mph < 9 && away < 45) {
+          this.walk(o, door, dt, mph < 2 ? 5 : 4.2);
+          if (distance(o, door) < 1.1 && mph < 2) close = o;
+          o.t = Math.min(o.t, 1);
+        } else {
+          o.remaining = 0;
+          o.yaw += angle(bearing(o, car) - o.yaw) * Math.min(1, dt * 4);
+          if (o.t > 2.5) Object.assign(o, { stage: "radio", t: 0 });
+        }
+      } else if (o.stage === "radio") {
+        o.remaining = 0;
+        o.pose = o.side > 0 ? "phone" : "";
+        if (o.t > 2.5) Object.assign(o, { stage: "wait", t: 0 });
+        if (o.t > 0 && o.t - dt <= 0 && o.side > 0) this.emit("radio");
+      } else {
+        o.pose = "waiting";
+        o.remaining = 0;
+        if (this.phase === "chase" && mph < 2 && away < 14) o.stage = "run";
+      }
+    }
+    if (close) {
+      this.slowFoot = (this.slowFoot ?? 0) + dt;
+      if (this.slowFoot > 0.8 && this.phase === "chase") {
+        this.slowFoot = 0;
+        // The arrest is made with the car they came in, wrecked or not.
+        const crew = this.stranded.filter((o) => o.unit === close.unit);
+        this.stranded = this.stranded.filter((o) => o.unit !== close.unit);
+        this.units.unshift(close.unit);
+        for (const o of crew) o.pose = "";
+        this.officers.push(...crew);
+        return this.bust();
+      }
+    } else this.slowFoot = 0;
+  }
+  // Wrecks and stranded officers are left behind once nobody can see them.
+  tidy(player) {
+    const near = (p) => distance(p, player) < 160;
+    this.stranded = this.stranded.filter((o) => near(o) || this.units.some((u) => u.pickup?.crew.includes(o)));
+    this.wrecks = this.wrecks.filter((u) => near(u) || this.stranded.some((o) => o.unit === u) || this.units.includes(u));
+    if (this.phase !== "chase") for (const o of this.stranded) if (o.stage === "run") Object.assign(o, { stage: "wait", t: 0 });
   }
 
   // ---- Officers on foot ----------------------------------------------------
@@ -989,7 +1242,9 @@ export class Patrol {
       const officer = this.officers.find((o) => o.unit === unit);
       this.leaving.push({ unit, officer, t: 0 });
     }
+    this.wrecks = this.wrecks.filter((u) => !this.leaving.some((l) => l.unit === u));
     this.units = [];
+    this.calls = this.backup = 0;
     this.release(4);
     this.officers = [];
     this.scene = this.plan = this.strip = null;
@@ -1253,7 +1508,10 @@ export class Patrol {
           Object.assign(unit,between(old,unit,t));
           if(Number.isFinite(old.s))unit.s=old.s+(unit.s-old.s)*t;
           if(Number.isFinite(old.lane))unit.lane=old.lane+(unit.lane-old.lane)*t;
-          if(hit)unit.speed=0;
+          // A driving cruiser that touches something drops to its speed
+          // instead of stopping dead.
+          if(hit&&unit.driven)unit.speed=unit.v=Math.min(unit.v??unit.speed,unit.speed,this.mph*MPH);
+          else if(hit)unit.speed=0;
           unit.blocked=hit?(unit.blocked??0)+dt:0;
           unit.vertical=upright(unit.yaw);
         }
@@ -1284,6 +1542,13 @@ export class Patrol {
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.record(car);
     this.depart(dt, walker || car);
+    this.tidy(walker || car);
+    const caught = this.strand(dt, mph);
+    if (caught) {
+      this.announce(caught);
+      return caught;
+    }
+    this.reinforce(dt);
     if (this.pendingCrash && !this.unit && !this.scene) {
       this.pendingCrash.t -= dt;
       if (this.pendingCrash.t <= 0) {
@@ -1305,7 +1570,7 @@ export class Patrol {
     if (this.wanted) {
       // No tickets for somebody without a face. Every police car is enough.
       this.over = this.overTotal = 0;
-      const seen = !this.unit && !this.scene && !this.cooldown && !indoors && !this.lenient && this.sighted(walker || car, !!walker);
+      const seen = !this.unit && !this.scene && !this.cooldown && !indoors && !this.lenient && !this.truce && this.sighted(walker || car, !!walker);
       if (seen) event = this.recognise(seen);
     } else if (this.warrant && !this.unit && !this.scene && !this.cooldown && !this.boarding && !indoors && !this.lenient) {
       const seen = this.sighted(walker || car, !!walker);
@@ -1347,6 +1612,8 @@ export class Patrol {
       }
     }
     if (this.unit) event = this.enforce(dt, mph, indoors) || event;
+    // Every cruiser wrecked and nobody else on the way: they lost you.
+    else if (this.phase === "chase" && !this.calls && !this.scene) event = this.escape();
     if (event) this.announce(event);
     return event;
   }
@@ -1381,6 +1648,13 @@ export class Patrol {
         u.empty = false;
         u.out = 0;
       }
+    }
+    // Officers from a wrecked car have no car to go back to.
+    if (!walker && this.officers.some((o) => o.unit.wrecked) && !scene) {
+      for (const o of this.officers) if (o.unit.wrecked) this.stranded.push(Object.assign(o, { stage: "run", t: 0, aim: null }));
+      this.officers = this.officers.filter((o) => !o.unit.wrecked);
+      this.units = this.units.filter((u) => !u.wrecked);
+      if (!this.unit) return;
     }
     if (this.officers.length && !walker) {
       this.officers = this.officers.filter((o) => {
@@ -1579,6 +1853,15 @@ export class Patrol {
   }
   bust() {
     this.settle(true);
+    if (this.arcade) {
+      this.cases.book.busts++;
+      this.cases.save();
+      this.emit("bust");
+      this.finish();
+      this.stranded = [];
+      // City Chase says how long the run lasted instead.
+      return "";
+    }
     if (this.fighting) {
       this.docket.add("Shooting at officers", Math.round(this.fighting) + " seconds");
       const [unit] = this.units;

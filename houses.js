@@ -136,9 +136,11 @@ export function buildHouses(scene, x, z, { box, tree, bush }, { stone, roof, bul
       drive = v - Math.sign(door - v) * (width / 2 + garage / 2 + 0.4);
     // Front lawn, the path to the door and the driveway.
     box(h.big ? 0x557232 : 0x5a7434, s * 40.6, 0.135, v, 11.2, 0.05, h.big ? 52 : 31.5);
-    box(0xc8bca8, (front + s * 46.4) / 2, 0.165, door, 46.4 - Math.abs(front), 0.04, 1.5);
-    box(0x6f6c68, s * 40.4, 0.16, drive, 12, 0.04, garage - 0.6);
-    box(0x86827c, s * 48.7, 0.118, drive, 4.6, 0.02, garage - 0.6);
+    // Each surface sits a few centimetres above the one below it, never one
+    // or two, or they flicker into each other from down the street.
+    box(0xc8bca8, (front + s * 46.4) / 2, 0.18, door, 46.4 - Math.abs(front), 0.04, 1.5);
+    box(0x6f6c68, s * 40.4, 0.17, drive, 12, 0.04, garage - 0.6);
+    box(0x86827c, s * 48.7, 0.15, drive, 4.6, 0.03, garage - 0.6);
     // Low hedge along the pavement, with gaps for the path and the drive.
     const gaps = [door, drive].sort((a, b) => a - b),
       half = h.big ? 26 : 15.75,

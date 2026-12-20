@@ -230,8 +230,12 @@ export function clockTower(scene, phase) {
 
   // ---- The dials ---------------------------------------------------------------
   // Opal glass in an iron frame, lit from inside after dark.
-  const glass = new T.MeshStandardMaterial({ color: 0xf4ecd8, roughness: 0.35, emissive: 0xffe9b8, emissiveIntensity: 0.1 }),
-    frame = new T.MeshStandardMaterial({ color: blue, roughness: 0.42, metalness: 0.35 }),
+  // The dial is a stack of flat layers seen from hundreds of metres away, so
+  // each layer is pulled towards the camera in depth as well as in space:
+  // otherwise the blue backing and the numerals flicker through the glass.
+  const layer = (n) => ({ polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -4 * n });
+  const glass = new T.MeshStandardMaterial({ color: 0xf4ecd8, roughness: 0.35, emissive: 0xffe9b8, emissiveIntensity: 0.1, ...layer(1) }),
+    frame = new T.MeshStandardMaterial({ color: blue, roughness: 0.42, metalness: 0.35, ...layer(2) }),
     lantern = new T.MeshBasicMaterial({ color: 0xfff0c2 });
   const R = RADIUS,
     work = [],
@@ -267,7 +271,7 @@ export function clockTower(scene, phase) {
   const dialWork = plain(work),
     dialTrim = plain(trim),
     plate = new T.CircleGeometry(R + 0.1, 72),
-    brass = new T.MeshStandardMaterial({ color: gilt, metalness: 0.75, roughness: 0.32 });
+    brass = new T.MeshStandardMaterial({ color: gilt, metalness: 0.75, roughness: 0.32, ...layer(2) });
   const minuteHand = handShape([[0.2, -1.15], [0.2, -0.75], [0.07, -0.3], [0.12, 0], [0.15, 0.4], [0.1, 2.35], [0.17, 2.6], [0, 3.18]], 0.06),
     hourHand = handShape([[0.15, -0.8], [0.22, -0.55], [0.13, -0.1], [0.2, 0.3], [0.12, 1.25], [0.34, 1.62], [0, 2.2]], 0.07);
   const clock = new T.Group();
@@ -287,11 +291,11 @@ export function clockTower(scene, phase) {
       face.add(mesh);
       return mesh;
     };
-    add(plate, glass, 0, false);
-    add(dialWork, frame, 0.01);
-    add(dialTrim, brass, 0.01);
-    hands.push([add(hourHand, frame, 0.17), 12], [add(minuteHand, frame, 0.29), 1]);
-    add(new T.CylinderGeometry(0.19, 0.24, 0.2, 20).rotateX(Math.PI / 2), brass, 0.4);
+    add(plate, glass, 0.04, false);
+    add(dialWork, frame, 0.08);
+    add(dialTrim, brass, 0.08);
+    hands.push([add(hourHand, frame, 0.21), 12], [add(minuteHand, frame, 0.33), 1]);
+    add(new T.CylinderGeometry(0.19, 0.24, 0.2, 20).rotateX(Math.PI / 2), brass, 0.44);
     const glow = new T.Mesh(new T.PlaneGeometry(4.2, 2.9), lantern);
     glow.position.set(0, 60.4 - DIAL, 1.9 - 5.54);
     face.add(glow);

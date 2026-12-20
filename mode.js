@@ -1,5 +1,5 @@
-// Four lives: the civilian, the criminal, the police officer, and the civilian
-// in a city that is sick of Anthropic.
+// Five lives: the civilian, the criminal, the police officer, the civilian
+// in a city that is sick of Anthropic, and City Chase.
 // Each keeps its own wallet, record, cars and dents. Everything that is saved
 // goes through here.
 const raw = () => {
@@ -11,7 +11,7 @@ export const MODE = "racer-mode";
 export const mode = (() => {
   try {
     const picked = raw()?.getItem(MODE);
-    return ["criminal", "police", "anthropic"].includes(picked) ? picked : "civilian";
+    return ["criminal", "police", "anthropic", "chase"].includes(picked) ? picked : "civilian";
   } catch {
     return "civilian";
   }
@@ -20,6 +20,8 @@ export const criminal = mode === "criminal";
 export const onDuty = mode === "police";
 // Plays like the civilian life, with the roasts turned all the way up.
 export const anthropic = mode === "anthropic";
+// Every police car in the city is after you, and it only gets worse.
+export const cityChase = mode === "chase";
 const own = (key) => (mode === "civilian" ? "" : mode + "-") + key;
 // A clean slate for every life: wallets, records, cars, dents, warrants, news
 // and messages. Only the choice of life survives.

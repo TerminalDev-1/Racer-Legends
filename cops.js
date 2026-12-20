@@ -30,6 +30,9 @@ const radio = {
   flat: ["Good hit. Tyres are gone."],
   flee: ["Suspect is driving off! Back in the cars."],
   foot: ["Suspect bailed out. On foot, on foot!"],
+  wrecked: ["Unit down, unit down! Car's wrecked, we're on foot.", "We've been rammed. Vehicle is out of action."],
+  radio: ["Lost the suspect on foot. Need a pickup at the wreck.", "Suspect got away from us. Requesting a lift and backup."],
+  backup: ["Copy. Backup on the way, picking up the crew.", "Another unit is rolling. Hold position.", "More units joining the pursuit."],
   collision: [
     "Road traffic collision reported. Unit on the way.",
     "We have a crash in the road. Sending a car.",
@@ -63,7 +66,8 @@ const radio = {
 // Puts the police into the scene: officers, spikes, sirens, radio and the
 // talk at the window. Patrol decides what happens, this shows and plays it.
 export function cops(scene, police, api) {
-  const officers = Array.from({ length: 6 }, () => pedestrian(scene, "police"));
+  // Enough for two crews at a stop and the crews of a few wrecked cars.
+  const officers = Array.from({ length: 10 }, () => pedestrian(scene, "police"));
   const sentries = [0,1].map(()=>pedestrian(scene,"police"));
   const spikes = new T.Group();
   const steel = new T.MeshStandardMaterial({ color: 0xc8ccd2, metalness: 0.8, roughness: 0.35 }),
@@ -164,6 +168,12 @@ export function cops(scene, police, api) {
       transmit(police.robbed ? "robbery" : "chase");
     },
     storm: () => api.storm(),
+    wrecked() {
+      sound?.crash();
+      transmit("wrecked");
+    },
+    radio: () => transmit("radio"),
+    backup: () => transmit("backup"),
     tactic: transmit,
     failed: () => transmit("failed"),
     flat() {

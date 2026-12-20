@@ -118,6 +118,8 @@ Reverse to clear a blocked lane. GPS waits for space and resumes the route.
 - Polite, honest drivers leave with a warning at most. Rude or lying ones get an extra £30 ticket.
 - Keep driving and it becomes a pursuit with a second cruiser. Dispatch picks between a spike strip, a roadblock, ramming and boxing you in. It remembers what worked on you, also after a restart, and drops tactics that keep failing.
 - Change lanes to miss the spikes, or take the gap beside a roadblock. Get out of the car and the officers chase you on foot. Hiding in a shop for about 15 seconds shakes them off.
+- Cruisers drive like cars, not like beads on your trail. One that ends up in front of you does not copy your turn: it brakes, swings round and picks the trail back up behind you. A cruiser stuck behind traffic pulls out and goes round.
+- **Ram them.** A hard hit (about 27 mph closing speed) or a few lighter knocks wrecks a cruiser. It stays where it stopped, dented. Both officers get out and run after you on foot. If you are too fast they give up, radio for backup and wait. The next unit stops beside them, they get in, and it rejoins the chase. If you stop near officers on foot, they walk up to your door and arrest you. `rammed()`, `disable()`, `strand()` and `board()` in `patrol.js` hold the rules.
 - Getting caught costs another £45. After a long chase (about half a minute, or any running on foot) you are questioned and then arrested, with short panic as the only exception.
 - Under arrest you are handcuffed, read your rights, walked around the traffic to the cruiser, put in the back seat and questioned again in the interrogation room. V switches between your chair and the security camera. Lies, insults and showing no remorse go on the bill, up to £150, and add nights in jail. Owning up and cooperating keeps it short, and asking for a lawyer ends the interview.
 - Every offence also goes on your record until a court has dealt with it. Paying the fine on the spot does not remove it. Once the list is long enough (eight speeding tickets, or a robbery and two smaller things), the next officer who looks you up arrests you, however polite you are.
@@ -149,13 +151,20 @@ Up close a person is drawn in full by `pedestrian.js`, out to 18 m and up to ten
 
 The title and a spinning tile sit over the game, blurred, while it loads. When you switch lives, the last picture of the city stays behind them. Every shader the first frames need, shadows and reflections included, is compiled at once on the graphics driver's own threads (`warmup.js`) instead of one after another inside the first frame, which about halves the wait. The portraits on the menu are prepared in the background once the game is running.
 
-## Four lives
+## Five lives
 
 The game starts with a choice, with the mouse or with **←**, **→** and **Enter**. You can switch later from the pause screen (**P**). Each life has its own wallet, cars, police record and dents.
 
 **Reset progress**, under the cards, wipes every life back to a fresh start: wallets, cars, dents, warrants, court dates, news and messages. Press it twice (or **Delete** twice) within four seconds; the first press turns it red and asks again. `wipe()` in `mode.js` clears every `racer-` and `pacific-` key except the chosen life.
 
 **Civilian** is the life described in the rest of this file.
+
+**City Chase** is a survival mode. There is no job, no fines and no court:
+- You get an eight-second head start. Then every cop in the city comes for you.
+- **Heat** goes up a star every 35 seconds you are chased, up to six. Each star adds a unit (from two up to seven) and about 4.5 mph to their top speed. A fast car can outrun one star, but by six stars they keep up with almost anything.
+- **Fair, not easy.** Cruisers never run into the back of you on purpose, and a wreck costs them a car until backup arrives. Lose them (170 m) and you get an 18-second breather at the same heat.
+- **Busted** ends the run. Nobody arrests you: the bar at the top shows how long you lasted, and after six seconds a new run starts on clear streets.
+- The card on the menu shows your best time and how many runs you have played. `citychase.js` holds the rules, and they are saved under `pacific-chase-v1`, so **Reset progress** clears them too.
 
 **Criminal** puts you in a black mask with no face:
 
@@ -269,6 +278,8 @@ In December 2026 Anthropic announced it would block LLM pretraining research in 
 - **RLN News.** Two tech stories fill the quiet hours, on the building, at home and in the News app.
 
 The facts in the lines come from Anthropic's post "Expanding our safeguards on AI research" (18 December 2026) and its 8 December usage policy change on cryptanalysis. `roast.js` holds Ara's lines and the news, `gossip.js` the contacts and their texts, and `billboard.js` draws the sign.
+
+Flicker between close surfaces (the clock faces, house paths and drives) is avoided by spacing layers a few centimetres apart, giving thin overlays a polygon offset, and pushing the camera's near plane out to 0.35 m in the chase view and 0.2 m on foot. It only comes back to 0.09 m in the cabin and first person, where things really are that close.
 
 ## Development
 

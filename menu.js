@@ -4,6 +4,7 @@ import { pedestrian } from "./pedestrian.js";
 import { models } from "./models.js";
 import { worlds } from "./world.js";
 import { ready } from "./people.js";
+import { clock } from "./citychase.js";
 
 const GO = "racer-go"; // set while the page reloads into another life
 const peek = (key) => {
@@ -38,6 +39,12 @@ const lives = [
     line: "Faces removed for safety. Every stranger is a roast, every billboard is a roast, and your phone will not shut the fuck up about it.",
     save: "anthropic-pacific-career-v1",
   },
+  {
+    id: "chase",
+    name: "City Chase",
+    line: "Every cop in the city is after you, and it only gets worse. Ram them, lose them, survive as long as you can.",
+    save: "chase-pacific-career-v1",
+  },
 ];
 // Straight into the game: after picking another life, a flight or a landing.
 export const skipMenu = () => {
@@ -56,23 +63,24 @@ function portrait(renderer, who, canvas) {
   const scene = new T.Scene(),
     bad = who === "criminal",
     duty = who === "police",
-    roast = who === "anthropic";
+    roast = who === "anthropic",
+    hunted = who === "chase";
   const back = Object.assign(document.createElement("canvas"), { width: 64, height: 256 }),
     c = back.getContext("2d"),
     g = c.createLinearGradient(0, 0, 0, 256);
-  for (const [at, color] of roast ? [[0, "#1c1410"], [0.6, "#7a3b22"], [1, "#e0a27a"]] : bad ? [[0, "#05060a"], [0.62, "#141522"], [1, "#2a0d18"]] : duty ? [[0, "#173a78"], [0.6, "#5d8fd0"], [1, "#d5dfe9"]] : [[0, "#5fa9d8"], [0.6, "#bfe0ea"], [1, "#e9d9b0"]]) g.addColorStop(at, color);
+  for (const [at, color] of hunted ? [[0, "#06080f"], [0.55, "#1d1030"], [1, "#4a0f1c"]] : roast ? [[0, "#1c1410"], [0.6, "#7a3b22"], [1, "#e0a27a"]] : bad ? [[0, "#05060a"], [0.62, "#141522"], [1, "#2a0d18"]] : duty ? [[0, "#173a78"], [0.6, "#5d8fd0"], [1, "#d5dfe9"]] : [[0, "#5fa9d8"], [0.6, "#bfe0ea"], [1, "#e9d9b0"]]) g.addColorStop(at, color);
   c.fillStyle = g;
   c.fillRect(0, 0, 64, 256);
   scene.background = new T.CanvasTexture(back);
   scene.background.colorSpace = T.SRGBColorSpace;
-  const draw = pedestrian(scene, duty ? "officer" : who, { keen: 0 });
-  draw({ x: 0, z: 0, yaw: Math.PI - (bad ? -0.42 : duty ? -0.2 : roast ? 0.3 : 0.42), steps: 0, progress: 0, remaining: 0, offset: 0, bob: 0, pose: who === "civilian" ? "waiting" : roast ? "phone" : "" }, true, 1.2);
+  const draw = pedestrian(scene, duty ? "officer" : hunted ? "civilian" : who, { keen: 0 });
+  draw({ x: 0, z: 0, yaw: Math.PI - (bad ? -0.42 : duty ? -0.2 : roast ? 0.3 : hunted ? -0.55 : 0.42), steps: 0, progress: 0, remaining: 0, offset: 0, bob: 0, pose: who === "civilian" ? "waiting" : roast ? "phone" : "" }, true, 1.2);
   const light = (color, power, x, y, z) => {
     const l = new T.DirectionalLight(color, power);
     l.position.set(x, y, z);
     scene.add(l);
   };
-  if (bad) {
+  if (bad || hunted) {
     // A police car somewhere behind, red on one side and blue on the other.
     light(0x3f72ff, 34, -3, 1.6, -1.6);
     light(0xff2740, 30, 3, 1.4, -1.4);
@@ -127,7 +135,8 @@ export function menu({ renderer, opened, closed, leaving }) {
       place = worlds[saved.region ?? "uk"];
     add("h2", life.name);
     add("p", life.line);
-    add("small", place.city + " · " + place.money + (saved.cash ?? 120).toLocaleString("en") + " · " + (life.id === "police" ? (saved.duty?.arrests ?? 0) + (saved.duty?.arrests === 1 ? " arrest" : " arrests") : (models.find((m) => m.id === saved.drives) ?? models[0]).name));
+    const run = life.id === "chase" && peek("chase-pacific-chase-v1");
+    add("small", run ? place.city + " · Best " + clock(run.best ?? 0) + " · " + (run.runs ?? 0) + (run.runs === 1 ? " run" : " runs") : place.city + " · " + place.money + (saved.cash ?? 120).toLocaleString("en") + " · " + (life.id === "police" ? (saved.duty?.arrests ?? 0) + (saved.duty?.arrests === 1 ? " arrest" : " arrests") : (models.find((m) => m.id === saved.drives) ?? models[0]).name));
     card.append(canvas, text);
     card.onclick = () => pick(i);
     card.onpointerenter = () => mark(i);

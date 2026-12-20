@@ -648,3 +648,64 @@ test("civilian crashes wait for crashDelay before a police car arrives", () => {
   drive(patrol, car, 35, 0);
   assert.ok(patrol.unit);
 });
+test("a cruiser in front cannot turn with the player, it overshoots and comes back", () => {
+  const { patrol, car } = setup();
+  drive(patrol, car, 13, 60);
+  patrol.launch("box_in");
+  // Hold the speed until the cruiser is alongside and ahead.
+  for (let i = 0; i < 400 && relative(car, patrol.unit).ahead < 3; i++) drive(patrol, car, 1 / 30, 40);
+  const unit = patrol.unit,
+    before = unit.yaw;
+  assert.ok(relative(car, unit).ahead >= 3, "got ahead");
+  // Turn left at once and drive off down the side road.
+  car.yaw = Math.PI / 2;
+  let worst = 0;
+  for (let t = 0; t < 1.5; t += 1 / 30) {
+    car.x -= 15 / 30;
+    const was = unit.yaw;
+    patrol.update(1 / 30, car, 34);
+    worst = Math.max(worst, Math.abs(unit.yaw - was));
+  }
+  assert.ok(Math.abs(unit.yaw - before) < 0.25, "kept its own heading: " + (unit.yaw - before).toFixed(2));
+  assert.ok(worst < 0.2, "no snap turn");
+  assert.ok(unit.free || !patrol.units.includes(unit), "fell out of formation");
+});
+test("a hard hit wrecks a cruiser, its officers run, call it in and get picked up", () => {
+  const { patrol, car, heard } = setup();
+  drive(patrol, car, 13, 60);
+  assert.equal(patrol.phase, "chase");
+  const victim = patrol.unit,
+    count = patrol.units.length;
+  assert.equal(patrol.rammed(victim, 15), true);
+  assert.ok(victim.wrecked);
+  assert.equal(patrol.units.length, count - 1);
+  assert.equal(patrol.stranded.length, 2);
+  assert.ok(patrol.cruisers.includes(victim), "the wreck stays on the street");
+  const spot = { x: victim.x, z: victim.z };
+  // Keep driving: the officers give up, radio, and wait. Backup comes.
+  drive(patrol, car, 12, 45);
+  assert.ok(heard.includes("radio"), "radioed");
+  assert.ok(heard.includes("backup"), "backup sent");
+  assert.ok(Math.hypot(victim.x - spot.x, victim.z - spot.z) < 0.01, "the wreck never moves");
+  drive(patrol, car, 25, 45);
+  assert.equal(patrol.stranded.length, 0, "both picked up");
+  assert.equal(patrol.phase, "chase");
+  assert.ok(patrol.units.length >= count, "back to full strength");
+});
+test("light knocks only stun a cruiser, three of them wreck it", () => {
+  const { patrol, car } = setup();
+  drive(patrol, car, 13, 60);
+  const u = patrol.unit;
+  assert.equal(patrol.rammed(u, 5), false);
+  assert.ok(u.stun > 0 && !u.wrecked);
+  patrol.rammed(u, 5);
+  assert.equal(patrol.rammed(u, 5.5), true);
+  assert.ok(u.wrecked);
+});
+test("officers of a wreck arrest a driver who stops next to them", () => {
+  const { patrol, car } = setup();
+  drive(patrol, car, 13, 60);
+  for (const u of [...patrol.units]) patrol.rammed(u, 20);
+  const log = drive(patrol, car, 12, 0);
+  assert.ok(log.some((m) => m.startsWith("Busted")), log.join(" | "));
+});

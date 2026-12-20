@@ -21,7 +21,8 @@ import { chat, fist, stealable } from "./street.js";
 import { strangers } from "./strangers.js";
 import { speechOrder } from "./speech.js";
 import { Marine, RIFLE } from "./marine.js";
-import { anthropic, criminal, onDuty, save } from "./mode.js";
+import { anthropic, criminal, onDuty, cityChase, save } from "./mode.js";
+import { CityChase } from "./citychase.js";
 import { duty as policeWork } from "./duty.js";
 import { pub, WALLETS } from "./pub.js";
 import { flat, LOOT } from "./flat.js";
@@ -180,7 +181,9 @@ export function cityLife(scene, town, vehicle, api) {
     c.s = lo + ((c.s - lo + (hi - lo) / 2) % (hi - lo));
     return seen;
   }
-  const police=new Patrol(ledger,{storage,choose,speedChecks:!onDuty,court:!onDuty,wanted:criminal,sighted,armed:()=>!!state.gun,crashDelay:60,traffic:()=>[...trafficSim.nearbyCars(),...(rescue.van?[rescue.van]:[])],nearby:p=>patrolNearby(trafficSim.cars,p),walkable:town.walkable,victims:()=>rescue.waiting,aid:v=>rescue.firstAid(v),emit(name,data){
+  // City Chase keeps its own score, and hears how each chase ends.
+  let chaseRun=null;
+  const police=new Patrol(ledger,{storage,choose,speedChecks:!onDuty&&!cityChase,court:!onDuty&&!cityChase,wanted:criminal||cityChase,arcade:cityChase,sighted,armed:()=>!!state.gun,crashDelay:60,traffic:()=>[...trafficSim.nearbyCars(),...(rescue.van?[rescue.van]:[])],nearby:p=>patrolNearby(trafficSim.cars,p),walkable:town.walkable,victims:()=>rescue.waiting,aid:v=>rescue.firstAid(v),emit(name,data){
     if(name==="bust"){
       // Caught: the bag goes back, and the police know what was in it.
       if(police.robbed)police.robbed.amount=heist.loot||police.robbed.amount;
@@ -192,13 +195,16 @@ export function cityLife(scene, town, vehicle, api) {
     // With the next call already on its way, the bag is not safe yet.
     if(name==="lost" && heist.response===Infinity)payoff=heist.settle();
     if(name==="lost" && data?.ambushed)escape.settled();
-    if(!onDuty && (name==="chase" || name==="bust"))escape.tempt();
+    if(!onDuty && !cityChase && (name==="chase" || name==="bust"))escape.tempt();
+    const run=chaseRun?.hear(name);
+    if(run){police.announce(run);say(run);}
     if(name==="bust")report("arrest");
     else if(name==="lost")report("lost",data??{});
     else if(name==="chase")report("chase");
     else if(name==="sentenced")report("trial",data);
     force.cue(name,data);
   }});
+  if(cityChase)chaseRun=new CityChase(police,storage);
   // ---- Traffic court ---------------------------------------------------------------
   // Tickets lead to a hearing, and a missed hearing to a warrant.
   const rules=new RoadRules(), court=venue(COURT).name, clockAt=(h)=>{
@@ -1518,6 +1524,16 @@ export function cityLife(scene, town, vehicle, api) {
       tracers.update(dt, guns.bullets, !shop && !force.room);
       police.lenient=escape.arriving || onDuty;
       let event=police.update(dt,vehicle,mph,shop?outside:w,shop?(heist.shop===shop&&heist.hot?"robbery":true):false);
+      if(chaseRun){
+        // The clock only runs out on the street.
+        const line=chaseRun.update(dt,!shop&&!force.room&&!sea.mode&&!flightCut&&!police.custody);
+        if(line){police.announce(line);event=line;}
+        const hud=document.getElementById("chaseHud"),text=chaseRun.banner;
+        if(hud.textContent!==text)hud.textContent=text;
+        hud.hidden=!!police.custody;
+        hud.classList.toggle("hot",chaseRun.stage==="chase"&&chaseRun.heat>=4);
+        hud.classList.toggle("over",chaseRun.stage==="over");
+      }
       // Red lights, stop signs and the right side of the road.
       const driving = !onDuty && !api.walker() && !shop && !force.room && !sea.mode && !police.custody;
       const broken = driving ? rules.update(dt, vehicle, mph, time) : (rules.reset(), []);
@@ -1540,7 +1556,7 @@ export function cityLife(scene, town, vehicle, api) {
       const outdoors = !shop && !force.room;
       drawStreet(dt, outdoors ? w : null);
       passersby.tick(dt, outdoors ? w : null);
-      if (!onDuty) escape.update(dt, {
+      if (!onDuty && !cityChase) escape.update(dt, {
         walker: outdoors ? w : null,
         hunted: !!(police.unit || heist.hot || marine.phase),
         alley: outdoors && w ? nearestAlley(w) : null,
