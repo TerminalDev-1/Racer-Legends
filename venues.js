@@ -1,7 +1,7 @@
 import * as T from "three";
 import { forge } from "./car.js";
 import { models } from "./models.js";
-import { COURT, DEALER, NEWS, venue, venues } from "./career.js";
+import { APPLE, COURT, DEALER, MICROSOFT, NEWS, venue, venues } from "./career.js";
 
 // The buildings that are more than a shop: the dealership, the Crown Court
 // and the news station. Each takes a whole block and faces its avenue.
@@ -118,6 +118,119 @@ export function civic(scene, { group, board, stone, round, lampHead }) {
       block(-o * 4, 0, 44.5, 66.5);
       for (let k = 0; k < 8; k++) block(o * 27.4, -15.4 + k * 4.4, 1.5, 1.5);
       for (const s of [-1, 1]) for (let k = 0; k < 3; k++) tree(o * 38, s * (28 + k * 7));
+    } else if (style === APPLE) {
+      front = 24;
+      const stoneFloor = 0xd9d6cf,
+        oakTop = 0xc89d6d;
+      // A stone forecourt with trees in square planters, then a glass hall
+      // under a thin white roof with an oak ceiling.
+      box(stoneFloor, o * 35, 0.13, 0, 22, 0.06, 64);
+      box(0xcfc9bd, -o * 6, 0.14, 0, 60, 0.08, 52);
+      box(0xf4f3ef, -o * 6, 12.4, 0, 61.5, 0.8, 53.5);
+      box(0x9aa0a4, -o * 6, 11.95, 0, 61.6, 0.1, 53.6);
+      for (let v = -25; v <= 25; v += 1.25) box(0xb48a58, -o * 6, 11.7, v, 59, 0.34, 0.5);
+      box(0xe7e3da, -o * 36, 6.2, 0, 1, 12.4, 52);
+      for (const s of [-1, 1]) {
+        sheet(24.2, 11.9, o * front, 6, s * 14.1, (o * Math.PI) / 2);
+        sheet(60, 11.9, -o * 6, 6, s * 26, s > 0 ? 0 : Math.PI);
+        box(0x2c3034, o * front, 1.55, s * 2.1, 0.16, 3.1, 0.16);
+      }
+      sheet(4, 9, o * front, 7.5, 0, (o * Math.PI) / 2);
+      sheet(4, 3.1, o * (front - 0.3), 1.55, 0, (o * Math.PI) / 2);
+      for (let v = -26; v <= 26; v += 4.4) box(0xcfd4d7, o * front, 6, v, 0.12, 11.9, 0.12);
+      for (const s of [-1, 1]) for (let u = -36; u <= front; u += 5) box(0xcfd4d7, o * u, 6, s * 26, 0.12, 11.9, 0.12);
+      // Long oak tables of laptops, and the big screen at the back.
+      for (const v of [-17, -8.5, 0, 8.5, 17])
+        for (const u of [10, -6]) {
+          box(oakTop, o * u, 0.92, v, 11, 0.09, 1.7);
+          for (const e of [-4.6, 4.6]) box(0x8a6a48, o * (u + e), 0.45, v, 0.12, 0.86, 1.4);
+          for (let k = -2; k <= 2; k++) {
+            box(0xd7dade, o * (u + k * 2), 0.98, v, 0.6, 0.03, 0.42);
+            box(0x1b1d20, o * (u + k * 2), 1.17, v - 0.2, 0.58, 0.38, 0.03, bulb);
+          }
+          block(o * u, v, 11, 1.7);
+        }
+      box(0x121417, -o * 35.3, 6.2, 0, 0.3, 7.6, 30);
+      box(0x7d93a8, -o * 35.1, 6.2, 0, 0.06, 7, 29.2, bulb);
+      for (const s of [-1, 1]) tree(-o * 24, s * 20);
+      // Stone sign at the kerb, the name in plain type over the door.
+      box(0xe9e6df, o * 41.5, 1.3, -20, 1.1, 2.6, 6.4);
+      sign("Apple Store", 1.6, 42.08, 5.4, 0.9, "#e9e6df", "#1d1d1f", -20);
+      sign("Apple", 10.4, 24.25, 5, 1.2, "#f4f3ef", "#1d1d1f");
+      for (const v of [-24, -12, 12, 24]) {
+        box(0xbdb7ab, o * 36, 0.45, v, 2.6, 0.7, 2.6);
+        box(0x4a3b2c, o * 36, 0.82, v, 2.2, 0.04, 2.2);
+        tree(o * 36, v, 0.84);
+        block(o * 36, v, 2.6, 2.6);
+      }
+      for (const s of [-1, 1]) for (let k = 0; k < 6; k++) box(0xa59e92, o * (29 + k * 2.6), 0.42, s * 6.5, 1.6, 0.56, 0.5);
+      block(-o * 6, 0, 60, 52);
+    } else if (style === MICROSOFT) {
+      front = 22;
+      const dark = 0x2b2f33,
+        panel = 0x3a4046,
+        fins = [0xe8553e, 0x7fba3a, 0x2aa3e8, 0xf6b92b];
+      // Two glass storeys, a dark block of offices set back above them with a
+      // roof terrace in front, and a deep portal around the entrance.
+      box(0xd4d7d9, o * 33, 0.13, 0, 22, 0.06, 64);
+      box(0xbfc4c7, -o * 8, 0.14, 0, 60, 0.08, 50);
+      box(0xe9ecef, -o * 8, 14.2, 0, 61, 0.6, 51);
+      box(0x9aa1a6, -o * 8, 13.85, 0, 61.2, 0.12, 51.2);
+      for (const s of [-1, 1]) {
+        sheet(21, 13.6, o * front, 7, s * 14.5, (o * Math.PI) / 2);
+        sheet(60, 13.6, -o * 8, 7, s * 25, s > 0 ? 0 : Math.PI);
+      }
+      sheet(8, 6.4, o * front, 10.6, 0, (o * Math.PI) / 2);
+      sheet(3.6, 3.2, o * (front - 0.3), 1.6, 0, (o * Math.PI) / 2);
+      for (let v = -25; v <= 25; v += 3.6) box(0x5b6268, o * front, 7, v, 0.16, 13.6, 0.16);
+      box(0x5b6268, o * front, 7.1, 0, 0.18, 0.18, 50);
+      box(0xf2f4f5, o * (front + 1.2), 7.4, 0, 2.6, 0.6, 9.8);
+      for (const s of [-1, 1]) box(0xf2f4f5, o * (front + 1.2), 3.7, s * 4.6, 2.6, 7.4, 0.6);
+      box(0xfff0d8, o * (front + 1.2), 7.08, 0, 2.2, 0.05, 8.6, bulb);
+      // A mezzanine you can see from the street, reached by an escalator.
+      box(0xe9ecef, -o * 10, 7, 0, 40, 0.45, 46);
+      box(0x1a1d20, -o * 10, 6.75, 0, 40.2, 0.06, 46.2);
+      sheet(44, 1.1, o * 10, 7.8, 0, (o * Math.PI) / 2);
+      for (let k = 0; k < 14; k++) {
+        box(0x9aa3a8, o * (16 - k * 1.25), 0.3 + k * 0.5, -14, 1.35, 0.55, 1.5);
+        for (const e of [-0.85, 0.85]) box(0x1b1e21, o * (16 - k * 1.25), 1.25 + k * 0.5, -14 + e, 1.35, 0.1, 0.08);
+      }
+      // A wall of screens at the back and white tables of laptops in front.
+      box(0x111316, -o * 37.3, 3.6, 0, 0.3, 6, 40);
+      fins.forEach((c, k) => box(c, -o * 37.1, 3.6, -15 + k * 10, 0.06, 5.4, 9.4, bulb));
+      for (const v of [-6, 6, 18])
+        for (const u of [8, -8, -22]) {
+          if (v === -6 && u === 8) continue;
+          box(0xf4f5f6, o * u, 0.92, v, 8, 0.08, 2);
+          box(0xc6cbcf, o * u, 0.46, v, 7, 0.86, 1.4);
+          for (let k = -1; k <= 1; k++) {
+            box(0x9ea6ad, o * (u + k * 2.4), 0.98, v, 0.7, 0.03, 0.5);
+            box(0x151719, o * (u + k * 2.4), 1.2, v - 0.24, 0.68, 0.44, 0.03, bulb);
+          }
+          block(o * u, v, 8, 2);
+        }
+      // Offices above: dark panels with lit strips, and coloured fins.
+      box(dark, -o * 12, 21, 0, 52, 13, 48);
+      for (let y = 16.4; y < 27; y += 3.3) {
+        box(0x9fc3d8, o * 14.05, y, 0, 0.1, 1.5, 46, bulb);
+        box(panel, o * 14.15, y + 1.2, 0, 0.2, 0.6, 48.4);
+      }
+      for (let k = 0; k < 12; k++) box(fins[k % 4], o * 14.6, 21, -21 + k * 3.8, 0.9, 12.6, 0.36);
+      box(0x23272b, -o * 16, 29, 0, 34, 3.4, 30);
+      box(0x7c868d, -o * 16, 30.9, 0, 34.4, 0.3, 30.4);
+      // The roof terrace over the glass storeys.
+      for (let v = -24.5; v <= 24.5; v += 7) box(0x2f6b3c, o * 19.5, 14.9, v, 2.2, 0.9, 5);
+      sheet(50, 1.1, o * 21.9, 15.05, 0, (o * Math.PI) / 2);
+      sign("Microsoft", 26.8, 14.3, 18, 2.4, "#2b2f33", "#ffffff");
+      box(dark, o * 14.2, 26.8, 0, 0.3, 2.6, 18.4);
+      for (const v of [-24, -14, 14, 24]) {
+        box(0xb2b7ba, o * 34, 0.5, v, 3, 0.8, 3);
+        tree(o * 34, v, 0.9);
+        block(o * 34, v, 3, 3);
+      }
+      box(0x31363b, o * 42, 1.4, 20, 1.2, 2.8, 6.6);
+      sign("Microsoft Store", 1.7, 42.62, 5.6, 0.9, "#31363b", "#ffffff", 20);
+      block(-o * 8, 0, 60, 50);
     } else if (style === NEWS) {
       front = 20;
       // A dark glass tower with the live picture across the front of it.

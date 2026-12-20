@@ -2,6 +2,7 @@ import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { jackets, pedestrian } from "./pedestrian.js";
 import { roomCamera } from "./interior.js";
+import { deviceMesh } from "./computers.js";
 
 // Apartment 12B, the player's own place: living room and kitchen on the left,
 // the bed behind a slatted screen on the right, the sea across the back.
@@ -20,6 +21,8 @@ const solid = [
   [3.65, -1.5, 1.4, 0.14], // screen
   [4.65, 1.5, 0.42, 1.2], // wardrobe
   [4.55, 3.9, 0.5, 0.55], // armchair
+  [0.85, -4.38, 0.82, 0.4], // desk
+  [0.85, -3.86, 0.28, 0.2], // chair
 ];
 // What the camera behind the player has to stay out of.
 const tall = [
@@ -33,7 +36,8 @@ const hash = (n) => {
 };
 
 // The view from the twelfth floor, painted once by day and once by night.
-function view(night) {
+function view(night, garden = false) {
+  if (garden) return backGarden(night);
   const canvas = document.createElement("canvas");
   canvas.width = 2048;
   canvas.height = 1024;
@@ -143,7 +147,83 @@ function view(night) {
 }
 
 // `television` is the picture on the TV.
-export function apartment(television) {
+// Out of a house's back window: the lawn, a fence, the trees at the end and the
+// roofs of the next street.
+function backGarden(night) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 2048;
+  canvas.height = 1024;
+  const c = canvas.getContext("2d");
+  const horizon = 560;
+  const sky = c.createLinearGradient(0, 0, 0, horizon);
+  for (const [t, color] of night ? [[0, "#050a1a"], [0.7, "#142449"], [1, "#2c3d63"]] : [[0, "#5aa4df"], [0.7, "#b4d9ef"], [1, "#eef3ec"]]) sky.addColorStop(t, color);
+  c.fillStyle = sky;
+  c.fillRect(0, 0, 2048, horizon);
+  if (!night)
+    for (let i = 0; i < 18; i++) {
+      c.fillStyle = "rgba(255,255,255," + (0.12 + hash(i) * 0.12) + ")";
+      c.beginPath();
+      c.ellipse(hash(i + 3) * 2048, 90 + hash(i + 9) * 260, 120 + hash(i) * 160, 18 + hash(i + 1) * 16, 0, 0, 7);
+      c.fill();
+    }
+  // Roofs of the houses behind, with chimneys and lit windows at night.
+  for (let i = 0; i < 9; i++) {
+    const x = i * 240 - 60 + hash(i) * 40,
+      top = 470 + hash(i + 4) * 40;
+    c.fillStyle = night ? "#161b27" : ["#b46a4a", "#d8cdb4", "#9a4b36"][i % 3];
+    c.fillRect(x, top + 50, 200, 150);
+    c.fillStyle = night ? "#0d1119" : "#5b4a3e";
+    c.beginPath();
+    c.moveTo(x - 14, top + 54);
+    c.lineTo(x + 40, top);
+    c.lineTo(x + 160, top);
+    c.lineTo(x + 214, top + 54);
+    c.fill();
+    c.fillRect(x + 150, top - 30, 18, 40);
+    for (const k of [0, 1]) {
+      c.fillStyle = night ? (hash(i * 3 + k) > 0.4 ? "#ffd58c" : "#0b0f18") : "#3d5362";
+      c.fillRect(x + 30 + k * 100, top + 80, 40, 46);
+    }
+  }
+  // Trees along the bottom of the garden.
+  for (let i = 0; i < 16; i++) {
+    const x = i * 140 + hash(i + 2) * 60,
+      r = 70 + hash(i + 6) * 50;
+    c.fillStyle = night ? "#0c160f" : ["#3f6a34", "#4d7a3c", "#37602f"][i % 3];
+    c.beginPath();
+    c.arc(x, 640 - r * 0.4, r, 0, 7);
+    c.fill();
+  }
+  // The fence, then the lawn up to the window.
+  c.fillStyle = night ? "#1a140e" : "#8a6a48";
+  c.fillRect(0, 640, 2048, 90);
+  c.fillStyle = night ? "#120e0a" : "#6f5236";
+  for (let x = 0; x < 2048; x += 46) c.fillRect(x, 640, 4, 90);
+  const lawn = c.createLinearGradient(0, 730, 0, 1024);
+  lawn.addColorStop(0, night ? "#0d1a10" : "#5f8a3c");
+  lawn.addColorStop(1, night ? "#09120b" : "#4c7631");
+  c.fillStyle = lawn;
+  c.fillRect(0, 730, 2048, 294);
+  for (let i = 0; i < 1400; i++) {
+    c.fillStyle = night ? "rgba(40,70,45,.25)" : "rgba(120,170,80," + 0.25 * hash(i) + ")";
+    c.fillRect(hash(i + 1) * 2048, 730 + hash(i + 2) ** 0.7 * 294, 2, 6 + hash(i) * 10);
+  }
+  // A patio and a table at the near end.
+  c.fillStyle = night ? "#1d1f24" : "#c8bca8";
+  c.fillRect(0, 930, 2048, 94);
+  c.fillStyle = night ? "#101216" : "#3a3f45";
+  c.fillRect(820, 860, 260, 14);
+  c.fillRect(840, 874, 10, 70);
+  c.fillRect(1050, 874, 10, 70);
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 8;
+  return map;
+}
+
+// `garden` puts the room in a house with a back garden instead of on the
+// twelfth floor; `machines` knows which computer is on the desk.
+export function apartment(television, { garden = false, machines = null } = {}) {
   const scene = new T.Scene(),
     avatar = pedestrian(scene);
   scene.background = new T.Color(0x1a1f27);
@@ -188,8 +268,13 @@ export function apartment(television) {
   // Floor, ceiling and walls.
   const oak = [0xa98058, 0x9c744e, 0xb48b62, 0xa37a53].map((color) => mat(color, 0.45));
   for (let i = -16; i <= 16; i++)
-    for (let k = -2; k <= 2; k++)
-      make(oak[(i * 7 + k * 3 + 120) % 4], i * 0.31, -0.05, k * 2.4 + (i & 1) * 0.9, 0.306, 0.1, 2.394, cube, false);
+    for (let k = -2; k <= 2; k++) {
+      // Staggered boards, trimmed so none pokes out past the glass or the front wall.
+      const mid = k * 2.4 + (i & 1) * 0.9,
+        z0 = Math.max(back, mid - 1.197),
+        z1 = Math.min(front, mid + 1.197);
+      if (z1 > z0) make(oak[(i * 7 + k * 3 + 120) % 4], i * 0.31, -0.05, (z0 + z1) / 2, 0.306, 0.1, z1 - z0, cube, false);
+    }
   make(mat(0xf4f0e8, 1), 0, 2.98, 0, 10.4, 0.1, 10.4, cube, false);
   make(wall, left - 0.1, 1.5, 0, 0.2, 3, 10, cube, false);
   make(accent, right + 0.1, 1.5, 0, 0.2, 3, 10, cube, false);
@@ -209,7 +294,7 @@ export function apartment(television) {
   p.fillStyle = "#2b2116";
   p.font = "bold 44px Georgia";
   p.textAlign = "center";
-  p.fillText("12B", 64, 48);
+  p.fillText(garden ? "1" : "12B", 64, 48);
   const plateMap = new T.CanvasTexture(plate);
   plateMap.colorSpace = T.SRGBColorSpace;
   const number = make(
@@ -220,8 +305,8 @@ export function apartment(television) {
   soft(charcoal, 0, 0.015, front - 0.55, 1.2, 0.03, 0.7, 0.014);
 
   // Floor-to-ceiling windows over the sea.
-  const sunny = new T.MeshBasicMaterial({ map: view(false) }),
-    starry = new T.MeshBasicMaterial({ map: view(true), transparent: true });
+  const sunny = new T.MeshBasicMaterial({ map: view(false, garden) }),
+    starry = new T.MeshBasicMaterial({ map: view(true, garden), transparent: true });
   const panorama = new T.PlaneGeometry(34, 17);
   for (const [m, z] of [[sunny, -17], [starry, -16.9]]) {
     const o = new T.Mesh(panorama, m);
@@ -231,7 +316,7 @@ export function apartment(television) {
   for (const x of [-5, -3.35, -1.7, -0.05, 1.6, 3.3, 5]) make(charcoal, x, 1.5, back, 0.07, 3, 0.09);
   for (const y of [0.05, 2.9]) make(charcoal, 0, y, back, 10, 0.1, 0.1);
   make(
-    new T.MeshPhysicalMaterial({ color: 0xbfd8e2, transparent: true, opacity: 0.08, roughness: 0.02, clearcoat: 1 }),
+    new T.MeshPhysicalMaterial({ color: 0xbfd8e2, transparent: true, opacity: 0.08, roughness: 0.2, clearcoat: 0.35, clearcoatRoughness: 0.3 }),
     0, 1.5, back, 10, 2.9, 0.02, cube, false,
   );
   // Curtains gathered at the sides.
@@ -357,7 +442,31 @@ export function apartment(television) {
       blade.rotation.set(Math.sin(a) * 0.5, -a, -Math.cos(a) * 0.5);
     }
   }
-  plant(1.5, -4.2, 1.15);
+  plant(-0.3, -4.35, 0.85);
+  // The desk under the window, with whatever computer you bought on it.
+  make(walnut, 0.85, 0.74, -4.38, 1.64, 0.05, 0.78);
+  for (const x of [0.1, 1.6]) for (const z of [-4.7, -4.06]) make(black, x, 0.36, z, 0.04, 0.72, 0.04, cyl);
+  make(walnut, 0.85, 0.62, -4.68, 1.5, 0.22, 0.1);
+  // The chair, tucked in under the desk.
+  make(black, 0.85, 0.47, -4.0, 0.5, 0.07, 0.48);
+  make(black, 0.85, 0.86, -3.74, 0.48, 0.7, 0.06);
+  make(steel, 0.85, 0.23, -3.98, 0.05, 0.42, 0.05, cyl);
+  for (let k = 0; k < 5; k++) make(black, 0.85 + Math.cos(k * 1.26) * 0.24, 0.03, -3.98 + Math.sin(k * 1.26) * 0.24, 0.06, 0.05, 0.06, ball);
+  const deskLamp = new T.PointLight(0xfff0d8, 0, 3, 1.6);
+  deskLamp.position.set(0.85, 1.4, -4);
+  scene.add(deskLamp);
+  const devices = new Map();
+  function showDevice() {
+    const now = machines?.current;
+    for (const [id, g] of devices) g.visible = id === now?.id;
+    if (!now || devices.has(now.id)) return;
+    const g = deviceMesh(now);
+    g.position.set(0.85, 0.765, -4.42);
+    g.children.filter((c) => c.userData.floor).forEach((c) => c.position.set(1.0, -0.765, 0.05));
+    scene.add(g);
+    devices.set(now.id, g);
+  }
+  showDevice();
   plant(-4.6, -4.3, 0.9);
   // Two prints on the teal wall.
   for (const [z, color, w] of [[-0.3, 0xd2612a, 0.7], [3.1, 0x2c6d8c, 0.6]]) {
@@ -405,12 +514,27 @@ export function apartment(television) {
       z < front - 0.2 &&
       !solid.some(([a, b, w, d]) => Math.abs(x - a) < w + 0.22 && Math.abs(z - b) < d + 0.22),
     spot(w) {
+      if (w.z < -2.6 && w.x > -0.2 && w.x < 1.9) {
+        const pc = machines?.current;
+        return { id: "computer", hint: pc ? "Use your " + pc.name : "Your desk · Buy a computer on Eden Walk" };
+      }
       if (near(w, 3, -3.1, 2.1) && w.z < -1.5) return { id: "bed", hint: "Sleep until morning" };
       if (near(w, 4.1, 1.5, 1.5)) return { id: "wardrobe", hint: "Change jacket" };
       if (w.x < -1.6 && near(w, -3.4, -2.3, 2.6)) return { id: "tv", hint: watching ? "Turn the TV off" : "Watch TV" };
       return w.z > 2.7 && Math.abs(w.x) < 2 ? { id: "door", hint: "Go outside" } : null;
     },
-    enter() {},
+    enter(shop) {
+      showDevice();
+      if (!garden) return;
+      // The number of whichever house this is, on the door.
+      const number = (shop?.label ?? "1").split(" ")[0];
+      p.fillStyle = "#c9a25a";
+      p.fillRect(0, 0, 128, 64);
+      p.fillStyle = "#2b2116";
+      p.fillText(number, 64, 48);
+      plateMap.needsUpdate = true;
+    },
+    showDevice,
     tv() {
       return (watching = !watching);
     },
@@ -423,6 +547,7 @@ export function apartment(television) {
       sunlight.color.setRGB(1, 0.95 - warmth * 0.28, 0.88 - warmth * 0.5);
       ambient.intensity = 0.4 + day * 0.95;
       for (const { lamp, power } of warm) lamp.intensity = power * (1 - day * 0.75);
+      deskLamp.intensity = machines?.current ? 1.4 : 0;
       screen.visible = watching;
       tvGlow.intensity = watching ? 2.2 + Math.sin(time * 5) * 0.5 : 0;
       hanging.forEach((o, i) => (o.visible = i !== jacket));

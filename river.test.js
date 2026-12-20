@@ -13,7 +13,7 @@ test("every bridge joins a street on both banks", () => {
   assert.equal(district(-480, -360), wick);
 });
 test("the GPS crosses the river on a bridge", () => {
-  for (const [from, to] of [[{ x: 117.8, z: 60, yaw: 0 }, "Hampton Wick"], [{ x: -480, z: -360, yaw: 0 }, "Marina"], [{ x: 4440, z: 0, yaw: 1.5 }, "Home Park"]]) {
+  for (const [from, to] of [[{ x: 117.8, z: 60, yaw: 0 }, "Hampton Wick"], [{ x: -480, z: -360, yaw: 0 }, "Marina"], [{ ...places.Hounslow, yaw: 1.5 }, "Home Park"]]) {
     const way = route(from, to);
     for (let s = 0; s < way.length; s += 1) {
       const p = way.at(s);

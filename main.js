@@ -1299,6 +1299,8 @@ addEventListener("focusin", e => {
 });
 onkeydown = (e) => {
   if (life.hub.busy) return;
+  // The computer at home takes the keyboard while it is on.
+  if (life.computing) return;
   if (life.flying) {
     if (e.code === "Space" && !e.repeat) {
       e.preventDefault();

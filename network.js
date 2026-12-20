@@ -1,11 +1,18 @@
 import { laneSign, world, region } from "./world.js";
 
-export const junction = { x: 720, z: 0 },
-  motorwayEnd = { x: 4320, z: 0 },
-  airport = region === "uk" ? { x: 487, z: 540 } : { x: motorwayEnd.x, z: laneSign * 7 };
+// Kingston's street grid is twice as wide as the other cities', so everything
+// east of it (the motorway, the bypasses and the towns they lead to) starts
+// SHIFT metres further out.
+export const cityEast = region === "uk" ? 1440 : 720,
+  SHIFT = cityEast - 720;
+export const junction = { x: cityEast, z: 0 },
+  motorwayEnd = { x: 4320 + SHIFT, z: 0 },
+  // Kingston's Terminal 1 stands in the middle of the new east side, on
+  // Terminal Way, a few minutes from the High Street.
+  airport = region === "uk" ? { x: 847, z: 60 } : { x: motorwayEnd.x, z: laneSign * 7 };
 const variant = { uk: 1, pk: -1.2, in: 0.63, us: -0.83 }[region];
 const wave = (x) => Math.sin(Math.PI * Math.max(0, Math.min(1, x))) ** 2;
-const spine = (x) => variant * (118 * wave((x - 880) / 1440) - 86 * wave((x - 2380) / 1560));
+const spine = (x) => variant * (118 * wave((x - SHIFT - 880) / 1440) - 86 * wave((x - SHIFT - 2380) / 1560));
 // The two one-way slip roads diverge on the outside of each carriageway.
 // Sample once so rendering, collision, steering and the phone draw identical bends.
 function link(start, end, dir, width, lanes, curve) {
@@ -19,7 +26,7 @@ function link(start, end, dir, width, lanes, curve) {
   }
   return { start, end, dir, width, lanes, nodes, at };
 }
-export const motorway = link(720, motorwayEnd.x, 0, 12, [2.6, 6.2, 9.8], spine);
+export const motorway = link(cityEast, motorwayEnd.x, 0, 12, [2.6, 6.2, 9.8], spine);
 // Both bypasses meet the outer district at grade, with room to turn before the divider.
 export const bypasses =
   region === "uk"
@@ -28,33 +35,33 @@ export const bypasses =
         ["M3 Richmond Link", -1920, 165],
       ].map(([name, z, bend]) => ({
         ...link(
-          720,
-          2400,
+          cityEast,
+          2400 + SHIFT,
           0,
           12,
           motorway.lanes,
-          (x) => z + bend * wave((x - 840) / 1440) + 42 * wave((x - 880) / 680),
+          (x) => z + bend * wave((x - SHIFT - 840) / 1440) + 42 * wave((x - SHIFT - 880) / 680),
         ),
         name,
-        west: { x: 720, z },
-        east: { x: 2400, z },
+        west: { x: cityEast, z },
+        east: { x: 2400 + SHIFT, z },
       }))
     : [];
 export const links = [
   motorway,
   ...[1, -1].map((dir) =>
     link(
-      1080,
-      3660,
+      1080 + SHIFT,
+      3660 + SHIFT,
       dir,
       4,
       [0],
-      (x) => spine(x) + dir * laneSign * (10 + 245 * wave((x - 1080) / 2580) + 58 * wave((x - 1480) / 900)),
+      (x) => spine(x) + dir * laneSign * (10 + 245 * wave((x - SHIFT - 1080) / 2580) + 58 * wave((x - SHIFT - 1480) / 900)),
     ),
   ),
   ...bypasses,
 ];
-export const divided = (x, edge = motorway) => x > 860 && x < (edge.name ? edge.end - 140 : 4080);
+export const divided = (x, edge = motorway) => x > 860 + SHIFT && x < (edge.name ? edge.end - 140 : 4080 + SHIFT);
 export function segment(x, z, margin = 0) {
   for (const edge of links) {
     if (x < edge.start || x > edge.end + (!edge.dir ? 6 : 0)) continue;
@@ -80,7 +87,7 @@ export function expressNodes(start, goal, trunk = motorway) {
   if (divided(start.x, trunk)) {
     const heading = branch?.dir || Math.sign(start.z - trunk.at(start.x)) * laneSign;
     if (heading && heading !== dir) {
-      const x = heading > 0 ? trunk.end - (trunk.name ? 100 : 200) : 820;
+      const x = heading > 0 ? trunk.end - (trunk.name ? 100 : 200) : 820 + SHIFT;
       const turn = { x, z: trunk.at(x) + heading * laneSign * 6 };
       return [...expressNodes(start, turn, trunk), ...expressNodes(turn, goal, trunk).slice(1)];
     }

@@ -16,12 +16,6 @@ export const chains = [
     shelves: ["tins", "boxes", "bottles", "tins"], islands: "tubs", also: /\bwil[ck]o(?:'?s)?\b/,
   },
   {
-    name: "Currys PC World", role: "Tech adviser", pay: 95, till: 480, color: 0x4b1a87,
-    items: ["4K TV", "Gaming laptop", "Washing machine"],
-    ink: "#ffffff", font: "900 84px Arial", sign: "Currys  PC World",
-    shelves: ["screens"], islands: "laptops", also: /\bcurr(?:y'?s|ies)\b|\bpc world\b/,
-  },
-  {
     name: "Greggs", role: "Baker", pay: 62, till: 160, color: 0x00539f,
     items: ["Sausage roll", "Steak bake", "Yum yum"],
     ink: "#ffffff", font: "900 98px Arial", sign: "GREGGS",

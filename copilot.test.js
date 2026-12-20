@@ -75,7 +75,8 @@ test("a thinking pause does not cut a longer sentence in half", () => {
 test("Ara knows the shops by the names people use", () => {
   for (const [said, tool] of [
     ["take me to woolies", "go to woolworths"],
-    ["drive to pc world", "go to currys pc world"],
+    ["drive to the microsoft store", "go to microsoft store"],
+    ["take me to the apple store", "go to apple store"],
     ["can you take me to wilco", "go to wilko"],
     ["let's go to nandos", "go to nando's"],
     ["take me to tesco", "go to tesco express"],

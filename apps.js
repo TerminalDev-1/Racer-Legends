@@ -9,6 +9,7 @@ import { carCard } from "./cardesk.js";
 import { companion, hiring } from "./companion.js";
 import { phrase } from "./minds.js";
 import { places, zone } from "./navigation.js";
+import { forSale, houseById } from "./houses.js";
 import { command } from "./commands.js";
 import { anthropic, criminal, onDuty } from "./mode.js";
 import { roast, nextRoast } from "./roast.js";
@@ -45,6 +46,7 @@ export function apps(act, life, api, show) {
       jobs: criminal ? "Scores" : onDuty ? "Duty" : "Jobs",
       wallet: "Wallet",
       cars: "Cars",
+      homes: "Homes",
       news: "RLN News",
       texts: "Messages",
     }[name];
@@ -144,6 +146,7 @@ export function apps(act, life, api, show) {
         );
       list.scrollTop = was;
     }
+    if (name === "homes") homeListings();
     if (name === "news") headlines();
     if (name === "texts") {
       // From the home screen it opens on the inbox, from a banner on that conversation.
@@ -178,6 +181,60 @@ export function apps(act, life, api, show) {
       messages.scrollTop = messages.scrollHeight;
       $("novaButton").classList.remove("unread");
     }
+  }
+  // Houses for sale in Kingston, and the ones you already own. Buying one makes
+  // it home and the car drives you straight there.
+  function homeListings() {
+    const list = $("homes"),
+      was = list.scrollTop,
+      houses = life.houses;
+    list.replaceChildren();
+    if (world.code !== "LHR") return void add(list, "p", "Kingston Homes only sells houses in Kingston upon Thames. Fly home to buy one.");
+    const now = houses.current;
+    const card = add(list, "div", "", "walletCard homeCard");
+    add(card, "span", "You live at");
+    add(card, "b", now ? now.address : "No house yet");
+    add(card, "span", now ? now.hood + " · " + now.bedrooms + " bedrooms" : "Pick one below");
+    if (now) {
+      const back = add(list, "button", "Take me home", "shift current");
+      back.onclick = () => {
+        close();
+        life.travel(HOME);
+      };
+    }
+    const owned = state.houses.map(houseById).filter(Boolean);
+    if (owned.length > 1) {
+      add(list, "h2", "Your houses");
+      for (const h of owned) {
+        const btn = add(list, "button", "", "shift" + (h.id === state.home ? " current" : "")),
+          title = add(btn, "div", h.address);
+        add(title, "span", h.hood + (h.id === state.home ? " · You live here" : " · Move in"));
+        add(btn, "b", h.id === state.home ? "Home" : "Go");
+        btn.onclick = () => {
+          houses.live(h.id);
+          close();
+          life.goToHouse();
+        };
+      }
+    }
+    add(list, "h2", "For sale");
+    add(list, "p", "Elmwood has family houses with gardens, south of the airport. Coombe Hill has big detached houses up north. Buy one and the car takes you there.");
+    for (const h of forSale()) {
+      const mine = houses.owns(h.id),
+        short = h.price - state.cash;
+      const btn = add(list, "button", "", "shift house" + (mine ? " current" : "")),
+        title = add(btn, "div", h.address);
+      add(title, "span", h.hood + " · " + h.bedrooms + " bedrooms" + (mine ? " · Yours" : short > 0 ? " · " + currency + short.toLocaleString("en") + " short" : ""));
+      add(btn, "b", mine ? "Yours" : currency + h.price.toLocaleString("en"));
+      btn.disabled = !mine && short > 0;
+      btn.onclick = () => {
+        if (mine) houses.live(h.id);
+        else if (!life.buyHouse(h.id)) return page("homes");
+        close();
+        life.goToHouse();
+      };
+    }
+    list.scrollTop = was;
   }
   // Live television on top, everything that happened underneath.
   function headlines() {
@@ -737,7 +794,7 @@ export function apps(act, life, api, show) {
         ? "Little late to ask. Lose the police and the bag is yours."
         : "Not recommending it, but every register opens, and Crown Jewelers keeps " + currency + "350 in each display case. The alarm rings immediately. Jewellery alarms normally give you 60 seconds. Nearby patrols recognise repeat offenders.";
     if (/^where do (?:i|we) live|^what(?:'s| is) my address/.test(q))
-      return "Bayview Apartments, 12B. Say “take me home” and the car heads there.";
+      return (life.houses?.current ? life.houses.current.address + ", " + life.houses.current.hood : "Bayview Apartments, 12B") + ". Say “take me home” and the car heads there.";
     if (/^(?:what can (?:i|you|we) do|what (?:is|'s) there to do|help me|what should (?:i|we) do|i'm bored)/.test(q)) {
       const best = life.jobs().sort((a, b) => b.pay - a.pay)[0];
       lastJob = best;

@@ -13,7 +13,9 @@ import { facade, hip, masonry } from "./facade.js";
 import * as T from "three";
 import { roastBoard, spot as roastSpot, extra as roastExtra } from "./billboard.js";
 import { anthropic } from "./mode.js";
-import { grids, block, east, north, south, places, parkAt, inside } from "./navigation.js";
+import { grids, block, east, north, south, places, parkAt, inside, hoodBlock } from "./navigation.js";
+import { buildHouses } from "./houses.js";
+import { kingstonEye } from "./eye.js";
 
 export function city(scene, pavement, phase, sunDir, clock) {
   let seed = {uk:37,pk:89,in:54,us:173}[region];
@@ -36,7 +38,8 @@ export function city(scene, pavement, phase, sunDir, clock) {
     palms = makePalm(random, clock),
     leaves = new Set([canopy.material, palms.material]),
     round = new T.CylinderGeometry(0.5, 0.5, 1, 14);
-  const shops = [];
+  const shops = [],
+    homes = [];
   const chunks = [],
     lawns = [],
     obstacles = [],
@@ -163,11 +166,13 @@ export function city(scene, pavement, phase, sunDir, clock) {
   }
   countryside(scene,group,random,street);
   if(region==="uk"){
-    for(const [x,z,label] of [[120,324,"✈  Airport   ↑"],[120,440,"✈  Airport   ←"],[480,446,"✈  Terminal 1   ↑"],[480,635,"✈  Terminal 1   ↑"]]){
-      const dir=z===635?1:-1, g=group(x,z);
-      g.box(0x465963,-dir*9.6,3,0,.16,6,.16);
-      g.box(0x465963,-dir*6,5.9,0,7.5,.15,.18);
-      board(scene,label,x-dir*5.4,5.95,z+dir*.15,7.8,1.45,dir>0?0:Math.PI,"#16478a");
+    // Terminal 1 is on Terminal Way, east along the street you start beside.
+    // Each sign stands on the near kerb of the traffic it faces: `yaw` 0 is
+    // read by drivers heading north, -π/2 heading east, π heading south.
+    for(const [x,z,label,yaw] of [[111,34,"✈  Airport   →",0],[790,-9.5,"✈  Terminal 1   ↘",-Math.PI/2],[849.5,-110,"✈  Terminal 1   ↑",Math.PI],[830.5,190,"✈  Terminal 1   ↑",0]]){
+      const g=group(x,z);
+      g.box(0x465963,0,2.6,0,.16,5.2,.16);
+      board(scene,label,x+Math.sin(yaw)*.12,5.95,z+Math.cos(yaw)*.12,7.8,1.45,yaw,"#16478a");
       g.finish();
     }
   }
@@ -187,7 +192,8 @@ export function city(scene, pavement, phase, sunDir, clock) {
   const quay = waterfront(scene, { group, random, street, board, stone, round });
   for (const {west,east,north,south} of grids) for (let z=north+60; z<south; z+=block) {
     for (let x = west+60; x < east; x += block) {
-      const { root, box, tree, palmTree, furniture, lamp, finish } = group(x, z);
+      const { root, box, tree, bush, palmTree, furniture, lamp, finish } = group(x, z);
+      const hood = region === "uk" && hoodBlock(x, z);
       const workshop = x === 180 && z === -60;
       const park = parkAt(x,z), site = siteAt(x,z);
       if(site==="terminal"){
@@ -210,7 +216,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
           if (!workshop || side === 1 || k !== 0) {
             // Cast-iron lamp bases and slatted benches along the boulevard.
             box(0x303639, side * 50, 0.39, k === 0 ? 5 : k, 0.31, 0.62, 0.31);
-            if (k === 0) {
+            if (k === 0 && !hood) {
               for (let j = 0; j < 4; j++)
                 box(
                   0x83543a,
@@ -245,7 +251,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
               tree(side * 48, k + 7);
               if (k) tree(side * 48, k - 13);
             }
-            furniture(side, k);
+            if (!hood) furniture(side, k);
           }
           if (!site || k) tree(k + 4, side * 48);
         }
@@ -254,6 +260,8 @@ export function city(scene, pavement, phase, sunDir, clock) {
       }
       if (site) {
         if (site !== "civic") buildSite(site,box,round,(u,v,w,l)=>obstacles.push({x:x+u,z:z+v,w:w/2+.3,l:l/2+.3}));
+      } else if (hood) {
+        homes.push(...buildHouses(scene, x, z, { box, tree, bush }, { stone, roof, bulb, round }, (u, v, w, l) => obstacles.push({ x: x + u, z: z + v, w: w / 2 + 0.3, l: l / 2 + 0.3 })));
       } else if (park) {
         for (let u of [-23, 23])
           for (let v of [-23, 23]) {
@@ -263,8 +271,9 @@ export function city(scene, pavement, phase, sunDir, clock) {
         for (let j = 0; j < 48; j++)
           tree(random() * 84 - 42, random() * 84 - 42);
       } else {
-        const historic = region==="uk" ? (x<300 || z>0) && !(x<-600 && z<-900 && (x+z)%240===0) : region==="pk" ? x<420 : Math.hypot(x - 600, z - 120) < 112;
-        const density = Math.exp(-Math.hypot(x - 360, z + 360) / 210);
+        const historic = region==="uk" ? (x<300 || (z>0 && x<720)) && !(x<-600 && z<-900 && (x+z)%240===0) : region==="pk" ? x<420 : Math.hypot(x - 600, z - 120) < 112;
+        // Kingston has a second cluster of towers on the east side, at Eden Walk.
+        const density = Math.max(Math.exp(-Math.hypot(x - 360, z + 360) / 210), region === "uk" ? 0.8 * Math.exp(-Math.hypot(x - 1080, z + 180) / 190) : 0);
         for (let i = -1; i <= 1; i++)
           for (let j = -1; j <= 1; j++) {
             if (i === 0 && j === 0) continue;
@@ -686,7 +695,8 @@ export function city(scene, pavement, phase, sunDir, clock) {
   });
   scene.add(fronts);
   // These have signs of their own.
-  shops.push(...town.doors);
+  shops.push(...town.doors, ...homes);
+  const eye = region === "uk" ? kingstonEye(scene, { x: 1020, z: -540 }, phase) : null;
   signs(scene);
   limits(scene);
   for (const [name, { x, z }] of Object.entries(places)) {
@@ -741,7 +751,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
     screen: town.screen,
     buildings: obstacles,
     walkable: (x, z) =>
-      (region==="uk" ? x>=entrance && x<591 && Math.abs(z-aisle)<48 : x>=entrance-8)
+      (region==="uk" ? x>=entrance && x<entrance+96 && Math.abs(z-aisle)<48 : x>=entrance-8)
         ? terminalFloor(x,z) : dry(x, z) &&
       !lots
         .get(lot(x, z))
@@ -749,6 +759,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
     update: (camera, economy = false, hour=10) => {
       blades(camera, !economy);
       town.update(camera);
+      eye?.update(performance.now() / 1000);
       updateTower?.(camera,hour,economy);
       bulb.color.setScalar(1.1 + Math.max(0, -phase.value) * 3.25);
       lettering.color.setScalar(0.8 + Math.max(0, -phase.value) * 0.56);

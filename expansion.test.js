@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bypasses, divided, segment } from "./network.js";
+import { bypasses, divided, segment, SHIFT } from "./network.js";
 import { places, road, route, zone, grids, parkAt } from "./navigation.js";
 import { siteAt, buildSite } from "./sites.js";
 import { command } from "./commands.js";
@@ -19,7 +19,7 @@ test("both Kingston bypasses carry through traffic to a signed destination", () 
     assert.ok(plan.path.every((p) => road(p.x, p.z)));
     for (const dir of [-1, 1]) {
       assert.ok(cars.some((c) => c.edge === edge && c.dir === dir && road(c.x, c.z)));
-      for (const x of [900, 1230, 1650, 2210]) {
+      for (const x of [900, 1230, 1650, 2210].map((x) => x + SHIFT)) {
         const z = edge.at(x) - dir * 6;
         assert.equal(segment(x, z), edge);
         assert.ok(divided(x, edge));
@@ -34,7 +34,7 @@ test("both Kingston bypasses carry through traffic to a signed destination", () 
       }
     }
   }
-  assert.ok(cars.some((c) => c.x > 2400 && c.z < -900 && !c.edge));
+  assert.ok(cars.some((c) => c.x > 2400 + SHIFT && c.z < -900 && !c.edge));
 });
 test("outer district roads are named, connected, and do not cut across parks", () => {
   const g = grids[1];
@@ -48,7 +48,7 @@ test("outer district roads are named, connected, and do not cut across parks", (
     }
   assert.equal(names.size, 17);
   assert.ok(!names.has(undefined));
-  assert.ok(parkAt(2700, -1500));
+  assert.ok(parkAt(2700 + SHIFT, -1500));
   for (const name of ["Hampton Court", "Twickenham Stadium", "Richmond Green", "Kingston University"]) {
     const { x, z } = places[name];
     assert.ok(siteAt(x + 60, z - 60));

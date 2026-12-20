@@ -51,7 +51,7 @@ Rain and storms have sound, made as you play rather than from recordings. Rain i
 
 ## Travel
 
-Say “take me to the airport” to Ara, type it in chat, or choose **Airport** in the phone's Maps directory. Kingston’s Terminal 1 is on Terminal Way, opposite Airport Hotel. Use Airport Road or Arrivals Drive from town. The M25 leads to Hounslow. Other cities still have their original motorway terminals.
+Say “take me to the airport” to Ara, type it in chat, or choose **Airport** in the phone's Maps directory. Kingston’s Terminal 1 sits in town now, on Terminal Way just east of the starting street, with Airport Hotel beside it. Blue ✈ signs point the way from the high street. The M25 leads to Hounslow. Other cities still have their original motorway terminals.
 
 1. At Terminal 1 press **F** to get out. Walk straight through Departures to desk 01.
 2. Press **F** to buy a one-way ticket. Each costs 50 in the local currency. A police response blocks purchases and boarding.
@@ -108,7 +108,7 @@ Reverse to clear a blocked lane. GPS waits for space and resumes the route.
 
 - Look for officers with handheld speed meters beside parked estates. Passing a check over the limit triggers a response immediately, even before the usual four-second grace period. The officer runs back to the car and follows you. Returning drivers with a record go straight into pursuit.
 
-- Every road has its own speed limit, on signs after each junction and next to your speed: 70 mph on the motorway, 60 on country roads, 50 on northern avenues, 40 by the waterfront, 30 on the other avenues, cross streets and airport approach, and 20 in City Center and Old Town. Saying "drive" follows the signs.
+- Every road has its own speed limit, on signs after each junction and next to your speed: 70 mph on the motorway, 60 on country roads, 50 on northern avenues, 40 by the waterfront, 30 on the other avenues, cross streets and airport approach, and 20 in City Center, Old Town and the house neighbourhoods. Saying "drive" follows the signs.
 - At or under the limit nobody stops you. Over it, Ara warns you, and after four seconds it costs £25, or £60 from 30 mph over, and a patrol car pulls you over on a first offence. Your record survives a reload. On a new speeding run or robbery alarm, a patrol within 58 metres recognises a repeat offender and starts pursuit immediately. Ordinary alarm dispatch still runs if no patrol is close. The existing car and foot escape distances still apply. Where the limit drops you get a few extra seconds to slow down.
 - Pull over and Officer Reyes walks to your window and questions you. Answer by voice, by typing or with a button. A stop is several questions long, and Reyes remembers everything you said.
 - Answers are checked against the game: your speed, your GPS destination, your job and your record. Dodge a question and it gets asked again. Get caught lying and Reyes tells you how they know.
@@ -223,9 +223,35 @@ RLN News has its own building with a big screen on the front, and you can walk i
 - The money is yours once the police lose you. Get caught and it is gone, the questions are about the robbery and you go to jail. Staying inside does not help: officers come in after a few seconds.
 - A robbed shop needs five minutes before there is anything to take again, and nobody there will hire you until then.
 
+## The east side
+
+Kingston is twice as wide as it used to be. The motorway junction moved 720 metres east, and a new half of town fills the gap:
+
+- **Terminal Way** runs past Terminal 1, the Apple Store and the Microsoft Store.
+- **Eden Walk** and a second cluster of towers sit to the north.
+- The **Kingston Eye** is a 66-metre observation wheel in a plaza on the north-east side. Its 24 pods stay level as it turns, and it lights up at night.
+- **Eastside Park** has the lawns beside the Eye.
+- There are two house neighbourhoods. **Elmwood** has family houses with gardens, south of the airport. **Coombe Hill** has big detached houses up north.
+
 ## Home
 
-Apartment 12B in **Bayview Apartments** is yours, close to where the game starts. Say "take me home" or pick Home on the phone. Inside you can sleep until eight in the morning, change your jacket at the wardrobe and watch TV. The view follows the time of day.
+In Kingston you start with a house: **162 Eden Street** in Elmwood. Bayview Apartments is gone there. Say "take me home" or pick Home on the phone. Inside you can sleep until eight in the morning, change your jacket at the wardrobe and watch TV. The back windows look over the garden, and the view follows the time of day. Other cities still have Apartment 12B in Bayview Apartments.
+
+### Buying a house
+
+Open **Homes** on the phone. It lists every house for sale with its street, neighbourhood, bedrooms and price. Elmwood houses start at £800 and Coombe Hill houses at £2,800. Houses for sale have a FOR SALE board on the lawn. Buy one and the car drives you straight there. You can own several houses and move between them from the Homes app. The house you live in is where "take me home" goes.
+
+## Computers
+
+The **Apple Store** sells the MacBook Air, MacBook Pro and iMac. Across the road, the **Microsoft Store** sells the Surface Pro, Surface Laptop and a Windows gaming PC. Walk up to a table and press **F** to see a machine and buy it. It is delivered to the desk in your house.
+
+At home, walk to the desk and press **F** to switch the computer on. A Mac boots into a menu bar and dock. A Windows machine boots into a taskbar and Start menu. Both have:
+
+- a **browser** with an address bar. It has built-in pages for Kingston Homes, RLN News and City Bank. Real sites such as Wikipedia and OpenStreetMap open inside it where the site allows that, and every page has a link to open it in a real tab.
+- **Notes**, which are saved in the browser.
+- **Homes**, **News** and **Bank** shortcuts.
+
+**Esc** shuts the computer down.
 
 ## Jobs
 

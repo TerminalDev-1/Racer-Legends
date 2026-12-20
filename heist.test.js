@@ -76,10 +76,11 @@ test("sprinting is faster than running, which is faster than walking", () => {
   assert.ok(walk < jog && jog < sprint, [walk, jog, sprint].join());
   assert.ok(sprint > 5.2, "officers would catch up");
 });
-test("home and the jeweler are across the street from each other", () => {
-  assert.equal(venue(HOME).name, "Bayview Apartments");
+test("Bayview Apartments made way for a Tesco across from the jeweler", () => {
+  // Kingston people live in houses now (houses.js); the old door is a shop.
+  assert.equal(venue(HOME).name, "Home");
   assert.equal(venue(JEWELER).name, "Crown Jewelers");
-  assert.equal(shopStyle(120, 30, 1), HOME);
+  assert.equal(businesses[shopStyle(120, 30, 1)].name, "Tesco Express");
   assert.equal(shopStyle(120, 30, -1), JEWELER);
 });
 test("asking to go home or to the jewelry store works in plain words", () => {

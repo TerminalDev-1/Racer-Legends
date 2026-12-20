@@ -1,5 +1,5 @@
 import * as T from "three";
-import { bypasses, links, motorway, divided } from "./network.js";
+import { bypasses, links, motorway, divided, SHIFT } from "./network.js";
 import { world, laneSign, region } from "./world.js";
 import { clearance as roadside, height, terrain } from "./terrain.js";
 
@@ -105,7 +105,7 @@ export function countryside(scene, group, random, street) {
             )
           )
             continue;
-          if (edge.name && Math.abs(x - (edge.name.startsWith("A") ? 1560 : 1780)) < 25) continue;
+          if (edge.name && Math.abs(x - SHIFT - (edge.name.startsWith("A") ? 1560 : 1780)) < 25) continue;
           if (j % 3 === 0 && !edge.dir) lot.lamp(u, v + s * 14, -s);
           else if (region === "in") lot.palmTree(u, at);
           else lot.tree(u, at, -0.09);
@@ -139,7 +139,7 @@ export function countryside(scene, group, random, street) {
   for (const edge of bypasses) {
     crossing(edge, group);
     for (const dir of [1, -1]) {
-      const x = dir > 0 ? 800 : 2320,
+      const x = (dir > 0 ? 800 : 2320) + SHIFT,
         z = edge.at(x),
         g = group(x, z);
       for (const side of [-1, 1]) g.box(0x566169, 0, 3.3, side * 13, 0.32, 6.6, 0.32);
@@ -160,12 +160,12 @@ export function countryside(scene, group, random, street) {
     }
   }
   for (const [x, dir, label] of [
-    [800, 1, world.road + (region==="uk"?"    Hounslow   ↑":"    ✈  Airport   ↑")],
-    [1080, 1, (laneSign < 0 ? "↖" : "↗") + (region==="uk"?"  Country Road   |   Hounslow ↑":"  Country Road     |     ✈  ↑")],
-    [3880, 1, region==="uk"?"Hounslow    •    High Street ↑":"✈   " + world.code + "   •   Terminal 1"],
-    [4000, -1, world.road + "    " + world.city + "  ↑"],
-    [3660, -1, (laneSign < 0 ? "↖" : "↗") + "  Country Road     |     City   ↑"],
-    [895, -1, "City Center   ↑"],
+    [800 + SHIFT, 1, world.road + (region==="uk"?"    Hounslow   ↑":"    ✈  Airport   ↑")],
+    [1080 + SHIFT, 1, (laneSign < 0 ? "↖" : "↗") + (region==="uk"?"  Country Road   |   Hounslow ↑":"  Country Road     |     ✈  ↑")],
+    [3880 + SHIFT, 1, region==="uk"?"Hounslow    •    High Street ↑":"✈   " + world.code + "   •   Terminal 1"],
+    [4000 + SHIFT, -1, world.road + "    " + world.city + "  ↑"],
+    [3660 + SHIFT, -1, (laneSign < 0 ? "↖" : "↗") + "  Country Road     |     City   ↑"],
+    [895 + SHIFT, -1, "City Center   ↑"],
   ]) {
     const z = motorway.at(x),
       gantry = group(x, z);
@@ -179,7 +179,7 @@ export function countryside(scene, group, random, street) {
 // The A3 passes below the railway. A bowstring footbridge spans the M3.
 function crossing(edge, group) {
   const rail = edge.name.startsWith("A");
-  const x = rail ? 1560 : 1780;
+  const x = (rail ? 1560 : 1780) + SHIFT;
   const g = group(x, edge.at(x)),
     { box } = g;
   const steel = 0x384955,

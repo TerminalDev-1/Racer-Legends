@@ -2,7 +2,7 @@ import {sweep,pose,clearance,slide} from "./collisions.js";
 import {dentable} from "./wreck.js";
 import {polish} from "./mirrors.js";
 import {interceptor,policePaint,fittings,rearDoor,cutDoor} from "./interceptor.js";
-import { links } from "./network.js";
+import { links, SHIFT } from "./network.js";
 import { laneSign, region } from "./world.js";
 import * as T from "three";
 import { lower, greenhouse, liners, merge, wheel, box } from "./bodywork.js";
@@ -147,7 +147,7 @@ export function advanceTraffic(cars, dt, time, player, walker, van = null, peopl
         if(ahead>0)gap=Math.min(gap,ahead-6);
       }
       const before=c.speed;
-      const cruise=edge.dir?19:s>(edge.name?2260:4080)||s<860?13:27;
+      const cruise=edge.dir?19:s>(edge.name?2260+SHIFT:4080+SHIFT)||s<860+SHIFT?13:27;
       c.speed=Math.min(cruise,c.speed+dt*3,Math.sqrt(10*Math.max(0,gap)));
       if(c.halt)c.speed=Math.min(c.speed,Math.max(0,before-6*dt));
       c.s+=dir*Math.min(Math.max(0,gap),c.speed*dt);

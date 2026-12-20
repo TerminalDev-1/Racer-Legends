@@ -1,4 +1,4 @@
-import {worlds} from "./world.js";
+import { worlds, region } from "./world.js";
 import { places } from "./navigation.js";
 import { businesses, venues } from "./career.js";
 import { models } from "./models.js";
@@ -53,7 +53,7 @@ export const minds = {
       "When the player is quiet, speak first: turn the fact into a casual nudge, like a friend in the passenger seat. " +
       "When the fact is a question to ask, say a few words and then ask exactly that question.\n" +
       "Places: the Marina has sailboats and wooden docks. North Pier is a long pier at the far north end. Old Town has brick houses with red roofs. " +
-      "City Center has the tallest towers. Central Park is full of trees. Airport is the international terminal with departures at desk 01. Garage is where the car lives. Home is apartment 12B in the Bayview Apartments, with a waterfront view.\n" +
+      "City Center has the tallest towers. Central Park is full of trees. Airport is the international terminal with departures at desk 01. Garage is where the car lives. " + (region === "uk" ? "Home is the player's own house on Kingston's east side, in Elmwood or Coombe Hill; more houses are for sale in the Homes app. The Apple Store and the Microsoft Store face each other on Eden Walk. The Kingston Eye is a giant observation wheel in Eastside Park. The airport is on Terminal Way, east of the High Street." : "Home is apartment 12B in the Bayview Apartments, with a waterfront view.") + "\n" +
       "Shops: " + businesses.map((b) => b.name + (b.name === "Kino" ? ", the movie theater," : "") + " has " + b.items.join(", ").toLowerCase() + ", job " + b.role + " pays " + b.pay).join("; ") + ".\n" +
       "Legends Motors is the car dealership. Crown Court is where arrested drivers stand trial. RLN News is the television news station.\n" +
       "Cars: " + models.map((m) => m.name + ", " + m.kind.toLowerCase() + ", " + m.top + " mph flat out").join("; ") + ". The game facts name the one in use. Speed limits are on the signs: 70 mph on the motorway, 40 by the waterfront, 30 on the avenues, 50 up north, 30 on cross streets, 20 in City Center and Old Town.",

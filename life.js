@@ -3,7 +3,11 @@ import * as T from "three";
 import { Patrol, relative } from "./patrol.js";
 import { cops } from "./cops.js";
 import { CASES, CASE_VALUE, Heist } from "./heist.js";
-import { BAR, COURT, DEALER, FLATS, HANGAR, HIDEOUT, HOME, JEWELER, NEWS, businesses, economy, nearestShop, venue } from "./career.js";
+import { APPLE, BAR, COURT, DEALER, FLATS, HANGAR, HIDEOUT, HOME, JEWELER, MICROSOFT, NEWS, businesses, economy, nearestShop, venue } from "./career.js";
+import { homes, houseById } from "./houses.js";
+import { machines, pcCard } from "./computers.js";
+import { techStore } from "./techstore.js";
+import { openComputer } from "./computer.js";
 import { angle, bearing, distance, followRoad, places, road as onRoad, streetNodes, snap as snapRoad } from "./navigation.js";
 import { footpath } from "./footpath.js";
 import { interior } from "./interior.js";
@@ -57,7 +61,7 @@ export function shopRoute(vehicle, target) {
     });
   if (Math.abs(from.z - curb.z)>12)
     nodes.push({x:curb.x,z:curb.z-direction*6});
-  const plan = followRoad(venue(style).name, [...nodes, curb]);
+  const plan = followRoad(target.house ? houseById(target.house).address : venue(style).name, [...nodes, curb]);
   plan.destinationShop = target;
   return plan;
 }
@@ -72,7 +76,12 @@ export function cityLife(scene, town, vehicle, api) {
   } catch {}
   const ledger = economy(storage),
     state = ledger.state,
-    cars = garage(ledger, onDuty);
+    cars = garage(ledger, onDuty),
+    houses = homes(ledger),
+    pcs = machines(ledger);
+  // The door of the house you live in, in Kingston; elsewhere the apartment.
+  const homeDoor = () => (region === "uk" ? town.shops.find((s) => s.house && s.house === state.home) : undefined);
+  const doorName = (s) => (s.house ? houseById(s.house).address : venue(s.style).name);
   // ---- The news ----------------------------------------------------------------
   let snap = null; // a story that still needs its picture
   const news = new Newsroom((name, data) => {
@@ -580,7 +589,9 @@ export function cityLife(scene, town, vehicle, api) {
   const rooms = {};
   const roomFor = (style) => {
     const [kind, build] = {
-      [HOME]: ["home", () => apartment(tv.texture)],
+      [HOME]: ["home", () => apartment(tv.texture, { garden: region === "uk", machines: pcs })],
+      [APPLE]: ["apple", () => techStore("apple", pcs)],
+      [MICROSOFT]: ["microsoft", () => techStore("microsoft", pcs)],
       [JEWELER]: ["jeweler", jeweler],
       [DEALER]: ["showroom", () => showroom(cars)],
       [COURT]: ["court", courtroom],
@@ -648,6 +659,59 @@ export function cityLife(scene, town, vehicle, api) {
       }),
     );
     desk.hidden = false;
+  }
+  // ---- Computers and houses ---------------------------------------------------
+  function lookAtComputer(product) {
+    const desk = $("carDesk"),
+      close = Object.assign(document.createElement("button"), { className: "carClose", textContent: "×" });
+    close.setAttribute("aria-label", "Close");
+    close.onclick = closeCar;
+    api.walker()?.stop();
+    desk.replaceChildren(
+      close,
+      pcCard(product, {
+        owned: pcs.owns(product.id),
+        cash: state.cash,
+        buy(id) {
+          if (!pcs.buy(id)) return;
+          force.sound?.register?.();
+          rooms.home?.showDevice?.();
+          closeCar();
+          say(product.name + " · It is on the desk at home");
+        },
+      }),
+    );
+    desk.hidden = false;
+  }
+  let computing = null;
+  function useComputer(pc) {
+    api.walker()?.stop();
+    api.interrupt?.();
+    computing = openComputer({
+      device: pc,
+      homes: houses,
+      ledger,
+      news,
+      clock: () => api.time(),
+      drive: () => goToHouse(),
+      onClose: () => {
+        computing = null;
+        say("Computer off");
+      },
+    });
+    say(pc.name);
+  }
+  // After buying a house: out of wherever you are and on the way there.
+  function goToHouse() {
+    if (shop) leave();
+    travel(HOME);
+  }
+  function buyHouse(id) {
+    if (onDuty) return say("Not while you are on duty"), false;
+    if (!houses.buy(id)) return say("Not enough money for that one"), false;
+    const h = houseById(id);
+    say("Bought · " + h.address);
+    return true;
   }
   // Where a car waits outside a door, on the correct side of the street.
   const kerb = ({ side, avenue, z }) => ({ x: avenue - side * 7.4, z, yaw: side * laneSign > 0 ? Math.PI : 0 });
@@ -792,7 +856,7 @@ export function cityLife(scene, town, vehicle, api) {
   function walkTo(target) {
     const w = api.walker();
     const dest = { x: target.x + target.side * 1.3, z: target.z };
-    const { name } = venue(target.style);
+    const name = doorName(target);
     w.stop();
     const plan = footpath(w, name, api.allowed, dest);
     if (plan) {
@@ -816,7 +880,7 @@ export function cityLife(scene, town, vehicle, api) {
     leave();
     api.interrupt();
     const w = api.walker();
-    const target = nearestShop(town.shops, close ?? w ?? vehicle, style);
+    const target = (style === HOME && homeDoor()) || nearestShop(town.shops.filter((s) => !s.house), close ?? w ?? vehicle, style);
     if (!target) return say("No open location");
     if (w || (distance(vehicle, target) < 34 && api.stopped())) {
       if (!w) api.exitCar();
@@ -888,12 +952,26 @@ export function cityLife(scene, town, vehicle, api) {
       api.setWalker(new Walker(x, z, yaw));
       outside.stop();
     };
+    if (target.house && !houses.owns(target.house)) {
+      const h = houseById(target.house);
+      return say(h.forSale ? h.address + " · For sale · " + currency + h.price.toLocaleString("en") + " · Buy it in Homes on your phone" : h.address + " · Somebody lives here");
+    }
+    if (target.house) {
+      const h = houseById(target.house);
+      target.label = h.address;
+      if (state.home !== h.id) houses.live(h.id);
+      return dim(h.address, h.hood + " · " + h.bedrooms + " bedrooms", 1.2, () => {
+        step();
+        force.sound?.ding();
+        say("Home · " + h.address);
+      });
+    }
     if (target.style !== HOME) {
       step();
       return say(venue(shop.style).name + (shop.style === JEWELER ? " · X beside a case" : shop.style > HOME ? room.welcome ?? "" :(criminal ? " · F robs the till" + (shop.style === BAR ? " or a wallet" : "") : " · Approach the counter")));
     }
-    // Twelve floors up.
-    dim("Bayview Apartments", "12th floor", 1.5, () => {
+    // Twelve floors up, in the cities that still have Bayview Apartments.
+    dim(venue(HOME).name, "12th floor", 1.5, () => {
       step();
       force.sound?.ding();
       say("Home · Apartment 12B");
@@ -1091,6 +1169,13 @@ export function cityLife(scene, town, vehicle, api) {
       } else if (spot === "car") {
         if ($("carDesk").hidden) lookAt(room.spot(w).model);
         else closeCar();
+      } else if (spot === "product") {
+        if ($("carDesk").hidden) lookAtComputer(room.spot(w).product);
+        else closeCar();
+      } else if (spot === "computer") {
+        const pc = pcs.current;
+        if (!pc) return say("Your desk · The Apple Store and the Microsoft Store are on Eden Walk");
+        useComputer(pc);
       } else if (spot === "surrender") {
         if (!police.docket.count) return say("You have no open charges");
         if (heist.hot || police.unit || marine.phase) return say("Not with the police after you");
@@ -1156,7 +1241,8 @@ export function cityLife(scene, town, vehicle, api) {
     $("orderDesk").hidden = true;
   };
   return {
-    state,police,force,hub,shift,rules,summons,garage:cars,marine,guns,news,tv,os,report,escape,shoot,placeTaxi,enterHideout,guideAlley,spawnPickup,boardCab,
+    state,police,force,hub,shift,rules,summons,garage:cars,houses,pcs,buyHouse,goToHouse,useComputer,
+    get computing() { return !!computing; },marine,guns,news,tv,os,report,escape,shoot,placeTaxi,enterHideout,guideAlley,spawnPickup,boardCab,
     get alleyPin() { return alleyPin; },
     get ridingCab() { return cabDrive ? { x: cabDrive.x, z: cabDrive.z, yaw: cabDrive.yaw, speed: cabDrive.speed } : null; },
     skipCabDrive: finishCabDrive,
@@ -1577,7 +1663,7 @@ export function cityLife(scene, town, vehicle, api) {
       } else if (shop) {
         const spot = room.spot(w);
         const b = businesses[shop.style];
-        if (spot?.id !== "car") closeCar();
+        if (spot?.id !== "car" && spot?.id !== "product") closeCar();
         if (spot?.id === "take") hint = spot.offer + " · " + currency + spot.item.value;
         else if (criminal && spot?.id === "counter" && b.till && !heist.emptied(shop)) hint = "Rob the register · " + currency + b.till;
         else if (criminal && spot?.id === "case" && !heist.broken(shop).includes(spot.index)) hint = "Smash the case · " + currency + CASE_VALUE;
@@ -1609,7 +1695,11 @@ export function cityLife(scene, town, vehicle, api) {
         const n = nearestShop(town.shops, w);
         if (n && distance(n, w) < 5 && !onDuty) {
           near = n;
-          hint = n.style === FLATS ? (criminal ? "Break into " + venue(n.style).name : "") : "Enter " + venue(n.style).name;
+          if (n.house) {
+            const h = houseById(n.house);
+            hint = houses.owns(h.id) ? "Go home · " + h.address : h.forSale ? h.address + " · For sale · " + currency + h.price.toLocaleString("en") : h.address;
+            if (!houses.owns(h.id)) near = null;
+          } else hint = n.style === FLATS ? (criminal ? "Break into " + venue(n.style).name : "") : "Enter " + venue(n.style).name;
         }
       }
       hub.update(w??vehicle,dt,heist.clock);

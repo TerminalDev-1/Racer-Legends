@@ -1,6 +1,6 @@
 import {clearance,sweep,pose,between} from "./collisions.js";
 import {district} from "./navigation.js";
-import {segment, motorway, divided} from "./network.js";
+import {segment, motorway, divided, SHIFT} from "./network.js";
 import { laneSign, currency } from "./world.js";
 import { distance, angle, bearing, limitAt, road, snap } from "./navigation.js";
 import { STEP } from "./explore.js";
@@ -59,7 +59,7 @@ export class Patrol {
     this.boarding = null;
     this.posts = this.speedChecks ? [
       [120,-53,0],[360,-654,Math.PI],[600,-1500,0],[480,424,Math.PI],
-      [240,-1130,0],[2640,-1740,Math.PI],[4440,60,0],
+      [240,-1130,0],[2640+SHIFT,-1740,Math.PI],[4440+SHIFT,60,0],[960,-414,0],[1200,520,Math.PI],
     ].filter(([x,z])=>district(x,z)).map(([x,z,yaw],i)=>{
       const unit={...local({x,z,yaw},laneSign*7.65,0),yaw,vertical:true,police:true,active:false,speed:0,id:-200-i};
       const officer={...local(unit,laneSign*2.15,3.65),yaw:yaw+Math.PI,steps:0,progress:0,remaining:0,offset:0,pose:"radar"};

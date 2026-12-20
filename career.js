@@ -92,13 +92,16 @@ export const JEWELER = 8,
   BAR = businesses.length - 1,
   HOME = 100;
 export const isChain = (style) => style > JEWELER && style < HOME;
-// The apartment has a door like the shops do, but nobody works there.
-export const home = { name: "Bayview Apartments", short: "home" };
+// Home has a door like the shops do, but nobody works there. In Kingston it is
+// whichever house you live in (houses.js); elsewhere a rented apartment.
+export const home = { name: region === "uk" ? "Home" : "Bayview Apartments", short: "home" };
 // Places with a whole block to themselves. (x, z) is the middle of the block
 // and `side` the way the front door faces, like a shop's.
 export const DEALER = 101,
   COURT = 102,
   NEWS = 103,
+  APPLE = 104,
+  MICROSOFT = 105,
   FLATS = 110,
   // Rooms without a sign on the door.
   HIDEOUT = 111,
@@ -109,6 +112,14 @@ export const venues = [
   { style: DEALER, name: "Legends Motors", x: 180, z: 180, side: -1, also: /\b(?:car )?dealer(?:ship|s)?\b|\bcar (?:showroom|shop|lot)\b|\bshowroom\b|\blegends? motors?\b|\b(?:buy|get) (?:me )?(?:a |another )?(?:new |better |faster )*car\b/ },
   { style: COURT, name: { uk: "Crown Court", us: "Criminal Court" }[region] ?? "Sessions Court", x: 300, z: 180, side: -1, also: /\b(?:(?:crown|criminal|sessions) court|court ?house|courtroom|the court)\b/ },
   { style: NEWS, name: "RLN News", x: 60, z: 300, side: 1, also: /\brln\b|\bnews ?(?:station|room|studio|building|centre|center|desk)\b|\btv (?:station|studio)\b|\bbroadcasting\b/ },
+  // Eden Walk, on Kingston's new east side: the two computer shops face each
+  // other across Terminal Way.
+  ...(region === "uk"
+    ? [
+        { style: APPLE, name: "Apple Store", x: 780, z: -300, side: 1, also: /\bapple(?: store| shop)?\b|\b(?:buy|get) (?:me )?(?:a )?(?:mac(?:book)?|imac)\b/ },
+        { style: MICROSOFT, name: "Microsoft Store", x: 900, z: -300, side: -1, also: /\bmicrosoft(?: store| shop)?\b|\b(?:buy|get) (?:me )?(?:a )?(?:surface|windows pc|gaming pc|pc)\b/ },
+      ]
+    : []),
 ];
 export const venueAt = (x, z) => venues.find((v) => v.x === x && v.z === z);
 export const venue = (style) => (style === HOME ? home : style === FLATS ? { name: flats, style } : style === HIDEOUT ? { name: "Your brother’s place", style } : style === HANGAR ? { name: "Undisclosed location", style } : style > HOME ? venues.find((v) => v.style === style) : businesses[style]);
@@ -200,7 +211,7 @@ export function nearestShop(shops, pos, style) {
 // The chains you pass first, up and down the avenue you start on. Side 1 is
 // west of the road.
 const high = {
-  "90,1": "Woolworths", "90,-1": "Wilko", "-30,-1": "Currys PC World", "-60,1": "Primark", "-90,1": "Greggs", "-90,-1": "Boots",
+  "90,1": "Woolworths", "90,-1": "Wilko", "-30,-1": "Greggs", "-60,1": "Primark", "-90,1": "Greggs", "-90,-1": "Boots",
   "150,1": "Tesco Express", "180,1": "Argos", "210,1": "HMV", "-150,1": "WHSmith", "-180,1": "Bentalls", "-210,1": "Nando's",
   "-180,-1": "Woolworths", "-210,-1": "Wilko",
 };
@@ -208,8 +219,9 @@ const high = {
 const stalls = businesses.map((_, i) => i).filter((i) => i !== JEWELER && i !== BAR);
 export function shopStyle(avenue, z, side) {
   if (avenue === 120 && z === 60) return side === 1 ? 0 : 2;
-  // Across from each other on the first block: home and the jeweler.
-  if (avenue === 120 && z === 30) return side === 1 ? HOME : JEWELER;
+  // Across from each other on the first block: home and the jeweler. Kingston's
+  // old Bayview Apartments are gone; people there live in houses now.
+  if (avenue === 120 && z === 30) return side === 1 ? (region === "uk" ? businesses.findIndex((b) => b.name === "Tesco Express") : HOME) : JEWELER;
   // A bar down the avenue, and flats on the streets on both sides of it.
   if (avenue === 120 && z === -150 && side === -1) return BAR;
   if (z === 30 && ((avenue === 240 && side === 1) || (avenue === 0 && side === -1))) return FLATS;

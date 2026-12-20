@@ -1,19 +1,21 @@
 import * as T from "three";
 import { region } from "./world.js";
 import { venueAt } from "./career.js";
+import { SHIFT } from "./network.js";
 
 // Dedicated 120 m blocks. Local +Z faces the approach from the south.
 const sites = {
   uk: [
-    [540, 540, "terminal"],
-    [420, 540, "lodge"],
+    [900, 60, "terminal"],
+    [780, 60, "lodge"],
     [300, 420, "station"],
     [660, 780, "museum"],
-    [4620, 60, "market"],
-    [2580, -1020, "court"],
-    [2820, -1980, "stadium"],
+    [4620 + SHIFT, 60, "market"],
+    [2580 + SHIFT, -1020, "court"],
+    [2820 + SHIFT, -1980, "stadium"],
     [420, 180, "campus"],
-    [2580, -1860, "green"],
+    [2580 + SHIFT, -1860, "green"],
+    [1020, -540, "wheel"],
   ],
   pk: [
     [300, -300, "minar"],
@@ -118,6 +120,22 @@ export function buildSite(site, box, round, solid) {
     cylinder(white, -26, 32.2, 33, 10, 0.58);
     cylinder(slate, -26, 35, 33, 0.18, 7);
     cylinder(0xff3529, -26, 38.6, 33, 0.5, 0.6);
+  } else if (site === "wheel") {
+    // The forecourt of the Kingston Eye. The wheel itself turns in eye.js.
+    box(0xd8d3c8, 0, 0.1, 0, 101, 0.06, 101);
+    box(0xbfb7a8, -20, 0.12, 0, 44, 0.05, 30);
+    for (const s of [-1, 1]) {
+      box(0x4f7a3a, 30, 0.13, s * 34, 36, 0.05, 28);
+      for (let k = 0; k < 5; k++) box(0x3e6232, 14 + k * 8, 1.4, s * 46, 3, 2.8, 3, undefined, sphere);
+    }
+    box(slate, -36, 0.4, 30, 8, 0.8, 8);
+    cylinder(white, -36, 1.4, 30, 5, 1.2);
+    cylinder(0x8fc0d4, -36, 2.1, 30, 4.4, 0.25);
+    if (solid) {
+      for (const s of [-1, 1]) solid(9, s * 17, 3.4, 3.4);
+      solid(-36, -22, 10, 18);
+      solid(-36, 30, 8, 8);
+    }
   } else if (site === "lodge") {
     solid(0, 0, 66, 38);
     box(0x214255, 0, 16, 0, 65, 32, 37);

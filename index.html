@@ -123,6 +123,11 @@
               <path d="M3 17v-5l2.5-5.5h13L21 12v5zM3 12h18M5 17v2.5M19 17v2.5M6.5 14.6h2M15.5 14.6h2" /></svg
             >Cars
           </button>
+          <button data-page="homes">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 11l9-7 9 7M5 9.5V20h5v-6h4v6h5V9.5" /></svg
+            >Homes
+          </button>
           <button data-page="texts">
             <svg viewBox="0 0 24 24">
               <path d="M4 5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" /></svg
@@ -165,6 +170,7 @@
       <div class="appScreen scrollApp" id="jobs" hidden></div>
       <div class="appScreen scrollApp" id="wallet" hidden></div>
       <div class="appScreen scrollApp" id="cars" hidden></div>
+      <div class="appScreen scrollApp" id="homes" hidden></div>
       <div class="appScreen" id="texts" hidden>
         <div id="textLog" role="log" aria-live="polite"></div>
         <div id="textReplies"></div>
@@ -204,7 +210,7 @@
       <div id="choices"></div>
     </div>
     <div id="film" aria-hidden="true"><span><kbd>Space</kbd>Skip</span></div>
-    <div id="carDesk" hidden role="dialog" aria-label="Car details"></div>
+    <div id="carDesk" hidden role="dialog" aria-label="Details"></div>
     <div id="patrolAlert" hidden role="status"></div>
     <button id="courtDate" hidden></button>
     <div id="marks" aria-hidden="true"></div>
@@ -314,8 +320,9 @@
         button to take one · N opens the chat
       </p>
       <p>
-        <b>Home</b> Bayview Apartments, close to where you start · Say take
-        me home · Sleep until morning, change your jacket, watch TV
+        <b>Home</b> Your house in Elmwood, on Kingston's east side · Buy
+        bigger ones in Homes on your phone · Say take me home · Sleep, change
+        your jacket, watch TV, use your computer at the desk
       </p>
       <p>
         <b>Robbery</b> X robs the register at any counter · At Crown Jewelers, X

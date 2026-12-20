@@ -17,4 +17,6 @@ Racer Legends is proprietary (see [LICENSE](LICENSE)). The components below belo
 
 ## Names of real shops
 
-The Kingston upon Thames map uses the names of shops found on a British high street, such as Woolworths, Wilko, Currys, Greggs, Boots, Tesco, Primark, Argos, WHSmith, HMV, Bentalls and Nando's. Those names are trademarks of their owners. They are written in plain type to describe the setting; no logo, artwork or packaging is copied. None of these companies made, sponsored or approved this game.
+The Kingston upon Thames map uses the names of shops found on a British high street, such as Woolworths, Wilko, Greggs, Boots, Tesco, Primark, Argos, WHSmith, HMV, Bentalls and Nando's. Those names are trademarks of their owners. They are written in plain type to describe the setting; no logo, artwork or packaging is copied. None of these companies made, sponsored or approved this game.
+
+Apple, Mac, MacBook, MacBook Air, MacBook Pro and iMac are trademarks of Apple Inc. Microsoft, Windows, Surface, Surface Pro and Surface Laptop are trademarks of Microsoft Corporation. The game's Apple Store and Microsoft Store, and the computers sold there, use these names in plain type to describe what is on sale. The buildings, devices and screens are drawn by the game from simple shapes, and no logo, icon, interface artwork or product photo is copied. Neither company made, sponsored or approved this game.

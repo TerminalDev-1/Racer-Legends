@@ -1,5 +1,5 @@
 import * as T from "three";
-import { links } from "./network.js";
+import { links, cityEast } from "./network.js";
 import { grids } from "./navigation.js";
 import { region } from "./world.js";
 
@@ -52,7 +52,7 @@ export function height(x, z) {
 }
 
 export function terrain(scene) {
-  const west = 731,
+  const west = cityEast + 11,
     east = 5900,
     north = -3300,
     south = 1900,

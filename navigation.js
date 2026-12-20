@@ -1,13 +1,13 @@
-import { motorwayEnd, bypasses, airport, junction, segment, expressNodes, roadInfo } from "./network.js";
+import { motorwayEnd, bypasses, airport, junction, segment, expressNodes, roadInfo, cityEast, SHIFT } from "./network.js";
 import { laneSign, world, region } from "./world.js";
 import { bridgeAt, bridges, wick } from "./river.js";
 export const block = 120,
-  east = 720,
+  east = cityEast,
   north = -2400,
   south = region === "uk" ? 960 : 360;
 export const grids = [{ west: 0, east, north, south }];
-if (region === "uk") grids.push({ west: 2400, east: 3000, north: -2040, south: -840 });
-if (region === "uk") grids.push({ west: motorwayEnd.x, east: 4680, north: -240, south: 240 });
+if (region === "uk") grids.push({ west: 2400 + SHIFT, east: 3000 + SHIFT, north: -2040, south: -840 });
+if (region === "uk") grids.push({ west: motorwayEnd.x, east: 4680 + SHIFT, north: -240, south: 240 });
 if (wick) grids.push(wick);
 export const district = (x, z, r = 0) =>
   grids.find(
@@ -17,8 +17,10 @@ export const district = (x, z, r = 0) =>
 export function parkAt(x, z) {
   return (
     (region === "uk" &&
-      ((x === 180 && z === 660) || (x === 420 && z === 780) || (x === 4500 && z === -60))) ||
-    (region === "uk" && x >= 2400 && (x === 2700 || z === -1500)) ||
+      ((x === 180 && z === 660) || (x === 420 && z === 780) || (x === 4500 + SHIFT && z === -60))) ||
+    (region === "uk" && x >= 2400 + SHIFT && (x === 2700 + SHIFT || z === -1500)) ||
+    // Eastside Park, around the Kingston Eye, and the green at the end of Elmwood.
+    (region === "uk" && ((x === 1140 && (z === -540 || z === -660)) || (x === 1020 && z === -660) || (x === 1260 && z === -540) || (x === 1380 && z === 900))) ||
     (wick && x < 0 && ((x <= -660 && z >= 60 && z <= 420) || (x === -900 && z < -900) || (x === -420 && z === -900) || (x === -300 && z === -1260))) ||
     (x === 420 && z === -300) ||
     (region === "pk" && x === 180 && z === -420) ||
@@ -31,19 +33,24 @@ export const places = {
   ...(region === "uk"
     ? {
         "Big Ben": { x: 117.8, z: -25 },
-        "Airport Hotel": { x: 360, z: 600 },
+        "Airport Hotel": { x: 840, z: 120 },
         "South Station": { x: 240, z: 480 },
         "Riverside Gardens": { x: 120, z: 720 },
         "Aviation Museum": { x: 600, z: 840 },
-        Hounslow: { x: 4440, z: 0 },
-        "Hounslow Heath": { x: 4560, z: -120 },
-        "West End Market": { x: 4560, z: 120 },
-        "Hampton Court": { x: 2520, z: -960 },
-        "Bushy Park": { x: 2640, z: -1440 },
-        "Twickenham Stadium": { x: 2760, z: -1920 },
-        Surbiton: { x: 2880, z: -1080 },
-        "Richmond Green": { x: 2520, z: -1800 },
-        "New Malden": { x: 2880, z: -1560 },
+        Hounslow: { x: 4440 + SHIFT, z: 0 },
+        "Hounslow Heath": { x: 4560 + SHIFT, z: -120 },
+        "West End Market": { x: 4560 + SHIFT, z: 120 },
+        "Hampton Court": { x: 2520 + SHIFT, z: -960 },
+        "Bushy Park": { x: 2640 + SHIFT, z: -1440 },
+        "Twickenham Stadium": { x: 2760 + SHIFT, z: -1920 },
+        Surbiton: { x: 2880 + SHIFT, z: -1080 },
+        "Richmond Green": { x: 2520 + SHIFT, z: -1800 },
+        "New Malden": { x: 2880 + SHIFT, z: -1560 },
+        "Kingston Eye": { x: 960, z: -480 },
+        "Eastside Park": { x: 1200, z: -600 },
+        Elmwood: { x: 1200, z: 480 },
+        "Coombe Hill": { x: 1200, z: -1320 },
+        "Eden Walk": { x: 840, z: -240 },
         "Kingston University": { x: 360, z: 240 },
         Chessington: { x: 600, z: -2040 },
         "Hampton Wick": { x: -480, z: -360 },
@@ -75,6 +82,18 @@ export const places = {
   [world.river]: { x: 0, z: 0 },
 };
 export const snap = (n) => Math.round(n / block) * block;
+const crossNames = ["Alder Road", "Beech Grove", "Cedar Way", "Linden Road", "Maple Drive", "Oak Lane", "Rowan Road", "Willow Walk", "Hazel Close", "Laurel Road", "Poplar Way", "Sycamore Street", "Holly Lane"];
+// The two neighbourhoods on Kingston's east side, where houses are for sale.
+// Elmwood is family houses south of the airport, Coombe Hill big detached
+// houses up north. Both are block centres.
+export const hoods = region === "uk"
+  ? [
+      { name: "Elmwood", west: 960, east: 1440, north: 240, south: 840, big: false },
+      { name: "Coombe Hill", west: 1080, east: 1440, north: -1560, south: -1200, big: true },
+    ]
+  : [];
+export const neighbourhood = (x, z) => hoods.find((h) => x > h.west - 8 && x < h.east + 8 && z > h.north - 8 && z < h.south + 8);
+export const hoodBlock = (x, z) => hoods.find((h) => x > h.west && x < h.east && z > h.north && z < h.south);
 // Two out of three junctions have traffic lights. The others have stop signs,
 // for everybody.
 export const stopSigned = (x, z) => ((((x + z) / block) % 3) + 3) % 3 === 2;
@@ -108,6 +127,14 @@ export function zone({ x, z, yaw = 0 }) {
   }
   if (region === "uk" && district(x, z) === grids[2])
     return { name: Math.abs(z) < 8 ? "Hounslow High Street" : "Bath Road", limit: 30 };
+  if (region === "uk" && x > 728 && x <= east + 8 && district(x, z) === grids[0]) {
+    const vertical = Math.abs(x - snap(x)) < Math.abs(z - snap(z));
+    const hood = neighbourhood(x, z);
+    const name = vertical
+      ? ["Eastern Avenue", "Terminal Way", "Eden Street", "Orchard Road", "Kingsway", "Elm Avenue", "Eastern Parkway"][(snap(x) - 720) / block]
+      : crossNames[(((snap(z) + 2400) / block) % crossNames.length + crossNames.length) % crossNames.length];
+    return { name, limit: hood ? 20 : z < -1200 ? 50 : 30 };
+  }
   if (region === "uk" && x <= east + 8 && z > 360) {
     const vertical = Math.abs(x - snap(x)) < Math.abs(z - snap(z));
     const name = vertical
@@ -116,11 +143,11 @@ export function zone({ x, z, yaw = 0 }) {
           "Garden Lane",
           "Station Road",
           "Hotel Drive",
-          "Terminal Way",
+          "Museum Lane",
           "Hangar Lane",
           "South Circular",
         ][snap(x) / block]
-      : ["South Road", "Airport Road", "Arrivals Drive", "Riverside Road", "Museum Way", "Southern Avenue"][
+      : ["South Road", "Seething Wells Road", "Lido Drive", "Riverside Road", "Museum Way", "Southern Avenue"][
           snap(z) / block - 3
         ];
     return { name, limit: 30 };
@@ -129,7 +156,7 @@ export function zone({ x, z, yaw = 0 }) {
     const avenue = Math.abs(x - snap(x)) < Math.abs(z - snap(z));
     const name = avenue
       ? ["Palace Road", "Station Road", "Park Lane", "Queens Road", "High Road", "London Road"][
-          (snap(x) - 2400) / 120
+          (snap(x) - 2400 - SHIFT) / 120
         ]
       : [
           "Whitton Road",
@@ -150,7 +177,7 @@ export function zone({ x, z, yaw = 0 }) {
   const near = (n) => Math.abs(n - snap(n)) <= 7.7;
   // At a junction the direction of travel decides which road counts.
   const avenue = near(x) ? !near(z) || Math.abs(Math.cos(yaw)) > 0.7 : !near(z);
-  if (x > 472 && z > -8) return { limit: 20, name: "Old Town" };
+  if (x > 472 && x < 728 && z > -8) return { limit: 20, name: "Old Town" };
   if (x > 232 && x < 488 && z > -488 && z < -232) return { limit: 20, name: "City Center" };
   if (!avenue) return { limit: 30, name: "the cross streets" };
   if (x < 60) return { limit: 40, name: world.river };
@@ -219,8 +246,8 @@ export function streetNodes(start, goal) {
   if (wick && from !== to && (from === wick || to === wick)) {
     const near = from === wick ? -240 : 0,
       far = -240 - near,
-      other = from === grids[0] || from === wick ? start : { x: 720, z: 0 };
-    const last = to === grids[0] || to === wick ? goal : { x: 720, z: 0 };
+      other = from === grids[0] || from === wick ? start : junction;
+    const last = to === grids[0] || to === wick ? goal : junction;
     const { z } = bridges.reduce((a, b) => {
       const cost = (e) => Math.abs(other.z - e.z) + 1.01 * Math.abs(last.z - e.z);
       return cost(a) <= cost(b) ? a : b;
