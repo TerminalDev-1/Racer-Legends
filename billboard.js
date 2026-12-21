@@ -1,4 +1,5 @@
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { boards } from "./roast.js";
 
 // Easter egg: a rooftop billboard on the corner building across the first
@@ -73,13 +74,17 @@ export function roastBoard(parent, { x, z, y }, which = 0, yaw = spot.yaw) {
   rig.rotation.y = yaw;
   const lift = 4.2,
     mid = lift + H / 2;
-  const add = (geo, mat, px, py, pz, rx = 0, rz = 0) => {
-    const m = new T.Mesh(geo, mat);
-    m.position.set(px, py, pz);
-    m.rotation.set(rx, 0, rz);
-    m.castShadow = true;
-    rig.add(m);
-    return m;
+  // All the parts of one material become a single mesh: forty small ones would
+  // each be drawn again in every shadow and reflection.
+  const parts = new Map(),
+    at = new T.Object3D();
+  const add = (geo, mat, px, py, pz, rx = 0) => {
+    at.position.set(px, py, pz);
+    at.rotation.set(rx, 0, 0);
+    at.updateMatrix();
+    if (!parts.has(mat)) parts.set(mat, []);
+    parts.get(mat).push(geo.applyMatrix4(at.matrix));
+    return at.matrix.clone();
   };
   // Legs on the roof, each with a strut running back to a foot plate.
   for (let px = -W / 2 + 1; px <= W / 2 - 0.99; px += (W - 2) / 3) {
@@ -103,16 +108,20 @@ export function roastBoard(parent, { x, z, y }, which = 0, yaw = spot.yaw) {
   add(new T.BoxGeometry(W + 0.4, 0.06, 0.06), steel, 0, deck + 0.85, 0.92);
   for (let px = -W / 2 - 0.1; px <= W / 2 + 0.11; px += (W + 0.2) / 6)
     add(new T.BoxGeometry(0.06, 0.85, 0.06), steel, px, deck + 0.42, 0.92);
-  const glow = new T.MeshBasicMaterial({ color: 0xfff3d6 });
+  const glow = new T.MeshBasicMaterial({ color: 0xfff3d6 }),
+    bulbs = [];
   // Hung off the catwalk below the board and tilted up at it, never in front of the words.
   for (const px of [-W / 3, 0, W / 3]) {
     add(new T.BoxGeometry(0.08, 0.08, 1.1), steel, px, deck - 0.1, 1.45);
     const lamp = add(new T.BoxGeometry(0.6, 0.32, 0.18), steel, px, deck - 0.1, 2.05, 0.9);
-    const bulb = new T.Mesh(new T.PlaneGeometry(0.5, 0.24), glow);
-    bulb.position.z = -0.1;
-    bulb.rotation.y = Math.PI;
-    lamp.add(bulb);
+    bulbs.push(new T.PlaneGeometry(0.5, 0.24).rotateY(Math.PI).translate(0, 0, -0.1).applyMatrix4(lamp));
   }
+  for (const [mat, list] of parts) {
+    const mesh = new T.Mesh(mergeGeometries(list), mat);
+    mesh.castShadow = true;
+    rig.add(mesh);
+  }
+  rig.add(new T.Mesh(mergeGeometries(bulbs), glow));
   parent.add(rig);
   return rig;
 }

@@ -582,7 +582,7 @@ body:before {
 }
 #dial .level {
   stroke: #fff;
-  stroke-dasharray: calc(var(--level, 0) * 100) 200;
+  stroke-dasharray: calc(var(--level, 0) * 100px) 200px; /* Firefox wants the unit */
 }
 #speed {
   font: 800 38cqi/0.9 var(--narrow);

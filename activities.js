@@ -569,7 +569,7 @@ export function activities(scene, town, vehicle, life, api) {
   function flash(text, green = false) {
     const box = $("countdown");
     box.textContent = text;
-    box.className = green ? "go" : "";
+    box.className = (green ? "go" : "") + (text.length > 6 ? " words" : "");
     void box.offsetWidth;
     box.classList.add("on");
   }

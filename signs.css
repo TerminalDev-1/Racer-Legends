@@ -305,6 +305,12 @@ body[data-region="pk"] {
   color: #fff;
   text-shadow: 0 4px 0 #0006, 0 0 44px #0009;
 }
+/* A sentence, not a count: it must not cover the road. */
+#countdown.words {
+  top: 21vh;
+  font-size: clamp(26px, 3.6vw, 46px);
+  text-shadow: 0 2px 0 #0008, 0 0 18px #000c;
+}
 #countdown.go {
   color: var(--plate);
 }

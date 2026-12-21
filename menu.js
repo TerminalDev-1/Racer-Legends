@@ -162,7 +162,7 @@ export function menu({ opened, closed, leaving, look }) {
       if (["ArrowUp", "KeyW", "ArrowLeft", "KeyA"].includes(code)) mark((on + n - 1) % n);
       else if (["ArrowDown", "KeyS", "ArrowRight", "KeyD"].includes(code)) mark((on + 1) % n);
       else if (digit <= n) mark(digit - 1);
-      else if (code === "Enter" || code === "Space") pick(on);
+      else if (["Enter", "NumpadEnter", "Space"].includes(code)) pick(on);
       else if (code === "Escape") armed ? arm(false) : close();
       else if (code === "Delete" || code === "Backspace") erase();
     },

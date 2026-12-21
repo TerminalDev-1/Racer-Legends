@@ -44,6 +44,18 @@ renderer.toneMappingExposure = 1.12;
 document.body.prepend(renderer.domElement);
 const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(54, 1, 0.09, 1500);
+// Every pass asks where everything is, and most of the city is hidden at any
+// time. What is out of sight is worked out again when it comes back.
+const place = scene.updateMatrixWorld;
+scene.updateMatrixWorld = function (force) {
+  const all = this.children;
+  this.children = all.filter((o) => o.visible || !o.matrixAutoUpdate);
+  try {
+    place.call(this, force);
+  } finally {
+    this.children = all;
+  }
+};
 function resize() {
   renderer.setPixelRatio(
     Math.min(

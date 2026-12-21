@@ -41,7 +41,8 @@ npm run dev -- --host 127.0.0.1 --port 5182
 | N | Ara |
 | V | First or third person |
 | T / Y | Change time / weather |
-| H | List of voice commands |
+| 1 – 9, ↑ / ↓, Enter | On a ring: choose an event. R starts it over, Backspace leaves |
+| H | How to play, and the voice commands |
 
 ## Weather
 
@@ -145,17 +146,19 @@ Everybody walks, runs and sprints on the same gait cycles (`locomotion.js`), tak
 - **Punch.** **Q** throws a right hand. Whoever is in front goes over backwards, lies there a moment, sits up, gets back on their feet and runs. Anybody watching gets nervous, and unless you are already wanted it is reported as assault, with a fine.
 - **Take a car.** Next to an ordinary car that has stopped, **F** breaks the window and opens the door, and you drive off in it, in its own body and paint. Your own cars wait in the garage (Cars on the phone). The owner calls the police, so expect to be pulled over. Police cars and the ones they are chasing cannot be taken, and on duty you take nothing.
 
-Up close a person is drawn in full by `pedestrian.js`, out to 18 m and up to ten at a time. Further off they are drawn in batches by `crowd.js`, on the same cycles and in the smooth cut of their shapes, with only hands and shoes in the lightest one.
+Up close a person is drawn in full by `pedestrian.js`, out to 18 m and up to ten at a time. Everyone has a sculpted face, one of several builds, hair or a headscarf, clothes with folds and seams, and an umbrella when it rains (`fabric.js`, `umbrella.js`). Further off they are drawn in batches by `crowd.js`, on the same cycles and in the smooth cut of their shapes, with only hands and shoes in the lightest one.
 
 ## Loading
 
-The title and a spinning tile sit over the game, blurred, while it loads. When you switch lives, the last picture of the city stays behind them. Every shader the first frames need, shadows and reflections included, is compiled at once on the graphics driver's own threads (`warmup.js`) instead of one after another inside the first frame, which about halves the wait. The portraits on the menu are prepared in the background once the game is running.
+A road sign with moving chevrons sits over the game, blurred, while it loads. When you switch lives, the last picture of the city stays behind them. Every shader the first frames need, shadows and reflections included, is compiled at once on the graphics driver's own threads (`warmup.js`) instead of one after another inside the first frame, which about halves the wait.
 
 ## Five lives
 
-The game starts with a choice, with the mouse or with **←**, **→** and **Enter**. You can switch later from the pause screen (**P**). Each life has its own wallet, cars, police record and dents.
+The game starts at a direction sign with five places to go. Behind it is the real city, with a scene for each life: the funfair, the docks at night, the police station, the bus station, and a street outside the stadium with two cruisers. **↑**, **↓** or **1 – 5** picks one and **Enter** starts it; with the mouse, the first click shows a life and the second starts it. You can switch later from the pause screen (**P**). Each life has its own wallet, cars, police record, medals and dents.
 
-**Reset progress**, under the cards, wipes every life back to a fresh start: wallets, cars, dents, warrants, court dates, news and messages. Press it twice (or **Delete** twice) within four seconds; the first press turns it red and asks again. `wipe()` in `mode.js` clears every `racer-` and `pacific-` key except the chosen life.
+`menu.js` is the sign and `lobby.js` sets the scenes. The scenes borrow the headlight of your own car, because a new light would make every shader compile again.
+
+**Reset progress**, at the bottom right, wipes every life back to a fresh start: wallets, cars, dents, warrants, court dates, news and messages. Press it twice (or **Delete** twice) within four seconds; the first press turns it red and asks again. `wipe()` in `mode.js` clears every `racer-` and `pacific-` key except the chosen life.
 
 **Civilian** is the life described in the rest of this file.
 
@@ -167,7 +170,8 @@ The game starts with a choice, with the mouse or with **←**, **→** and **Ent
 - **Heat** goes up a star every 35 seconds you are chased, up to six. Each star adds a unit (from two up to seven) and about 10 mph to their top speed. They can also keep up with a share of your speed: 82% at one star, up to 95% at six. A faster car always pulls away, but at high heat it takes good driving, not just a long straight.
 - **Fair, not easy.** Cruisers never run into the back of you on purpose, and a wreck costs them a car until backup arrives. Lose them (170 m) and you get an 18-second breather at the same heat.
 - **Busted** ends the run. Nobody arrests you: the bar at the top shows how long you lasted, and after six seconds a new run starts on clear streets.
-- The card on the menu shows your best time and how many runs you have played. `citychase.js` holds the rules, and they are saved under `pacific-chase-v1`, so **Reset progress** clears them too.
+- **Help on the way.** Five places in the South Quarter are lit for you: new bodywork at the scrapyard, a jammer that stops the cruisers, new plates that cost the police a star, race fuel, and a crowd at the funfair to vanish in. Each one needs a while before it works again.
+- The menu shows your best time and how many runs you have played. `citychase.js` holds the rules, and they are saved under `pacific-chase-v1`, so **Reset progress** clears them too.
 
 **Criminal** puts you in a black mask with no face:
 
@@ -267,6 +271,25 @@ At home, walk to the desk and press **F** to switch the computer on. A Mac boots
 
 **Esc** shuts the computer down.
 
+## The South Quarter
+
+South of the old streets every city has a new quarter, with eleven places that go by their local names (`network.js`): a race circuit with grandstands, docks, a night market, a bus station, a hospital, a police station, a fire station, a scrapyard, a stadium, a funfair with a big wheel, and a rollercoaster you can ride. `quarter.js` builds the quarter and `speedway.js` the circuit.
+
+## Events
+
+Rings on the road, and dots on the map, mark a place with something to do. Stop on one and press **F** for the list, or open **Events** on the phone, which shows your medals and how far everything is, and drives you there.
+
+- **Every life has its own.** The same docks are a crate-smashing yard for a civilian, a cargo pickup for a criminal, a skills pan for the police and a GPU run in Anthropic.
+- **Kinds.** Races against drivers with names, laps against the clock, taxi fares, deliveries, cones, crates, cars stolen to order, blue-light runs, a strongman and the rollercoaster.
+- **Medals.** Gold, silver or bronze. The times come from the route and the car you are driving, so a slower car gets longer. A medal pays in full once and less after that.
+- Nothing that matters is left to chance: a medal only depends on how you drove.
+
+`events.js` holds the catalogue and the rules, `activities.js` puts them on the screen. Medals are saved under `racer-events-v1`.
+
+## The screen
+
+Everything on the screen is drawn as a road sign, in the colours of the country you are in. Money, place and time are at the top left, a street map that turns with you is at the bottom left with the name of the street under it (`chart.js`), and the speed, the limit and any damage are at the bottom right. `signs.css` holds the colours, `hud.css` the driving screen, `menu.css` the menu and `phone.css` the phone.
+
 ## Jobs
 
 Pick a shift in Jobs or ask Ara. Go in with **F**, walk to the counter and match three customer requests to get paid. Wallet keeps your balance and history in the browser.
@@ -286,7 +309,7 @@ Flicker between close surfaces (the clock faces, house paths and drives) is avoi
 
 ## Development
 
-`npm test` runs the test suite. The people are sculpted in code: `npm run people` builds `public/people.bin` from the shapes in `tools/sculpt`. `tests/speech/speech-check.html` on the dev server plays synthetic voice samples through the real audio pipeline.
+`npm test` runs the test suite. The people are sculpted in code: `npm run people` builds `public/people.bin` from the shapes in `tools/sculpt`. `tests/speech/speech-check.html` on the dev server plays synthetic voice samples through the real audio pipeline. In development, `tests/helpers.js` starts any event from the console and drives it.
 
 ## License
 

@@ -291,15 +291,24 @@ export function civic(scene, { group, board, stone, round, lampHead }) {
   // The cars on show are real ones, made when somebody is near enough to see.
   const root = new T.Group();
   scene.add(root);
-  let built = false;
+  const casting = []; // the 240 parts of them that throw a shadow
+  let built = false,
+    shaded = true;
   return {
     doors,
     solid,
     screen,
     update(camera) {
-      const near = stands.length && Math.hypot(stands[0].x - camera.x, stands[0].z - camera.z) < 190;
+      const far = stands.length ? Math.hypot(stands[0].x - camera.x, stands[0].z - camera.z) : Infinity,
+        near = far < 190;
       root.visible = near;
-      if (!near || built) return;
+      if (!near) return;
+      // Nobody sees those shadows from streets away.
+      if (built && shaded !== far < 80) {
+        shaded = !shaded;
+        for (const part of casting) part.castShadow = shaded;
+      }
+      if (built) return;
       built = true;
       for (const { id, i, x, y, z, yaw } of stands) {
         const rig = forge(id),
@@ -311,6 +320,7 @@ export function civic(scene, { group, board, stone, round, lampHead }) {
         rig.root.rotation.y = yaw;
         root.add(rig.root);
       }
+      root.traverse((part) => part.castShadow && casting.push(part));
     },
   };
 }
