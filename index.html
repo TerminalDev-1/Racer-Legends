@@ -9,7 +9,10 @@
     <link rel="icon" href="data:," />
     <title>Racer Legends</title>
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/phone.css" />
     <link rel="stylesheet" href="/signs.css" />
+    <link rel="stylesheet" href="/hud.css" />
+    <link rel="stylesheet" href="/menu.css" />
   </head>
   <body>
     <!-- Up from the first paint until the city is built and its shaders are
@@ -18,8 +21,9 @@
     <div id="loading" role="status" aria-label="Loading">
       <div class="shot"></div>
       <div class="loader">
-        <strong><i>///</i> RACER LEGENDS</strong>
-        <div class="spinner" aria-hidden="true"><b></b></div>
+        <strong>Racer Legends</strong>
+        <div class="arrows" aria-hidden="true"><i></i></div>
+        <span>Building the city</span>
       </div>
     </div>
     <script>
@@ -34,17 +38,21 @@
     <dialog id="departures" aria-label="Buy a ticket"></dialog>
     <div id="boarding" hidden></div>
     <div id="menu" hidden role="dialog" aria-label="Choose who you are">
-      <strong><i>///</i> RACER LEGENDS</strong>
-      <div class="lives"></div>
-      <small><kbd>←</kbd><kbd>→</kbd> Choose <kbd>Enter</kbd> Play <kbd>Del</kbd> Reset</small>
-      <button type="button" class="reset">Reset progress</button>
+      <div class="gantry">
+        <div class="tab">Racer Legends</div>
+        <div class="lives"></div>
+      </div>
+      <div class="legend">
+        <span><kbd>↑</kbd><kbd>↓</kbd>Choose</span>
+        <button type="button" class="reset"><kbd>Del</kbd>Reset progress</button>
+      </div>
     </div>
-    <div id="chaseHud" hidden></div>
     <header>
-      <div>
-        <strong><i>///</i> RACER LEGENDS</strong
-        ><small id="conditions">10:00 · Sunny</small>
+      <div class="purse">
         <div id="cityStatus"></div>
+        <small id="conditions">10:00 · Sunny</small>
+        <button id="courtDate" hidden></button>
+        <div id="backlog" role="status" hidden></div>
       </div>
 
       <nav>
@@ -71,10 +79,27 @@
             <path d="M4 12a8 8 0 1 1 2 5M4 4v8h8" />
           </svg>
         </button>
-        <button id="pause" title="Pause (P)" aria-label="Pause">Ⅱ</button>
+        <button id="pause" title="Pause (P)" aria-label="Pause">
+          <svg viewBox="0 0 24 24"><path class="bars" d="M8 5v14M16 5v14" /><path class="play" d="M7 4l13 8-13 8z" /></svg>
+        </button>
       </nav>
     </header>
-    <div id="notice" role="status">Chase camera</div>
+    <!-- Everything that hangs over the road, one under the other. -->
+    <div id="over">
+      <div id="chaseHud" hidden></div>
+      <div id="race" hidden>
+        <div id="racePlace"><b id="racePos">1</b><span id="raceOf"></span></div>
+        <div class="raceWhat"><small id="raceName"></small><b id="raceLine"></b><span id="raceAway"></span></div>
+        <div class="raceTime"><b id="raceClock"></b><div id="raceAims"></div></div>
+        <div class="raceKeys"><kbd>R</kbd>Restart<kbd>⌫</kbd>Leave</div>
+      </div>
+      <div id="notice" role="status">Chase camera</div>
+      <div id="novaLive" hidden role="status">
+        <span class="orb"></span>
+        <div><b>Ara</b><span id="novaLiveText"></span></div>
+        <button id="novaOffer" hidden></button>
+      </div>
+    </div>
     <div id="phone" hidden>
       <div class="phoneHead">
         <time id="localTime"></time><span></span
@@ -99,6 +124,11 @@
           ><span id="homeShift"></span>
         </button>
         <div class="apps">
+          <button data-page="events">
+            <svg viewBox="0 0 24 24">
+              <path d="M5 22V3M5 4h14l-3 4.5 3 4.5H5" /></svg
+            >Events
+          </button>
           <button data-page="maps">
             <svg viewBox="0 0 24 24">
               <path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16" /></svg
@@ -169,6 +199,7 @@
           <button id="cancelRoute" hidden>End trip</button>
         </div>
       </div>
+      <div class="appScreen scrollApp" id="events" hidden></div>
       <div class="appScreen scrollApp" id="news" hidden></div>
       <div class="appScreen scrollApp" id="jobs" hidden></div>
       <div class="appScreen scrollApp" id="wallet" hidden></div>
@@ -203,12 +234,6 @@
       </div>
       <button id="homeLine" aria-label="Home screen"></button>
     </div>
-    <div id="race" hidden>
-      <div id="racePlace"><b id="racePos">1</b><span id="raceOf"></span></div>
-      <div class="raceWhat"><small id="raceName"></small><b id="raceLine"></b><span id="raceAway"></span></div>
-      <div class="raceTime"><b id="raceClock"></b><div id="raceAims"></div></div>
-      <div class="raceKeys"><kbd>R</kbd>Restart<kbd>⌫</kbd>Leave</div>
-    </div>
     <div id="countdown" aria-live="assertive"></div>
     <div id="board" hidden role="dialog" aria-label="Events">
       <header><small>Events</small><h2 id="boardPlace"></h2></header>
@@ -229,7 +254,6 @@
     <div id="film" aria-hidden="true"><span><kbd>Space</kbd>Skip</span></div>
     <div id="carDesk" hidden role="dialog" aria-label="Details"></div>
     <div id="patrolAlert" hidden role="status"></div>
-    <button id="courtDate" hidden></button>
     <div id="marks" aria-hidden="true"></div>
     <div id="radar" hidden>
       <div id="radarMap" aria-label="Police map"></div>
@@ -312,14 +336,25 @@
       <span class="avatar"></span>
       <span class="toastBody"><span class="toastHead"><b></b><small>now</small></span><span class="toastText"></span></span>
     </button>
-    <div id="novaLive" hidden role="status">
-      <span class="orb"></span>
-      <div><b>Ara</b><span id="novaLiveText"></span></div>
-      <button id="novaOffer" hidden></button>
-    </div>
-    <div id="backlog" role="status" hidden></div>
     <div id="guide" hidden>
-      <h2>Voice commands</h2>
+      <h2>How to play</h2>
+      <p>
+        <b>Keys</b> W drive · S or ↓ brake, hold to reverse · A/D steer · G phone · E get
+        in/out · F exit · V camera · Drag to look · On foot: W/↑ forward, S/↓ back, you run by yourself outdoors, A/D or
+        ←/→ turn the camera, F use, X rob
+      </p>
+      <p>
+        <b>Events</b> The rings on the road and the dots on your map · Stop on
+        one and press F to see what there is to do, different in every life ·
+        Races, hot laps, taxi fares, deliveries, crates, cargo, stolen-to-order
+        cars, a strongman and a rollercoaster · Medals pay once in full, less
+        after that · R starts over, Backspace leaves · Events on your phone
+        lists them all and drives you there
+      </p>
+      <p>
+        <b>City Chase</b> Five places in the south help you get away: new
+        bodywork, a jammer, new plates, race fuel and a crowd to vanish in
+      </p>
       <p>
         <b>Flying</b> Ask Ara to take you to the airport. F exits the car.
         Walk to desk 01, press F and buy a ticket for 50. Walk to Gate A1 and
@@ -411,11 +446,6 @@
         car to paint it, buy it or drive it away
       </p>
       <p>
-        <b>Keys</b> W drive · S or ↓ brake, hold to reverse · A/D steer · G phone · E get
-        in/out · F exit · V camera · Drag to look · On foot: W/↑ forward, S/↓ back, you run by yourself outdoors, A/D or
-        ←/→ turn the camera, F use, X rob
-      </p>
-      <p>
         <b>Look</b> Look left · Turn right 45 degrees · Turn around · Look up ·
         Look down · Look forward · Look at the car · Look at the sea
       </p>
@@ -430,10 +460,16 @@
       <button id="close">Close</button>
     </div>
     <div id="banner" hidden></div>
+    <div id="corner">
+      <div id="voiceReadout" hidden>
+        <div role="status" id="voiceStatus"></div>
+        <div id="heard"></div>
+        <div id="level"></div>
+      </div>
+      <div id="chart"><canvas width="460" height="340" aria-label="Map"></canvas></div>
+      <div id="street"></div>
+    </div>
     <div id="meter">
-      <span id="action">READY</span>
-      <div id="ahead" hidden role="img" aria-label="Next junction"><i></i><i></i><i></i><b>STOP</b></div>
-      <div id="limit" hidden><span>LIMIT</span><b></b></div>
       <div id="wear" hidden role="img">
         <svg viewBox="0 0 40 64" aria-hidden="true">
           <path data-zone="noseLeft" d="M8 17Q9 3 20 3V21H13Z" />
@@ -445,18 +481,22 @@
           <path data-zone="tailLeft" d="M8 49L13 45H20V61Q8 61 8 49Z" />
           <path data-zone="tailRight" d="M32 49L27 45H20V61Q32 61 32 49Z" />
         </svg>
-        <b></b><span>Condition</span>
+        <b></b>
       </div>
-      <div id="speed">000</div>
-      <b id="unit">MPH</b>
-      <aside><div id="rpm"></div></aside>
+      <div id="ahead" hidden role="img" aria-label="Next junction"><i></i><i></i><i></i><b>STOP</b></div>
+      <div id="limit" hidden><span>LIMIT</span><b></b></div>
+      <div id="dial">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <path class="track" d="M43.4 156.6A80 80 0 1 1 156.6 156.6" pathLength="100" />
+          <path class="level" d="M43.4 156.6A80 80 0 1 1 156.6 156.6" pathLength="100" />
+        </svg>
+        <span id="action">Ready</span>
+        <div id="speed">0</div>
+        <b id="unit">MPH</b>
+      </div>
     </div>
     <footer>
-      <div id="voiceReadout" hidden>
-        <div role="status" id="voiceStatus"></div>
-        <div id="heard"></div>
-        <div id="level"></div>
-      </div>
+      <div id="tip"></div>
       <div class="controls">
         <button
           id="voice"
@@ -481,14 +521,13 @@
           </svg>
           <span>Drive</span>
         </button>
-        <button id="help" aria-label="Voice command list">
+        <button id="help" aria-label="How to play">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M8.5 9a3.5 3.5 0 1 1 5.2 3c-1.2.7-1.7 1.3-1.7 2.6M12 18.4v.2" />
           </svg>
           <span>Help</span>
         </button>
       </div>
-      <div id="tip"></div>
     </footer>
     <script type="module" src="/main.js"></script>
   </body>

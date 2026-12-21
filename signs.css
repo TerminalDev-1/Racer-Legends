@@ -35,10 +35,6 @@ body[data-region="pk"] {
   --sign-deep: #073c22;
   --plate: #f2e9c9;
 }
-kbd {
-  font: 700 13px/1 Barlow, sans-serif;
-}
-
 /* ---- Events ------------------------------------------------------------- */
 #board,
 #race,
@@ -204,14 +200,13 @@ kbd {
 
 /* The panel with the clock hangs over the road like a gantry sign. */
 #race {
-  top: 3vh;
-  left: 50%;
-  transform: translateX(-50%);
+  position: relative;
+  margin-bottom: 34px;
   display: flex;
   align-items: stretch;
   gap: 20px;
   padding: 14px 20px 13px;
-  min-width: 430px;
+  min-width: min(430px, 92vw);
 }
 #racePlace {
   display: flex;
@@ -377,6 +372,7 @@ kbd {
 }
 #result dd {
   margin: 0;
+  text-align: right;
   font: 700 22px/1 var(--narrow);
   font-variant-numeric: tabular-nums;
 }

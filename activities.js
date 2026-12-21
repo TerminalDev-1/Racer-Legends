@@ -45,8 +45,8 @@ function beacon(scene, colour, r = 6, high = 9) {
       new T.ShaderMaterial({
         uniforms: { tint: { value: new T.Color(colour) }, time: { value: 0 }, power: { value: 1 }, ...uniforms },
         transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending,
-        vertexShader: "varying vec2 st;varying vec3 at;void main(){st=uv;at=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-        fragmentShader: "varying vec2 st;varying vec3 at;uniform vec3 tint;uniform float time,power;void main(){" + code + "}",
+        vertexShader: "varying vec2 st,look;varying vec3 at;void main(){st=uv;at=position;look=cameraPosition.xz-(modelMatrix*vec4(position,1.)).xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+        fragmentShader: "varying vec2 st,look;varying vec3 at;uniform vec3 tint;uniform float time,power;void main(){" + code + "}",
       });
   const disc = new T.Mesh(
     new T.CircleGeometry(r, 64).rotateX(-Math.PI / 2),
@@ -60,7 +60,8 @@ function beacon(scene, colour, r = 6, high = 9) {
   disc.position.y = 0.07;
   const curtain = new T.Mesh(
     new T.CylinderGeometry(r * 0.96, r * 0.96, high, 64, 1, true).translate(0, high / 2, 0),
-    fade({}, "float v=1.-st.y;gl_FragColor=vec4(tint*(pow(v,3.)*.42+.05*v)*(.86+.14*sin(st.x*150.+time*2.))*power,1.);"),
+    // Thin where you look along it, or it would have corners.
+    fade({}, "float v=1.-st.y,face=smoothstep(.05,.75,abs(dot(normalize(at.xz),normalize(look))));gl_FragColor=vec4(tint*face*(pow(v,3.)*.42+.05*v)*(.86+.14*sin(st.x*150.+time*2.))*power,1.);"),
   );
   root.add(disc, curtain);
   root.visible = false;
@@ -307,8 +308,6 @@ export function activities(scene, town, vehicle, life, api) {
     grid = [], // rivals' cars, built the first time there is a race
     rider = null,
     riders = [],
-    aboard = -1,
-    said = "",
     pressed = 0, // how far in the punch pad is
     level = 0;
 
@@ -398,7 +397,6 @@ export function activities(scene, town, vehicle, life, api) {
       const { gate, run } = data;
       api.tone(gate.stop ? 620 : 740, 0.18);
       if (run.event.kind === "fare") {
-        aboard = run.gate % 2 ? run.gate : -1;
         api.say(run.gate % 2 ? "“" + ["Step on it, please.", "Is this thing insured?", "Take the scenic route. Actually, don’t."][(run.gate >> 1) % 3] + "”" : "“" + ((run.bumps ?? 0) ? "My neck. My actual neck." : "Smoothest ride in " + world.city + ".") + "”");
       } else if (gate.stop) api.say((run.event.kind === "blue" ? "Dealt with · " : "Delivered · ") + (run.gates.length - run.gate) + " to go");
       if (gate.line && run.laps > 1) flash("LAP " + run.lap);
@@ -507,10 +505,8 @@ export function activities(scene, town, vehicle, life, api) {
         api.halt();
       }
       if (event.kind === "fare" && !riders.length) riders = [0, 1, 2].map((k) => pedestrian(scene, "passenger" + k));
-      aboard = -1;
       plan = null;
       $("raceName").textContent = event.title;
-      said = "";
       if (run.origin) town.track?.lights(0);
     });
   }
@@ -565,7 +561,6 @@ export function activities(scene, town, vehicle, life, api) {
     stopAt.hide();
     arrows.clear();
     for (const r of riders) r({ x: 0, z: 0, yaw: 0, steps: 0, progress: 0, remaining: 0, offset: 0, bob: 0, pose: "" }, false, 0);
-    aboard = -1;
     fair.tester.set(0);
     $("race").hidden = true;
     document.body.classList.remove("racing");
@@ -834,7 +829,6 @@ export function activities(scene, town, vehicle, life, api) {
       passengers(events.run, time);
       props.draw(dt, events.run);
       drawRivals(events.run, camera);
-      void said;
     },
     reset() {
       if (board) closeBoard();
@@ -845,8 +839,7 @@ export function activities(scene, town, vehicle, life, api) {
       if (events.run) events.quit();
       supplies?.restart();
     },
-    get aboard() {
-      return aboard >= 0;
-    },
+    // City Chase has places that help instead of events.
+    supplies: supplies?.list ?? [],
   };
 }

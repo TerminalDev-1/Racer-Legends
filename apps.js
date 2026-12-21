@@ -47,6 +47,7 @@ export function apps(act, life, api, show) {
       wallet: "Wallet",
       cars: "Cars",
       homes: "Homes",
+      events: "Events",
       news: "RLN News",
       texts: "Messages",
     }[name];
@@ -147,6 +148,7 @@ export function apps(act, life, api, show) {
       list.scrollTop = was;
     }
     if (name === "homes") homeListings();
+    if (name === "events") eventList();
     if (name === "news") headlines();
     if (name === "texts") {
       // From the home screen it opens on the inbox, from a banner on that conversation.
@@ -235,6 +237,37 @@ export function apps(act, life, api, show) {
       };
     }
     list.scrollTop = was;
+  }
+  // Everything there is to do in this life, the closest place first.
+  function eventList() {
+    const list = $("events"),
+      games = api.games(),
+      me = api.position(),
+      away = (n) => Math.hypot(n.x - me.x, n.z - me.z);
+    list.replaceChildren();
+    const row = (n, lines, medals) => {
+      const btn = add(list, "button", "", "shift place"),
+        title = add(btn, "div", n.name);
+      for (const line of lines) add(title, "span", line);
+      const discs = add(btn, "div", "", "discs");
+      for (const m of medals) add(discs, "i", "", m || "none").title = m ? m + " medal" : "No medal yet";
+      add(btn, "b", meters(away(n)));
+      btn.onclick = () => {
+        close();
+        act({ mode: "Navigate", destination: n.name });
+      };
+    };
+    if (games.supplies.length) {
+      add(list, "p", "Five places in the south help you get away. Each one needs a while before it works again.");
+      for (const s of [...games.supplies].sort((a, b) => away(a) - away(b))) row(s, [s.title + (s.wait ? " · Ready in " + Math.ceil(s.wait) + " s" : "")], []);
+      return;
+    }
+    const { nodes, best } = games.events,
+      won = Object.values(best).filter((b) => b.medal).length,
+      total = nodes.flatMap((n) => n.list).filter((e) => e.kind !== "ride").length;
+    add(list, "p", won + " of " + total + " medals. Park on the ring at a place and press F.");
+    for (const n of [...nodes].sort((a, b) => away(a) - away(b)))
+      row(n, n.list.map((e) => e.title), n.list.filter((e) => e.kind !== "ride").map((e) => best[e.id]?.medal));
   }
   // Live television on top, everything that happened underneath.
   function headlines() {

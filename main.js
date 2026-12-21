@@ -13,7 +13,9 @@ import { ready, watch } from "./people.js";
 import { precompile } from "./warmup.js";
 import { footpath, followFootpath } from "./footpath.js";
 import { atmosphere, climates } from "./weather.js";
-import { menu, skipMenu } from "./menu.js";
+import { lives, menu, skipMenu } from "./menu.js";
+import { lobby } from "./lobby.js";
+import { chart } from "./chart.js";
 import { crowd } from "./crowd.js";
 import { sunlight } from "./sunlight.js";
 import { skylight } from "./environment.js";
@@ -86,6 +88,7 @@ import { cockpit } from "./cabin.js";
 import { ocean } from "./water.js";
 import { Walker } from "./explore.js";
 import { KM, MAX_SPEED, stepVoice } from "./commands.js";
+import { HOME, nearestShop } from "./career.js";
 import { anthropic, criminal, mode, onDuty, cityChase, save } from "./mode.js";
 import { placards } from "./placards.js";
 import { bend as curl, guard } from "./clearway.js";
@@ -717,6 +720,7 @@ const gps = phone(act, life, {
   speak,
   say,
   position: () => (life.room ? vehicle : walker || vehicle),
+  games: () => games,
   state: () => ({
     onFoot: !!walker,
     speed: Math.round(speed / KM),
@@ -732,8 +736,14 @@ const gps = phone(act, life, {
     paused,
   }),
 });
+
 function say(message) {
-  if ($("notice").textContent !== message) $("notice").textContent = message;
+  const notice = $("notice");
+  if (notice.textContent !== message) notice.textContent = message;
+  // Long enough to read, then out of the way.
+  notice.classList.add("on");
+  clearTimeout(say.timer);
+  say.timer = setTimeout(() => notice.classList.remove("on"), 4200 + message.length * 70);
   mic.feedback(message);
 }
 function audio() {
@@ -774,6 +784,10 @@ function keyTips(out) {
       return item;
     }),
   );
+  // They fade once you have had time to read them; H brings the whole list.
+  $("tip").classList.remove("fresh");
+  void $("tip").offsetWidth;
+  $("tip").classList.add("fresh");
 }
 keyTips(false);
 function heading() {
@@ -1047,14 +1061,14 @@ function perform(next) {
     paused = mode === "Pause";
     if (walker?.manual) walker.stop();
     keys.clear();
-    $("pause").textContent = paused ? "▶" : "Ⅱ";
+    $("pause").classList.toggle("play", paused);
     $("banner").hidden = !paused;
     $("banner").textContent = "Paused";
     if (paused && !life.police.custody) {
-      const swap = document.createElement("button");
-      swap.textContent = "Switch life";
-      swap.onclick = () => start.show();
-      $("banner").append(swap);
+      const row = document.createElement("div");
+      for (const [label, go] of [["Resume", () => act({ mode: "Resume" })], ["Switch life", () => start.show()]])
+        row.append(Object.assign(document.createElement("button"), { textContent: label, onclick: go }));
+      $("banner").append(row);
     }
     say(paused ? "Paused · say resume" : "Exploring");
     return;
@@ -1580,9 +1594,12 @@ function nearPlane(near) {
   cam.near = near;
   cam.updateProjectionMatrix();
 }
+let lastDraw = 0;
 function draw() {
   if (unseen) return;
-  if (life.room) {
+  const beat = Math.min(0.1, (performance.now() - lastDraw) / 1000);
+  lastDraw = performance.now();
+  if (life.room && !hall.on) {
     nearPlane(0.09);
     const room = life.draw(cam, footThird, sky.climate.seconds, pitch, look);
     if (!room.environment) {
@@ -1743,6 +1760,15 @@ function draw() {
   if (sea.film) cam.fov = filmed;
   const lens = games.shot(cam);
   if (lens) cam.fov = lens;
+  if (hall.on) {
+    // The start menu has the camera, and the weather that goes with it.
+    sky.update(beat, water, pavement);
+    paintClouds(sky.climate.seconds, cam.position);
+    relight(sky.climate.seconds);
+    car.visible = cabin.root.visible = false;
+    avatar(null, true, 0);
+    hall.shot(cam, beat, start.taken);
+  }
   if (import.meta.env.DEV && window.shot) {
     const [x, y, z, u, v, w, fov] = window.shot;
     cam.position.set(x, y, z);
@@ -1777,25 +1803,27 @@ function draw() {
       glare = Math.min(glare, Math.max(45, 8 * (ahead - 1.5) ** 1.2));
   }
   glare *= [0.03, 0.55, 1][lampsLeft];
-  lamp.intensity = beams
-    ? lamp.intensity + (glare - lamp.intensity) * 0.12
-    : 0;
-  water.beam.value.set(vehicle.x, vehicle.z, a, sea.boat ? lamp.intensity / 620 : 0);
-  lamp.position.set(vehicle.x - 2.45 * sin, 0.72 + sea.y, vehicle.z - 2.45 * cos);
-  lamp.target.position.set(vehicle.x - 14 * sin, sea.y, vehicle.z - 14 * cos);
-  // After dark a torch lights the faces during a talk or an arrest.
-  const subject = held() ? walker : stage === "talk" && (walker ? footThird : third) && life.police.officers[0];
-  if (beams && subject) {
-    lamp.intensity = 46;
-    lamp.position.copy(cam.position).y += 0.7;
-    lamp.target.position.set(subject.x, 1.1, subject.z);
+  if (!hall.on) {
+    lamp.intensity = beams
+      ? lamp.intensity + (glare - lamp.intensity) * 0.12
+      : 0;
+    water.beam.value.set(vehicle.x, vehicle.z, a, sea.boat ? lamp.intensity / 620 : 0);
+    lamp.position.set(vehicle.x - 2.45 * sin, 0.72 + sea.y, vehicle.z - 2.45 * cos);
+    lamp.target.position.set(vehicle.x - 14 * sin, sea.y, vehicle.z - 14 * cos);
+    // After dark a torch lights the faces during a talk or an arrest.
+    const subject = held() ? walker : stage === "talk" && (walker ? footThird : third) && life.police.officers[0];
+    if (beams && subject) {
+      lamp.intensity = 46;
+      lamp.position.copy(cam.position).y += 0.7;
+      lamp.target.position.set(subject.x, 1.1, subject.z);
+    }
   }
   sky.position(cam.position, !walker && !third, cam.getWorldDirection(facing));
   showQueue();
   town.update(cam.position, renderer.userDataLowPower,sky.climate.hour);
   // City Chase clears the pavements.
   if (cityChase) people.hide();
-  else people(cam.position, sky.climate.seconds, walker, sky.climate.day * (1 - sky.climate.rain * 0.7), life.spectacle, pursuing() ? { ...vehicle, v: speed / 3.6 } : null, sky.climate.rain);
+  else people(cam.position, sky.climate.seconds, hall.on ? null : walker, sky.climate.day * (1 - sky.climate.rain * 0.7), life.spectacle, pursuing() ? { ...vehicle, v: speed / 3.6 } : null, sky.climate.rain);
   roastTags?.(paused || !!sea.film || document.body.classList.contains("film") || document.body.classList.contains("choosing"));
   gps.update(walker || vehicle, nav);
   renderFrame(null,life.police.unit ?? life.shift?.unit);
@@ -1854,7 +1882,9 @@ function frame(now) {
     showDamage();
   }
   chaseStage = run;
-  const conditions = life.clock || world.city + "  ·  " + sky.climate.label;
+  const at = walker ?? vehicle;
+  map(at, { nav, room: life.shop?.name ?? "", marks: signs() });
+  const conditions = life.clock || world.city + "\n" + sky.climate.label;
   if ($("conditions").textContent !== conditions) $("conditions").textContent = conditions;
   if (nav && !nav.foot && (nav.destinationShop || nav.name in places)) {
     lastTrip = nav.name;
@@ -2155,8 +2185,10 @@ function frame(now) {
     walker ? Math.hypot(walker.x - vehicle.x, walker.z - vehicle.z) : 0,
     model.sound,
   );
-  $("speed").textContent = walker ? walker.steps : Math.round(speed / KM);
-  $("action").textContent = action;
+  const shown = String(walker ? walker.steps : Math.round(speed / KM));
+  if ($("speed").textContent !== shown) $("speed").textContent = shown;
+  if ($("action").textContent !== action) $("action").textContent = action;
+  $("dial").hidden = !!walker && !walker.remaining;
   const ahead = $("ahead"),
     coming = walker || sea.mode || life.room ? null : life.rules.sign;
   if (ahead.className !== (coming ?? "")) ahead.className = coming ?? "";
@@ -2166,8 +2198,8 @@ function frame(now) {
   sign.hidden = !!walker || !limit || limit > 100 || !!sea.mode;
   if (sign.lastElementChild.textContent !== String(limit)) sign.lastElementChild.textContent = limit;
   sign.classList.toggle("over", !life.police.lenient && Math.round(speed / KM) > limit);
-  $("rpm").style.width =
-    (walker ? walker.progress * 100 : (speed / MAX_SPEED) * 100) + "%";
+  // How far round the dial goes depends on the car.
+  $("dial").style.setProperty("--level", (walker ? walker.progress : Math.min(1, speed / (model.top * KM))).toFixed(3));
   pavement.userData.vehicle.value.set(
     vehicle.x,
     vehicle.z,
@@ -2233,9 +2265,26 @@ if (life.garage.gift) say("A gift: your new " + model.name + "  ·  C for your c
 sky.update(0, water, pavement);
 paintClouds(0, vehicle);
 relight(0);
+// What goes on the little map: where the trip ends, the police, home and
+// everywhere with something going on.
+function signs() {
+  const list = [];
+  if (!life.shop) for (const n of games.events.nodes) list.push({ x: n.x, z: n.z, kind: "event" });
+  for (const s of games.supplies) if (!s.wait) list.push({ x: s.x, z: s.z, kind: "event" });
+  if (!cityChase) list.push({ ...nearestShop(life.doors, walker ?? vehicle, HOME), kind: "home" });
+  for (const u of pursuing() ? life.police.units : []) list.push({ x: u.x, z: u.z, kind: "police", keep: true });
+  const gate = games.events.active && games.events.run.gates[games.events.run.gate];
+  if (gate) list.push({ x: gate.x, z: gate.z, kind: "goal", keep: true });
+  else if (nav) list.push({ x: nav.goal.x, z: nav.goal.z, kind: "goal", keep: true });
+  return list;
+}
+const map = chart({ criminal: "#c9283a", police: "#2f74ff", anthropic: "#c8643c", chase: "#d98a00" }[mode] ?? "#0b8a5a");
+const hall = lobby(scene, sky, lamp, pavement.userData.beacon.value);
 // Who are you today? The city waits behind the menu.
 const start = menu({
-  renderer,
+  look(life) {
+    hall.show(life.id, life.car.id, life.paint);
+  },
   // Into another life: the page reloads, so keep a picture of the city for
   // the loading screen to blur.
   leaving() {
@@ -2257,6 +2306,8 @@ const start = menu({
   },
   closed() {
     document.body.classList.remove("choosing");
+    hall.hide();
+    sky.update(0, water, pavement);
     if (paused) act({ mode: "Resume" });
     audio();
     if (criminal && !life.escape.busy) life.spawnPickup();
@@ -2267,6 +2318,9 @@ const start = menu({
 const loading = $("loading");
 (async () => {
   await ready;
+  hall.prepare(lives.map(({ id, car }) => ({ id, car: car.id })));
+  const menuUp = !skipMenu();
+  if (menuUp) start.show();
   try {
     last = performance.now() - 16;
     await precompile(renderer, () => frame(performance.now()));
@@ -2275,21 +2329,18 @@ const loading = $("loading");
   }
   last = performance.now();
   renderer.setAnimationLoop(frame);
-  let menuUp = null;
-  if (!skipMenu()) menuUp = start.show();
-  else if (criminal && !life.escape.busy) life.spawnPickup();
+  if (!menuUp && criminal && !life.escape.busy) life.spawnPickup();
   const next = () => new Promise((go) => requestAnimationFrame(() => go()));
   await next();
   loading.classList.add("live");
-  await Promise.all([menuUp, next().then(next)]);
+  await next().then(next);
   loading.classList.add("gone");
   setTimeout(() => loading.classList.contains("gone") && (loading.hidden = true), 800);
-  if (!menuUp) setTimeout(() => start.prime(), 1500);
 })();
 // Development handle for visual and behaviour checks; stripped from builds.
 if (import.meta.env.DEV)
   window.game = {
-    act, life, games, gps, sky, vehicle, sea, ride, town, scene, cam, renderer, damage, lightning, people,
+    act, life, games, hall, start, gps, sky, vehicle, sea, ride, town, scene, cam, renderer, damage, lightning, people,
     get motion() { return motion; },
     get walker() {return walker;},
     get nav() { return nav; },

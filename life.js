@@ -324,7 +324,8 @@ export function cityLife(scene, town, vehicle, api) {
     hp = 100,
     fireCool = 0,
     aimTimer = 0,
-    hurtFlash = 0;
+    hurtFlash = 0,
+    told = ""; // what the plate with the money says
   const COP_GUN = { range: 34, burst: 3, every: 0.24, pause: 1.9, spread: 0.14, team: "police", power: 14 };
   const MY_GUN = { range: 42, burst: 1, every: 0.22, pause: 0.28, spread: 0.02, team: "player", power: 36 };
   const cabColor = hired.find((m) => m.id === "taxi").colors[0][1];
@@ -1667,6 +1668,7 @@ export function cityLife(scene, town, vehicle, api) {
       if(heist.response<Infinity)alert.style.setProperty("--remaining", (100*heist.response/heist.delay)+"%");
       if(alert.textContent!==message)alert.textContent=message;
       alert.hidden=!message;
+      if(message && $("notice").textContent===message)$("notice").classList.remove("on"); // once is enough
       // Clear an old police notice once its message has run out.
       if(lastEvent && !message){
         const route=api.heading();
@@ -1760,9 +1762,12 @@ export function cityLife(scene, town, vehicle, api) {
         (heist.loot ? " · Bag " + currency + heist.loot : "") +
         (state.job === null ? "" : " · " + businesses[state.job].role) +
         (shift ? " · " + state.duty.arrests + (state.duty.arrests === 1 ? " arrest" : " arrests") + " · " + state.duty.tickets + (state.duty.tickets === 1 ? " ticket" : " tickets") : "") +
-        (!w && patrol && !police.custody && !onDuty ? " · Patrol nearby" : "");
-      if ($("cityStatus").textContent !== status)
-        $("cityStatus").textContent = status;
+        (!w && patrol && !police.custody && !onDuty && !cityChase ? " · Patrol nearby" : "");
+      if (told !== status) {
+        // The money on a plate, everything else next to it.
+        told = status;
+        $("cityStatus").replaceChildren(...status.split(" · ").map((text, i) => Object.assign(document.createElement(i ? "span" : "b"), { textContent: text })));
+      }
     },
   };
 }

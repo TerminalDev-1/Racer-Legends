@@ -1,0 +1,272 @@
+/* The start menu: a direction sign over the road, with the real city behind
+   it. And the loading screen that comes before it. */
+#menu {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: linear-gradient(90deg, #050a0899, #050a0833 46%, transparent 62%);
+}
+#menu[hidden] {
+  display: none;
+}
+#menu::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #05080a;
+  opacity: 0;
+  pointer-events: none;
+}
+#menu.cut::before {
+  animation: cut 0.55s ease-out;
+}
+@keyframes cut {
+  0%,
+  22% {
+    opacity: 1;
+  }
+}
+#menu.leaving::before {
+  opacity: 1;
+  transition: opacity 0.2s;
+}
+.gantry {
+  position: absolute;
+  left: clamp(16px, 4.2vw, 84px);
+  top: 50%;
+  width: min(500px, calc(100vw - 32px));
+  transform: translateY(-50%);
+  filter: drop-shadow(0 18px 34px #0008);
+}
+/* The two posts it stands on. */
+.gantry::before,
+.gantry::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: calc(100% - 6px);
+  width: 18px;
+  height: 100vh;
+  background: linear-gradient(90deg, #6d7775, #c3cbc8 38%, #8b9593 62%, #4f5856);
+}
+.gantry::before {
+  left: 16%;
+}
+.gantry::after {
+  right: 16%;
+}
+/* The name of the game sits on top like the number of an exit. */
+.gantry .tab {
+  width: max-content;
+  margin-left: 22px;
+  padding: 13px 22px 14px;
+  border-radius: 12px 12px 0 0;
+  background: var(--sign);
+  box-shadow: inset 0 4px var(--sign), inset 0 6.5px var(--edge), inset 4px 0 var(--sign), inset 6.5px 0 var(--edge), inset -4px 0 var(--sign), inset -6.5px 0 var(--edge);
+  font: 800 clamp(34px, 5.6vh, 52px)/0.95 var(--narrow);
+  letter-spacing: 0.002em;
+}
+.gantry .lives {
+  display: grid;
+  gap: 2px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--sign);
+  box-shadow: inset 0 0 0 4px var(--sign), inset 0 0 0 7px var(--edge);
+}
+.life {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  height: auto;
+  width: 100%;
+  padding: 9px 14px 8px;
+  text-align: left;
+  color: #fff;
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  white-space: normal;
+}
+.life > b {
+  font: 700 clamp(25px, 4vh, 35px)/1.05 var(--narrow);
+}
+.life .worth {
+  padding: 5px 9px 3px;
+  border-radius: 4px;
+  background: var(--plate);
+  color: var(--on-plate);
+  font: 800 19px/1 var(--narrow);
+  font-variant-numeric: tabular-nums;
+}
+.life:hover:not(.on) {
+  background: var(--sign-deep);
+}
+.life.on {
+  color: var(--on-plate);
+  background: #fff;
+  padding: 13px 14px 14px;
+}
+.life .more {
+  grid-column: 1 / -1;
+  display: none;
+}
+.life.on .more {
+  display: grid;
+  gap: 11px;
+  justify-items: start;
+}
+.life p {
+  margin: 6px 0 0;
+  font: 600 15.5px/1.42 Barlow, sans-serif;
+  text-wrap: pretty;
+}
+.life .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  color: #47524e;
+  font: 600 14px/1.2 Barlow, sans-serif;
+}
+.life .go {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 3px;
+  padding: 9px 11px 9px 18px;
+  border-radius: 6px;
+  background: var(--sign);
+  color: #fff;
+  font: 700 17px/1 Barlow, sans-serif;
+}
+.life .go kbd {
+  height: 24px;
+  background: #ffffff2b;
+  color: #fff;
+}
+.life:hover .go {
+  background: var(--sign-deep);
+}
+.legend {
+  position: absolute;
+  right: clamp(16px, 3vw, 54px);
+  bottom: 26px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font: 600 15px Barlow, sans-serif;
+  text-shadow: 0 1px 5px #000c;
+}
+.legend span,
+.legend .reset {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.legend .reset {
+  height: 34px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  text-shadow: inherit;
+}
+.legend .reset:hover,
+.legend .reset:focus-visible {
+  background: #0c1110b3;
+}
+.legend .reset.armed {
+  background: var(--stop);
+  text-shadow: none;
+}
+@media (max-width: 900px) {
+  .gantry {
+    top: auto;
+    bottom: 74px;
+    transform: none;
+  }
+  .legend {
+    bottom: 18px;
+  }
+}
+@media (max-height: 700px) {
+  .life p {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .life {
+    padding-block: 5px 4px;
+  }
+  .gantry .tab {
+    font-size: 30px;
+    padding-block: 11px 9px;
+  }
+}
+
+/* ---- Loading ------------------------------------------------------------ */
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: #fff;
+  background: #0c1110;
+  transition: opacity 0.6s ease, visibility 0s linear 0.6s;
+}
+#loading[hidden] {
+  display: none;
+}
+#loading .shot {
+  position: absolute;
+  inset: -40px;
+  background: #0c1110 center / cover no-repeat;
+  filter: blur(16px) brightness(0.42);
+}
+#loading.gone {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+#loading .loader {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: 26px 40px 24px;
+  border-radius: 18px;
+  background: var(--sign);
+  box-shadow: inset 0 0 0 5px var(--sign), inset 0 0 0 8px var(--edge), 0 24px 60px #000a;
+}
+#loading strong {
+  font: 800 clamp(46px, 7vw, 92px)/0.95 var(--narrow);
+  white-space: nowrap;
+}
+#loading .loader > span {
+  font: 600 17px Barlow, sans-serif;
+}
+/* The black and white arrows of a sharp bend. They slide on the compositor,
+   so they keep moving while the page is busy. */
+.arrows {
+  width: 100%;
+  height: 44px;
+  margin: 16px 0 14px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #111413;
+}
+.arrows i {
+  display: block;
+  width: calc(100% + 72px);
+  height: 100%;
+  margin-left: -72px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 44'%3E%3Cpath d='M8 0h26l22 22-22 22H8l22-22z' fill='%23fff'/%3E%3C/svg%3E") 0 0 / 72px 44px repeat-x;
+  will-change: transform;
+  animation: arrows 0.9s linear infinite;
+}
+@keyframes arrows {
+  to {
+    transform: translateX(72px);
+  }
+}
