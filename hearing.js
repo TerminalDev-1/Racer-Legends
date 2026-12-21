@@ -76,15 +76,17 @@ export function hearing({ room, speak, say, finish, audio }) {
       const said = await reply(["Guilty", "Not guilty"], plea);
       t.plead(said === "Guilty");
       if (c.plea === "guilty") {
-        await line("judge", "Noted. The court gives credit for a guilty plea.");
+        await line("judge", "I accept your plea to " + c.name + ". I'll reduce the penalty for this count by a third.");
         continue;
       }
       await line("prosecutor", c.evidence);
-      await line("defender", "That is their whole case. Listen to what they just said. What do we answer?");
+      await line("defender", c.hint);
       const chosen = await reply(c.options, (s) => (c.options.includes(s) ? s : closest(s, c.options)));
-      const good = t.argue(chosen);
-      await line("defender", good ? "Exactly. “" + chosen + ".” " + t.title + ", that evidence does not hold." : "“" + chosen + ".” That is our argument, " + t.title + ".");
-      await line(good ? "prosecutor" : "judge", good ? "I … have nothing to add to that." : "That does not answer the evidence, counsel.");
+      t.argue(chosen);
+      const exchange = t.exchange;
+      await line("defender", exchange.defender);
+      await line("prosecutor", exchange.prosecutor);
+      await line("judge", exchange.judge);
     } while (t.next());
     await line("judge", "Before I hear the verdict, is there anything you want to say to this court?");
     const last = await reply(["I'm sorry. It won't happen again", "Nothing to say", "This court is a joke"], (s) => s.trim() || null);

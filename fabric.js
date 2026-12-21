@@ -34,8 +34,12 @@ vRest=position;vFace=normal;vShade=shade;vMarks=marks;vArm=0.;
 vArm=dot(skinWeight,vec4(lessThan(abs(skinIndex-5.5),vec4(.6)))+vec4(lessThan(abs(skinIndex-10.5),vec4(.6))));
 #elif defined(JAW)
 {
-  float front=smoothstep(.01,.08,-position.z),low=smoothstep(.0812,.0796,position.y)*smoothstep(.0,.04,position.y);
-  transformed.y-=speak*low*mix(.35,1.,smoothstep(.05,.0,abs(position.x)))*front;
+  float front=smoothstep(.01,.08,-position.z);
+  // Open at the centre of the lips, keeping the corners together.
+  float part=.0806+.0009*cos(min(abs(position.x)/.011,1.)*3.14159)-.6*position.x*position.x;
+  float opening=1.-smoothstep(.003,.026,abs(position.x));
+  float low=mix(1.-smoothstep(.048,.081,position.y),1.-smoothstep(part-.0007,part+.0007,position.y),opening)*smoothstep(.0,.04,position.y);
+  transformed.y-=speak*low*mix(.35,1.,1.-smoothstep(.0,.05,abs(position.x)))*front;
   transformed.z+=speak*low*.3*front;
 }
 #endif
@@ -85,6 +89,8 @@ const tint = (hex) => ({ value: hex?.isColor ? hex : new T.Color(hex) });
 
 export function skin(colour, hair, { speak, hand = false, rough = 0.5 } = {}) {
   const m = new T.MeshStandardMaterial({ color: colour, roughness: rough });
+  // A moving lip can expose the reverse side of the crease between the lips.
+  if (speak) m.side = T.DoubleSide;
   m.customProgramCacheKey = () => "people-skin" + !!speak;
   return patch(m, {
     light: "skin",

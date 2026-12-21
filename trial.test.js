@@ -30,6 +30,37 @@ test("the right argument clears a count, the wrong one never does", () => {
       }
     }
 });
+test("counsel respond to each choice even when the buttons rotate, and judges address the evidence", () => {
+  const hints = new Set();
+  for (const charge of charges) {
+    for (const number of [0, 1]) {
+      const t = new Trial({ charges: [charge], number });
+      const rotated = new Trial({ charges: [charge], number: number + 2 });
+      assert.ok(t.count.hint);
+      hints.add(t.count.hint);
+      const exchanges = t.count.options.map((choice) => {
+        t.plead(false);
+        rotated.plead(false);
+        t.argue(choice);
+        rotated.argue(choice);
+        assert.deepEqual(t.exchange, rotated.exchange);
+        for (const line of Object.values(t.exchange)) assert.ok(line?.trim());
+        return t.exchange;
+      });
+      assert.equal(new Set(exchanges.map((e) => e.defender)).size, 3);
+      assert.equal(new Set(exchanges.map((e) => e.prosecutor)).size, 3);
+      if (t.minor) {
+        assert.equal(new Set(exchanges.map((e) => e.judge)).size, 2);
+        const jury = new Trial({ charges: [charge, { kind: "robbery", times: 1 }], number });
+        jury.plead(false);
+        jury.argue(jury.count.gap);
+        assert.ok(jury.exchange.judge);
+        assert.ok(!exchanges.some((e) => e.judge === jury.exchange.judge));
+      }
+    }
+  }
+  assert.equal(hints.size, 21);
+});
 test("pleading guilty is cheaper than losing, and manners count", () => {
   const run = (guilty, tone = "silent") => {
     const t = new Trial({ charges: [{ kind: "robbery", times: 2, detail: "North Bank" }, { kind: "speeding", times: 3 }] });

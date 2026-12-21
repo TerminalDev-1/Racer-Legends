@@ -40,16 +40,19 @@ export function head(face) {
   function solid(x, y, f) {
     const ax = Math.abs(x);
     let d = skull(ax, y, f);
-    // Temples go in a little behind the brow.
-    d = cut(d, ellipsoid(ax - 0.0845, y - 0.168, f - 0.05, 0.0165, 0.026, 0.024), 0.026);
+    // Blend from the side of the forehead into the cheek without a notch.
+    d = join(d, ellipsoid(ax - 0.045, y - 0.15, f - 0.038, 0.022, 0.044, 0.031), 0.023);
     // Middle of the face, cheekbones, jaw and chin.
     d = join(d, ellipsoid(ax, y - 0.118, f - 0.046, 0.0545, 0.067, 0.0495), 0.022);
-    d = join(d, ellipsoid(ax - 0.046, y - 0.1235, f - 0.0645, 0.0195, 0.0145, 0.0205), 0.022);
+    // Carry the cheekbone back towards the ear and down into the jaw.
+    // The narrow ridge alone leaves a hollow on either side in profile.
+    d = join(d, ellipsoid(ax - 0.044, y - 0.12, f - 0.055, 0.023, 0.024, 0.029), 0.026);
     const wide = jaw;
+    d = join(d, ellipsoid(ax - 0.039 * wide, y - 0.103, f - 0.029, 0.025, 0.043, 0.039), 0.028);
     d = join(d, cone(ax, y, f, 0.0515 * wide, 0.087, 0.004, 0.0165 * wide, 0.0455, 0.071, 0.0172, 0.0165), 0.026);
     d = join(d, ellipsoid(ax, y - 0.079, f - 0.047, 0.0475 * wide, 0.0395, 0.046), 0.024);
     d = join(d, ellipsoid(ax - 0.0055 * chin, y - 0.0485, f - 0.0845 - 0.004 * (chin - 1), 0.0155 * chin, 0.0145 * chin, 0.0155), 0.02);
-    d = join(d, ellipsoid(ax - 0.036, y - 0.092, f - 0.066, 0.0215, 0.0265, 0.0225 * cheek), 0.022);
+    d = join(d, ellipsoid(ax - 0.033, y - 0.094, f - 0.061, 0.026, 0.032, 0.026 + 0.01 * (cheek - 1)), 0.026);
     // Under the chin it goes straight back to the throat.
     d = cut(d, ellipsoid(ax, y - 0.008, f - 0.062, 0.034, 0.0265, 0.036), 0.018);
     d = join(d, neck(ax, x, y, f), 0.022);
@@ -67,7 +70,7 @@ export function head(face) {
     d = cut(d, ellipsoid(ax - 0.0066 * nw, y - 0.1025, f - 0.1095, 0.0038 * nw, 0.0044, 0.0064), 0.0025);
     // The crease from the wing of the nose round the mouth.
     const fold = cone(ax, y, f, 0.0192 * nw, 0.11, 0.1005, 0.0335, 0.081, 0.0925, 0.0028, 0.0035);
-    d = cut(d, fold, 0.008 + 0.006 * (1 - age) + 0.002);
+    d = cut(d, fold, 0.005 + 0.004 * age);
     // Mouth: a soft mound, then the lips on top of it.
     d = join(d, ellipsoid(ax, y - 0.0805, f - 0.079, 0.0285, 0.0195, 0.0195), 0.016);
     d = cut(d, cone(ax, y, f, 0, 0.1005, 0.1075, 0, 0.0895, 0.1055, 0.0022, 0.0034), 0.006);
@@ -78,8 +81,7 @@ export function head(face) {
     d = join(d, mouth, 0.0035);
     d = join(d, under, 0.004);
     const part = 0.0806 + 0.0009 * Math.cos(clamp(ax / 0.011) * Math.PI) - 0.6 * ax * ax;
-    d = cut(d, Math.hypot(Math.max(0, ax - 0.0262), (y - part) * 1.1, Math.max(0, 0.088 - f) * 0.4) - 0.00075, 0.0026);
-    d = cut(d, sphere(ax - 0.0278, y - 0.0805, f - 0.0925, 0.0022), 0.006);
+    d = cut(d, Math.hypot(Math.max(0, ax - 0.023), (y - part) * 1.1, Math.max(0, 0.088 - f) * 0.4) - 0.00065, 0.002);
     d = cut(d, ellipsoid(ax, y - 0.0655, f - 0.1035, 0.015, 0.005, 0.007), 0.011);
     // Philtrum done; now a little age under the eyes and on the brow.
     if (age > 0.2) {
@@ -96,7 +98,7 @@ export function head(face) {
       d = join(d, ball - (E.r + 0.0021), 0.0062);
         if (ey > 0) d += 0.0011 * Math.exp(-((ey - up - 0.0036) ** 2) / 1.3e-6) * step(0, 0.006, ef) * step(0.0205, 0.016, ball) * step(0.0155, 0.012, Math.abs(ex));
       const gap = Math.max(ey - up, low - ey, Math.abs(ex) - 0.0146);
-      d = cut(d, Math.max(gap, -ef - 0.001 + 0.002, ball - 0.03), 0.0009);
+      d = cut(d, Math.max(gap, -ef + 0.001, ball - E.r - 0.003), 0.0009);
       d = cut(d, Math.max(ball - (E.r - 0.0002), gap - 0.0012), 0.0006);
     }
     return d;
