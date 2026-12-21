@@ -5,6 +5,7 @@ import { pedestrian } from "./pedestrian.js";
 import { ARM, BODY, HEAD, HIP, LEG, ready, rest, shape, shoulders } from "./people.js";
 import { passers } from "./wardrobe.js";
 import { locomote } from "./locomotion.js";
+import { umbrellas } from "./umbrella.js";
 
 // People walk laps of their block. Positions are a pure function of time, so
 // only the blocks near the camera cost anything. Whoever is close by is a full
@@ -33,6 +34,17 @@ const ease01 = (t) => {
   const u = Math.max(0, Math.min(1, t));
   return u * u * (3 - 2 * u);
 };
+// How far somebody turns their head towards the player as they come past.
+const glance = (p, player) => {
+  if (!player || hash(p.id + 91) > 0.7) return 0;
+  const dx = player.x - p.x,
+    dz = player.z - p.z,
+    far = Math.hypot(dx, dz),
+    turn = Math.atan2(-dx, -dz) - p.yaw,
+    side = Math.atan2(Math.sin(turn), Math.cos(turn));
+  if (Math.abs(side) > 1.9) return 0;
+  return Math.max(-1, Math.min(1, side)) * 0.85 * ease01((6.5 - far) / 2.5) * ease01((1.9 - Math.abs(side)) / 0.5);
+};
 const lookOf = (id) => Math.floor(hash(id + 3) * passers.length);
 
 // ---- Everybody in the distance ------------------------------------------------
@@ -40,7 +52,7 @@ const lookOf = (id) => Math.floor(hash(id + 3) * passers.length);
 // everybody in it are in a texture, with the colours they wear behind them.
 const BONES = 17, // the twelve that bend, then the head, the feet and the hands
   WIDE = BONES * 3 + 5,
-  ROOM = 110;
+  ROOM = 170;
 const buildOf = (who) => [who.face, who.hair, who.top[0], !!who.woman].join();
 function body(who) {
   const g = who.woman ? "-f" : "",
@@ -187,19 +199,24 @@ function stride(joints, p, tall, time) {
       arm.rotation.set(1.02, 0, -s * 0.16);
       forearm.rotation.set(0.82, 0, -s * 0.3);
     }
+  if (p.umbrella) {
+    limbs[1].arm.rotation.set(0.62, 0, 0.1);
+    limbs[1].forearm.rotation.set(1.62, 0, -0.16);
+  }
   root.updateMatrixWorld(true);
 }
 
-const CLOSE = 18, // metres within which somebody is drawn in full
-  FULL = 10; // and how many of them at most
+const CLOSE = 26, // metres within which somebody is drawn in full
+  FULL = 14; // and how many of them at most
 export function crowd(scene) {
   // Standing in for people who have not been loaded yet would look worse than
   // an empty street for a moment.
   let batches = null;
+  const brollies = umbrellas(scene, ROOM);
   const looks = passers.map((who) => ({
     who,
     build: buildOf(who),
-    tall: who.woman ? 0.945 : 1,
+    tall: (who.woman ? 0.945 : 1) * (who.tall ?? 1),
     // Stripes and checks blur into one colour from this far.
     colours: [who.skin, who.hairColour, who.top[1].color, who.legs[1].color, who.shoes[1].color].map((hex, i) => {
       const c = new T.Color(hex),
@@ -226,11 +243,11 @@ export function crowd(scene) {
   const FALL = 0.45, KNOCKED = 4, RISE = 1.3, FLED = 40, STROLL = 1.45;
   let seen = [],
     now = 0;
-  let each = 7;
+  let each = 11;
   // `siren` is a police car coming through.
-  const update = (camera, time, player, fair, crash = null, siren = null) => {
+  const update = (camera, time, player, fair, crash = null, siren = null, rain = 0) => {
     if (!batches) return;
-    each = fair > 0.5 ? 7 : 4;
+    each = fair > 0.5 ? 11 : 6;
     const here = [];
     const near = (p) => Math.hypot(p.x - camera.x, p.z - camera.z) < 95;
     const show = (id, x, z, yaw, pace, gone, film = false, pose = null) => {
@@ -425,8 +442,12 @@ export function crowd(scene) {
     for (const b of batches.values()) b.start();
     seen = here;
     now = time;
+    brollies.start();
     for (const p of here) {
       const look = looks[lookOf(p.id)];
+      // Two in three have an umbrella with them, and need a free hand for it.
+      p.umbrella = rain > 0.25 && p.pace < 2.5 && !p.film && !p.pose?.pose && hash(p.id + 77) < 0.66;
+      if (p.umbrella) brollies.add(p, look.tall, p.id);
       // Lying in the road is only drawn in full.
       if (p.pose?.pose && !wanted.has(p.id)) continue;
       if (wanted.has(p.id)) {
@@ -440,7 +461,7 @@ export function crowd(scene) {
           actor.busy = true;
           cast.set(p.id, actor);
           const steps = Math.floor(p.gait);
-          Object.assign(actor.walker, { x: p.x, z: p.z, yaw: p.yaw, offset: 0, steps, progress: p.gait - steps, remaining: p.pace ? 1 : 0, run: p.pace > 2, sprint: p.pace > 4, stride: p.pace > 2 ? 1.15 : 0.74, pose: p.pose?.pose ?? (p.film ? "film" : ""), fall: p.pose?.fall, rise: p.pose?.rise, talking: !!p.pose?.talking });
+          Object.assign(actor.walker, { x: p.x, z: p.z, yaw: p.yaw, offset: 0, steps, progress: p.gait - steps, remaining: p.pace ? 1 : 0, run: p.pace > 2, sprint: p.pace > 4, stride: p.pace > 2 ? 1.15 : 0.74, pose: p.pose?.pose ?? (p.film ? "film" : ""), fall: p.pose?.fall, rise: p.pose?.rise, talking: !!p.pose?.talking, umbrella: p.umbrella, look: glance(p, player) });
           actor.draw(actor.walker, true, time + (p.id % 17));
           continue;
         }
@@ -452,10 +473,13 @@ export function crowd(scene) {
       b.add(joints, look.colours);
     }
     for (const b of batches.values()) b.done();
+    brollies.done();
   };
   // An empty street: nobody is drawn at all.
   update.hide = () => {
     if (batches) for (const b of batches.values()) b.start(), b.done();
+    brollies.start();
+    brollies.done();
   };
   // Whoever is drawn in full right now, by id: for tags over their heads.
   update.cast = cast;

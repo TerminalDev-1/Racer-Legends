@@ -31,8 +31,8 @@ export function torso(ax, y, z, woman, fat = 0) {
   let d = ellipsoid(ax, y - 1.275, f + 0.004, 0.153 * k + fat, 0.175 + fat, (woman ? 0.096 : 0.108) + fat);
   d = join(d, ellipsoid(ax, y - 1.09, f - 0.002, (woman ? 0.118 : 0.139) + fat, 0.15 + fat, (woman ? 0.084 : 0.097) + fat), 0.06);
   d = join(d, ellipsoid(ax, y - 0.957, f + 0.006, (woman ? 0.163 : 0.157) + fat, 0.105 + fat, 0.103 + fat), 0.07);
-  if (woman) d = join(d, ellipsoid(ax - 0.062, y - 1.262, f - 0.072, 0.058 + fat, 0.056 + fat, 0.046 + fat), 0.035);
-  else d = join(d, ellipsoid(ax - 0.07, y - 1.315, f - 0.052, 0.083 + fat, 0.06 + fat, 0.052 + fat), 0.04);
+  if (woman) d = join(d, ellipsoid(ax - 0.062, y - 1.262, f - 0.072, 0.056 + fat, 0.054 + fat, 0.041 + fat), 0.045);
+  else d = join(d, ellipsoid(ax - 0.07, y - 1.315, f - 0.052, 0.081 + fat, 0.062 + fat, 0.044 + fat), 0.05);
   // Seat, shoulder blades and the slope from the neck to the shoulder.
   d = join(d, ellipsoid(ax - 0.07, y - 0.905, f + 0.058, 0.083 + fat, 0.085 + fat, 0.074 + fat), 0.04);
   d = join(d, ellipsoid(ax - 0.075, y - 1.33, f + 0.068, 0.07 + fat, 0.09 + fat, 0.042 + fat), 0.04);
@@ -43,8 +43,8 @@ export function torso(ax, y, z, woman, fat = 0) {
 }
 export function arm(u, v, z, woman, fat = 0, thin = 1) {
   const k = (woman ? 0.83 : 1) * thin;
-  let d = cone(u, v, z, -0.002, -0.014, 0, 0, -0.27, 0, 0.0515 * k + fat, 0.0435 * k + fat);
-  d = join(d, ellipsoid(u - 0.004, v + 0.065, z, 0.05 * k + fat, 0.075, 0.0525 * k + fat), 0.02); // deltoid
+  let d = cone(u, v, z, -0.002, -0.014, 0, 0, -0.27, 0, 0.0485 * k + fat, 0.0415 * k + fat);
+  d = join(d, ellipsoid(u - 0.0015, v + 0.07, z, 0.0475 * k + fat, 0.075, 0.0495 * k + fat), 0.02); // deltoid
   d = join(d, ellipsoid(u - 0.002, v + 0.15, z + 0.016, 0.038 * k + fat, 0.085, 0.04 * k + fat), 0.03); // biceps
   d = join(d, cone(u, v, z, 0, -0.28, 0.004, 0, -0.375, -0.002, 0.0425 * k + fat, 0.0415 * k + fat), 0.03);
   d = join(d, cone(u, v, z, 0, -0.375, -0.002, 0, -0.54, 0, 0.041 * k + fat, 0.0275 * k + fat), 0.03);
@@ -85,7 +85,7 @@ const drape = (x, y, z, deep, hem) => {
 };
 // A top of any kind. Returns the distance, for a point anywhere.
 export function top(o) {
-  const { woman = false, fat = 0.012, deep = 0.004, hem = 0.955, cuff = -0.505, loose = 1, short = false, collar = "band", waist = 0, ribs = false, flare = 0, open = false, tuck = false } = o;
+  const { woman = false, fat = 0.012, deep = 0.004, hem = 0.955, cuff = -0.505, loose = 1, short = false, collar = "band", waist = 0, ribs = false, flare = 0, open = false, tuck = false, hood = false, quilt = 0 } = o;
   const end = short ? -0.205 : cuff;
   return (x, y, z) => {
     const ax = Math.abs(x),
@@ -98,8 +98,13 @@ export function top(o) {
     if (waist) body = join(body, ellipsoid(ax, py - (tuck ? 1.17 : 1.07), f + 0.002, (woman ? 0.132 : 0.152) + fat + waist, tuck ? 0.14 : 0.2, (woman ? 0.094 : 0.104) + fat + waist), 0.06);
     body -= drape(x, y, z, deep * loose, tuck ? 1.0 : hem) * (tuck ? step(1.01, 1.06, y) : 1);
     const [u, v] = inArm(ax, y, woman);
-    let a = arm(u, v, z, woman, fat * (short ? 1.15 : 1.05), 1);
-    if (short) a = join(a, cone(u, v, z, 0, -0.05, 0, 0, -0.24, 0, 0.061 * (woman ? 0.85 : 1) + fat, 0.0605 * (woman ? 0.85 : 1) + fat), 0.02);
+    let a = arm(u, v, z, woman, fat * (short ? 0.85 : 0.86), 1);
+    if (short) a = join(a, cone(u, v, z, 0, -0.05, 0, 0, -0.24, 0, 0.056 * (woman ? 0.85 : 1) + fat, 0.0575 * (woman ? 0.85 : 1) + fat), 0.02);
+    if (quilt) {
+      // Tubes of down, sewn off from each other.
+      body -= quilt * Math.sqrt(Math.abs(Math.sin(Math.PI * (y * 15.5 + 0.25)))) * step(1.47, 1.42, y);
+      a -= quilt * 0.85 * Math.sqrt(Math.abs(Math.sin(Math.PI * (v * 15.5 + 0.25)))) * step(end + 0.02, end + 0.06, v);
+    }
     a -= sleeve(u, v, z, side, deep * loose * (short ? 0.7 : 1), end);
     if (ribs) {
       // Knitted cuffs, pulled tight.
@@ -130,12 +135,22 @@ export function top(o) {
     } else if (collar === "crew") d = join(d, Math.hypot(ring - R, cloth + 0.001) - 0.0058, 0.004);
     else if (collar === "shirt") {
       // Stands up at the back and folds down into two points in front.
-      const rim = 1.534 - 0.26 * Math.max(0, f + 0.01);
-      const gap = f > 0 ? 0.0035 + 0.42 * Math.max(0, y - 1.45) - ax : -1;
-      const stand = Math.max(Math.abs(ring - R + 0.001) - 0.0036, y - rim, 1.446 - y, gap);
+      const rim = (woman ? 1.521 : 1.529) - 0.26 * Math.max(0, f + 0.01);
+      const gap = f > 0 ? 0.0035 + 0.3 * Math.max(0, y - 1.45) - ax : -1;
+      const stand = meet(meet(Math.abs(ring - R + 0.001) - 0.0042, y - rim, 0.004), Math.max(1.446 - y, gap), 0.004);
       const down = rim - y;
-      const leaf = Math.max(Math.abs(ring - R - 0.0055 - 0.36 * down) - 0.0042, -down - 0.0015, down - 0.031 - 0.2 * Math.max(0, f), f > 0.0 ? 0.027 + 0.28 * down - ax : -1);
+      const leaf = meet(meet(Math.abs(ring - R - 0.0062 - 0.3 * down) - 0.0046, Math.max(-down - 0.0015, down - 0.029 - 0.2 * Math.max(0, f)), 0.005), f > 0.0 ? 0.014 + 0.42 * down - ax : -1, 0.005);
       d = Math.min(d, join(stand, leaf, 0.004) - 0.0006);
+    }
+    if (hood) {
+      // Lying on the shoulders behind the neck, with a soft edge in front.
+      const hy = y - 1.508,
+        hf = f + 0.018;
+      const roll = 0.003 * noise(x * 20, hy * 34, hf * 24);
+      let h = ellipsoid(ax, hy + 0.022, hf + 0.058, 0.108 * (woman ? 0.92 : 1), 0.052, 0.068) - roll;
+      h = join(h, cone(ax, y, f, 0.082 * (woman ? 0.92 : 1), 1.49, -0.05, 0.03, 1.448, 0.066, 0.021, 0.0135), 0.03);
+      h = cut(h, ellipsoid(ax, hy - 0.022, hf + 0.012, 0.074, 0.062, 0.082), 0.014);
+      d = join(d, h, 0.01);
     }
     if (open) {
       // A jacket that is open down to the button, with a shirt behind it.
@@ -185,21 +200,22 @@ export function trousers(o = {}) {
 // Long gown, from the shoulders to the calves.
 export function gown(o = {}) {
   const { hem = 0.3, wide = 0.1, fat = 0.016, woman = false, sleeves = true } = o;
-  const shirt = top({ woman, fat, deep: 0.004, hem: 1.14, cuff: sleeves ? -0.47 : -0.5, waist: 0.02, collar: o.collar ?? "band", loose: 1.2 });
+  const shirt = top({ woman, fat, deep: 0.004, hem: 1.06, cuff: sleeves ? -0.47 : -0.5, waist: o.bell ? 0.02 : 0.004, collar: o.collar ?? "band", loose: o.bell ? 1.2 : 0.55 });
   return (x, y, z) => {
-    let d = shirt(x, y, z);
+    // The top half ends inside the skirt, so there is no edge at the waist.
+    let d = shirt(x, y, z) + 0.034 * step(1.17, 1.06, y) * (1 - step(0.2, 0.25, Math.abs(x)));
     const f = -z,
       t = clamp((1.2 - y) / (1.2 - hem)),
       a = Math.atan2(x, f);
     // Heavy folds that get deeper on the way down.
     const s = step(1.28, 1.1, y),
-      px = 0.142 + 0.036 * s + fat,
-      pf = 0.098 + 0.036 * s + fat;
+      px = (woman ? 0.134 : 0.148) + 0.03 * s + fat,
+      pf = (woman ? 0.092 : 0.1) + 0.024 * s + fat;
     const pleat = 0.013 * t * crease(a * 2.6 + 0.5 * noise(a, y * 3, 2), y * 1.2, 5) + 0.004 * t * noise(a * 9, y * 4, 1);
     let skirt = Math.hypot(x / (px + wide * t), f / (pf + wide * 0.8 * t)) * 0.14 - 0.14 - pleat;
     skirt = Math.max(skirt, y - 1.27, hem - y);
     skirt = cut(skirt, Math.max(Math.hypot(x / (px - 0.01 + wide * t), f / (pf - 0.01 + wide * 0.8 * t)) * 0.14 - 0.14 - pleat + 0.004, y - hem - 0.2), 0.002);
-    d = join(d, skirt, 0.07);
+    d = join(d, skirt, 0.085);
     if (sleeves && o.bell) {
       const [u, v] = inArm(Math.abs(x), y, woman);
       const b = Math.max(cone(u, v, z, 0, -0.2, 0, 0, -0.47, 0.02, 0.062, 0.105) - 0.004 * crease(Math.atan2(z, u) * 2, v * 3, 2), -0.47 - v, v + 0.12);
@@ -313,13 +329,13 @@ export function apron() {
   return (x, y, z) => {
     const ax = Math.abs(x),
       f = -z,
-      t = vestLine(ax, y, z, false, 0.023) - 0.0035 * crease(x * 9, y * 5, 3);
+      t = vestLine(ax, y, z, false, 0.031) - 0.0035 * crease(x * 9, y * 5, 3);
     const wide = y > 1.12 ? 0.105 : 0.15,
       low = 0.62;
     let d = Math.max(Math.abs(t) - 0.0036, ax - mix(wide, 0.105, step(1.1, 1.2, y)), y - 1.36, 0.0 - f, 0.93 - y);
     const hang = Math.max(Math.abs(f - 0.14 - 0.012 * crease(x * 8, y * 3, 2) + 1.6 * ax * ax) - 0.0036, ax - 0.15, y - 0.95, low - y);
     d = join(d, hang, 0.02);
-    d = Math.min(d, Math.max(Math.abs(torso(ax, y, z, false, 0.0185)) - 0.0034, Math.abs(y - 1.07) - 0.009)); // strings
+    d = Math.min(d, Math.max(Math.abs(torso(ax, y, z, false, 0.026)) - 0.0034, Math.abs(y - 1.07) - 0.009)); // strings
     return Math.min(d, Math.max(Math.abs(torso(ax, y, z, false, 0.0185)) - 0.0034, Math.abs(ax - 0.095 + 0.35 * Math.max(0, y - 1.38)) - 0.009, 1.34 - y));
   };
 }
@@ -391,6 +407,22 @@ export function rig(woman) {
       [first, left * legs * (1 - knee)],
       [first + 1, left * legs * knee * (1 - ankle)],
       [first + 2, left * legs * knee * ankle],
+    ];
+  };
+}
+// Long coats hang from both thighs at once, so the front never tears.
+export function sway(woman) {
+  const usual = rig(woman);
+  return (x, y, z) => {
+    const w = 0.84 * step(HIP + 0.05, HIP - 0.2, y),
+      list = usual(x, y, z);
+    if (!w || list[0][1] + list[1][1] > 0.02) return list;
+    const right = step(-0.085, 0.085, x);
+    return [
+      [2, w * (1 - right)],
+      [7, w * right],
+      [0, (1 - w) * step(HIP + 0.13, HIP, y)],
+      [1, (1 - w) * (1 - step(HIP + 0.13, HIP, y))],
     ];
   };
 }

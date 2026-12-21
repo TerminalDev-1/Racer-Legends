@@ -1701,7 +1701,7 @@ function draw() {
   town.update(cam.position, renderer.userDataLowPower,sky.climate.hour);
   // City Chase clears the pavements.
   if (cityChase) people.hide();
-  else people(cam.position, sky.climate.seconds, walker, sky.climate.day * (1 - sky.climate.rain * 0.7), life.spectacle, pursuing() ? { ...vehicle, v: speed / 3.6 } : null);
+  else people(cam.position, sky.climate.seconds, walker, sky.climate.day * (1 - sky.climate.rain * 0.7), life.spectacle, pursuing() ? { ...vehicle, v: speed / 3.6 } : null, sky.climate.rain);
   roastTags?.(paused || !!sea.film || document.body.classList.contains("film") || document.body.classList.contains("choosing"));
   gps.update(walker || vehicle, nav);
   renderFrame(null,life.police.unit ?? life.shift?.unit);

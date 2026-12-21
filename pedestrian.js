@@ -97,7 +97,7 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
   const root = new T.Group();
   scene.add(root);
   // Women are a little shorter. Their shoulders are narrower as it is.
-  root.scale.setScalar(woman ? 0.945 : 1);
+  root.scale.setScalar((woman ? 0.945 : 1) * (who.tall ?? 1));
   function joint(parent, x, y, z) {
     const obj = new T.Group();
     obj.position.set(x, y, z);
@@ -170,6 +170,47 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
     }
     tube(head, polymer, [[-0.1, 0.128, 0.0], [-0.1, 0.095, -0.05], [-0.075, 0.072, -0.1], [-0.035, 0.07, -0.122]], 0.0026);
     part(head, sphere(0.0085, 12, 10), polymer, -0.033, 0.07, -0.123);
+  }
+  if (who.glasses) {
+    // Two rims, a bridge and arms that run back over the ears.
+    const frame = metal(who.glasses, 0.35, 0.15);
+    for (const s of [-1, 1]) {
+      const rim = part(head, torus(0.0205, 0.0017, 8, 32), frame, s * 0.0318, 0.1462, -0.1045);
+      rim.scale.y = 0.86;
+      rim.rotation.y = -s * 0.16;
+      tube(head, frame, [[s * 0.0515, 0.1505, -0.1005], [s * 0.0725, 0.1525, -0.066], [s * 0.0795, 0.1535, -0.02], [s * 0.0805, 0.15, 0.012]], 0.0016);
+    }
+    tube(head, frame, [[-0.0125, 0.149, -0.1065], [0, 0.1515, -0.109], [0.0125, 0.149, -0.1065]], 0.0016);
+  }
+  if (who.headphones) {
+    const shell = metal(who.headphones, 0.5, 0.05);
+    const band = part(head, torus(0.103, 0.0075, 10, 40, Math.PI), shell, 0, 0.158, 0.006);
+    band.scale.y = 1.2;
+    for (const s of [-1, 1]) {
+      part(head, cylinder(0.036, 0.034, 0.02, 28), polymer, s * 0.0915, 0.138, 0.008).rotation.z = (-s * Math.PI) / 2;
+      part(head, cylinder(0.03, 0.036, 0.016, 28), shell, s * 0.1075, 0.138, 0.008).rotation.z = (-s * Math.PI) / 2;
+    }
+  }
+  if (who.earrings) for (const s of [-1, 1]) part(head, torus(0.0088, 0.0014, 8, 24), gold, s * 0.0815, 0.1005, 0.006).rotation.y = Math.PI / 2;
+  // What somebody has with them: a coffee, a phone they are reading, or a bag.
+  const cup = new T.Group(),
+    bag = new T.Group();
+  if (who.carry === "cup") {
+    const paper = metal(0xe8e2d6, 0.8, 0),
+      sleeve = metal(0x8a5f3c, 0.9, 0);
+    part(cup, cylinder(0.0385, 0.029, 0.108, 24), paper);
+    part(cup, cylinder(0.0372, 0.0325, 0.045, 24, 1, true), sleeve, 0, 0.002, 0).scale.set(1.03, 1, 1.03);
+    part(cup, cylinder(0.037, 0.041, 0.013, 24), polymer, 0, 0.058, 0);
+    root.add(cup);
+  }
+  if (who.carry === "bag") {
+    // Hung from the left hand. It keeps itself upright while the arm swings.
+    const hide = metal(who.bag, 0.62, 0);
+    box(bag, hide, 0, -0.27, 0, 0.1, 0.23, 0.31, 0.018);
+    box(bag, hide, 0, -0.172, 0, 0.104, 0.05, 0.316, 0.014);
+    box(bag, gold, 0.052, -0.2, 0, 0.004, 0.016, 0.03, 0.002);
+    for (const x of [-0.03, 0.03]) tube(bag, hide, [[x, -0.16, -0.085], [x * 0.7, -0.06, -0.055], [x * 0.25, -0.004, 0], [x * 0.7, -0.06, 0.055], [x, -0.16, 0.085]], 0.0055);
+    root.add(bag);
   }
   // A bandage round the head, for those who needed one.
   const bandage = new T.Group();
@@ -496,14 +537,48 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
       }
     }
     if (w.point > 0) w.point -= 1 / 90;
+    // Hands that are full: not while running, fighting or under arrest.
+    const free = !w.pose && !caught && !aim && !w.armed && pace < 0.5 && !(w.air > 0),
+      reading = who.carry === "phone" && free && !w.umbrella && !w.look;
     {
+      cup.visible = who.carry === "cup" && free && !w.umbrella;
+      bag.visible = who.carry === "bag" && w.pose !== "asleep" && w.pose !== "down";
       // Which way the palms turn, and what the fingers hold.
-      const [turn, left, right] = palms[w.pose] ?? [0.4, "relaxed", "relaxed"],
+      const [turn, leftGrip, rightGrip] = palms[w.pose] ?? [0.4, "relaxed", "relaxed"],
         busy = aim || w.hold;
       limbs.forEach(({ s, hand }, i) => {
         hand.rotation.y = s * (busy ? 0.1 : s > 0 && w.point > 0 ? 0.75 : s > 0 ? turn + (0.75 - turn) * talk : turn);
-        look.grip(i, busy || (s > 0 && pistol.visible) ? "grip" : s > 0 && w.point > 0 ? "flat" : s > 0 ? right : left);
+        look.grip(i, busy || (s > 0 && pistol.visible) ? "grip" : s > 0 && w.point > 0 ? "flat" : s > 0 ? (cup.visible || (w.umbrella && free) ? "grip" : rightGrip) : bag.visible ? "grip" : leftGrip);
       });
+      const at = (l, y, x = 0, z = 0) => root.worldToLocal(l.hand.localToWorld(goal.set(x, y, z)));
+      const [left, right] = limbs;
+      if (cup.visible || reading || (w.umbrella && free)) {
+        const lift = 0.04 * Math.sin(time * 1.7);
+        if (w.umbrella) {
+          right.arm.rotation.set(0.62, 0, 0.1);
+          right.forearm.rotation.set(1.62, 0, -0.16);
+        } else {
+          right.arm.rotation.set(0.3 + 0.4 * lift, 0, 0.1);
+          right.forearm.rotation.set((reading ? 1.55 : 1.28) + lift, 0, -0.42);
+        }
+        right.hand.rotation.y = reading ? 0.35 : 0.1;
+      }
+      if (reading) head.rotation.x -= 0.34;
+      if (cup.visible || bag.visible) root.updateMatrixWorld(true);
+      if (cup.visible) cup.position.copy(at(right, -0.345, -0.032, -0.012));
+      if (bag.visible) {
+        left.arm.rotation.x *= 0.45;
+        left.forearm.rotation.x *= 0.4;
+        left.arm.rotation.z -= 0.07;
+        root.updateMatrixWorld(true);
+        bag.position.copy(at(left, -0.352, 0.012, 0));
+        bag.rotation.x = 0.35 * left.arm.rotation.x;
+      }
+      // Whoever comes past gets a look.
+      if (w.look && !w.pose) {
+        head.rotation.y += w.look;
+        head.rotation.x += 0.04;
+      }
       mobile.rotation.z = w.pose === "film" ? Math.PI / 2 : 0;
       if (w.pose === "film") mobile.position.set(-0.085, -0.375, -0.02);
       else mobile.position.set(-0.03, -0.35, -0.012);
@@ -645,7 +720,7 @@ export function pedestrian(scene, outfit = "", { keen = 1 } = {}) {
         grab(limb, brow);
       }
     }
-    mobile.visible = w.pose === "phone" || w.pose === "film";
+    mobile.visible = reading || w.pose === "phone" || w.pose === "film";
     if (w.reach) limbs.forEach((limb, i) => w.reach[i] && grab(limb, w.reach[i]));
     const held = w.hold?.marks;
     if (held) {

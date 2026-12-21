@@ -96,7 +96,7 @@ export function rest(woman) {
 }
 
 // How far down each top hangs over the trousers.
-const covers = { coat: 0.9, tee: 0.915, shirt: 0.905, suit: 0.85, jacket: 0.985, robe: 0.6, kurta: 0.75 };
+const covers = { coat: 0.9, tee: 0.915, shirt: 0.905, suit: 0.85, jacket: 0.985, robe: 0.6, kurta: 0.75, hoodie: 0.955, puffer: 0.95, overcoat: 0.72 };
 
 // ---- A person -------------------------------------------------------------------
 const everywhere = new T.Sphere(new T.Vector3(0, 0.95, 0), 1.35);
@@ -144,7 +144,8 @@ export function figure(j, who, keen = 1) {
       parts.push(part);
       return part;
     };
-    const flesh = skin(who.skin, who.hairColour);
+    const brows = who.browColour ?? who.hairColour,
+      flesh = skin(who.skin, brows);
     if (who.blank) {
       // A mannequin's head: smooth, with nothing on the front at all.
       const doll = new T.MeshStandardMaterial({ color: who.skin, roughness: 0.48 });
@@ -157,7 +158,7 @@ export function figure(j, who, keen = 1) {
         m.castShadow = m.receiveShadow = true;
         j.head.add(m);
       }
-    } else if (who.face) add("head-" + who.face, skin(who.skin, who.hairColour, { speak }), j.head);
+    } else if (who.face) add("head-" + who.face, skin(who.skin, brows, { speak }), j.head);
     if (who.face && !who.blank) {
       const white = eyeball(who.iris ?? 0x4a2c18);
       for (const s of [-1, 1]) {
@@ -172,21 +173,21 @@ export function figure(j, who, keen = 1) {
         lids.push(lid);
       }
     }
-    const kind = { buzz: 1, curls: 2, balaclava: 3, wig: 4 }[who.hair] ?? 0;
+    const kind = { buzz: 1, curls: 2, afro: 2, long: 6, bob: 6, waves: 6, side: 6, pony: 7, bun: 7, underBun: 7, balaclava: 3, beanie: 3, wig: 4, hijab: 5 }[who.hair] ?? 0;
     if (who.hair && !who.blank) add("hair-" + who.face + "-" + who.hair, hairy(who.hairColour, kind, kind === 3 ? speak : null), j.head);
     if (who.beard) add("beard-" + who.face, hairy(who.beardColour ?? who.hairColour, 1, speak), j.head, { last: 1, shadow: false });
     if (who.hat) add("hat-" + who.hat[0], wearing(who.hat[0], who.hat[1]), j.head);
     if (who.hood) add("hat-hood", wearing("hood", who.hood), j.body).m.position.set(...HEAD);
     const [top, look] = who.top,
       cutOf = look.shape ?? top;
-    add("top-" + cutOf + (["robe", "kurta"].includes(cutOf) ? "" : g), wearing(top, { ...look, woman }), null);
+    add("top-" + cutOf + (cutOf === "robe" ? "" : g), wearing(top, { ...look, woman }), null);
     if (["polo", "tee"].includes(cutOf)) add("arms" + g, flesh, null);
     add("legs-" + (who.shoes[0] === "boot" ? "cargo" : "jeans") + g, wearing(who.legs[0], { ...who.legs[1], woman, cover: covers[cutOf] ?? 9 }), null);
     for (const name of ["vest", "belt"]) if (who[name]) add(name + g, wearing(name, who[name]), null);
     if (who.radio) add("radio" + g, wearing("radio", { color: 0x0b0c0e, rough: 0.7 }), null, { last: 1, shadow: false });
     if (who.apron) add("apron", wearing("apron", who.apron), null);
     if (who.pack) pack = add("pack", wearing("pack", who.pack), null);
-    const palm = who.gloves ? wearing("glove", who.gloves) : skin(who.skin, who.hairColour, { hand: true, rough: 0.56 });
+    const palm = who.gloves ? wearing("glove", who.gloves) : skin(who.skin, brows, { hand: true, rough: 0.56 });
     j.limbs.forEach((l, i) => {
       add(who.shoes[0], wearing(who.shoes[0], who.shoes[1]), l.foot, { flip: !i });
       hands.push(add("hand-" + grips[i], palm, l.hand, { flip: !i, shadow: false }));

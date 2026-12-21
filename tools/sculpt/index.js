@@ -21,20 +21,20 @@ const trunk = { min: [-0.26, 0.9, -0.24], max: [0.26, 1.56, 0.34], cell: 0.004 }
 const below = { min: [-0.31, 0.05, -0.22], max: [0.31, 1.1, 0.22], cell: 0.006 };
 const parts = {};
 // People in a crowd get by on very little. Only what crowd.js uses has this.
-const mass = [[/^head-(reyes|omar|grace|maya)/, 130], [/^hair-(reyes-crop|omar-buzz|omar-curls|grace-bob|maya-long|grace-bun)/, 130], [/^top-(jacket|tee|shirt)/, 260], [/^legs-jeans/, 190], [/^arms/, 88], [/^shoe/, 44], [/^hand-relaxed/, 36]];
+const mass = [[/^head-/, 130], [/^hair-.*-(crop|fade|waves|side|buzz|curls|afro|thin|bun|pony|long|bob|fringe|beanie|hijab)$/, 130], [/^top-(jacket|tee|shirt|hoodie|puffer|overcoat|kurta)/, 260], [/^legs-jeans/, 190], [/^arms/, 88], [/^shoe/, 44], [/^hand-relaxed/, 36]];
 const part = (name, make, grid, budget, options = {}) => {
   const few = mass.find(([which]) => which.test(name));
   parts[name] = { make, grid, budget: few ? [...budget, few[1]] : budget, options };
 };
 
-for (const name of Object.keys(faces)) part("head-" + name, () => head(faces[name]), frame(0.0019), [13000, 2600, 420], { fine: 0.0005, ao: 0.02, skin: true });
-for (const combo of ["ravi:crop", "ravi:under", "ravi:side", "reyes:side", "reyes:under", "reyes:crop", "omar:buzz", "omar:curls", "omar:under", "frank:thin", "frank:under", "maya:long", "maya:bun", "maya:underBun", "grace:bob", "grace:bun", "grace:underBun"]) {
+for (const name of Object.keys(faces)) part("head-" + name, () => head(faces[name]), frame(0.0016), [16000, 3000, 440], { fine: 0.00045, ao: 0.02, skin: true });
+for (const combo of ["ravi:crop", "ravi:under", "ravi:side", "reyes:side", "reyes:under", "reyes:crop", "omar:buzz", "omar:curls", "omar:under", "frank:thin", "frank:under", "maya:long", "maya:bun", "maya:underBun", "grace:bob", "grace:bun", "grace:underBun", "leo:fade", "leo:waves", "idris:afro", "idris:fade", "maya:pony", "noor:long", "noor:pony", "mei:fringe", "mei:bob", "grace:afro"]) {
   const [face, style] = combo.split(":");
   part("hair-" + face + "-" + style, () => {
     const h = head(faces[face]),
       d = H.hair(h, style);
-    return { d, keep: H.above(h, d), mask: H.fringe(h) };
-  }, style === "long" ? { ...scalp, cell: 0.0032 } : scalp, style === "long" || style === "bob" ? [9000, 1800, 360] : [6500, 1300, 260], { fine: 0.0007, ao: 0.018 });
+    return { d, keep: H.above(h, d), mask: H.fringe(h, style) };
+  }, ["long", "fringe"].includes(style) ? { ...scalp, cell: 0.0032 } : style === "pony" ? { ...scalp, min: [-0.135, -0.1, -0.135], max: [0.135, 0.3, 0.2] } : scalp, H.styles[style].long ? [9000, 1800, 360] : [6500, 1300, 260], { fine: 0.0007, ao: 0.018 });
 }
 for (const [face, length] of [["omar", 0.011], ["frank", 0.013], ["ravi", 0.0075], ["reyes", 0.0045]])
   part("beard-" + face, () => {
@@ -47,6 +47,12 @@ part("hair-ravi-balaclava", () => {
     d = H.balaclava(h);
   return { d, keep: H.above(h, d) };
 }, scalp, [8000, 1600, 300], { fine: 0.0007, ao: 0.02 });
+for (const [face, style] of [["reyes", "beanie"], ["omar", "beanie"], ["mei", "beanie"], ["noor", "hijab"], ["maya", "hijab"]])
+  part("hair-" + face + "-" + style, () => {
+    const h = head(faces[face]),
+      d = H[style](h);
+    return { d, keep: H.above(h, d) };
+  }, style === "hijab" ? { ...scalp, cell: 0.0034 } : scalp, style === "hijab" ? [8000, 1700, 340] : [5000, 1200, 240], { fine: 0.0008, ao: 0.02 });
 for (const face of ["frank", "reyes", "omar"])
   part("hair-" + face + "-wig", () => {
     const h = head(faces[face]),
@@ -63,13 +69,17 @@ const tops = {
   polo: { fat: 0.0085, deep: 0.004, hem: 0.94, tuck: true, short: true, collar: "shirt", waist: 0.006 },
   tee: { fat: 0.0115, deep: 0.0046, hem: 0.915, short: true, collar: "crew", waist: 0.004, flare: 0.009 },
   shirt: { fat: 0.0105, deep: 0.005, hem: 0.905, collar: "shirt", waist: 0.003, flare: 0.011 },
+  hoodie: { fat: 0.0175, deep: 0.0056, hem: 0.955, waist: 0.012, ribs: true, collar: "crew", hood: true },
+  puffer: { fat: 0.021, deep: 0.0022, hem: 0.95, waist: 0.014, ribs: false, collar: "band", quilt: 0.013 },
   suit: { fat: 0.0165, deep: 0.0026, hem: 0.85, collar: "none", open: true, waist: 0.0, flare: 0.015 },
 };
 for (const [name, o] of Object.entries(tops))
   for (const woman of [false, true])
     part("top-" + name + (woman ? "-f" : ""), () => ({ d: B.top({ ...o, woman }), weights: B.rig(woman) }), tailored(0.8), [10000, 2400, 640], { fine: 0.0012, ao: 0.04 });
-part("top-robe", () => ({ d: B.gown({ bell: true, hem: 0.3 }), weights: B.rig(false) }), tailored(0.26), [11000, 2600, 600], { fine: 0.0014, ao: 0.05 });
-part("top-kurta", () => ({ d: B.gown({ hem: 0.6, wide: 0.03, fat: 0.0115 }), weights: B.rig(false) }), tailored(0.56), [10000, 2400, 600], { fine: 0.0014, ao: 0.05 });
+part("top-robe", () => ({ d: B.gown({ bell: true, hem: 0.3 }), weights: B.sway(false) }), tailored(0.26), [11000, 2600, 600], { fine: 0.0014, ao: 0.05 });
+part("top-kurta", () => ({ d: B.gown({ hem: 0.6, wide: 0.03, fat: 0.0115 }), weights: B.sway(false) }), tailored(0.56), [10000, 2400, 600], { fine: 0.0014, ao: 0.05 });
+part("top-kurta-f", () => ({ d: B.gown({ hem: 0.62, wide: 0.035, fat: 0.0105, woman: true }), weights: B.sway(true) }), tailored(0.56), [10000, 2400, 600], { fine: 0.0014, ao: 0.05 });
+for (const woman of [false, true]) part("top-overcoat" + (woman ? "-f" : ""), () => ({ d: B.gown({ hem: 0.58, wide: 0.022, fat: 0.0165, woman, collar: "shirt" }), weights: B.sway(woman) }), tailored(0.52), [10000, 2400, 600], { fine: 0.0014, ao: 0.05 });
 for (const woman of [false, true]) {
   const f = woman ? "-f" : "";
   part("legs-jeans" + f, () => ({ d: B.trousers({ woman, slim: woman ? 0.006 : 0 }), weights: B.rig(woman) }), below, [6500, 1700, 460], { fine: 0.0012, ao: 0.04 });

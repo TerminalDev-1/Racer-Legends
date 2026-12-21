@@ -36,7 +36,7 @@ vArm=dot(skinWeight,vec4(lessThan(abs(skinIndex-5.5),vec4(.6)))+vec4(lessThan(ab
 {
   float front=smoothstep(.01,.08,-position.z);
   // Open at the centre of the lips, keeping the corners together.
-  float part=.0806+.0009*cos(min(abs(position.x)/.011,1.)*3.14159)-.6*position.x*position.x;
+  float part=.0806+.0009*cos(min(abs(position.x)/.011,1.)*3.14159)+2.*position.x*position.x;
   float opening=1.-smoothstep(.003,.026,abs(position.x));
   float low=mix(1.-smoothstep(.048,.081,position.y),1.-smoothstep(part-.0007,part+.0007,position.y),opening)*smoothstep(.0,.04,position.y);
   transformed.y-=speak*low*mix(.35,1.,1.-smoothstep(.0,.05,abs(position.x)))*front;
@@ -116,12 +116,18 @@ export function skin(colour, hair, { speak, hand = false, rough = 0.5 } = {}) {
         c=mix(c,lip*(.9+.2*grain(p*vec3(900.,120.,300.))),vMarks.x*.85);
         // Shaved, but not this minute.
         float dots=smoothstep(.35,.75,grain(p*1500.));
-        float beard=vMarks.z*mix(.5,.3+.5*dots,near);
+        float scalp=smoothstep(.125,.14,p.y);
+        float beard=vMarks.z*mix(.5,.3+.5*dots,near)*(1.-scalp);
+        c=mix(c,hairColour*.8,vMarks.z*scalp*mix(.72,.35+.6*dots,near)*smoothstep(.0,.9,vMarks.z));
+        // Lashes, and the shade under them.
+        vec3 q=vec3(abs(p.x)-.0318,p.y-.148,p.z+.0822);float ball=length(q),lash=smoothstep(.0148,.0134,ball)*step(q.z,0.);
+        c=mix(c,mix(base*.3,vec3(.012,.008,.007),.6),lash*smoothstep(-.002,.0012,q.y)*.92);
+        c=mix(c,base*vec3(.9,.62,.56),lash*smoothstep(.0,-.003,q.y)*.6);
         c=mix(c,mix(base*.42,hairColour,.55),beard*.5);
         float brow=vMarks.y*(.72+.28*grain(vec3(p.x*700.,p.y*1900.,0.)));
         c=mix(c,hairColour*1.15,brow*.93);
         // The line between the lips, and the dark behind it when they part.
-        float gap=smoothstep(.0016,.0004,abs(p.y-.0806+.6*p.x*p.x))*smoothstep(.0262,.022,abs(p.x))*step(p.z,-.085);
+        float gap=smoothstep(.0016,.0004,abs(p.y-.0806-2.*p.x*p.x))*smoothstep(.0262,.022,abs(p.x))*step(p.z,-.085);
         c=mix(c,vec3(.035,.008,.008),gap*(.35+.65*smoothstep(.0,.0015,speak)));
         gloss*=mix(1.,.62,vMarks.x)*mix(1.,1.25,vMarks.y);
         // The forehead and nose shine, the cheeks do not.
@@ -154,9 +160,11 @@ export function eyeball(iris) {
       diffuseColor.rgb=c;`,
   });
 }
-// kind: 0 strands, 1 short and dense, 2 curls, 3 knitted wool, 4 horsehair
+// kind: 0 strands, 1 short and dense, 2 curls, 3 knitted wool, 4 horsehair, 5 a scarf,
+// 6 strands from a parting, 7 strands pulled back
 export function hairy(colour, kind, speak) {
-  const m = new T.MeshStandardMaterial({ color: colour, roughness: kind === 3 ? 0.95 : 0.62 });
+  // The inside shows past the far edge of a hairline.
+  const m = new T.MeshStandardMaterial({ color: colour, roughness: kind === 3 || kind === 5 ? 0.95 : 0.62, side: T.DoubleSide });
   m.customProgramCacheKey = () => "people-hair" + !!speak;
   return patch(m, {
     light: "hair",
@@ -166,7 +174,7 @@ export function hairy(colour, kind, speak) {
     colour: `
       vec3 p=vRest;float f=-p.z;
       // Thinner towards the hairline, down to single hairs.
-      if(kind!=3.&&vMarks.x<.98&&vMarks.x<.1+.8*grain(vec3(atan(p.x,f+.032)*130.,p.y*(kind==1.?500.:60.),f*(kind==1.?500.:60.))))discard;
+      if(kind!=3.&&kind!=5.&&vMarks.x<.98&&vMarks.x<.06+.86*grain(vec3(atan(p.x,f+.032)*240.,p.y*(kind==1.?500.:130.),f*(kind==1.?500.:130.))))discard;
       float a=atan(p.x,f+.032),l=length(vec3(p.x,f+.032,p.y-.262));
       float near=smoothstep(.003,.0006,px);
       vec3 c=diffuseColor.rgb;
@@ -174,17 +182,25 @@ export function hairy(colour, kind, speak) {
         float rib=.5+.5*sin(a*150.),row=.5+.5*sin(p.y*2600.);
         rise+=.0005*(rib*.7+rib*row*.5)*smoothstep(.0035,.001,px);
         c*=mix(1.,.72+.5*rib,near);shine=0.;
+      }else if(kind==5.){
+        rise+=.00016*grain(p*vec3(900.,900.,900.))*near;c*=.92+.14*grain(p*30.);shine=0.;
       }else{
-        if(p.y<.11&&f<.02&&kind==0.)a=p.x*9.;
+        if(kind==6.){
+          float w=smoothstep(0.,.05,f)*smoothstep(.165,.2,p.y);a=mix(a,f*13.+1.1*abs(p.x),w);
+          // Where the two directions meet neither shows.
+          near*=1.-3.8*w*(1.-w);
+        }
+        if(kind==7.&&f>-.125)a=atan(p.x,p.y-.12)*1.15;
+        if(p.y<.11&&f<.02&&(kind==0.||kind==6.))a=p.x*9.;
         float bend=a+.12*grain(vec3(a*5.,l*18.,2.))+.02*grain(vec3(a*20.,l*60.,5.));
         float s=kind==2.?grain(p*430.):kind==1.?grain(p*vec3(1300.,500.,1300.)):grain(vec3(bend*85.,l*16.,f*4.));
         float t=kind==2.?grain(p*900.+3.):kind==1.?grain(p*2100.):grain(vec3(bend*240.,l*26.,f*6.));
-        float lock=kind==0.||kind==4.?grain(vec3(bend*22.,l*9.,1.)):.5;
+        float lock=kind==0.||kind>3.?grain(vec3(bend*22.,l*9.,1.)):.5;
         jitter=mix(.5,s*.55+t*.45,near);
         shine=kind==1.?.25:kind==2.?.4:1.;
         c*=.5+.95*mix(.5,s*.6+t*.4,near)*(.65+.7*lock);
         c+=diffuseColor.rgb*.25*smoothstep(.04,.18,l)*lock;
-        rise+=near*(.0011*s+.0005*t)+.0016*lock*smoothstep(.006,.002,px);
+        rise+=near*(.0011*s+.0005*t)+.0016*lock*mix(1.,near,step(5.5,kind)*step(kind,6.5))*smoothstep(.006,.002,px);
       }
       c*=.45+.55*smoothstep(0.,.8,vShade);
       diffuseColor.rgb=c;`,
@@ -211,7 +227,7 @@ const printed = () => {
 };
 // Everything that is sewn. One shader knows every garment, because a switch on
 // a number costs next to nothing and another program costs a pause.
-const garments = ["slacks", "jacket", "coat", "polo", "tee", "shirt", "suit", "robe", "kurta", "jeans", "cargo", "vest", "belt", "radio", "pack", "apron", "shoe", "boot", "cap", "peaked", "corners", "hood", "glove", "rubber"];
+const garments = ["slacks", "jacket", "coat", "polo", "tee", "shirt", "suit", "robe", "kurta", "jeans", "cargo", "vest", "belt", "radio", "pack", "apron", "shoe", "boot", "cap", "peaked", "corners", "hood", "glove", "rubber", "hoodie", "puffer", "overcoat"];
 const is = Object.fromEntries(garments.map((n, i) => [n, i]));
 const sewn = `
 uniform int part;uniform float cover;uniform vec3 second,third;uniform float pattern,word,shoulder;uniform sampler2D inkMap;
@@ -491,7 +507,42 @@ const colourOf = `
     gloss=.45;rise+=.0006*grain(p*vec3(150.,90.,150.))*close;
     c*=.85+.3*grain(p*70.);
   }else if(part==23)gloss=.5;
-  c*=1.-.28*seam;
+  else if(part==24){
+    // Brushed cotton: ribbed at the edges, a pouch in front, cords at the neck.
+    gloss=1.08;rise+=.00035*grain(p*vec3(520.,160.,520.))*close;
+    float knit=max(step(p.y,1.0)*body,step(sl.y,-.452)*arm),rib=.5+.5*cos(arm>.5?q.x*1200.:atan(p.x,f)*90.);
+    c*=1.-.22*knit*(1.-rib);rise+=.0006*rib*knit*mid;
+    float slope=.142-.3*max(0.,p.y-1.075);
+    float pouch=front*body*max(line(ax-slope,.0009,e)*within(p.y,1.005,1.2,e),line(p.y-1.2,.0009,e)*step(ax,slope));
+    stitch=pouch;c*=1.-.16*front*body*smoothstep(slope+.006,slope,ax)*smoothstep(slope-.012,slope,ax)*within(p.y,1.01,1.19,e);
+    float cord=front*body*line(ax-.03-.02*(1.46-p.y),.0028,e)*within(p.y,1.315,1.455,e);
+    c=mix(c,second,cord);rise+=.0016*cord;c=mix(c,vec3(.5),cord*step(p.y,1.327));
+    float mark=front*body*step(.5,pattern);
+    vec2 k=vec2(p.x,p.y-1.29);
+    if(pattern==1.)c=mix(c,second,mark*step(abs(k.y),.021)*step(ax,.085)*step(.32,fract((p.x+k.y*.35)*34.)));
+    if(pattern==2.)c=mix(c,second,body*within(p.y,1.215,1.3,e));
+  }else if(part==25){
+    // Down in tubes: shiny, with a line of stitches between two of them.
+    gloss=.5;
+    float tube=arm>.5?sl.y:p.y,line0=abs(fract(tube*15.5+.25)-.5)*2.;
+    c*=1.-.45*smoothstep(.86,1.,line0);rise+=.0012*grain(p*vec3(120.,50.,120.))*mid;
+    float zip=line(p.x,.006,e)*front*body;c=mix(c,second,zip);metal=zip*.4;
+    if(pattern==1.)c=mix(c,second,smoothstep(1.30-e,1.30+e,p.y)*body+arm*step(-.12,sl.y));
+  }else if(part==26){
+    // Wool coat: a lapel, big buttons and a slit at the back.
+    gloss=1.1;rise+=.0004*grain(p*420.)*close;c*=.86+.26*grain(p*260.);
+    if(pattern==1.){vec2 g=abs(fract(q*vec2(16.,16.))-.5);c=mix(c,second,(line(g.x-.25,.02,e*16.)+line(g.y-.25,.02,e*16.))*.4);}
+    float edge=front*body*line(p.x-.032,.0011,e)*step(p.y,1.37);
+    float lapel=front*body*line(ax-.03-(p.y-1.25)*.36,.0014,e)*within(p.y,1.27,1.47,e);
+    c*=1.-.5*max(edge,lapel);rise+=.0016*lapel;
+    float open=front*body*smoothstep(.0025,-.0005,ax-(p.y-1.29)*.3)*step(1.29,p.y);c=mix(c,second,open);
+    vec2 b=vec2(ax-.042*step(p.x,2.),mod(p.y-.92,.115)-.057);
+    float button=smoothstep(.0105+e,.0105-e,length(b))*front*body*within(p.y,.92,1.25,e);
+    c=mix(c,vec3(.035,.028,.022),button);gloss=mix(gloss,.4,button);rise+=.0018*button;
+    float flap=front*line(p.y-1.03,.011,e)*within(ax,.085,.165,e);c*=1.-.2*flap;rise+=.0014*flap;
+    c*=1.-.6*(1.-front)*line(p.x,.0016,e)*step(p.y,.86);
+  }
+  c*=1.-.28*seam*(part==4||part==5?0.:1.);
   c*=1.-.3*stitch*smoothstep(.004,.0012,px);rise-=.0006*stitch*close;
   // Reflective tape: glass beads that send light back where it came from.
   if(tape>0.){
