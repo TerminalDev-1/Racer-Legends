@@ -404,7 +404,8 @@ export function traffic(scene, { civilians = true } = {}) {
     }
   }
   const door = rearDoor(scene, livery, glass);
-  let visible = [];
+  let visible = [],
+    closed = false;
   const yields=c=>c.id>=0 && !c.suspect;
   return {
     cars,
@@ -429,7 +430,10 @@ export function traffic(scene, { civilians = true } = {}) {
             c.stalled = 0;
             c.active = false;
           }
-          return here && !c.taken;
+          // Streets closed for a race are empty, and fill up again out of sight.
+          if (closed) c.away = true;
+          else if (c.away && Math.hypot(c.x - (walker ?? car).x, c.z - (walker ?? car).z) > 110) c.away = false;
+          return here && !c.taken && !c.away;
         },
       );
       // Stop cross traffic at occupied space too, including parked radar cars.
@@ -548,6 +552,7 @@ export function traffic(scene, { civilians = true } = {}) {
         c.previous = null;
       }
     },
+    close: (on) => (closed = on),
     nearbyCars:()=>visible.filter(c=>c.id>=0),
     // Which body a car has, and its paint, for whoever steals it.
     kindOf: (c) => kind(c),

@@ -1222,6 +1222,7 @@ export function cityLife(scene, town, vehicle, api) {
         say("The car is running · F to jump in");
       } else if (shop.style < HOME || spot === "door") leave();
     } else if (shift?.act(w)) return;
+    else if (api.games?.()?.use(w)) return;
     else if (getaway(w)) api.board();
     else if (boardCab()) return;
     else if (escape.ready && escape.alley && w && distance(w, vanAt(escape.alley, escape.van)) < 6) {
@@ -1249,7 +1250,7 @@ export function cityLife(scene, town, vehicle, api) {
   };
   return {
     get chase() { return chaseRun; },
-    state,police,force,hub,shift,rules,summons,garage:cars,houses,pcs,buyHouse,goToHouse,useComputer,
+    state,ledger,police,force,hub,shift,rules,summons,garage:cars,houses,pcs,buyHouse,goToHouse,useComputer,
     get computing() { return !!computing; },marine,guns,news,tv,os,report,escape,shoot,placeTaxi,enterHideout,guideAlley,spawnPickup,boardCab,
     get alleyPin() { return alleyPin; },
     get ridingCab() { return cabDrive ? { x: cabDrive.x, z: cabDrive.z, yaw: cabDrive.yaw, speed: cabDrive.speed } : null; },
@@ -1524,7 +1525,10 @@ export function cityLife(scene, town, vehicle, api) {
       } else hp = Math.min(100, hp + 10 * dt);
       guns.update(dt, targets(sea), (x, z) => !sea.mode && !town.walkable(x, z) && !onRoad(x, z));
       tracers.update(dt, guns.bullets, !shop && !force.room);
-      police.lenient=escape.arriving || onDuty;
+      const shut=!!api.games?.()?.closed;
+      trafficSim.close(shut);
+      police.lenient=escape.arriving || onDuty || shut;
+      if(!cityChase)police.truce=shut;
       let event=police.update(dt,vehicle,mph,shop?outside:w,shop?(heist.shop===shop&&heist.hot?"robbery":true):false);
       if(chaseRun){
         // The clock only runs out on the street.
@@ -1537,7 +1541,7 @@ export function cityLife(scene, town, vehicle, api) {
         hud.classList.toggle("over",chaseRun.stage==="over");
       }
       // Red lights, stop signs and the right side of the road.
-      const driving = !onDuty && !api.walker() && !shop && !force.room && !sea.mode && !police.custody;
+      const driving = !onDuty && !shut && !api.walker() && !shop && !force.room && !sea.mode && !police.custody;
       const broken = driving ? rules.update(dt, vehicle, mph, time) : (rules.reset(), []);
       for (const offence of broken) event = police.violation(offence) || event;
       const hour = api.hour();
@@ -1697,6 +1701,8 @@ export function cityLife(scene, town, vehicle, api) {
         if (spot?.id !== "counter") $("orderDesk").hidden = true;
       } else if (shift?.hint(w)) {
         hint = shift.hint(w);
+      } else if (api.games?.()?.hint(w)) {
+        hint = api.games?.().hint(w);
       } else if (getaway(w)) {
         hint = "Get in the car";
       } else if (escape.stage === "pickup" && escape.ready && pickupRun && distance(w ?? vehicle, pickupRun.end) < 12) {

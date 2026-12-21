@@ -768,6 +768,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
     quay,
     screen: town.screen,
     track,
+    quarter,
     buildings: obstacles,
     walkable: (x, z) =>
       (region==="uk" ? x>=entrance && x<entrance+96 && Math.abs(z-aisle)<48 : x>=entrance-8)

@@ -696,8 +696,50 @@ export function southQuarter(scene, { group, board, stone, round, walls, bulb, p
     solid(wheelAt.x + 4, wheelAt.z, 14, 26);
     solid(x + 12, z + 32, 15, 15);
     g.finish();
+    strongman(x + 1, z + 12);
     carousel(x + 12, z + 32);
     return kingstonEye(scene, wheelAt, phase, { scale: 0.62, minutes: 3, hall: false });
+  }
+  // The strength tester: a pad to punch, a tower of lights and a bell. The
+  // player stands north of it and faces south.
+  let tester = null;
+  function strongman(x, z) {
+    const g = group(x, z),
+      { box } = g;
+    solid(x, z + 0.7, 2.6, 2.4);
+    box(0x8a1f32, 0, 0.22, 0.7, 2.6, 0.24, 2.4);
+    box(0xf3c13a, 0, 0.35, 0.7, 2.7, 0.06, 2.5);
+    box(0x1f2f52, 0, 3.6, 1.1, 1.5, 6.6, 0.5, steel, soft);
+    box(0xf3c13a, 0, 7.05, 1.1, 1.8, 0.2, 0.72);
+    for (const s of [-1, 1]) {
+      box(0xf3c13a, s * 0.79, 3.6, 0.9, 0.1, 6.7, 0.16);
+      for (let k = 0; k < 13; k++) box([0xffe2a0, 0xff9db5][k % 2], s * 0.79, 0.7 + k * 0.52, 0.78, 0.13, 0.13, 0.13, bulb, ball);
+    }
+    box(0x3a4149, 0, 1.32, 0.55, 0.18, 0.18, 0.7, steel, soft);
+    box(0xd9a13a, 0, 7.55, 1.1, 0.74, 0.66, 0.74, steel, ball);
+    box(0xd9a13a, 0, 7.3, 1.1, 0.95, 0.1, 0.95, steel, round);
+    g.finish();
+    board(scene, "STRONGMAN", x, 2.42, z + 0.82, 1.34, 0.34, Math.PI, "#a51d3a", "#fff1c9");
+    const pad = new T.Mesh(new T.CylinderGeometry(0.3, 0.33, 0.3, 24).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: 0xc8202e, roughness: 0.45 }));
+    pad.position.set(0, 1.36, 0.12);
+    pad.castShadow = true;
+    g.root.add(pad);
+    const lamps = Array.from({ length: 20 }, (_, k) => {
+      const m = new T.Mesh(new T.BoxGeometry(0.92, 0.15, 0.06), new T.MeshBasicMaterial());
+      m.position.set(0, 2.78 + k * 0.21, 0.83);
+      g.root.add(m);
+      return m;
+    });
+    const tones = [0x35c46a, 0xffc62e, 0xff7a1f, 0xff2d3d].map((c) => new T.Color(c));
+    tester = {
+      x, z: z - 0.95, yaw: Math.PI,
+      // `level` from 0 to 1 is how high the light stands, `hit` how far the pad is in.
+      set(level, hit = 0) {
+        lamps.forEach((m, k) => m.material.color.copy(tones[k > 18 ? 3 : k > 16 ? 2 : k > 13 ? 1 : 0]).multiplyScalar(level * 20 > k ? 1.9 : 0.13));
+        pad.position.z = 0.12 + hit * 0.22;
+      },
+    };
+    tester.set(0);
   }
   function carousel(x, z) {
     const g = group(x, z, "tall"),
@@ -757,6 +799,7 @@ export function southQuarter(scene, { group, board, stone, round, walls, bulb, p
   }
 
   // ---- The roller coaster -----------------------------------------------------
+  let train = null;
   function coaster() {
     const { x, z } = blockOf("coaster"),
       ground = group(x, z, "", { gates: [["e", 14]] }),
@@ -783,7 +826,8 @@ export function southQuarter(scene, { group, board, stone, round, walls, bulb, p
         e = rail.getTangentAt(((i + 5) / N) % 1),
         turn = d.x * e.z - d.z * e.x, // lean into the bend
         side = new T.Vector3().crossVectors(d, up).normalize(),
-        n = up.clone().addScaledVector(side, Math.max(-0.95, Math.min(0.95, turn * 4.2))).normalize();
+        level = T.MathUtils.smoothstep(Math.min(i, N - i), 16, 44), // flat in the station
+        n = up.clone().addScaledVector(side, level * Math.max(-0.95, Math.min(0.95, turn * 4.2))).normalize();
       frames.push({ p, d, n, side: new T.Vector3().crossVectors(d, n).normalize() });
     }
     const beside = (offset, drop) => new T.CatmullRomCurve3(frames.slice(0, N).map((f) => f.p.clone().addScaledVector(f.side, offset).addScaledVector(f.n, drop)), true);
@@ -862,6 +906,30 @@ export function southQuarter(scene, { group, board, stone, round, walls, bulb, p
         c.matrixWorldNeedsUpdate = true;
       });
     show();
+    const seat = new T.Vector3(),
+      head = new T.Vector3(),
+      nose = new T.Vector3(),
+      home = new T.Vector3(x, 0, z);
+    train = {
+      done: false,
+      board() {
+        s = 0;
+        wait = 2.2;
+        this.done = false;
+        show();
+      },
+      // Puts a camera in the front seat, looking where the rails go.
+      ride(cam) {
+        const e = cars[0].matrix.elements;
+        head.set(e[4], e[5], e[6]);
+        nose.set(-e[8], -e[9], -e[10]);
+        seat.set(e[12], e[13], e[14]).add(home).addScaledVector(head, 1.62).addScaledVector(nose, 0.5);
+        cam.position.copy(seat);
+        cam.up.copy(head);
+        cam.lookAt(seat.addScaledVector(nose, 6).addScaledVector(head, -0.8));
+        cam.up.set(0, 1, 0);
+      },
+    };
     moving.push({
       at: { x, z },
       tick(t) {
@@ -878,6 +946,7 @@ export function southQuarter(scene, { group, board, stone, round, walls, bulb, p
         if (s >= length) {
           s = 0;
           wait = 9;
+          train.done = true;
         }
         show();
       },
@@ -894,6 +963,8 @@ export function southQuarter(scene, { group, board, stone, round, walls, bulb, p
   const eye = fair();
   coaster();
   return {
+    tester,
+    train,
     update(camera, seconds) {
       eye.update(seconds);
       for (const m of moving) if (Math.hypot(m.at.x - camera.x, m.at.z - camera.z) < 620) m.tick(seconds);

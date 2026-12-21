@@ -9,6 +9,7 @@
     <link rel="icon" href="data:," />
     <title>Racer Legends</title>
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/signs.css" />
   </head>
   <body>
     <!-- Up from the first paint until the city is built and its shaders are
@@ -202,6 +203,20 @@
       </div>
       <button id="homeLine" aria-label="Home screen"></button>
     </div>
+    <div id="race" hidden>
+      <div id="racePlace"><b id="racePos">1</b><span id="raceOf"></span></div>
+      <div class="raceWhat"><small id="raceName"></small><b id="raceLine"></b><span id="raceAway"></span></div>
+      <div class="raceTime"><b id="raceClock"></b><div id="raceAims"></div></div>
+      <div class="raceKeys"><kbd>R</kbd>Restart<kbd>⌫</kbd>Leave</div>
+    </div>
+    <div id="countdown" aria-live="assertive"></div>
+    <div id="board" hidden role="dialog" aria-label="Events">
+      <header><small>Events</small><h2 id="boardPlace"></h2></header>
+      <div id="boardList"></div>
+      <footer><kbd>↑</kbd><kbd>↓</kbd>Choose<kbd>Enter</kbd>Start<kbd>Esc</kbd>Leave</footer>
+    </div>
+    <div id="result" hidden role="dialog" aria-label="Result"></div>
+    <div id="curtain" aria-hidden="true"></div>
     <button hidden id="interact"></button>
     <button hidden id="crime"></button>
     <button hidden id="leaveRoom">Exit building</button>

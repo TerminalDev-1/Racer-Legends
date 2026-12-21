@@ -32,6 +32,9 @@ import { road, autopilot, route, angle, places, distance } from "./navigation.js
 import { phone } from "./phone.js";
 import { relative } from "./patrol.js";
 import { Gears } from "./gears.js";
+import { activities } from "./activities.js";
+document.body.dataset.region = region;
+document.body.dataset.life = mode;
 document.body.classList.toggle("round-signs", region!=="us");
 const renderer = new T.WebGLRenderer({ antialias: false });
 renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -83,7 +86,7 @@ import { cockpit } from "./cabin.js";
 import { ocean } from "./water.js";
 import { Walker } from "./explore.js";
 import { KM, MAX_SPEED, stepVoice } from "./commands.js";
-import { anthropic, criminal, onDuty, cityChase, save } from "./mode.js";
+import { anthropic, criminal, mode, onDuty, cityChase, save } from "./mode.js";
 import { placards } from "./placards.js";
 import { bend as curl, guard } from "./clearway.js";
 import { Voyage } from "./voyage.js";
@@ -313,6 +316,30 @@ function nudge(other, touch, hit, theirs, closing) {
   speed = Math.min(speed, Math.max(11, speed * slip));
   return false;
 }
+// Racing is a contact sport: paint and some speed, never a spin or a policeman.
+function rub(rival, touch, closing) {
+  games.bump(rival, closing);
+  const ahead = { x: -Math.sin(vehicle.yaw), z: -Math.cos(vehicle.yaw) },
+    square = Math.max(0, -(ahead.x * touch.normal.x + ahead.z * touch.normal.z));
+  speed = Math.max(0, speed - Math.min(speed, closing * 3.6 * square * 0.8));
+  if (closing < 1.5) return false;
+  scars.burst(touch, closing, [car.userData.paint]);
+  if (closing > 5) {
+    damage.hit(vehicle, touch, closing * 0.35);
+    showDamage();
+  }
+  shake = Math.max(shake, Math.min(0.5, closing / 18));
+  if (!muted) closing > 3 ? life.force.sound?.crash(Math.min(0.6, closing / 18)) : life.force.sound?.scrape();
+  return false;
+}
+// Whatever is in the way: traffic, police, and the cars in a race.
+function blocked(from, to, lead) {
+  const a = life.contact(from, to, lead),
+    b = games?.contact(from, to);
+  return !b || (a && a.fraction <= b.fraction) ? a : b;
+}
+let games = null; // the events, once the city stands
+let nitro = 0; // seconds of race fuel left
 function impact(other, touch) {
   const way = reverse ? -1 : 1,
     going = motion ? { x: motion.vx, z: motion.vz } : velocity(vehicle.yaw, (speed / 3.6) * way);
@@ -320,6 +347,8 @@ function impact(other, touch) {
   const hit = rebound(vehicle, other, going, theirs, touch, other ? 0.5 : 1);
   const { closing } = hit;
   if (pursuing()) return nudge(other, touch, hit, theirs, closing);
+  if (other?.rival) return rub(other, touch, closing);
+  if (closing > 4) games?.bump(other, closing);
   const result = accident(speed, vehicle, other, reverse, touch.normal);
   const mph = speed / KM,
     ahead = { x: -Math.sin(vehicle.yaw) * way, z: -Math.cos(vehicle.yaw) * way };
@@ -416,7 +445,7 @@ function skidding(dt) {
     }));
   const before = tyres(vehicle),
     to = slide(vehicle, motion, dt),
-    hit = life.contact(vehicle, to);
+    hit = blocked(vehicle, to);
   if (hit) {
     if (drivable(hit.at.x, hit.at.z)) Object.assign(vehicle, hit.at);
     impact(hit.other, contact(vehicle, hit.other));
@@ -493,6 +522,7 @@ const mic = microphone(act, () => {
 }, (text) => gps.hear(text), (text) => life.hear(text));
 const { speak, quiet } = voices({ muted: () => muted, hush: (ms) => mic.hush(ms) });
 const life = cityLife(scene, town, vehicle, {
+  games: () => games,
   walker: () => walker,
   paused: () => paused,
   stopped: () => speed < 0.2,
@@ -620,6 +650,62 @@ const life = cityLife(scene, town, vehicle, {
     keys.clear();
     nav = null;
     conversation.clear();
+  },
+});
+games = activities(scene, town, vehicle, life, {
+  say,
+  tone,
+  walker: () => walker,
+  me: () => ({
+    x: (walker ?? vehicle).x, z: (walker ?? vehicle).z, yaw: vehicle.yaw, v: walker || sea.mode ? 0 : speed / 3.6, driving: !walker && !sea.mode,
+    stolen: life.garage.current.id === "stolen" ? life.state.stolen?.kind : "",
+  }),
+  thud(amount) {
+    shake = Math.max(shake, amount);
+    if (!muted) life.force.sound?.crash(amount);
+    if (amount > 0.2) speed *= 0.94;
+  },
+  halt() {
+    speed = 0;
+    order = null;
+    if (nav) nav = null;
+    conversation.clear();
+    walker?.stop();
+  },
+  place(at) {
+    if (walker) seat(false);
+    Object.assign(vehicle, { x: at.x, z: at.z, yaw: at.yaw });
+    speed = steer = slew = recovery = impactTimer = 0;
+    motion = nav = order = null;
+    reverse = false;
+    gears.clear();
+    look = pitch = 0;
+  },
+  onFoot(w) {
+    if (!walker) seat(true);
+    walker = w;
+    footThird = true;
+    look = pitch = 0;
+  },
+  seat() {
+    if (walker) seat(false);
+  },
+  view() {
+    look = pitch = 0;
+  },
+  repair() {
+    damage.repair();
+    showDamage();
+  },
+  boost: (seconds) => (nitro = seconds),
+  // A stolen car is handed in, and your own is waiting.
+  handOver() {
+    life.garage.take(life.garage.owned[0]);
+    const { current } = life.garage;
+    drive(current.id, life.garage.paint()[1]);
+    damage.repair();
+    showDamage();
+    speed = 0;
   },
 });
 const gps = phone(act, life, {
@@ -942,6 +1028,8 @@ function perform(next) {
     sea.reset();
     wetTyres = false;
     town.quay.mend();
+    games.reset();
+    nitro = 0;
     document.body.classList.remove("film");
     life.police.reset();
     life.force.reset();
@@ -1328,6 +1416,10 @@ onkeydown = (e) => {
     if (e.code === "Escape") e.target.blur();
     return;
   }
+  if (!paused && !life.room && $("phone").hidden && games.key(e.code, e.repeat)) {
+    audio();
+    return e.preventDefault();
+  }
   if (isMovementKey(e.code)) {
     if (paused || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
@@ -1514,7 +1606,7 @@ function draw() {
   cabin.root.position.set(-laneSign * 0.31, 1.12 + model.eye, 0).applyEuler(car.rotation).add(car.position);
   cabin.root.rotation.copy(car.rotation);
   boats.hull(car, ride.rig, third || walker || sea.film ? sea.k : 0);
-  avatar(life.police.scene?.water || life.ridingCab ? null : walker, footThird, sky.climate.seconds);
+  avatar(life.police.scene?.water || life.ridingCab || games.riding ? null : walker, footThird, sky.climate.seconds);
   if (sea.film) {
     const { x, y, z, look: at, fov } = boats.shot(sea, vehicle);
     cam.position.set(x, y, z);
@@ -1649,6 +1741,8 @@ function draw() {
       : 74
     : (third ? (stage === "talk" ? 46 : 58) : 74) + Math.min(10, speed * 0.025);
   if (sea.film) cam.fov = filmed;
+  const lens = games.shot(cam);
+  if (lens) cam.fov = lens;
   if (import.meta.env.DEV && window.shot) {
     const [x, y, z, u, v, w, fov] = window.shot;
     cam.position.set(x, y, z);
@@ -1752,6 +1846,7 @@ function frame(now) {
     walker.steer(move);
   }
   life.update(dt, sky.climate.seconds, speed / KM, sky.climate.day, sky.climate.storm > 0.5);
+  games.update(dt, sky.climate.seconds, cam);
   // Every City Chase run starts in a straight car.
   const run = life.chase?.stage;
   if (run === "ready" && chaseStage !== "ready" && damage.dents.length) {
@@ -1770,7 +1865,7 @@ function frame(now) {
   weatherwatch(dt);
   if (slew) {
     const rotated={...vehicle,yaw:vehicle.yaw+slew*dt};
-    if(!life.contact(vehicle,rotated))vehicle.yaw=rotated.yaw;
+    if(!blocked(vehicle,rotated))vehicle.yaw=rotated.yaw;
     else slew=0;
     slew *= Math.exp(-3.6 * dt);
     if (Math.abs(slew) < 0.05) slew = 0;
@@ -1862,7 +1957,13 @@ function frame(now) {
       order = null;
       conversation.clear();
     }
-    if(motion || recovery>0){
+    nitro = Math.max(0, nitro - dt);
+    if (games.holding) {
+      // On the grid, or with the board open: engine running, wheels still.
+      speed = 0;
+      motion = null;
+      action = "Ready";
+    } else if(motion || recovery>0){
       speed=0;
       action="Impact";
       if(motion)skidding(dt);
@@ -1878,7 +1979,7 @@ function frame(now) {
       const before=pose(vehicle),progress=nav.s;
       speed = autopilot(vehicle, nav, speed, dt);
       // Yield without consuming any route distance. Resume once the lane clears.
-      const obstruction=(!pursuing()&&life.yieldAtJunction(before,vehicle))||life.contact(before,vehicle,pursuing());
+      const obstruction=(!pursuing()&&life.yieldAtJunction(before,vehicle))||blocked(before,vehicle,pursuing());
       if(obstruction){
         Object.assign(vehicle,before);
         nav.s=progress;
@@ -1972,12 +2073,12 @@ function frame(now) {
               (input === "Brake"
                 ? -35 * model.stop
                 : input === "Boost"
-                  ? 32 * model.go
+                  ? 32 * model.go * (nitro ? 1.9 : 1)
                   : input === "Drive"
-                    ? 18 * model.go
+                    ? 18 * model.go * (nitro ? 2.2 : 1)
                     : -7),
           0,
-          model.top * KM,
+          model.top * KM * (nitro ? 1.2 : 1),
         );
       }
       // A bent car is slower and wants to go its own way. Not in City Chase:
@@ -2001,7 +2102,7 @@ function frame(now) {
             vehicle.yaw + (steer * delta * 0.19 * Math.min(1.12, model.grip)) / (1 + (speed / (38 * model.grip)) ** 2);
           const x = vehicle.x - Math.sin(yaw) * delta,
             z = vehicle.z - Math.cos(yaw) * delta;
-          const hit=life.contact(vehicle,{x,z,yaw},hot);
+          const hit=blocked(vehicle,{x,z,yaw},hot);
           if(hit){
             if(drivable(hit.at.x,hit.at.z))Object.assign(vehicle,hit.at);
             if(impact(hit.other,contact(vehicle,hit.other)))action="Impact";
@@ -2010,7 +2111,7 @@ function frame(now) {
               const {normal}=contact(vehicle,hit.other);
               const off={x:vehicle.x+normal.x*.04,z:vehicle.z+normal.z*.04,yaw:vehicle.yaw};
               off.yaw+=angle(Math.atan2(-normal.x,-normal.z)+Math.sign(angle(vehicle.yaw-Math.atan2(-normal.x,-normal.z))||1)*Math.PI/2-vehicle.yaw)*Math.min(1,dt*(hot?9:5));
-              if(drivable(off.x,off.z)&&!life.contact(vehicle,off,hot))Object.assign(vehicle,off);
+              if(drivable(off.x,off.z)&&!blocked(vehicle,off,hot))Object.assign(vehicle,off);
             }
             break;
           }
@@ -2036,7 +2137,7 @@ function frame(now) {
                 z: vehicle.z - Math.cos(run) * step + edge.normal.z * 0.02,
                 yaw: vehicle.yaw + angle(run - vehicle.yaw) * Math.min(1, dt * (hot ? 9 : 4)),
               };
-              if (drivable(to.x, to.z) && !life.contact(vehicle, to, hot)) Object.assign(vehicle, to);
+              if (drivable(to.x, to.z) && !blocked(vehicle, to, hot)) Object.assign(vehicle, to);
             } else action = "Parked";
             if (exit && !speed && !motion) seat(true);
             break;
@@ -2188,7 +2289,7 @@ const loading = $("loading");
 // Development handle for visual and behaviour checks; stripped from builds.
 if (import.meta.env.DEV)
   window.game = {
-    act, life, gps, sky, vehicle, sea, ride, town, scene, cam, renderer, damage, lightning, people,
+    act, life, games, gps, sky, vehicle, sea, ride, town, scene, cam, renderer, damage, lightning, people,
     get motion() { return motion; },
     get walker() {return walker;},
     get nav() { return nav; },
