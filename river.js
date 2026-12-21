@@ -1,4 +1,5 @@
 import { region } from "./world.js";
+import { SOUTH as TOWN, blockOf } from "./districts.js";
 
 // The river next to town: where the water is, what stands in it, and the ways
 // in and out. Drawing, driving, boating and the police all read it from here.
@@ -7,7 +8,7 @@ export const WATER = -2.6, // how far the surface lies below the street
   EAST = -14.6, // the railing on the town side
   WEST = { uk: -225.4, us: -167, pk: -167, in: -900 }[region],
   NORTH = -2392,
-  SOUTH = region === "uk" ? 952 : 352;
+  SOUTH = TOWN - 8;
 // Across the river, on the far bank.
 export const wick = region === "uk" ? { west: -960, east: -240, north: -1800, south: 600 } : null;
 // Each one carries an ordinary street over the water.
@@ -26,7 +27,7 @@ export const bridgeAt = (x, z, r = 0) => (x < -7 && x > -233 ? bridges.find((b) 
 export const SLIP = 4, // half the width
   RUN = 20; // metres from the railing to the foot
 export const slips = [
-  ...[78, -282, -882, -1482, -2082, ...(region === "uk" ? [558] : [])].map((z) => ({ z, x: EAST, out: -1 })),
+  ...[78, -282, -882, -1482, -2082, ...(region === "uk" ? [558] : []), TOWN - 162].map((z) => ({ z, x: EAST, out: -1 })),
   ...(region === "uk" ? [78, -882, -1482].map((z) => ({ z, x: WEST, out: 1 })) : []),
 ];
 // How far along a ramp a point is: 0 at the railing, 1 at its foot.
@@ -47,6 +48,9 @@ for (const z of [-780, -660]) {
   for (const x of [-24, -34, -44, -54]) for (const side of [-1, 1]) box(x, z - 39 + side * 10, 3.4, 11.2);
 }
 box(-61, -2220 - 39, 92, 5);
+// The container ship on its berth beside the docks.
+export const berth = { x: -33, z: blockOf("docks").z + 52, w: 20, l: 128 };
+box(berth.x, berth.z, berth.w, berth.l);
 for (const b of bridges) for (let x = EAST - SPAN; x > WEST + 10; x -= SPAN) box(x, b.z, 3.4, 23.5);
 
 // Whether a round hull of radius r floats freely there.

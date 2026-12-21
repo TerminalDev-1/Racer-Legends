@@ -1,6 +1,7 @@
 import * as T from "three";
 import { grids } from "./navigation.js";
 import { links } from "./network.js";
+import { circuit, estate } from "./districts.js";
 import { bridges, EAST, NORTH, SOUTH, WEST } from "./river.js";
 
 // The map on an officer's dashboard: the city in three dimensions, turned the
@@ -66,8 +67,10 @@ export function minimap(renderer, town, panel) {
       place.position.set(x, y, z);
       place.scale.set(w, 1, l);
     });
-  // Motorways are lines through the country.
-  for (const { nodes, width } of links) {
+  // Motorways are lines through the country, and so is the race circuit.
+  const loop = Array.from({ length: Math.ceil(circuit.length / 14) + 1 }, (_, i) => circuit.at(i * 14));
+  sheet(LAND, -0.6, (estate.west + estate.east) / 2, (estate.north + estate.south) / 2, estate.east - estate.west, estate.south - estate.north);
+  for (const { nodes, width } of [...links, { nodes: loop, width: 9 }]) {
     const at = [],
       index = [];
     nodes.forEach(({ x, z }, i) => {

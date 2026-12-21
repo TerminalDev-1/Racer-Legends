@@ -1,10 +1,11 @@
 import { motorwayEnd, bypasses, airport, junction, segment, expressNodes, roadInfo, cityEast, SHIFT } from "./network.js";
 import { laneSign, world, region } from "./world.js";
 import { bridgeAt, bridges, wick } from "./river.js";
+import { EDGE, SOUTH, lakes, newPlaces, onEstate, speedway, streetName, wayOut, yardAt } from "./districts.js";
 export const block = 120,
   east = cityEast,
   north = -2400,
-  south = region === "uk" ? 960 : 360;
+  south = SOUTH;
 export const grids = [{ west: 0, east, north, south }];
 if (region === "uk") grids.push({ west: 2400 + SHIFT, east: 3000 + SHIFT, north: -2040, south: -840 });
 if (region === "uk") grids.push({ west: motorwayEnd.x, east: 4680 + SHIFT, north: -240, south: 240 });
@@ -23,6 +24,9 @@ export function parkAt(x, z) {
     (region === "uk" && ((x === 1140 && (z === -540 || z === -660)) || (x === 1020 && z === -660) || (x === 1260 && z === -540) || (x === 1380 && z === 900))) ||
     (wick && x < 0 && ((x <= -660 && z >= 60 && z <= 420) || (x === -900 && z < -900) || (x === -420 && z === -900) || (x === -300 && z === -1260))) ||
     (x === 420 && z === -300) ||
+    lakes.some((l) => l.x === x && l.z === z) ||
+    // Squares on the newer side of the other cities.
+    (region !== "uk" && ((x === 900 && (z === -540 || z === 300)) || (x === 1020 && z === -1260))) ||
     (region === "pk" && x === 180 && z === -420) ||
     (region === "in" && x === 300 && z === -660) ||
     (region === "us" && x === 420 && z === -420)
@@ -80,6 +84,7 @@ export const places = {
   "Old Town": { x: 600, z: 120 },
   "North Pier": { x: 0, z: -2280 },
   [world.river]: { x: 0, z: 0 },
+  ...newPlaces,
 };
 export const snap = (n) => Math.round(n / block) * block;
 const crossNames = ["Alder Road", "Beech Grove", "Cedar Way", "Linden Road", "Maple Drive", "Oak Lane", "Rowan Road", "Willow Walk", "Hazel Close", "Laurel Road", "Poplar Way", "Sycamore Street", "Holly Lane"];
@@ -90,6 +95,7 @@ export const hoods = region === "uk"
   ? [
       { name: "Elmwood", west: 960, east: 1440, north: 240, south: 840, big: false },
       { name: "Coombe Hill", west: 1080, east: 1440, north: -1560, south: -1200, big: true },
+      { name: "Berrylands", west: 960, east: 1440, north: 1080, south: 1560, big: false },
     ]
   : [];
 export const neighbourhood = (x, z) => hoods.find((h) => x > h.west - 8 && x < h.east + 8 && z > h.north - 8 && z < h.south + 8);
@@ -100,17 +106,23 @@ export const stopSigned = (x, z) => ((((x + z) / block) % 3) + 3) % 3 === 2;
 export function inside(x, z, r = 0) {
   if (bridgeAt(x, z, r)) return true;
   if (x > east && segment(x, z, r)) return true;
-  return !!district(x, z, r);
+  return !!district(x, z, r) || onEstate(x, z, r);
 }
 export function road(x, z) {
   if (x < -7 && x > -233 && bridges.some((b) => Math.abs(z - b.z) <= 7.7)) return true;
   if (x > east + 7.6 && segment(x, z, 1.05)) return true;
+  if (z > EDGE && (yardAt(x, z) || speedway(x, z, 0.9))) return true;
   return !!district(x, z, 1.2) && Math.min(Math.abs(x - snap(x)), Math.abs(z - snap(z))) <= 7.7;
 }
 // The speed limit where a car is, and what people call that road. Signs along
 // the street, the police, Ara and the dashboard all read it from here.
 export function zone({ x, z, yaw = 0 }) {
   const bridge = bridgeAt(x, z);
+  if (z > south + 9) return roadInfo(x, z);
+  if (z > EDGE + 60 && (region !== "uk" || x <= 728) && x <= east + 8) {
+    const vertical = Math.abs(x - snap(x)) < Math.abs(z - snap(z)) || (Math.abs(x - snap(x)) < 8 && Math.abs(Math.cos(yaw)) > 0.7);
+    return { name: streetName(vertical, Math.max(0, snap(x) / block), Math.max(EDGE + 120, snap(z))), limit: x > 60 ? 30 : 40 };
+  }
   if (bridge) return { name: bridge.name, limit: 30 };
   if (wick && x < -200) {
     const vertical = Math.abs(x - snap(x)) < Math.abs(z - snap(z)) || (Math.abs(x - snap(x)) < 8 && Math.abs(Math.cos(yaw)) > 0.7);
@@ -135,7 +147,7 @@ export function zone({ x, z, yaw = 0 }) {
       : crossNames[(((snap(z) + 2400) / block) % crossNames.length + crossNames.length) % crossNames.length];
     return { name, limit: hood ? 20 : z < -1200 ? 50 : 30 };
   }
-  if (region === "uk" && x <= east + 8 && z > 360) {
+  if (region === "uk" && x <= east + 8 && z > 360 && z <= EDGE + 60) {
     const vertical = Math.abs(x - snap(x)) < Math.abs(z - snap(z));
     const name = vertical
       ? [
@@ -194,7 +206,8 @@ export const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Join the nearest street, then round the corners of the two-axis route.
 export function route(start, name) {
-  if (name === "Big Ben" || name === "Garage" || (region === "uk" && name === "Airport")) {
+  // Places halfway along an avenue: stop at the kerb outside.
+  if (places[name].z % block && district(places[name].x, places[name].z)) {
     const goal = places[name],
       avenue = snap(goal.x);
     if (distance(start, goal) < 0.01) return followRoad(name, [start]);
@@ -228,6 +241,10 @@ export function streetNodes(start, goal) {
     return [start, ...along, ...(rest.length ? [{ x: shore.x, z: lane }, ...rest] : [goal])];
   }
   if (!from) {
+    if (onEstate(start.x, start.z)) {
+      const path = wayOut(start);
+      return [...path, ...streetNodes({ ...path.at(-1), yaw: 0 }, goal).slice(1)];
+    }
     const edge = segment(start.x, start.z);
     if (!edge?.name && region !== "uk" && goal === airport) return expressNodes(start, goal);
     const exit = edge?.name
@@ -378,7 +395,7 @@ export function autopilot(car, nav, speed, dt) {
   const next = nav.bends.find((p) => p.s >= nav.s);
   const turnLimit = next ? Math.sqrt(36 + 7 * (next.s - nav.s)) : Infinity;
   const target = Math.min(
-    nav.limit ?? limitAt(car) * 0.443,
+    nav.limit ?? Math.min(60, limitAt(car)) * 0.443,
     turnLimit,
     nav.through ? Infinity : Math.sqrt(7 * remaining),
   );

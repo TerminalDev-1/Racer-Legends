@@ -2062,7 +2062,7 @@ function frame(now) {
   ahead.hidden = !coming;
   const { limit } = life.police,
     sign = $("limit");
-  sign.hidden = !!walker || !limit || !!sea.mode;
+  sign.hidden = !!walker || !limit || limit > 100 || !!sea.mode;
   if (sign.lastElementChild.textContent !== String(limit)) sign.lastElementChild.textContent = limit;
   sign.classList.toggle("over", !life.police.lenient && Math.round(speed / KM) > limit);
   $("rpm").style.width =

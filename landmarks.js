@@ -1,5 +1,5 @@
 import {clockTower} from "./clock-tower.js";
-import { links } from "./network.js";
+import { SHIFT, links } from "./network.js";
 import { laneSign, region, world } from "./world.js";
 import * as T from "three";
 import { grids, block, limitAt, stopSigned } from "./navigation.js";
@@ -86,7 +86,7 @@ export function limits(scene) {
       }
   for (const edge of links) {
     for (const dir of edge.dir ? [edge.dir] : [-1, 1]) {
-      const positions = edge.name ? [780,935,1600,2190,2320] : edge.dir ? [1370, 2310, 3330] : [780, 935, 1600, 2600, 3150, 3940, 4110];
+      const positions = (edge.name ? [780,935,1600,2190,2320] : edge.dir ? [1370, 2310, 3330] : [780, 935, 1600, 2600, 3150, 3940, 4110]).map((x) => x + SHIFT);
       for (const x of positions) {
         const z = edge.at(x);
         const yaw = Math.atan2(-dir, z - edge.at(x + dir));

@@ -2,6 +2,7 @@ import * as T from "three";
 import { links, cityEast } from "./network.js";
 import { grids } from "./navigation.js";
 import { region } from "./world.js";
+import { estate } from "./districts.js";
 
 // Rolling land around the roads, as one real surface. Its height is a function
 // of where you are, and it is exactly flat anywhere near a road or a town, so
@@ -33,6 +34,7 @@ export function clearance(x, z) {
       dz = Math.max(g.north - 11 - z, 0, z - g.south - 11);
     least = Math.min(least, Math.hypot(dx, dz));
   }
+  least = Math.min(least, Math.hypot(Math.max(estate.west - x, 0, x - estate.east), Math.max(estate.north - z, 0, z - estate.south)));
   for (const edge of links) {
     // The bends are gentle, so a handful of points around here will do.
     for (let k = -6; k <= 6; k++) {
@@ -52,17 +54,17 @@ export function height(x, z) {
 }
 
 export function terrain(scene) {
-  const west = cityEast + 11,
+  const west = 11,
     east = 5900,
     north = -3300,
-    south = 1900,
+    south = 3300,
     cell = 26;
   const cols = Math.round((east - west) / cell),
     rows = Math.round((south - north) / cell);
   // In tiles, so the ones behind the camera cost nothing.
   const tiles = new T.Group(),
-    across = 8,
-    down = 8;
+    across = 10,
+    down = 10;
   const dry = region === "pk" || region === "in";
   const material = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, vertexColors: true });
   material.onBeforeCompile = (shader) => {
@@ -126,9 +128,14 @@ export function terrain(scene) {
         }
       for (let j = 0; j < m - 1; j++)
         for (let i = 0; i < n - 1; i++) {
-          const a = j * n + i;
+          const a = j * n + i,
+            u = west + (c0 + i) * cell,
+            v = north + (r0 + j) * cell;
+          // Nothing under the streets themselves.
+          if (grids.some((g) => u > g.west - 9 && u + cell < g.east + 9 && v > g.north - 9 && v + cell < g.south + 9)) continue;
           idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
         }
+      if (!idx.length) continue;
       const g = new T.BufferGeometry();
       g.setAttribute("position", new T.BufferAttribute(pos, 3));
       g.setAttribute("normal", new T.BufferAttribute(nor, 3));

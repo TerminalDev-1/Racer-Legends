@@ -36,7 +36,8 @@ function patch(count) {
   g.setAttribute("tip", new T.Float32BufferAttribute(tip, 2));
   return g;
 }
-// `lawns` are the flat pieces of park: { x, z, w, l, y }.
+// `lawns` are the flat pieces of park: { x, z, w, l, y }, with a
+// `pond` in the middle of it if there is one.
 export function grass(scene, lawns, clock) {
   const dry = region === "pk" || region === "in";
   const material = new T.MeshLambertMaterial({ color: 0xffffff, side: T.DoubleSide });
@@ -74,7 +75,7 @@ export function grass(scene, lawns, clock) {
   // How high the ground is where a patch would go, or nothing if it is no lawn.
   function ground(x, z) {
     const half = CELL / 2;
-    for (const p of lawns) if (Math.abs(x - p.x) <= p.w / 2 - half && Math.abs(z - p.z) <= p.l / 2 - half) return p.y;
+    for (const p of lawns) if (Math.abs(x - p.x) <= p.w / 2 - half && Math.abs(z - p.z) <= p.l / 2 - half) return p.pond && Math.hypot((x - p.pond.x) / 35, (z - p.pond.z) / 26) < 1 ? null : p.y;
     if (clearance(x, z) > half * 1.5 + 0.6 && !height(x - half, z - half) && !height(x + half, z + half) && !height(x - half, z + half) && !height(x + half, z - half)) return -0.09;
     return null;
   }

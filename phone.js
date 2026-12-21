@@ -1,4 +1,5 @@
-import { links } from "./network.js";
+import { cityEast, links } from "./network.js";
+import { circuit, estate, yards } from "./districts.js";
 import { world } from "./world.js";
 import { bridges, wick } from "./river.js";
 import { apps } from "./apps.js";
@@ -91,7 +92,9 @@ export function phone(act, life, api) {
     c.fillStyle = "#99d7f4";
     c.fillRect(0, 0, 520, 700);
     c.fillStyle = "#b4d8ac";
-    c.fillRect(X(720), 0, Math.max(520, 520 - X(720)), 700);
+    c.fillRect(X(cityEast), 0, Math.max(520, 520 - X(cityEast)), 700);
+    // The countryside south of town, with the Speedway in it.
+    c.fillRect(X(0), Z(estate.north), 1400, 1400);
     // Home Park and beyond, on the far side of the river.
     if (wick) c.fillRect(0, 0, X(-225), 700);
     for (const { west, east, north, south } of grids) {
@@ -115,6 +118,9 @@ export function phone(act, life, api) {
             for (let j = 14; j < 104; j += 32) c.fillRect(X(x + i), Z(z + j), 26 * scale, 25 * scale);
         }
     }
+    // Yards you can drive into.
+    c.fillStyle = "#f4f5f5";
+    for (const y of yards) c.fillRect(X(y.x - 46), Z(y.z - 46), 92 * scale, 92 * scale);
     c.lineJoin = c.lineCap = "round";
     c.beginPath();
     for (const edge of links) {
@@ -141,6 +147,14 @@ export function phone(act, life, api) {
     };
     stroke("#cbd1d6", Math.max(5, 18 * scale));
     stroke("white", Math.max(3, 15 * scale));
+    c.beginPath();
+    for (let s = 0; s <= circuit.length; s += 12) {
+      const p = circuit.at(s);
+      c[s ? "lineTo" : "moveTo"](X(p.x), Z(p.z));
+    }
+    c.closePath();
+    stroke("#c8323a", Math.max(5, 20 * scale));
+    stroke("#4b535b", Math.max(3, 15 * scale));
     for (const edge of links) {
       if (edge.dir) continue;
       const x = Math.max(edge.start + 100, Math.min(edge.end - 100, cx));

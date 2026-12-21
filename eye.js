@@ -3,9 +3,10 @@ import * as T from "three";
 // The Kingston Eye: a 64 m observation wheel in Eastside Park. It turns once
 // every twelve minutes, its 24 glass pods stay level, and after dark the rim
 // and the pods light up. The wheel faces west, towards Eden Street.
-export function kingstonEye(scene, { x, z }, phase) {
+export function kingstonEye(scene, { x, z }, phase, { scale = 1, minutes = 12, hall = true } = {}) {
   const root = new T.Group();
   root.position.set(x, 0, z);
+  root.scale.setScalar(scale);
   scene.add(root);
   const R = 30,
     HUB = 35.5,
@@ -75,12 +76,14 @@ export function kingstonEye(scene, { x, z }, phase) {
     pods.push(pod);
   }
   // A ticket hall and a queue at the foot of it.
+  if (hall) {
   add(root, new T.BoxGeometry(40, 0.18, 26), floor, -18, 0.09, 0, false);
   add(root, new T.BoxGeometry(10, 4.2, 18), new T.MeshStandardMaterial({ color: 0x23323c, roughness: 0.4 }), -36, 2.1, -22);
   add(root, new T.BoxGeometry(11, 0.35, 19), white, -36, 4.35, -22);
   for (let k = 0; k < 5; k++) add(root, new T.BoxGeometry(0.08, 1, 14), grey, -28 + k * 2.2, 0.5, -4, false);
 
-  const turn = (Math.PI * 2) / 720; // one turn in twelve minutes
+  }
+  const turn = (Math.PI * 2) / (minutes * 60);
   const glow = new T.Color();
   return {
     update(time) {

@@ -16,6 +16,9 @@ import { anthropic } from "./mode.js";
 import { grids, block, east, north, south, places, parkAt, inside, hoodBlock } from "./navigation.js";
 import { buildHouses } from "./houses.js";
 import { kingstonEye } from "./eye.js";
+import { lakes, names as quarterNames, quarter as quarterBlocks, quarterAt, yards } from "./districts.js";
+import { southQuarter } from "./quarter.js";
+import { speedwayScene } from "./speedway.js";
 
 export function city(scene, pavement, phase, sunDir, clock) {
   let seed = {uk:37,pk:89,in:54,us:173}[region];
@@ -45,7 +48,13 @@ export function city(scene, pavement, phase, sunDir, clock) {
     obstacles = [],
     dummy = new T.Object3D();
   const palette = [0xa89985, 0x7b868f, 0xaaa698, 0x465667, 0xb48368, 0x687b85];
-  function group(x, z, name="") {
+  // `gates` are the openings in the pavement of a yard; nothing stands there.
+  // A group called "tall" can be seen from the other side of town.
+  function group(x, z, name="", { gates } = {}) {
+    const inGate = (u, v) => gates.some(([side, at]) => {
+      const out = side === "e" ? u : side === "w" ? -u : side === "s" ? v : -v;
+      return out > 47 && Math.abs((side === "e" || side === "w" ? v : u) - at) < 7.4;
+    });
     const root = new T.Group();
     root.name=name;
     root.position.set(x, 0, z);
@@ -53,6 +62,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
     chunks.push(root);
     const batches = new Map();
     function box(color, u, y, v, w, h, l, m = stone, geo = cube, rotation = 0) {
+      if (root.clearing && inGate(u, v)) return;
       const key = m.uuid + geo.uuid;
       if (!batches.has(key)) batches.set(key, { m, geo, items: [] });
       batches.get(key).items.push({ color, u, y, v, w, h, l, rotation });
@@ -192,10 +202,12 @@ export function city(scene, pavement, phase, sunDir, clock) {
   const quay = waterfront(scene, { group, random, street, board, stone, round });
   for (const {west,east,north,south} of grids) for (let z=north+60; z<south; z+=block) {
     for (let x = west+60; x < east; x += block) {
-      const { root, box, tree, bush, palmTree, furniture, lamp, finish } = group(x, z);
+      const kind = quarterAt(x, z), yard = kind && yards.find((y) => y.x === x && y.z === z);
+      const { root, box, tree, bush, palmTree, furniture, lamp, finish } = group(x, z, "", yard || (kind === "market" ? { gates: [["e", 0]] } : kind === "fair" ? { gates: [["w", 0]] } : kind === "coaster" ? { gates: [["e", 14]] } : {}));
+      root.clearing = !!yard || ["market", "fair", "coaster"].includes(kind);
       const hood = region === "uk" && hoodBlock(x, z);
       const workshop = x === 180 && z === -60;
-      const park = parkAt(x,z), site = siteAt(x,z);
+      const park = parkAt(x,z), site = kind === "stadium" ? "stadium" : kind || siteAt(x,z);
       if(site==="terminal"){
         buildSite(site,box,round);
         for(const side of [-1,1])for(let k=0;k<4;k++)lamp(-49,side*(22+k*8),-1);
@@ -205,7 +217,11 @@ export function city(scene, pavement, phase, sunDir, clock) {
       if(site==="lodge")board(scene,"RUNWAY   /   HOTEL",x+33.2,27,z,22,3.6,Math.PI/2,"#10445b");
       if(site==="station")board(scene,"SOUTH   STATION",x,9.8,z+33.4,23,2.1,0,"#0f4253");
       if(site==="museum")board(scene,"KINGSTON   •   AVIATION MUSEUM",x,11,z+5.8,33,2.9,0,"#123857");
-      box(0x958d83, 0, 0.01, 0, 102, 0.2, 102);
+      if (!yard) {
+        root.clearing = false;
+        box(0x958d83, 0, 0.01, 0, 102, 0.2, 102);
+        root.clearing = !!kind && kind !== "stadium";
+      }
       for (let side of [-1, 1]) {
         for (let k = -40; k <= 40; k += 40) {
           // Keep the central promenade clear in front of landmark buildings.
@@ -255,21 +271,31 @@ export function city(scene, pavement, phase, sunDir, clock) {
           }
           if (!site || k) tree(k + 4, side * 48);
         }
+        if (yard) continue;
+        root.clearing = false;
         box(0xded6c7, side * 50.8, 0.12, 0, 0.35, 0.04, 102);
         box(0xded6c7, 0, 0.12, side * 50.8, 102, 0.04, 0.35);
+        root.clearing = !!kind && kind !== "stadium";
       }
       if (site) {
-        if (site !== "civic") buildSite(site,box,round,(u,v,w,l)=>obstacles.push({x:x+u,z:z+v,w:w/2+.3,l:l/2+.3}));
+        if (site !== "civic" && (!kind || kind === "stadium")) buildSite(site,box,round,(u,v,w,l)=>obstacles.push({x:x+u,z:z+v,w:w/2+.3,l:l/2+.3}));
       } else if (hood) {
         homes.push(...buildHouses(scene, x, z, { box, tree, bush }, { stone, roof, bulb, round }, (u, v, w, l) => obstacles.push({ x: x + u, z: z + v, w: w / 2 + 0.3, l: l / 2 + 0.3 })));
       } else if (park) {
+        const lake = lakes.some((l) => l.x === x && l.z === z);
         for (let u of [-23, 23])
           for (let v of [-23, 23]) {
             box(0x3d4f26, u, 0.12, v, 43, 0.05, 43);
-            lawns.push({ x: x + u, z: z + v, w: 43, l: 43, y: 0.145 });
+            lawns.push({ x: x + u, z: z + v, w: 43, l: 43, y: 0.145, pond: lake && { x, z } });
           }
-        for (let j = 0; j < 48; j++)
-          tree(random() * 84 - 42, random() * 84 - 42);
+        if (lake) {
+          pond(root, box, round);
+          for (const v of [-11, 0, 11]) obstacles.push({ x, z: z + v, w: v ? 48 : 60, l: 17 });
+        }
+        for (let j = 0; j < 48; j++) {
+          const u = random() * 84 - 42, v = random() * 84 - 42;
+          if (!lake || Math.hypot(u / 36, v / 27) > 1.06) tree(u, v);
+        }
       } else {
         const historic = region==="uk" ? (x<300 || (z>0 && x<720)) && !(x<-600 && z<-900 && (x+z)%240===0) : region==="pk" ? x<420 : Math.hypot(x - 600, z - 120) < 112;
         // Kingston has a second cluster of towers on the east side, at Eden Walk.
@@ -452,19 +478,6 @@ export function city(scene, pavement, phase, sunDir, clock) {
                 box(color, face + i * 0.75, 4.75, v + l * 0.42, 1.5, 1.2, 0.16);
                 box(0xf2f4f5, face + i * 0.75, 4.75, v + l * 0.42, 1.28, 0.98, 0.18);
                 box(color, face + i * 0.75, 4.75, v + l * 0.42, 1.05, 0.5, 0.2);
-                for (const sign of [-1, 1]) {
-                  const bay = v + sign * (l * 0.25 + 0.9),
-                    wide = l * 0.5 - 2.7;
-                  box(0x0e1519, front - i * 0.02, 1.55, bay, 0.2, 2.35, wide + 0.24);
-                  box(0x554a3b, front + i * 0.1, 1.6, bay, 0.02, 2.05, wide, bulb);
-                  box(color, front + i * 0.14, 0.42, bay, 0.12, 0.5, wide + 0.1);
-                  for (let q = 0; q < 9; q++) {
-                    const at = bay + ((q + 0.5) / 9 - 0.5) * wide,
-                      tall = 0.3 + ((q * 7 + style * 3) % 5) * 0.11;
-                    if (q % 4 === 1) box([color, 0xf4f1ea, 0x2a3138][(q + style) % 3], front + i * 0.13, 1.75, at, 0.03, 1.25, 0.82);
-                    else box([color, 0xd9a441, 0x3c6e8f, 0xb84a3c, 0x5c7d4a][(q + style) % 5], front + i * 0.15, 0.68 + tall / 2, at, 0.1, tall, 0.42);
-                  }
-                }
                 // Something on the pavement to walk past.
                 box(color, front + i * 3.1, 0.62, v + 3.6, 0.07, 1, 0.66);
                 box(0xf4f1ea, front + i * 3.1, 0.66, v + 3.6, 0.08, 0.72, 0.54);
@@ -603,6 +616,9 @@ export function city(scene, pavement, phase, sunDir, clock) {
   }
   const town = civic(scene, { group, board, stone, round });
   obstacles.push(...town.solid);
+  const solid = (x, z, w, l) => obstacles.push({ x, z, w: w / 2 + 0.3, l: l / 2 + 0.3 });
+  const quarter = southQuarter(scene, { group, board, stone, round, walls, bulb, phase, solid });
+  const track = speedwayScene(scene, { group, board, round, bulb, solid, clock, phase });
   // One instanced draw for fascia lettering across all the shops.
   const fascia = document.createElement("canvas"),
     rows = businesses.length + 2;
@@ -698,9 +714,11 @@ export function city(scene, pavement, phase, sunDir, clock) {
   shops.push(...town.doors, ...homes);
   const eye = region === "uk" ? kingstonEye(scene, { x: 1020, z: -540 }, phase) : null;
   signs(scene);
+  // The new quarter has its names on the buildings.
+  const signed = new Set([...quarterBlocks.map((q) => q.name), quarterNames.speedway]);
   limits(scene);
   for (const [name, { x, z }] of Object.entries(places)) {
-    if (name === "Garage" || name==="Airport" || name==="Big Ben") continue;
+    if (name === "Garage" || name==="Airport" || name==="Big Ben" || signed.has(name)) continue;
     const canvas = document.createElement("canvas");
     canvas.width = 512;
     canvas.height = 100;
@@ -749,6 +767,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
     shops,
     quay,
     screen: town.screen,
+    track,
     buildings: obstacles,
     walkable: (x, z) =>
       (region==="uk" ? x>=entrance && x<entrance+96 && Math.abs(z-aisle)<48 : x>=entrance-8)
@@ -760,6 +779,7 @@ export function city(scene, pavement, phase, sunDir, clock) {
       blades(camera, !economy);
       town.update(camera);
       eye?.update(performance.now() / 1000);
+      quarter.update(camera, performance.now() / 1000);
       updateTower?.(camera,hour,economy);
       bulb.color.setScalar(1.1 + Math.max(0, -phase.value) * 3.25);
       lettering.color.setScalar(0.8 + Math.max(0, -phase.value) * 0.56);
@@ -768,11 +788,12 @@ export function city(scene, pavement, phase, sunDir, clock) {
           root.position.x - camera.x,
           root.position.z - camera.z,
         );
-        root.visible = distance < (economy ? 264 : 540);
+        const tall = root.name === "tall";
+        root.visible = distance < (tall ? 1500 : economy ? 264 : 540);
         if (!root.visible) continue;
         for (const batch of root.children) {
           batch.visible =
-            !batch.userData.detail ||
+            tall || !batch.userData.detail ||
             distance < (economy ? 154 : batch.userData.small ? 240 : 290);
           // Small things only throw a shadow in the sharp layer near the camera.
           batch.castShadow = batch.material !== bulb && distance < (batch.userData.detail ? (batch.userData.small ? 210 : 128) : 330);
@@ -780,4 +801,34 @@ export function city(scene, pavement, phase, sunDir, clock) {
       }
     },
   };
+}
+
+// A park lake with a stone edge, lily pads and a little jetty.
+const PEBBLE = new T.SphereGeometry(0.5, 9, 6);
+const POND = new T.MeshStandardMaterial({ color: 0x1d4a4c, roughness: 0.05, metalness: 0.35 });
+function pond(root, box, round) {
+  const shore = (a, grow = 0) => {
+    const k = 1 + 0.07 * Math.sin(a * 3 + 0.6) + 0.05 * Math.sin(a * 5 + 2);
+    return [Math.cos(a) * (31 * k + grow), Math.sin(a) * (22 * k + grow)];
+  };
+  const shape = new T.Shape();
+  for (let i = 0; i < 96; i++) shape[i ? "lineTo" : "moveTo"](...shore((i / 96) * Math.PI * 2));
+  const water = new T.Mesh(new T.ShapeGeometry(shape).rotateX(Math.PI / 2).rotateX(Math.PI), POND);
+  water.position.y = 0.21;
+  water.receiveShadow = true;
+  root.add(water);
+  for (let i = 0; i < 110; i++) {
+    const a = (i / 110) * Math.PI * 2,
+      [u, v] = shore(-a, 0.35),
+      s = 1.5 + 0.5 * Math.sin(i * 7.3);
+    box([0x8f8a7e, 0x9d978a, 0x7f7b71][i % 3], u, 0.2, v, s * 1.15, 0.62, s, undefined, PEBBLE);
+  }
+  for (let i = 0; i < 26; i++) {
+    const a = i * 2.4,
+      [u, v] = shore(-a, -3.2 - (i % 4) * 0.9);
+    box(i % 5 ? 0x4d8a3c : 0x5f9c48, u, 0.225, v, 0.9 + (i % 3) * 0.25, 0.02, 0.9 + (i % 3) * 0.25, undefined, round);
+    if (i % 5 === 0) box(0xf2c6d8, u, 0.3, v, 0.24, 0.14, 0.24, undefined, round);
+  }
+  for (let i = 0; i < 26; i++) box(i % 2 ? 0x8a6a48 : 0x7d5f40, 0, 0.62, 30 - i * 0.62, 3, 0.09, 0.56);
+  for (const s of [-1.45, 1.45]) for (let i = 0; i < 6; i++) box(0x5c4630, s, 0.7, 29.6 - i * 3, 0.2, 1.5, 0.2, undefined, round);
 }

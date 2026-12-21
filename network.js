@@ -1,9 +1,10 @@
+import { names, onEstate } from "./districts.js";
 import { laneSign, world, region } from "./world.js";
 
-// Kingston's street grid is twice as wide as the other cities', so everything
+// Kingston's street grid is wider than the other cities', so everything
 // east of it (the motorway, the bypasses and the towns they lead to) starts
 // SHIFT metres further out.
-export const cityEast = region === "uk" ? 1440 : 720,
+export const cityEast = region === "uk" ? 1440 : 1080,
   SHIFT = cityEast - 720;
 export const junction = { x: cityEast, z: 0 },
   motorwayEnd = { x: 4320 + SHIFT, z: 0 },
@@ -74,6 +75,7 @@ export function segment(x, z, margin = 0) {
 export function roadInfo(x, z) {
   const edge = segment(x, z);
   if (edge?.dir) return { name: "Country Road", limit: 60 };
+  if (!edge && onEstate(x, z)) return { name: names.speedway, limit: 200 };
   if (edge?.name) return { name: edge.name, limit: divided(x, edge) ? 70 : 30 };
   return divided(x)
     ? { name: world.road, limit: 70 }
