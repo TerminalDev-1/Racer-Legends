@@ -150,13 +150,13 @@ Up close a person is drawn in full by `pedestrian.js`, out to 18 m and up to ten
 
 ## Loading
 
-A road sign with moving chevrons sits over the game, blurred, while it loads. When you switch lives, the last picture of the city stays behind them. Every shader the first frames need, shadows and reflections included, is compiled at once on the graphics driver's own threads (`warmup.js`) instead of one after another inside the first frame, which about halves the wait.
+A white panel with moving chevrons sits over the game while it loads. When you switch lives, a blurred last picture of the city stays behind it. Every shader the first frames need, shadows and reflections included, is compiled at once on the graphics driver's own threads (`warmup.js`) instead of one after another inside the first frame, which about halves the wait.
 
 ## Five lives
 
-The game starts at a direction sign with five places to go. Behind it is the real city, with a scene for each life: the funfair, the docks at night, the police station, the bus station, and a street outside the stadium with two cruisers. **↑**, **↓** or **1 – 5** picks one and **Enter** starts it; with the mouse, the first click shows a life and the second starts it. You can switch later from the pause screen (**P**). Each life has its own wallet, cars, police record, medals and dents.
+The game starts at a tray with five lives to pick from. Behind it is the real city, with a scene for each life: the funfair, the docks at night, the police station, the bus station, and a street outside the stadium with two cruisers. **↑**, **↓** or **1 – 5** picks one and **Enter** starts it; with the mouse, the first click shows a life and the second starts it. You can switch later from the pause screen (**P**). Each life has its own wallet, cars, police record, medals and dents.
 
-`menu.js` is the sign and `lobby.js` sets the scenes. The scenes borrow the headlight of your own car, because a new light would make every shader compile again.
+`menu.js` is the tray and `lobby.js` sets the scenes. The scenes borrow the headlight of your own car, because a new light would make every shader compile again.
 
 **Reset progress**, at the bottom right, wipes every life back to a fresh start: wallets, cars, dents, warrants, court dates, news and messages. Press it twice (or **Delete** twice) within four seconds; the first press turns it red and asks again. `wipe()` in `mode.js` clears every `racer-` and `pacific-` key except the chosen life.
 
@@ -288,7 +288,7 @@ Rings on the road, and dots on the map, mark a place with something to do. Stop 
 
 ## The screen
 
-Everything on the screen is drawn as a road sign, in the colours of the country you are in. Money, place and time are at the top left, a street map that turns with you is at the bottom left with the name of the street under it (`chart.js`), and the speed, the limit and any damage are at the bottom right. `signs.css` holds the colours, `hud.css` the driving screen, `menu.css` the menu and `phone.css` the phone.
+Everything on the screen looks like moulded white plastic, like the switches in a car. Panels are thick slabs with a side you can see, buttons are keys that go down when you press them, maps and text fields are sunk into the panel they belong to, and money is on a yellow number plate. The main button takes its colour from the country you are in. None of it blurs the game behind it, which would cost frames. Money, place and time are at the top left, a street map that turns with you is at the bottom left with the name of the street under it (`chart.js`), and the speed, the limit and any damage are at the bottom right. `shell.css` holds the colours and the materials, `hud.css` the driving screen, `events.css` the events board, races and results, `menu.css` the menu and `phone.css` the phone.
 
 In a window narrower than about 1020 pixels the controls get the bottom to themselves, the map and the dial stand on them, and messages hang under each other at the top. `fit.js` measures whatever changes size, so nothing lands on top of anything else.
 

@@ -337,7 +337,7 @@ export function shade(w = 3.7, l = 6) {
       depthWrite: false,
       vertexShader: "varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
       fragmentShader:
-        "varying vec2 v;void main(){vec2 q=abs(v-.5);gl_FragColor=vec4(.025,.01,.035,.95*(1.-smoothstep(.3,.5,length(pow(q,vec2(4.)))>0.?pow(dot(q*q,q*q),.25):0.)));}",
+        "varying vec2 v;void main(){vec2 q=abs(v-.5);gl_FragColor=vec4(.013,.014,.016,.95*(1.-smoothstep(.3,.5,length(pow(q,vec2(4.)))>0.?pow(dot(q*q,q*q),.25):0.)));}",
     }),
   );
   o.position.y = 0.025;

@@ -58,12 +58,12 @@ const el = (tag, name, text) => {
   return e;
 };
 
-// The menu is a road sign: five places to go, and the city behind it shows
-// where each of them leads.
+// The menu is a slab with five keys, and the city behind it shows where each
+// of them leads.
 export function menu({ opened, closed, leaving, look }) {
   const root = document.getElementById("menu"),
     list = root.querySelector(".lives"),
-    sign = root.querySelector(".gantry");
+    deck = root.querySelector(".deck");
   let on = -1;
   const rows = lives.map((life, i) => {
     const row = el("button", "life " + life.id),
@@ -144,9 +144,9 @@ export function menu({ opened, closed, leaving, look }) {
     get open() {
       return !root.hidden;
     },
-    // The share of the window the sign covers, counted from the left.
+    // The share of the window the slab covers, counted from the left.
     get taken() {
-      const share = sign.getBoundingClientRect().right / innerWidth;
+      const share = deck.getBoundingClientRect().right / innerWidth;
       return share > 0.75 ? 0 : share;
     },
     show() {

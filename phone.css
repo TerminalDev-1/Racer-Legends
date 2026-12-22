@@ -1,33 +1,39 @@
-/* The phone. The case and the home screen follow the rest of the game: flat
-   signs in the colours road signs use for that kind of place. */
+/* The phone: a white one, thick, with a metal edge. The screen is light, and
+   what you can press on it stands up like everything else. */
 #phone {
   position: fixed;
   z-index: 6;
-  right: 3vw;
-  top: 50%;
-  transform: translateY(-50%);
-  width: min(346px, 48vh, 93vw);
+  right: calc(var(--gap) + 3px);
+  bottom: calc(var(--gap) + 4px);
+  width: var(--phone);
   aspect-ratio: 0.52;
   overflow: hidden;
-  color: #f4f7f5;
-  background: var(--night);
-  border: 6px solid #050707;
-  border-radius: 11% / 5.7%;
-  box-shadow: 0 0 0 1.5px #59635f, 0 24px 60px #000b;
-  font: 600 clamp(10px, min(2.1vh, 4vw), 15px)/1.35 Barlow, sans-serif;
+  color: var(--ink);
+  background: linear-gradient(#f7f9fa, #e6ebee);
+  border: 7px solid #fbfcfc;
+  border-radius: 12.5% / 6.5%;
+  box-shadow: 0 0 0 1px #98a4ab, 0 0 0 3px #dfe5e8, 0 0 0 4px #8a969d, 0 5px 0 4px #7a868d, 0 10px 8px 2px #0b121659, 0 24px 44px #0b121680;
+  font: 600 calc(var(--phone) / 23.2)/1.35 Barlow, sans-serif;
+  animation: say 0.22s ease-out;
+}
+/* The glass sits a little lower than the edge around it. */
+#phone::after {
+  content: "";
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  border-radius: 10.6% / 5.4%;
+  box-shadow: inset 0 0 0 1px #0b121640, inset 0 3px 7px #0b121638;
+  pointer-events: none;
 }
 #phone * {
   touch-action: pan-y;
 }
 #phone button {
   flex: none;
-  border: none;
   padding: 0;
   font: inherit;
   white-space: normal;
-}
-#phone button:active {
-  transform: scale(0.97);
 }
 .phoneHead {
   position: absolute;
@@ -65,7 +71,7 @@
 }
 #pageTitle {
   flex: 1;
-  font: 700 1.9em/1 var(--narrow);
+  font: 700 1.9em/1.1 var(--narrow);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -73,32 +79,28 @@
 #phone .osBar button {
   display: grid;
   place-items: center;
-  width: 1.7em;
-  height: 1.7em;
+  width: 1.75em;
+  height: 1.65em;
+  padding-bottom: 0.1em;
   font-size: 1.35em;
   line-height: 1;
-  color: #fff;
-  background: var(--night-2);
-  border-radius: 0.35em;
-}
-#phone .osBar button:hover {
-  background: #fff;
-  color: var(--on-plate);
+  border-radius: 0.4em;
 }
 .appScreen {
   position: absolute;
   inset: 13.5% 0 5%;
   overflow: hidden;
 }
-/* ---- Home screen: a direction sign with the city on it ---- */
+/* ---- Home screen ---- */
 #home {
   display: flex;
   flex-direction: column;
-  gap: 1.15em;
-  padding: 0 6%;
+  gap: 1.2em;
+  padding: 0.2em 6% 0;
 }
-#phone:has(#home:not([hidden])) #pageTitle {
-  visibility: hidden;
+/* Home has nowhere to go back to, so its name moves to the edge. */
+#phone:has(#home:not([hidden])) #goHome {
+  display: none;
 }
 .lock {
   display: grid;
@@ -113,157 +115,153 @@
 #forecast {
   font-size: 1.05em;
   line-height: 1.25;
-  color: var(--mist);
+  color: var(--ink-2);
 }
 #phone #balanceCard,
 .walletCard {
   display: grid;
   justify-items: start;
   justify-content: start;
-  gap: 0.25em;
+  gap: 0.35em;
   height: auto;
   width: 100%;
-  padding: 1em 1.2em 1em;
+  padding: 0.95em 1.2em 1em;
   text-align: left;
   color: #fff;
-  background: var(--sign);
-  border-radius: 0.7em;
-  box-shadow: inset 0 0 0 3px var(--sign), inset 0 0 0 5px var(--edge);
+  background: radial-gradient(120% 130% at 12% 0, #ffffff47, #ffffff00 55%), var(--main);
+  border-radius: 1em;
+  box-shadow: var(--main-lift);
 }
 #balanceCard b,
 .walletCard b {
-  padding: 0.12em 0.32em 0.06em;
-  border-radius: 0.15em;
-  background: var(--plate);
-  color: var(--on-plate);
+  padding: 0.14em 0.32em 0.06em;
+  border-radius: 0.17em;
   font: 800 2.3em/1.05 var(--narrow);
   font-variant-numeric: tabular-nums;
 }
-.homeCard b {
-  background: none;
-  color: #fff;
+.walletCard.homeCard {
+  margin-bottom: 1em;
+}
+.walletCard.homeCard b {
   padding: 0;
   font-size: 1.9em;
-}
-#balanceCard span,
-.walletCard span {
-  font-size: 1em;
 }
 .apps {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 1.1em 0.4em;
+  gap: 1.05em 0.4em;
 }
 #phone .apps button {
   position: relative;
-  display: flex;
   flex-direction: column;
-  gap: 0.45em;
+  gap: 0.6em;
   width: 100%;
   height: auto;
   background: none;
-  color: #fff;
-  font-size: 1em;
+  box-shadow: none;
 }
 .apps svg {
-  width: 4.3em;
-  height: 4.3em;
+  width: 4.2em;
+  height: 4.2em;
   padding: 1em;
-  border-radius: 0.65em;
-  stroke-width: 2;
-  background: var(--app, #0a5fb0);
-  color: var(--ink, #fff);
-  box-shadow: inset 0 0 0 2px var(--app, #0a5fb0), inset 0 0 0 3.5px var(--ink, #fff);
-}
-.apps button:hover svg {
-  filter: brightness(1.15);
+  border-radius: 1.05em;
+  color: var(--icon, #fff);
+  background: linear-gradient(color-mix(in srgb, var(--app), #fff 30%), var(--app) 62%);
+  box-shadow: inset 0 1.5px 0 #ffffff8c, inset 0 0 0 1px #0000001f, 0 3px 0 color-mix(in srgb, var(--app), #000 38%), 0 5px 7px #0b121652;
 }
 .apps [data-page="events"] {
-  --app: #7a4a26;
+  --app: #8a5226;
+}
+.apps [data-page="maps"] {
+  --app: #1668c4;
 }
 .apps [data-page="jobs"] {
-  --app: #ffc21c;
-  --ink: #111413;
+  --app: #ffbf14;
+  --icon: #14191c;
 }
 .apps [data-page="news"] {
   --app: #d32a26;
 }
 .apps [data-page="wallet"] {
-  --app: #00704c;
+  --app: #0b8259;
 }
 .apps [data-page="cars"] {
-  --app: #f4f5f1;
-  --ink: #111413;
+  --app: #edf1f3;
+  --icon: #14191c;
 }
 .apps [data-page="homes"] {
-  --app: #5a6663;
+  --app: #5a6970;
 }
 .apps [data-page="texts"] {
-  --app: #1f8f4d;
+  --app: #1f9d53;
 }
 .apps [data-page="texts"].unread:after {
   content: "";
   position: absolute;
-  top: -0.25em;
-  right: 0.35em;
-  width: 0.95em;
-  height: 0.95em;
+  top: -0.3em;
+  right: 0.2em;
+  width: 1.1em;
+  height: 1.1em;
   border-radius: 50%;
-  background: var(--stop);
-  box-shadow: 0 0 0 2px var(--night);
+  background: var(--alarm);
+  box-shadow: 0 0 0 2px #fff, 0 3px 4px #0b121680;
 }
 #phone .novaLaunch,
 #phone #talk {
   height: 3.2em;
   gap: 0.7em;
-  color: #fff;
-  background: var(--night-2);
-  border-radius: 0.6em;
+  border-radius: 0.8em;
 }
 #phone .novaLaunch {
   margin-top: auto;
-  margin-bottom: 0.6em;
+  margin-bottom: 0.9em;
   justify-content: flex-start;
   padding: 0 0.9em;
 }
 #phone .novaLaunch span:last-child {
   margin-left: auto;
-  color: var(--mist);
-}
-#phone .novaLaunch:hover,
-#phone #talk:hover {
-  background: #26322f;
+  color: var(--ink-2);
 }
 /* ---- Maps ---- */
 #maps {
-  color: var(--on-plate);
+  top: 12.6%;
+  bottom: 0;
   background: #e6e9e9;
+}
+/* As tall as it is drawn, or its names are stretched. */
+#map {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: pointer;
 }
 #sheet {
   position: absolute;
   bottom: 0;
   width: 100%;
-  padding: 1.1em 1.1em 1.4em;
-  background: #fff;
-  border-radius: 0.9em 0.9em 0 0;
+  padding: 1.1em 1.1em 2.9em;
+  background: var(--slab);
+  border-radius: 1.2em 1.2em 0 0;
+  box-shadow: inset 0 2px 0 #fff, 0 -3px 12px #0b121647;
+}
+.tripRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6em;
+  margin-bottom: 0.95em;
 }
 #trip {
   font: 700 1.75em/1.05 var(--narrow);
 }
 #distance {
   margin-top: 0.2em;
-  color: #55615d;
+  color: var(--ink-2);
 }
 #phone #speak {
   width: 3.1em;
-  height: 3.1em;
-  flex-shrink: 0;
-  color: #fff;
-  background: var(--sign);
-  border-radius: 0.6em;
-}
-#phone #speak.active {
-  background: var(--stop);
+  height: 2.9em;
+  border-radius: 0.7em;
 }
 #directory summary,
 #phone #cancelRoute {
@@ -273,45 +271,43 @@
   cursor: pointer;
   list-style: none;
   text-align: center;
-  color: #fff;
-  background: var(--sign);
-  border-radius: 0.55em;
-}
-#phone #cancelRoute {
-  background: var(--stop);
+  border-radius: 0.65em;
 }
 #places {
-  max-height: 13em;
+  max-height: 14em;
+  margin-top: 0.9em;
   overflow: auto;
+  padding: 0 0.9em;
+  background: var(--well);
+  border-radius: 0.7em;
+  box-shadow: var(--well-sink);
+  scrollbar-width: thin;
 }
-#places button {
+#phone #places button {
   width: 100%;
   height: 2.7em;
   justify-content: flex-start;
-  color: var(--on-plate);
   background: none;
   border-radius: 0;
-  box-shadow: 0 1px #dfe4e1;
+  box-shadow: 0 1px #0b12161f;
 }
-#places button:hover {
-  background: #eef2ef;
+#phone #places button:last-child {
+  box-shadow: none;
 }
 /* ---- Lists ---- */
 .scrollApp,
 #messages {
   overflow-y: auto;
-  padding: 0 6%;
-  color-scheme: dark;
+  padding: 0.2em 6% 1em;
   scrollbar-width: thin;
-  scrollbar-color: #ffffff38 transparent;
 }
 .scrollApp h2 {
-  margin: 0.7em 0 0.3em;
+  margin: 0.8em 0 0.3em;
   font: 700 1.7em/1.1 var(--narrow);
 }
 .scrollApp p {
   margin: 0.3em 0 0.9em;
-  color: var(--mist);
+  color: var(--ink-2);
 }
 #phone .shift,
 .receipt {
@@ -321,15 +317,14 @@
   gap: 0.8em;
   width: 100%;
   height: auto;
-  margin: 0.5em 0;
-  padding: 0.85em 0.95em;
+  margin: 0 0 0.8em;
+  padding: 0.75em 0.95em 0.8em;
   text-align: left;
-  color: #fff;
-  background: var(--night-2);
-  border-radius: 0.6em;
+  border-radius: 0.8em;
 }
-#phone .shift:hover {
-  background: #26322f;
+.receipt {
+  background: #ffffffb8;
+  box-shadow: inset 0 0 0 1px #0b121617;
 }
 .shift > div:first-child {
   flex: 1;
@@ -337,61 +332,50 @@
 }
 .shift span {
   display: block;
-  margin-top: 0.2em;
-  color: var(--mist);
+  margin-top: 0.15em;
+  color: var(--ink-2);
   font-size: 0.9em;
+}
+#phone .shift.current span {
+  color: #e2f3eb;
 }
 .shift b,
 .receipt b {
-  padding: 0.2em 0.42em 0.12em;
-  border-radius: 0.2em;
-  background: var(--plate);
-  color: var(--on-plate);
+  padding: 0.24em 0.42em 0.14em;
+  border-radius: 0.25em;
   font: 800 1.2em/1 var(--narrow);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-#phone .shift.current {
-  background: var(--sign);
-}
-#phone .shift.house:disabled {
-  opacity: 0.55;
-}
 .shift.place b {
-  background: none;
-  color: #fff;
   padding: 0;
   font-weight: 700;
 }
 .discs {
   display: flex;
-  gap: 0.35em;
+  gap: 0.45em;
 }
 .discs i {
-  width: 1.05em;
-  height: 1.05em;
-  border-radius: 50%;
-  background: var(--medal, transparent);
-  box-shadow: 0 0 0 1.5px #ffffff66;
+  width: 1.15em;
+  height: 1.15em;
 }
 #phone .quit {
   width: 100%;
   height: 2.8em;
-  color: #ff9d93;
-  background: none;
+  color: var(--stop);
 }
 .carCard {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 18px;
-  background: var(--night);
-  border-radius: 10px;
+  gap: 13px;
+  padding: 18px 18px 22px;
 }
 .scrollApp .carCard {
-  margin-bottom: 10px;
-  padding: 13px;
-  background: var(--night-2);
+  margin-bottom: 14px;
+  padding: 13px 13px 17px;
+  background: var(--key);
+  border-radius: 13px;
+  box-shadow: var(--key-lift);
 }
 .carHead {
   display: flex;
@@ -404,99 +388,81 @@
   font: 700 25px/1.05 var(--narrow);
 }
 .carHead span,
-#phone .carCard p,
 .carCard p {
   margin: 0;
-  color: var(--mist);
+  color: var(--ink-2);
   font-size: 14px;
 }
 .carHead strong {
-  padding: 4px 8px 2px;
-  border-radius: 4px;
-  background: var(--plate);
-  color: var(--on-plate);
+  padding: 5px 8px 3px;
+  border-radius: 5px;
   font: 800 20px/1 var(--narrow);
   white-space: nowrap;
 }
 .carHead strong.mine {
-  background: var(--sign);
   color: #fff;
+  background: var(--main);
+  box-shadow: inset 0 1px 0 #ffffff73, 0 2px 0 var(--sign-deep);
+}
+.carCard .pcNote {
+  color: #00603f;
 }
 .carStats {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px 16px;
   font-size: 13px;
-  color: var(--mist);
+  color: var(--ink-2);
 }
 .carStats i {
   display: block;
-  height: 5px;
+  height: 8px;
   margin-top: 4px;
-  background: linear-gradient(90deg, #fff var(--full), #ffffff26 var(--full));
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--sign-lit) var(--full), var(--well) var(--full));
+  box-shadow: inset 0 1px 3px #0b12164d, 0 1px 0 #fff;
 }
 .carColors {
   display: flex;
-  gap: 9px;
+  gap: 11px;
 }
 .carCard .carColors button,
 #phone .carCard .carColors button {
-  width: 34px;
-  height: 34px;
+  width: 33px;
+  height: 33px;
   flex: none;
   min-width: 0;
   padding: 0;
   border-radius: 50%;
-  border: 2px solid #ffffff3d;
+  box-shadow: inset 0 5px 6px -2px #ffffff80, inset 0 -5px 7px -2px #0006, inset 0 0 0 1px #0003, 0 3px 4px #0b121666;
 }
 .carCard .carColors button.on,
 #phone .carCard .carColors button.on {
-  border-color: #fff;
-  box-shadow: 0 0 0 3px var(--plate);
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
 }
 .carCard .carGo,
 #phone .carCard .carGo {
   width: 100%;
-  height: 44px;
-  justify-content: center;
-  color: var(--on-plate);
-  background: #fff;
-  border-radius: 7px;
-}
-.carCard .carGo:disabled,
-#phone .carCard .carGo:disabled {
-  color: var(--mist);
-  background: #ffffff14;
+  height: 43px;
 }
 
-
-#map {
-  width: 100%;
-  height: 76%;
-  display: block;
-  cursor: pointer;
-}
-.tripRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  margin-bottom: 0.85em;
-}
 #phone #homeLine {
   position: absolute;
   bottom: 0;
   left: 24%;
   height: 5%;
   width: 52%;
+  z-index: 3;
   background: none;
+  box-shadow: none;
 }
 #homeLine:before {
   content: "";
   width: 75%;
   height: 4px;
   border-radius: 20px;
-  background: white;
+  background: var(--ink);
 }
 .orb {
   position: relative;
@@ -507,9 +473,7 @@
   overflow: hidden;
   isolation: isolate;
   background: #fff8ec;
-  box-shadow:
-    0 0 0 1px #ffffffb0,
-    0 0 14px #fff1dc99;
+  box-shadow: 0 0 0 1px #0b121626, 0 3px 5px #0b12164d;
 }
 .orb:before,
 .orb:after {
@@ -549,45 +513,47 @@
 #nova {
   display: grid;
   grid-template-rows: auto 1fr auto auto;
-  gap: 0.55em;
+  gap: 0.75em;
 }
 #novaEngine {
   text-align: center;
-  color: #a8c0ec;
-  font-size: 0.83em;
+  color: var(--ink-2);
+  font-size: 0.87em;
+}
+#messages p,
+#textLog .msg {
+  margin: 0;
+  width: fit-content;
+  max-width: 88%;
+  padding: 0.62em 0.85em;
+  border-radius: 1em 1em 1em 0.25em;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #0b12161a, 0 2px 3px #0b121626;
+  font-size: 0.97em;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
 }
 #messages p {
   margin: 0.6em auto 0.6em 0;
-  padding: 0.85em;
-  width: fit-content;
-  max-width: 94%;
-  background: #fff8ec;
-  color: #262033;
-  border-radius: 0.7em 0.7em 0.7em 0.15em;
-  font-weight: 500;
-  overflow-wrap: anywhere;
 }
-#messages p.mine {
+#messages p.mine,
+#textLog .msg.mine {
   margin-left: auto;
   margin-right: 0;
-  background: #ffffff1f;
-  color: #f6faff;
-  border-radius: 0.7em 0.7em 0.15em 0.7em;
+  color: #fff;
+  background: linear-gradient(#3b82f6, #1b62dc);
+  box-shadow: inset 0 1px 0 #ffffff59, 0 2px 3px #0b121640;
+  border-radius: 1em 1em 0.25em 1em;
 }
 #phone #messages button {
   height: auto;
-  padding: 0.64em 0.9em;
-  margin: 0.25em 0;
-  border-radius: 1.25em;
-  background: #152137;
-  color: #bfcbff;
-  border: 1px solid #a3b8ff50;
+  padding: 0.6em 0.95em;
+  margin: 0.25em 0 0.75em;
+  border-radius: 0.8em;
 }
 #phone #messages button.proposal {
-  display: block;
-  background: var(--plate);
-  border: 0;
-  color: #152226;
+  background: var(--plated);
+  box-shadow: var(--plate-lift);
 }
 #messages .typing:after {
   content: "";
@@ -597,7 +563,7 @@
   margin-left: 0.2em;
   vertical-align: -0.12em;
   border-radius: 0.2em;
-  background: #fff;
+  background: var(--ink);
   animation: blink 0.9s ease-in-out infinite;
 }
 @keyframes blink {
@@ -606,46 +572,47 @@
   }
 }
 #phone #talk {
-  width: 80%;
-  margin: auto;
+  width: 88%;
+  margin: 0 auto 0.2em;
   height: 2.95em;
-}
-#phone #talk.active {
-  background: #9a304e;
 }
 #askForm {
   display: flex;
-  background: #ffffff12;
-  margin: 0 5%;
-  padding: 0.32em;
-  border-radius: 1.8em;
+  margin: 0 6% 0.7em;
+  padding: 0.35em;
+  background: var(--well);
+  border-radius: 0.9em;
+  box-shadow: var(--well-sink);
 }
 #askText {
   font: inherit;
   width: 0;
   flex: 1;
   user-select: text;
-  color: white;
+  color: var(--ink);
   padding: 0 0.65em;
   background: none;
   border: 0;
   outline: none;
 }
+#askForm:focus-within {
+  outline: 3px solid var(--sign-lit);
+  outline-offset: 1px;
+}
 #askText::placeholder {
-  color: #b0c1dd;
+  color: var(--ink-2);
 }
 #phone #askForm button {
-  width: 1.7em;
-  height: 1.7em;
-  background: #f4f6ff;
-  color: #19243a;
-  border-radius: 50%;
+  width: 1.75em;
+  height: 1.65em;
+  border-radius: 0.5em;
   font-size: 1.35em;
 }
 #novaButton .orb {
-  width: 28px;
-  height: 28px;
+  width: 27px;
+  height: 27px;
 }
+/* ---- News ---- */
 #news .tvSet {
   position: sticky;
   top: 0;
@@ -653,7 +620,10 @@
   border-radius: 0.8em;
   overflow: hidden;
   background: #000;
-  box-shadow: 0 0.6em 1.6em #0008;
+  box-shadow: 0 0 0 4px #20282c, 0 0.5em 1em #0b121673;
+}
+#news {
+  padding-top: 5px;
 }
 #news .tvSet canvas {
   display: block;
@@ -662,14 +632,16 @@
 }
 #news .tvSays {
   min-height: 4.2em;
-  margin: 0.8em 0.2em 0.4em;
+  margin: 1em 0.2em 0.4em;
   line-height: 1.4;
+  color: var(--ink);
 }
 #news .story {
-  margin: 0 0 0.7em;
-  border-radius: 0.8em;
+  margin: 0 0 1em;
+  border-radius: 0.9em;
   overflow: hidden;
-  background: #ffffff12;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #0b12161a, 0 2px 0 #b9c2c7, 0 4px 7px #0b121638;
 }
 #news .story img {
   display: block;
@@ -678,12 +650,11 @@
   object-fit: cover;
 }
 #news .story > div {
-  padding: 0.7em 0.9em 0.8em;
+  padding: 0.7em 0.9em 0.85em;
 }
 #news .story span {
-  color: #ff8c9a;
-  font-size: 0.8em;
-  letter-spacing: 0.05em;
+  color: #b3170f;
+  font-size: 0.87em;
 }
 #news .story b {
   display: block;
@@ -693,17 +664,14 @@
 }
 #news .story p {
   margin: 0;
-  color: #c9d3e2;
-  font-size: 0.9em;
+  font-size: 0.93em;
 }
+/* ---- Texts ---- */
 #texts {
   display: flex;
   flex-direction: column;
-  padding: 0.45em 0.75em 0.6em;
-  gap: 0.55em;
-}
-#texts[hidden] {
-  display: none;
+  padding: 0.2em 5% 0.7em;
+  gap: 0.7em;
 }
 #textLog {
   flex: 1;
@@ -711,133 +679,87 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.4em;
-  padding-right: 0.2em;
-  color-scheme: dark;
-  scrollbar-color: #ffffff38 transparent;
+  gap: 0.5em;
+  padding: 0.2em 0.3em 0.4em;
+  scrollbar-width: thin;
 }
 #textLog .textEmpty {
   margin: auto 0.6em;
   text-align: center;
-  color: #9cb0c9;
-  font-size: 0.88em;
+  color: var(--ink-2);
   line-height: 1.45;
 }
 #textLog .textFrom {
   margin: 0.45em 0 0 0.25em;
-  font-size: 0.74em;
-  letter-spacing: 0.04em;
-  color: #8ea5c2;
+  font-size: 0.87em;
+  color: var(--ink-2);
 }
 #textLog .msg {
-  margin: 0;
-  max-width: 86%;
   align-self: flex-start;
-  padding: 0.58em 0.82em;
-  border-radius: 0.7em 0.7em 0.7em 0.15em;
-  background: #ffffff1a;
-  color: #f0f5fa;
-  font-size: 0.88em;
-  line-height: 1.38;
 }
 #textLog .msg.mine {
   align-self: flex-end;
-  border-radius: 0.7em 0.7em 0.15em 0.7em;
-  background: #1665ec;
-  color: #fff;
 }
 #textLog .msg.typing {
-  color: #a9bed8;
-  
+  color: var(--ink-2);
 }
 #textReplies {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45em;
+  gap: 0.65em 0.5em;
   justify-content: flex-end;
+  padding-bottom: 0.3em;
 }
 #phone #textReplies .textReply {
   height: auto;
   line-height: 1.25;
   padding: 0.55em 0.92em;
-  border-radius: 1.1em;
-  background: #27c76f28;
-  border: 1px solid #27c76f78;
-  color: #b7ffda;
-  font-size: 0.85em;
-  cursor: pointer;
+  border-radius: 0.8em;
 }
-#phone #textReplies .textReply:hover {
-  background: #27c76f45;
-}
-#textLog .thread {
-  flex: none;
-  height: auto;
-  display: flex;
-  align-items: center;
+#phone #textLog .thread {
   gap: 0.7em;
   width: 100%;
-  padding: 0.6em 0.55em;
-  border: 0;
-  border-bottom: 1px solid #ffffff14;
-  border-radius: 0;
-  background: none;
-  color: #f0f5fa;
+  height: auto;
+  margin-bottom: 0.25em;
+  padding: 0.55em 0.75em 0.6em 0.65em;
   text-align: left;
-  cursor: pointer;
-}
-#textLog .thread:hover {
-  background: #ffffff0d;
+  border-radius: 0.8em;
 }
 #textLog .avatar,
 #textToast .avatar {
   flex: none;
   display: grid;
   place-items: center;
-  width: 2.3em;
-  height: 2.3em;
+  width: 2.4em;
+  height: 2.4em;
   border-radius: 50%;
   color: #fff;
+  box-shadow: inset 0 4px 5px -2px #ffffff80, inset 0 -4px 6px -2px #00000059, 0 2px 3px #0b12164d;
   font-weight: 800;
-  font-size: 0.95em;
 }
 #textLog .threadBody {
   min-width: 0;
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 0.15em;
-}
-#textLog .threadBody b {
-  font-size: 0.92em;
+  gap: 0.1em;
 }
 #textLog .threadLast {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: #9cb0c9;
-  font-size: 0.8em;
+  color: var(--ink-2);
+  font-size: 0.9em;
 }
 #textLog .thread.unread .threadLast {
-  color: #e8f0fa;
-  font-weight: 600;
+  color: var(--ink);
+  font-weight: 700;
 }
 #textLog .thread.unread:after {
   content: "";
   flex: none;
-  width: 0.6em;
-  height: 0.6em;
+  width: 0.7em;
+  height: 0.7em;
   border-radius: 50%;
-  background: #1d8cf8;
-}
-#phone #messages button {
-  background: #ffffff0f;
-  border: 1px solid #ffffff1f;
-  color: #e6edf4;
-}
-#phone #messages button:hover {
-  border-color: #fff;
-}
-.homeCard b {
-  font-size: 1.35em;
+  background: #1b74ee;
 }

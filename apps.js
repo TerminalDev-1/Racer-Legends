@@ -1,5 +1,5 @@
 import {fare} from "./travel.js";
-import { currency, world, worlds } from "./world.js";
+import { currency, money, world, worlds } from "./world.js";
 import {tripReporter,routeRequest,meters,duration} from "./copilot.js";
 import {speechOrder,normalizedSpeech} from "./speech.js";
 import { shortcut, sky, compound, wishes } from "./intent.js";
@@ -161,7 +161,7 @@ export function apps(act, life, api, show) {
       list.replaceChildren();
       const card = add(list, "div", "", "walletCard");
       add(card, "span", world.city + " · City account");
-      add(card, "b", currency + state.cash);
+      add(card, "b", money(state.cash));
       add(
         card,
         "span",
@@ -387,7 +387,7 @@ export function apps(act, life, api, show) {
     // The stranger stays on top: that one can get you out of the country.
     rows.unshift({
       name: STRANGER,
-      last: { from: last?.from, text: esc.typing ? "typing…" : last?.text ?? "If the heat gets too high, text me." },
+      last: { from: last ? last.from : STRANGER, text: esc.typing ? "typing…" : last?.text ?? "If the heat gets too high, text me." },
       unread: !!esc.typing || (!!last?.from && !seenStranger),
     });
     if (!rows.some((r) => r.unread)) document.querySelector('.apps [data-page="texts"]')?.classList.remove("unread");
@@ -841,7 +841,7 @@ export function apps(act, life, api, show) {
         ? meters(s.remaining) + " left to " + s.route + ", " + duration(s.remaining / (s.onFoot ? 2.5 : 15)) + "."
         : "No trip running. Name a place and the car sets off.";
     if (/(?:what.*balance|how much (?:money|cash)|am i (?:broke|rich)|what.*(?:fines|tickets)|how many tickets)/.test(q))
-      return "You have " + currency + state.cash + ", " + state.shifts + " finished shifts and " + state.tickets + " tickets.";
+      return "You have " + money(state.cash) + ", " + state.shifts + " finished shifts and " + state.tickets + " tickets.";
     if (/police|cops?\b|chas|pulled over|pull me over|ticket|fined|speed limit/.test(q))
       return police.phase === "chase"
         ? "They're " + police.range + " m back. Stop for three seconds, or stay more than " + police.lead + " m ahead until they lose you."
@@ -997,7 +997,7 @@ export function apps(act, life, api, show) {
       set("lockClock", $("localTime").textContent);
       set(
         "forecast",
-        world.city + " · " + api.state().weather.split("·").at(-1).trim(),
+        api.state().weather.split("·").at(-1).trim(),
       );
       if (!$("news").hidden) {
         const says = $("news").querySelector(".tvSays");
@@ -1005,7 +1005,7 @@ export function apps(act, life, api, show) {
         if (says && says.textContent !== line) says.textContent = line;
       }
       if (!$("texts").hidden && (thread === STRANGER ? life.escape.typing : gossip.typing) !== lastTyping) renderTexts();
-      set("homeCash", currency + state.cash);
+      set("homeCash", money(state.cash));
       set(
         "homeShift",
         criminal

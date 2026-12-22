@@ -317,7 +317,7 @@ export function traffic(scene, { civilians = true } = {}) {
   );
   const metal=instanced(kit.chrome,alloy,90), policeHubs=instanced(kit.rim,alloy,360);
   const shadow=instanced(new T.PlaneGeometry(1.89,4.52).rotateX(-Math.PI/2).translate(0,.019,0),
-    new T.MeshBasicMaterial({color:0x050817,transparent:true,opacity:.35,depthWrite:false}),90);
+    new T.MeshBasicMaterial({color:0x08090a,transparent:true,opacity:.35,depthWrite:false}),90);
   const parts = wheel(0.33, 0.22, 7);
   const tires = instanced(merge([parts.tire, parts.disc]), trim, 500),
     hubs = instanced(parts.rim, alloy, 500),

@@ -251,8 +251,10 @@ export function cinema(renderer, scene, camera, street, cabin, car, sky, water) 
             col/=count;
           }
         }
-        vec2 t=2./pixels;
-        float open=.25*(texture2D(aoMap,st+t).r+texture2D(aoMap,st-t).r+texture2D(aoMap,st+vec2(t.x,-t.y)).r+texture2D(aoMap,st+vec2(-t.x,t.y)).r);
+        // Four reads on the corners between texels cover the whole four by four
+        // pattern evenly. Anywhere else it shows through as a fine weave.
+        vec2 half2=floor(pixels*.5),t=1./half2,mid=floor(st*half2+.5)*t;
+        float open=.25*(texture2D(aoMap,mid+t).r+texture2D(aoMap,mid-t).r+texture2D(aoMap,mid+vec2(t.x,-t.y)).r+texture2D(aoMap,mid+vec2(-t.x,t.y)).r);
         // What little light gets into a corner has picked up some colour there,
         // and light straight from the sun or a lamp does not care.
         open=mix(open,1.,.55*smoothstep(.5,2.6,dot(col,vec3(.3,.5,.2))));

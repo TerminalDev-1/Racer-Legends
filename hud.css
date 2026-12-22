@@ -1,71 +1,12 @@
-/* Everything on the screen while you play. Signs carry what the road has to
-   say, dark panels carry conversations, yellow plates carry money. */
-@import "@fontsource/barlow/latin-700.css";
-* {
-  box-sizing: border-box;
-  user-select: none;
-  touch-action: none;
-}
-[hidden] {
-  display: none !important;
-}
+/* Everything on the screen while you play. shell.css says what it is made of,
+   this file says where it goes. */
 body {
-  margin: 0;
-  overflow: hidden;
-  color: #fff;
-  background: #0c1110;
-  font: 600 15px/1.3 Barlow, sans-serif;
-  --gap: clamp(14px, 1.9vw, 36px);
+  --gap: clamp(14px, 1.9vw, 30px);
+  --dial: clamp(156px, 13.4vw, 204px);
+  --phone: min(346px, 93vw, calc((100vh - 2 * var(--gap) - 76px) * 0.52));
+  --middle: 50%;
   /* fit.js measures --purse, --over, --notice, --low and --alert. */
-  --prompt: max(24vh, calc(var(--gap) + 88px + var(--alert, 0px)));
-}
-body > canvas {
-  position: fixed;
-  inset: 0;
-  z-index: -2;
-}
-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  height: 43px;
-  padding: 0 15px;
-  cursor: pointer;
-  color: #fff;
-  background: var(--night-2);
-  border: 0;
-  border-radius: 7px;
-  font: 700 15px Barlow, sans-serif;
-}
-button:hover {
-  color: var(--on-plate);
-  background: #fff;
-}
-button:focus-visible,
-input:focus-visible {
-  outline: 3px solid var(--plate);
-  outline-offset: 2px;
-}
-svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linejoin: round;
-}
-kbd {
-  display: inline-grid;
-  place-items: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 7px;
-  border-radius: 4px;
-  color: var(--on-plate);
-  background: #fff;
-  font: 700 13px/1 Barlow, sans-serif;
-  text-shadow: none;
+  --prompt: max(24vh, calc(var(--gap) + 100px + var(--alert, 0px)));
 }
 
 /* ---- Top left: money, time, what is coming ------------------------------- */
@@ -83,95 +24,91 @@ body > header > * {
 .purse {
   display: grid;
   justify-items: start;
-  gap: 8px;
-  max-width: 28vw;
+  gap: 7px;
+  max-width: 27vw;
+  padding: 10px 15px 11px 11px;
 }
 #cityStatus {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
-  text-shadow: 0 1px 4px #000c;
+  gap: 6px 11px;
+}
+#cityStatus:empty {
+  display: none;
 }
 #cityStatus b {
   padding: 7px 11px 4px;
-  border-radius: 5px;
-  color: var(--on-plate);
-  background: var(--plate);
-  box-shadow: 0 4px 14px #0005;
+  border-radius: 6px;
   font: 800 28px/1 var(--narrow);
   font-variant-numeric: tabular-nums;
-  text-shadow: none;
 }
 #conditions {
-  font-size: 15px;
-  text-shadow: 0 1px 4px #000d;
+  padding-left: 3px;
+  font-size: 14.5px;
+  color: var(--ink-2);
   white-space: pre-wrap;
 }
 #courtDate {
   height: auto;
+  margin-bottom: 3px;
   padding: 8px 12px;
   text-align: left;
   line-height: 1.25;
-  background: var(--night);
-  box-shadow: inset 5px 0 var(--plate);
-  padding-left: 17px;
-}
-#courtDate:hover {
-  background: #fff;
+  background: var(--plated);
+  box-shadow: var(--plate-lift);
 }
 #courtDate.now {
-  background: var(--stop);
-  box-shadow: none;
+  color: #fff;
+  background: var(--alarm);
+  box-shadow: var(--alarm-lift);
 }
 #backlog {
-  padding: 8px 12px;
-  border-radius: 7px;
-  background: var(--night);
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: var(--well);
+  box-shadow: var(--well-sink);
   pointer-events: none;
 }
 
 /* ---- Top right ------------------------------------------------------------ */
 body > header nav {
   display: flex;
-  gap: 5px;
-  padding: 5px;
-  border-radius: 11px;
-  background: #0c1110d1;
+  gap: 7px;
+  padding: 8px 8px 11px;
 }
 nav button {
   position: relative;
   width: 40px;
-  height: 40px;
+  height: 38px;
   padding: 0;
-  background: none;
 }
 nav button.active {
-  color: var(--on-plate);
   background: #fff;
+  box-shadow: inset 0 0 0 2.5px var(--sign-lit), 0 3px 0 var(--sign-deep), 0 4px 5px #0b12164d;
 }
 nav #novaButton {
   width: auto;
   gap: 8px;
-  padding: 0 13px 0 7px;
+  padding: 0 13px 0 6px;
 }
 #novaButton.unread:after,
 #gps.unread:after,
 #gps.live:after {
   content: "";
   position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 11px;
-  height: 11px;
-  border-radius: 6px;
-  background: var(--stop);
-  box-shadow: 0 0 0 2px #0c1110;
+  top: -4px;
+  right: -4px;
+  width: 13px;
+  height: 13px;
+  border-radius: 7px;
+  background: var(--alarm);
+  box-shadow: 0 0 0 2px #fff, 0 3px 4px #0b121680;
 }
 #gps.live:after {
   content: "LIVE";
-  top: -4px;
-  right: -4px;
+  top: -7px;
+  right: -8px;
   width: auto;
   height: auto;
   padding: 1px 4px;
@@ -179,7 +116,9 @@ nav #novaButton {
   font: 800 10px/13px Barlow, sans-serif;
 }
 #sound.off {
-  opacity: 0.45;
+  color: var(--ink-2);
+  background: var(--well);
+  box-shadow: var(--key-down);
 }
 #pause .play,
 #pause.play .bars {
@@ -194,22 +133,20 @@ nav #novaButton {
   position: absolute;
   z-index: 6;
   top: var(--gap);
-  left: 50%;
-  width: min(560px, 42vw);
+  left: var(--middle);
+  width: min(560px, 40vw);
   transform: translateX(-50%);
   display: grid;
   justify-items: center;
-  gap: 10px;
+  gap: 15px;
   pointer-events: none;
 }
 #notice {
   max-width: 100%;
-  padding: 9px 16px;
-  border-radius: 7px;
+  padding: 9px 17px 10px;
   text-align: center;
   text-wrap: balance;
   white-space: pre-wrap;
-  background: #0c1110e0;
   opacity: 0;
   transform: translateY(-6px);
   transition: opacity 0.25s, transform 0.25s;
@@ -222,42 +159,32 @@ body.texting #notice {
   visibility: hidden;
 }
 #chaseHud {
-  padding: 12px 18px 9px;
-  border-radius: 9px;
-  background: #c33a12;
-  box-shadow: inset 0 0 0 3px #c33a12, inset 0 0 0 5px #fff, 0 10px 30px #0008;
+  padding: 13px 20px 11px;
   font: 700 clamp(19px, 1.9vw, 26px)/1 var(--narrow);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 #chaseHud.hot {
-  background: #b3140f;
-  box-shadow: inset 0 0 0 3px #b3140f, inset 0 0 0 5px #fff, 0 10px 30px #0008;
-}
-#chaseHud.over {
-  background: #111413;
-  box-shadow: inset 0 0 0 3px #111413, inset 0 0 0 5px #fff, 0 10px 30px #0008;
+  color: #fff;
+  background: var(--alarm);
+  box-shadow: inset 0 2px 0 #ffffff80, inset 0 -5px 7px -4px #0005, 0 4px 0 var(--stop-deep), 0 6px 0 #5d0b06, 0 9px 5px #0b12164d, 0 18px 30px #0b12164a;
 }
 #novaLive {
   display: flex;
   align-items: center;
   gap: 12px;
   max-width: 100%;
-  padding: 10px 16px 11px 12px;
-  color: var(--on-plate);
-  background: #fff;
-  border-radius: 10px;
-  box-shadow: 0 10px 30px #0006;
+  padding: 10px 14px 12px 12px;
   line-height: 1.35;
 }
 #novaLive .orb {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
 }
 #novaLive b {
   display: block;
   font-size: 13px;
-  color: #5b6662;
+  color: var(--ink-2);
 }
 #novaLive.in,
 #textToast.in {
@@ -272,30 +199,24 @@ body.texting #notice {
 #novaOffer {
   flex: none;
   height: 38px;
+  margin-left: 4px;
   pointer-events: auto;
-  background: var(--sign);
   white-space: nowrap;
-}
-#novaOffer:hover {
-  color: #fff;
-  background: var(--sign-deep);
 }
 #textToast {
   position: absolute;
   z-index: 30;
-  left: 50%;
+  left: var(--middle);
   top: calc(var(--over, 50px) - var(--notice, 38px));
-  translate: 0 0;
   transform: translateX(-50%);
   width: min(420px, 92vw);
   height: auto;
   gap: 12px;
-  padding: 11px 15px;
+  padding: 11px 15px 13px 12px;
   text-align: left;
-  color: #fff;
-  background: var(--night);
-  border-radius: 10px;
-  box-shadow: 0 14px 40px #0009;
+}
+#textToast:active:enabled {
+  box-shadow: var(--slab-small);
 }
 #textToast .toastBody {
   flex: 1;
@@ -308,7 +229,7 @@ body.texting #notice {
   justify-content: space-between;
 }
 #textToast small {
-  color: var(--mist);
+  color: var(--ink-2);
   font-size: 13px;
 }
 #textToast .toastText {
@@ -319,10 +240,9 @@ body.texting #notice {
   font-weight: 600;
   line-height: 1.35;
 }
-
 /* A text takes the place of the notice, unless Ara is talking under it. */
 body:has(#novaLive:not([hidden])) #textToast {
-  top: calc(var(--over, 4px) + 8px);
+  top: calc(var(--over, 4px) + 14px);
 }
 
 /* ---- Bottom left: the map and the street you are on ------------------------- */
@@ -330,14 +250,25 @@ body:has(#novaLive:not([hidden])) #textToast {
   position: absolute;
   left: var(--gap);
   bottom: var(--gap);
-  width: clamp(200px, 17vw, 270px);
+  width: clamp(212px, 18vw, 284px);
   display: grid;
-  gap: 0;
+  padding: 8px;
 }
 #chart {
+  position: relative;
   overflow: hidden;
-  border-radius: 9px 9px 0 0;
-  box-shadow: 0 0 0 3px #fff, 0 12px 34px #0007;
+  border-radius: 9px;
+}
+/* The edge of the hole the map lies in. */
+#chart::after,
+#radarMap::after,
+#news .tvSet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 3px 7px #0b121673, inset 0 0 0 1px #0b121633;
+  pointer-events: none;
 }
 #chart canvas {
   display: block;
@@ -345,29 +276,29 @@ body:has(#novaLive:not([hidden])) #textToast {
   height: auto;
 }
 #street {
-  position: relative;
-  padding: 7px 12px 5px;
+  padding: 8px 6px 2px;
   overflow: hidden;
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #111413;
-  background: #fff;
-  border-radius: 0 0 9px 9px;
-  box-shadow: 0 0 0 3px #fff;
   font: 700 21px/1.1 var(--narrow);
 }
 body.duty #chart {
   display: none;
 }
 body.duty #street {
-  border-radius: 7px;
+  padding: 4px 6px 2px;
+}
+/* Nothing in it: indoors there is no map and no street. */
+body.duty #corner:has(#street[hidden]) {
+  visibility: hidden;
 }
 #voiceReadout {
-  margin-bottom: 14px;
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 13px);
+  width: 100%;
   overflow: hidden;
-  border-radius: 8px;
-  background: var(--night);
 }
 #voiceStatus {
   padding: 9px 13px 2px;
@@ -377,12 +308,12 @@ body.duty #street {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--mist);
+  color: var(--ink-2);
   font-size: 14px;
 }
 #level {
   width: 0;
-  height: 4px;
+  height: 5px;
   background: var(--go);
   transition: width 0.08s;
 }
@@ -390,27 +321,25 @@ body.duty #street {
 /* ---- Bottom middle: what you can do ------------------------------------------ */
 body > footer {
   position: absolute;
-  left: 50%;
-  bottom: var(--gap);
+  left: var(--middle);
+  bottom: calc(var(--gap) + 4px);
   transform: translateX(-50%);
   display: grid;
   justify-items: center;
-  gap: 12px;
+  gap: 16px;
 }
 .controls {
   display: flex;
-  gap: 4px;
-  padding: 5px;
-  border-radius: 12px;
-  background: #0c1110d1;
+  gap: 8px;
+  padding: 8px 8px 11px;
 }
 .controls button {
+  white-space: nowrap;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   min-width: 66px;
   height: 50px;
   padding: 0 8px;
-  background: none;
   font-size: 13px;
   line-height: 1;
 }
@@ -418,27 +347,23 @@ body > footer {
   flex-direction: row;
   gap: 8px;
   min-width: 108px;
-  color: #fff;
-  background: var(--sign);
   font-size: 16px;
 }
-.controls #voice:hover {
-  background: var(--sign-deep);
-}
+/* On, it stays down, with a light in it. */
 .controls #voice[aria-pressed="true"] {
-  color: var(--on-plate);
-  background: #fff;
-  box-shadow: inset 0 0 0 3px var(--go);
+  color: var(--ink);
+  background: #effaf4;
+  translate: 0 3px;
+  box-shadow: inset 0 0 0 3px var(--go), inset 0 3px 8px #0b121640;
 }
 #tip {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px 14px;
-  max-width: 44vw;
+  gap: 9px;
+  padding: 8px 13px 9px;
+  white-space: nowrap;
+  font-size: 14px;
   opacity: 0;
   pointer-events: none;
-  text-shadow: 0 1px 5px #000d;
 }
 #tip.fresh {
   animation: tips 16s linear;
@@ -467,52 +392,48 @@ body > footer {
   position: fixed;
   z-index: 2;
   white-space: nowrap;
-  box-shadow: 0 8px 26px #0007;
 }
 #interact,
 #crime {
-  left: 50%;
+  left: var(--middle);
   bottom: var(--prompt);
-  height: 46px;
-  padding: 0 20px;
+  height: 47px;
+  padding: 0 20px 0 13px;
+  border-radius: 12px;
   transform: translateX(-50%);
   font-size: 17px;
 }
 #interact {
-  color: var(--on-plate);
-  background: #fff;
+  background: var(--slab);
+  box-shadow: var(--slab-small);
 }
-#interact:hover {
-  background: var(--plate);
+#interact kbd,
+#crime kbd {
+  height: 27px;
+  min-width: 27px;
+  font-size: 15px;
+}
+#interact:active:enabled {
+  box-shadow: var(--key-down);
 }
 #crime {
-  bottom: calc(var(--prompt) + 56px);
-  background: var(--stop);
+  bottom: calc(var(--prompt) + 62px);
 }
 #crime.bail {
-  background: var(--night);
-}
-#crime:hover {
-  color: var(--on-plate);
-  background: #fff;
+  background: var(--main);
+  box-shadow: var(--main-lift);
 }
 #leaveRoom {
   right: var(--gap);
-  top: 22%;
-  background: var(--night);
-}
-#leaveRoom:hover {
-  background: #fff;
+  top: calc(var(--gap) + 82px);
 }
 #patrolAlert {
   position: absolute;
-  left: 50%;
-  bottom: calc(var(--gap) + 78px);
+  left: var(--middle);
+  bottom: calc(var(--gap) + 96px);
   transform: translateX(-50%);
   overflow: hidden;
-  padding: 10px 18px;
-  border-radius: 7px;
-  background: #0c1110eb;
+  padding: 10px 19px 11px;
   font-size: 17px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -525,12 +446,12 @@ body:has(#roadside:not([hidden])) #tip {
   display: none;
 }
 .pursuit #patrolAlert {
-  background: linear-gradient(90deg, #d51d24 0 7px, transparent 7px calc(100% - 7px), #2163e8 calc(100% - 7px)), #0c1110eb;
-  padding-inline: 24px;
+  background: linear-gradient(90deg, #e0242b 0 8px, transparent 8px calc(100% - 8px), #2163e8 calc(100% - 8px)), var(--slab);
+  padding-inline: 25px;
 }
 #patrolAlert.countdown {
-  background: linear-gradient(90deg, var(--plate) var(--remaining), #ffffff24 var(--remaining)) bottom left / 100% 5px no-repeat, #0c1110eb;
-  padding-bottom: 14px;
+  background: linear-gradient(90deg, var(--stop) var(--remaining), #0b121626 var(--remaining)) bottom left / 100% 6px no-repeat, var(--slab);
+  padding-bottom: 16px;
 }
 body:before {
   content: "";
@@ -557,60 +478,104 @@ body:before {
 #meter {
   position: absolute;
   right: var(--gap);
-  bottom: calc(var(--gap) - 6px);
+  bottom: calc(var(--gap) - 4px);
   display: flex;
   align-items: flex-end;
-  gap: 14px;
+  gap: 13px;
 }
+/* A metal ring, a white face sunk into it, a needle, and a cap over the middle
+   with the number on it. */
 #dial {
   position: relative;
-  width: clamp(142px, 12.5vw, 190px);
+  width: var(--dial);
   aspect-ratio: 1;
   display: grid;
   place-content: center;
   justify-items: center;
   border-radius: 50%;
-  background: radial-gradient(#0c1110d9 62%, #0c1110a6 70%);
+  background: conic-gradient(from 210deg, #8f9ba2, #f9fbfc 12%, #ffffff 22%, #b3bdc3 38%, #87939a 50%, #e8edef 66%, #ffffff 78%, #a9b4ba 92%, #8f9ba2);
+  box-shadow: inset 0 0 0 1px #ffffffb3, 0 5px 0 #8a969d, 0 7px 0 #66727a, 0 11px 7px #0b121659, 0 20px 32px #0b121659;
   container-type: inline-size;
+}
+#dial::before {
+  content: "";
+  position: absolute;
+  inset: 4.6%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 38%, #ffffff, #e9eef0 72%);
+  box-shadow: inset 0 5px 10px #0b121659, inset 0 0 0 1.5px #0b12164d;
 }
 #dial svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  stroke-width: 11;
+}
+#dial path {
+  stroke-linecap: butt;
 }
 #dial .track {
-  stroke: #ffffff30;
-  stroke-dasharray: 0.9 1.6;
+  stroke: #263036;
+  stroke-width: 9;
+  stroke-dasharray: 0.6 1.888;
 }
-#dial .level {
-  stroke: #fff;
-  stroke-dasharray: calc(var(--level, 0) * 100px) 200px; /* Firefox wants the unit */
+#dial .long {
+  stroke: #14191c;
+  stroke-width: 14;
+  stroke-dasharray: 0.9 9.055;
+}
+#dial .top {
+  stroke: #e2352a;
+  stroke-width: 15;
+  stroke-dasharray: 0 87 13;
+}
+#dial .needle {
+  position: absolute;
+  left: 48.6%;
+  top: 7.5%;
+  width: 2.8%;
+  height: 42.5%;
+  border-radius: 40% 40% 0 0 / 12% 12% 0 0;
+  background: linear-gradient(90deg, #ff5b4d 50%, #b9170d 50%);
+  box-shadow: 2px 3px 3px #0b121659;
+  transform-origin: 50% 100%;
+  transform: rotate(calc(-135deg + var(--level, 0) * 270deg));
+  will-change: transform;
+}
+#dial .cap {
+  position: absolute;
+  inset: 20%;
+  border-radius: 50%;
+  background: linear-gradient(#ffffff, #eff3f4 55%, #d9e0e3);
+  box-shadow: inset 0 2px 0 #ffffff, inset 0 0 0 1px #ffffff, 0 2px 0 #aab5bb, 0 5px 8px #0b121666;
+}
+#speed,
+#action,
+#unit {
+  position: relative;
 }
 #speed {
-  font: 800 38cqi/0.9 var(--narrow);
+  font: 800 33cqi/0.88 var(--narrow);
   font-variant-numeric: tabular-nums;
 }
 #action {
-  font-size: 9.5cqi;
-  line-height: 1.1;
-  color: var(--mist);
+  font-size: 8.4cqi;
+  line-height: 1.15;
+  color: var(--ink-2);
 }
 #unit {
-  font: 700 9.5cqi/1 Barlow, sans-serif;
+  font: 700 8.4cqi/1 Barlow, sans-serif;
 }
 #limit {
-  width: 62px;
-  height: 62px;
-  margin-bottom: 8px;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 9px;
   display: grid;
   place-content: center;
   justify-items: center;
-  color: #111413;
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px #111413, 0 6px 18px #0005;
+  background: linear-gradient(#ffffff, #eceff1);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4.5px #14191c, 0 3px 0 #a3afb6, 0 4px 0 #7d8990, 0 9px 12px #0b121666;
 }
 #limit span {
   font: 700 11px/1 Barlow, sans-serif;
@@ -620,7 +585,7 @@ body:before {
 }
 .round-signs #limit {
   border-radius: 50%;
-  box-shadow: inset 0 0 0 7px #cb1926, 0 6px 18px #0005;
+  box-shadow: inset 0 0 0 7.5px #d01f2a, inset 0 2px 0 7px #ffffff4d, 0 3px 0 #8c1019, 0 4px 0 #65090f, 0 9px 12px #0b121666;
 }
 .round-signs #limit span {
   display: none;
@@ -634,78 +599,92 @@ body:before {
     scale: 1.1;
   }
 }
+/* Traffic lights are black in real life too. */
 #ahead {
   display: grid;
   place-content: center;
   justify-items: center;
   gap: 4px;
-  width: 29px;
-  height: 66px;
-  margin-bottom: 6px;
-  border-radius: 7px;
-  background: #0c1110;
-  box-shadow: inset 0 0 0 1.5px #ffffff40;
+  width: 31px;
+  height: 70px;
+  margin-bottom: 7px;
+  border-radius: 9px;
+  background: linear-gradient(90deg, #333d42, #161c1f 60%);
+  box-shadow: inset 0 0 0 1.5px #ffffff52, 0 3px 0 #0a0e10, 0 8px 11px #0b121666;
 }
 #ahead i {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
-  background: #ffffff1f;
+  background: #0a0d0f;
+  box-shadow: inset 0 2px 3px #000, 0 1px 0 #ffffff26;
 }
 #ahead b {
   display: none;
 }
 #ahead.red i:nth-child(1) {
-  background: #ff3527;
+  background: radial-gradient(circle at 40% 32%, #ffc2b8, #ff3527 48%);
+  box-shadow: 0 0 7px #ff3527;
 }
 #ahead.amber i:nth-child(2) {
-  background: #ffb020;
+  background: radial-gradient(circle at 40% 32%, #fff0cc, #ffb020 48%);
+  box-shadow: 0 0 7px #ffb020;
 }
 #ahead.green i:nth-child(3) {
-  background: #2be38c;
+  background: radial-gradient(circle at 40% 32%, #d5ffe9, #1fd57f 48%);
+  box-shadow: 0 0 7px #1fd57f;
 }
 #ahead.stop {
-  width: 62px;
-  height: 62px;
+  position: relative;
+  width: 64px;
+  height: 64px;
   border-radius: 0;
-  background: #fff;
+  background: none;
   box-shadow: none;
+  filter: drop-shadow(0 3px 0 #8a969d) drop-shadow(0 5px 5px #0b121680);
+}
+#ahead.stop::before,
+#ahead.stop b {
   clip-path: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%);
+}
+#ahead.stop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #fff;
 }
 #ahead.stop i {
   display: none;
 }
 #ahead.stop b {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: 58px;
+  height: 58px;
   color: #fff;
-  background: #c5251e;
-  clip-path: inherit;
+  background: linear-gradient(#dc3a32, #b81d16);
   font: 800 19px/1 var(--narrow);
 }
 #wear {
   display: grid;
   justify-items: center;
-  gap: 3px;
-  margin-bottom: 6px;
-  text-shadow: 0 1px 4px #000d;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 7px 8px 7px;
 }
 #wear svg {
-  width: 34px;
-  height: 54px;
-  filter: drop-shadow(0 1px 4px #000a);
+  width: 36px;
+  height: 56px;
 }
 #wear path {
-  fill: #0c1110b0;
-  stroke: #fff;
-  stroke-width: 1.4;
-  stroke-linejoin: round;
+  fill: #fff;
+  stroke: var(--ink);
+  stroke-width: 1.5;
   transition: fill 0.3s;
 }
 #wear b {
-  font: 700 16px/1 var(--narrow);
+  font: 700 17px/0.9 var(--narrow);
 }
 
 /* ---- Talking to people ----------------------------------------------------------- */
@@ -716,12 +695,9 @@ body:before {
   position: absolute;
   z-index: 3;
   right: var(--gap);
-  bottom: calc(var(--gap) + clamp(142px, 12.5vw, 190px) + 14px);
-  width: min(470px, 40vw);
-  padding: 17px 20px 19px;
-  background: #0c1110f2;
-  border-radius: 10px;
-  box-shadow: inset 0 6px var(--who, #2f74ff), 0 18px 50px #0009;
+  bottom: calc(var(--gap) + var(--dial) + 18px);
+  width: min(436px, 40vw);
+  padding: 15px 18px 20px;
   animation: say 0.24s ease-out;
 }
 @keyframes say {
@@ -730,59 +706,65 @@ body:before {
     translate: 0 14px;
   }
 }
-#stranger {
-  --who: var(--plate);
-}
-#orderDesk {
-  --who: var(--sign);
-}
 .cell #officer,
 .court #officer,
 .walking:not(.custody) #stranger,
 .walking #roadside,
-.walking #officer {
-  bottom: var(--gap);
+.walking #officer,
+#orderDesk {
+  bottom: calc(var(--gap) + 4px);
 }
 .officerHead,
 .strangerHead,
 .roadsideHead {
   display: flex;
   align-items: center;
-  gap: 9px;
-  min-height: 30px;
+  gap: 10px;
+  min-height: 32px;
+}
+/* The name of whoever is talking, on a badge. */
+.officerHead b,
+.strangerHead b,
+.roadsideHead b {
+  padding: 6px 11px 4px;
+  border-radius: 7px;
+  color: #fff;
+  background: linear-gradient(#4a86ff, #2262e0);
+  box-shadow: inset 0 1px 0 #ffffff80, 0 2px 0 #12398c, 0 4px 5px #0b121640;
+  font: 700 21px/1 var(--narrow);
+}
+.strangerHead b {
+  color: var(--ink);
+  background: var(--plated);
+  box-shadow: var(--plate-lift);
 }
 .officerHead svg,
 .strangerHead svg {
   display: none;
 }
-.officerHead b,
-.strangerHead b,
-.roadsideHead b {
-  font: 700 22px/1.1 var(--narrow);
-}
 #officerPlace,
 .roadsideHead span {
-  color: var(--mist);
+  color: var(--ink-2);
 }
 #strangerClose,
 #endOrder {
   margin-left: auto;
-  height: 30px;
-  padding: 0 12px;
+  height: 31px;
+  padding: 0 13px;
 }
 #officerLine,
 #strangerLine,
 #roadsideLine {
   min-height: 1.4em;
-  margin: 6px 0 0;
+  margin: 11px 2px 0;
   font-size: 19px;
   line-height: 1.4;
   text-wrap: pretty;
 }
 #officerHeard,
 #strangerHeard {
-  margin: 6px 0 0;
-  color: var(--mist);
+  margin: 10px 2px 0;
+  color: var(--ink-2);
 }
 #officerHeard:empty,
 #strangerHeard:empty,
@@ -792,13 +774,16 @@ body:before {
   display: none;
 }
 #roadsideFacts {
-  margin: 8px 0 0;
-  color: var(--plate);
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--well);
+  box-shadow: var(--well-sink);
 }
 #officerReply,
 #strangerReply,
 #roadsideChips {
-  margin-top: 13px;
+  margin-top: 14px;
 }
 #officerChips,
 #strangerChips,
@@ -806,18 +791,18 @@ body:before {
 #choices {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 10px 9px;
 }
 #officerChips,
 #strangerChips {
-  margin-bottom: 8px;
+  margin-bottom: 13px;
 }
 #officerChips {
   min-height: 40px;
 }
 .busy #officerChips,
 .busy #strangerChips {
-  opacity: 0.4;
+  opacity: 0.45;
   pointer-events: none;
 }
 #officerReply button,
@@ -828,104 +813,89 @@ body:before {
   min-height: 42px;
   height: auto;
   padding: 9px 13px;
-  background: #26322f;
-}
-#officerReply button:hover,
-#strangerChips button:hover,
-#roadsideChips button:hover,
-#choices button:hover {
-  background: #fff;
-}
-#roadsideChips button:disabled {
-  opacity: 0.4;
-}
-#roadsideChips .arrest {
-  background: #b3140f;
-}
-#roadside kbd,
-.radarKeys kbd {
-  height: 21px;
-  min-width: 21px;
-  padding: 0 5px;
 }
 #officerText,
 #strangerText {
   width: 100%;
-  padding: 11px 13px;
-  color: #fff;
-  background: #ffffff14;
+  padding: 12px 13px;
+  color: var(--ink);
+  background: var(--well);
   border: 0;
-  border-radius: 7px;
+  border-radius: 9px;
+  box-shadow: var(--well-sink);
   font: inherit;
 }
 #officerText::placeholder,
 #strangerText::placeholder {
-  color: var(--mist);
+  color: var(--ink-2);
 }
 #orderDesk small {
-  display: none;
+  font-size: 14px;
+  color: var(--ink-2);
 }
 #orderDesk h3 {
-  margin: 4px 40px 15px 0;
-  font: 700 25px/1.15 var(--narrow);
+  margin: 3px 40px 16px 0;
+  font: 700 26px/1.15 var(--narrow);
 }
 #endOrder {
   float: right;
-  width: 30px;
+  width: 32px;
   padding: 0;
+  font-size: 18px;
 }
 
 /* ---- The officer's dashboard -------------------------------------------------------- */
 #radar {
   position: absolute;
   right: var(--gap);
-  top: calc(var(--gap) + 64px);
-  width: clamp(230px, 23vw, 340px);
+  top: calc(var(--gap) + 82px);
+  width: clamp(230px, 22vw, 330px);
 }
+/* The map is drawn by the game underneath the page, so this is only a frame. */
 #radarMap {
   position: relative;
+  margin: 0 7px;
   aspect-ratio: 1.28;
-  overflow: hidden;
   border-radius: 10px;
+  box-shadow: 0 0 0 7px #f3f6f7, 0 4px 0 7px #b9c2c7, 0 6px 0 7px #8f9ba2, 0 15px 24px 5px #0b121652;
 }
 #radarMap span {
   position: absolute;
+  z-index: 1;
   transform: translate(-50%, -100%);
-  padding: 1px 6px 2px;
-  border-radius: 4px;
-  background: #0c1110d9;
+  padding: 2px 6px 2px;
+  border-radius: 5px;
+  color: var(--ink);
+  background: var(--tone, #fff);
+  box-shadow: inset 0 1px 0 #ffffff80, 0 2px 3px #0b121680;
   font-size: 12px;
   white-space: nowrap;
 }
 #radarMap span.on {
-  z-index: 1;
+  z-index: 2;
   font-size: 14px;
-  box-shadow: inset 0 0 0 1.5px currentColor;
 }
 #target {
   --tone: #ffa51f;
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 7px;
-  padding: 11px 14px 13px;
+  gap: 13px;
+  margin-top: 25px;
+  padding: 11px 15px 14px;
   overflow: hidden;
-  border-radius: 9px;
-  background: #0c1110eb;
+  border-radius: 13px;
 }
 #target.red {
-  --tone: #ff5a55;
-}
-#target.none {
-  --tone: #b9c7c1;
+  --tone: #e5232f;
 }
 #target svg {
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   fill: var(--tone);
-  stroke: none;
+  stroke: #0b121659;
+  stroke-width: 1;
 }
 #target.none svg {
   display: none;
@@ -935,18 +905,18 @@ body:before {
 }
 #target b {
   display: block;
-  color: var(--tone);
   font: 700 25px/1.05 var(--narrow);
 }
 #target span {
   display: block;
-  margin-top: 2px;
+  margin-top: 1px;
+  color: var(--ink-2);
 }
 #target i {
   position: absolute;
   inset: auto 0 0;
-  height: 5px;
-  background: #ffffff1f;
+  height: 6px;
+  background: #0b121626;
 }
 #target u {
   display: block;
@@ -955,22 +925,26 @@ body:before {
 }
 .radarKeys {
   display: flex;
-  gap: 7px;
-  margin-top: 7px;
+  gap: 10px;
+  margin-top: 16px;
 }
 .radarKeys button {
   flex: 1;
-  height: 40px;
+  height: 42px;
   padding: 0 8px;
-  background: #0c1110eb;
+  border-radius: 11px;
+  background: var(--slab);
+  box-shadow: var(--slab-small);
   white-space: nowrap;
 }
-.radarKeys button:hover {
-  background: #fff;
+.radarKeys button:active:enabled {
+  box-shadow: var(--key-down);
 }
 #siren[aria-pressed="true"] {
   color: #fff;
   background: #2f74ff;
+  translate: 0 2px;
+  box-shadow: inset 0 3px 7px #0006, inset 0 0 0 1px #0003;
   animation: siren 0.7s infinite steps(2, jump-none);
 }
 @keyframes siren {
@@ -991,31 +965,33 @@ body:before {
   left: 0;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   width: max-content;
-  padding: 5px 10px 5px;
-  border-radius: 6px;
-  background: #0c1110e0;
+  padding: 4px 10px 5px 5px;
+  border-radius: 9px;
   translate: -50% -100%;
 }
 #marks b {
-  color: var(--tone);
-  font: 700 19px/1.1 var(--narrow);
-}
-#marks .main {
-  color: #160306;
+  padding: 4px 8px 2px;
+  border-radius: 6px;
   background: var(--tone);
-  font-size: 16px;
+  box-shadow: inset 0 1px 0 #ffffff80;
+  font: 700 19px/1 var(--narrow);
 }
 #marks .main b {
-  color: #160306;
-  font-size: 23px;
+  font-size: 24px;
+}
+#marks .main {
+  font-size: 16px;
 }
 #marks svg {
   display: none;
-  width: 18px;
-  height: 18px;
-  fill: currentColor;
+  width: 19px;
+  height: 19px;
+  margin-left: 4px;
+  fill: var(--tone);
+  stroke: #0b121680;
+  stroke-width: 1.2;
 }
 #marks .out svg {
   display: block;
@@ -1027,57 +1003,55 @@ body:before {
   top: 32%;
   left: 50%;
   z-index: 7;
-  min-width: 300px;
+  min-width: 320px;
+  max-width: calc(100vw - 32px);
   transform: translateX(-50%);
-  padding: 24px 34px 26px;
+  padding: 26px 34px 30px;
   text-align: center;
-  background: var(--sign);
-  border-radius: 14px;
-  box-shadow: inset 0 0 0 4px var(--sign), inset 0 0 0 7px var(--edge), 0 18px 50px #0009;
-  font: 800 52px/1 var(--narrow);
+  font: 800 54px/1 var(--narrow);
 }
 #banner small {
   display: block;
   margin-top: 6px;
+  color: var(--ink-2);
   font: 600 16px/1.3 Barlow, sans-serif;
 }
 #banner div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 9px;
-  margin-top: 16px;
-}
-#banner button {
-  background: #fff;
-  color: var(--on-plate);
-}
-#banner button:hover {
-  background: var(--plate);
+  gap: 12px;
+  margin-top: 19px;
 }
 #guide {
   position: fixed;
   z-index: 8;
   left: 50%;
   top: 50%;
-  width: min(620px, 92vw);
-  max-height: 84vh;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  width: min(660px, 92vw);
+  max-height: 86vh;
   transform: translate(-50%, -50%);
-  padding: 24px 28px;
-  background: #0c1110f7;
-  border-radius: 12px;
-  box-shadow: 0 20px 60px #000a;
-  color-scheme: dark;
-  scrollbar-width: thin;
-  line-height: 1.5;
-  touch-action: pan-y;
-}
-#guide * {
-  touch-action: pan-y;
+  padding: 20px 20px 22px;
 }
 #guide h2 {
-  margin: 0 0 14px;
+  margin: 0 4px 14px;
   font: 700 38px/1 var(--narrow);
+}
+#guide .pages {
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 18px 4px;
+  line-height: 1.5;
+  background: var(--well);
+  border-radius: 12px;
+  box-shadow: var(--well-sink);
+  scrollbar-width: thin;
+}
+#guide .pages,
+#guide .pages * {
+  touch-action: pan-y;
 }
 #guide p {
   margin: 0 0 14px;
@@ -1087,12 +1061,10 @@ body:before {
   display: block;
   font: 700 21px/1.2 var(--narrow);
 }
-#guide button {
-  position: sticky;
-  bottom: 0;
+#guide #close {
+  flex: none;
   width: 100%;
-  background: #fff;
-  color: var(--on-plate);
+  margin-top: 16px;
 }
 #carDesk {
   position: fixed;
@@ -1104,13 +1076,13 @@ body:before {
 }
 #carDesk .carClose {
   position: absolute;
+  z-index: 1;
   top: -14px;
   right: -10px;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   padding: 0;
-  background: #fff;
-  color: var(--on-plate);
+  font-size: 19px;
 }
 #blackout {
   position: fixed;
@@ -1120,6 +1092,9 @@ body:before {
   align-content: center;
   justify-items: center;
   gap: 8px;
+  padding: 0 24px;
+  text-align: center;
+  color: #fff;
   background: #050707;
   opacity: 0;
   pointer-events: none;
@@ -1132,20 +1107,16 @@ body:before {
   font: 800 58px/1 var(--narrow);
 }
 #blackout span {
-  color: var(--mist);
+  color: #c3ced3;
   font-size: 18px;
 }
 #departures {
-  width: min(460px, 92vw);
-  padding: 24px 26px;
-  color: #fff;
-  background: var(--sign);
+  width: min(480px, 92vw);
+  padding: 22px 24px 28px;
   border: 0;
-  border-radius: 14px;
-  box-shadow: inset 0 0 0 4px var(--sign), inset 0 0 0 7px var(--edge), 0 20px 60px #000a;
 }
 #departures::backdrop {
-  background: #05080a99;
+  background: #05080a80;
 }
 #departures h2 {
   margin: 0 0 14px;
@@ -1155,18 +1126,10 @@ body:before {
   width: 100%;
   height: auto;
   min-height: 48px;
-  margin-top: 7px;
+  margin-top: 11px;
   padding: 11px;
-  white-space: pre;
-  background: var(--sign-deep);
+  white-space: pre-wrap;
   font-size: 17px;
-}
-#departures button:disabled {
-  opacity: 0.5;
-}
-#departures button:hover:enabled {
-  color: var(--on-plate);
-  background: #fff;
 }
 #boarding {
   position: absolute;
@@ -1174,9 +1137,7 @@ body:before {
   bottom: 140px;
   transform: translateX(-50%);
   padding: 13px 20px;
-  color: var(--on-plate);
-  background: var(--plate);
-  border-radius: 7px;
+  border-radius: 9px;
   font-size: 17px;
   white-space: pre;
   pointer-events: none;
@@ -1206,9 +1167,37 @@ body:has(#result:not([hidden])) #countdown {
 .reading #interact {
   display: none;
 }
-@media (max-width: 1080px) {
+/* Something to read in the middle of the screen: nothing lies on top of it, and
+   nothing sticks out from under it. */
+body:has(:is(#guide, #board, #result):not([hidden])) :is(#over, #textToast, footer:not(#board *, #result *), #patrolAlert, #interact, #crime) {
+  visibility: hidden;
+}
+body:has(:is(#orderDesk, #carDesk):not([hidden])) #tip {
+  visibility: hidden;
+}
+/* The phone gets the corner of the dial to itself, instead of half of it. */
+body:has(#phone:not([hidden])) :is(#meter, #tip, #radar) {
+  visibility: hidden;
+}
+@media (max-width: 1240px) {
+  body:has(#phone:not([hidden])) {
+    --middle: calc((100vw - var(--phone) - var(--gap)) / 2);
+  }
+  body:has(#phone:not([hidden])) #corner {
+    visibility: hidden;
+  }
+  body:has(#phone:not([hidden])) :is(#over, #textToast) {
+    width: min(420px, calc(100vw - var(--phone) - 3 * var(--gap)));
+  }
+}
+@media (max-width: 1260px) {
   #tip {
     display: none;
+  }
+}
+@media (max-width: 1080px) {
+  body:has(:is(#guide, #board, #result):not([hidden])) :is(#corner, #meter, #radar, .purse) {
+    visibility: hidden;
   }
   .purse {
     max-width: 25vw;
@@ -1221,11 +1210,12 @@ body:has(#result:not([hidden])) #countdown {
    and the dial stand on them, and messages stand on those. */
 @media (max-width: 1020px) {
   body {
-    --row: calc(var(--gap) + 72px);
-    --prompt: calc(var(--row) + var(--low, 150px) + 14px);
+    --row: calc(var(--gap) + 92px);
+    --dial: 128px;
+    --prompt: calc(var(--row) + var(--low, 150px) + 18px);
   }
   #over {
-    top: calc(var(--gap) + max(50px, var(--purse, 50px)) + 10px);
+    top: calc(var(--gap) + max(57px, var(--purse, 57px)) + 16px);
     width: calc(100vw - 2 * var(--gap));
   }
   .purse {
@@ -1246,14 +1236,15 @@ body:has(#result:not([hidden])) #countdown {
     top: calc(var(--over, 200px) + var(--alert, 0px) + 16px);
   }
   body:has(#patrolAlert:not([hidden])) #textToast {
-    top: calc(var(--over, 200px) - var(--notice, 38px) + var(--alert, 0px) + 8px);
+    top: calc(var(--over, 200px) - var(--notice, 38px) + var(--alert, 0px) + 14px);
   }
   #leaveRoom {
     top: max(22%, calc(var(--over, 0px) + 8px));
   }
   #corner {
     bottom: var(--row);
-    width: 148px;
+    width: 158px;
+    padding: 6px;
   }
   #street {
     font-size: 16px;
@@ -1261,9 +1252,6 @@ body:has(#result:not([hidden])) #countdown {
   #meter {
     bottom: var(--row);
     gap: 8px;
-  }
-  #dial {
-    width: 118px;
   }
   #boarding {
     bottom: calc(var(--row) + var(--low, 150px) + 10px);
@@ -1275,7 +1263,7 @@ body:has(#result:not([hidden])) #countdown {
   }
   body:not(.texting):has(#notice.on) #patrolAlert,
   body:has(#novaLive:not([hidden])) #patrolAlert {
-    top: calc(var(--over, 160px) + 8px);
+    top: calc(var(--over, 160px) + 14px);
   }
   #patrolAlert,
   #boarding {
@@ -1300,6 +1288,10 @@ body:has(#result:not([hidden])) #countdown {
   body:has(:is(#officer, #stranger, #roadside, #orderDesk):not([hidden])) :is(#corner, #meter, #marks) {
     visibility: hidden;
   }
+  /* So does the phone, which reaches down to the edge of the window. */
+  body:has(#phone:not([hidden])) :is(#corner, #marks, footer) {
+    visibility: hidden;
+  }
   /* On duty the radar is on the right, so the message goes to the left. */
   #radar {
     width: 200px;
@@ -1312,7 +1304,7 @@ body:has(#result:not([hidden])) #countdown {
   }
   .duty #interact {
     left: var(--gap);
-    bottom: calc(var(--row) + 47px);
+    bottom: calc(var(--row) + 62px);
     height: auto;
     min-height: 46px;
     max-width: calc(100vw - 2 * var(--gap) - 276px);
@@ -1329,8 +1321,17 @@ body:has(#result:not([hidden])) #countdown {
     width: calc(100vw - 2 * var(--gap) - 220px);
     transform: none;
   }
+  .radarKeys {
+    gap: 6px;
+  }
+  .radarKeys button {
+    flex: 1 1 auto;
+    padding: 0 6px;
+    gap: 5px;
+    font-size: 13px;
+  }
   .duty.racing #radar {
-    top: calc(var(--gap) + 198px);
+    top: calc(var(--gap) + 222px);
   }
   .duty.racing #target,
   .duty.racing .radarKeys {
@@ -1338,6 +1339,9 @@ body:has(#result:not([hidden])) #countdown {
   }
 }
 @media (max-width: 480px) {
+  body:has(#phone:not([hidden])) :is(.purse, #over, #textToast) {
+    visibility: hidden;
+  }
   #chaseHud {
     padding-inline: 13px;
     font-size: clamp(14px, 4.5vw, 19px);
@@ -1401,11 +1405,11 @@ body:has(#result:not([hidden])) #countdown {
   }
 }
 @media (max-height: 560px) {
+  body {
+    --dial: 128px;
+  }
   #corner {
     width: 150px;
-  }
-  #dial {
-    width: 120px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

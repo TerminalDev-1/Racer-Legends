@@ -1,4 +1,4 @@
-import { currency, world } from "./world.js";
+import { currency, money, world } from "./world.js";
 import { forSale, houseById } from "./houses.js";
 
 // The computer on your desk at home: a desktop in the style of the machine you
@@ -29,7 +29,7 @@ export function openComputer({ device, homes, ledger, news, clock, drive, onClos
   const bar = mac ? el("div", "pcMenu") : null,
     appName = el("b", "pcApp", "Finder");
   if (mac) {
-    bar.append(el("b", "", "●"), appName, el("span", "", "File"), el("span", "", "Edit"), el("span", "", "View"), el("span", "pcSpacer"), el("span", "", currency + ledger.state.cash), time);
+    bar.append(el("b", "", "●"), appName, el("span", "", "File"), el("span", "", "Edit"), el("span", "", "View"), el("span", "pcSpacer"), el("span", "", money(ledger.state.cash)), time);
     root.append(bar);
   }
   const dock = el("div", mac ? "pcDock" : "pcTaskbar");
@@ -58,7 +58,7 @@ export function openComputer({ device, homes, ledger, news, clock, drive, onClos
   icon("Bank", "£", "linear-gradient(#53d38b,#16884b)", () => browser("racer://bank"));
   if (!mac) {
     dock.append(el("span", "pcSpacer"));
-    dock.append(el("span", "pcTray", currency + ledger.state.cash), time);
+    dock.append(el("span", "pcTray", money(ledger.state.cash)), time);
   }
   const menu = el("div", "pcStartMenu");
   if (!mac) {
@@ -240,7 +240,7 @@ export function openComputer({ device, homes, ledger, news, clock, drive, onClos
       const list = el("div", "pcResults homes");
       list.append(el("h2", "", "Kingston Homes"));
       const now = homes.current;
-      list.append(el("p", "", "You live at " + (now ? now.address + ", " + now.hood : "nowhere yet") + ". Balance " + currency + ledger.state.cash + "."));
+      list.append(el("p", "", "You live at " + (now ? now.address + ", " + now.hood : "nowhere yet") + ". Balance " + money(ledger.state.cash) + "."));
       for (const h of [...ledger.state.houses.map(houseById).filter(Boolean), ...forSale()]) {
         const mine = homes.owns(h.id),
           row = el("div", "pcHouse");
@@ -284,7 +284,7 @@ export function openComputer({ device, homes, ledger, news, clock, drive, onClos
       const list = el("div", "pcResults");
       list.append(el("h2", "", "City Bank"));
       const card = el("div", "pcBank");
-      card.append(el("span", "", world.city + " · Current account"), el("b", "", currency + ledger.state.cash));
+      card.append(el("span", "", world.city + " · Current account"), el("b", "", money(ledger.state.cash)));
       list.append(card);
       for (const item of ledger.state.history) {
         const row = el("div", "pcReceipt", item.title);

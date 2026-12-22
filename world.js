@@ -73,4 +73,5 @@ export function currentWorld() {
 export const region = currentWorld(),
   world = worlds[region],
   laneSign = region === "us" ? 1 : -1;
-export const currency = world.money;
+export const currency = world.money,
+  money = (n) => currency + n.toLocaleString("en");

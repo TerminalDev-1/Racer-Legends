@@ -1,4 +1,4 @@
-import { laneSign, currency, region, world, worlds } from "./world.js";
+import { laneSign, currency, money, region, world, worlds } from "./world.js";
 import * as T from "three";
 import { Patrol, relative } from "./patrol.js";
 import { cops } from "./cops.js";
@@ -841,7 +841,7 @@ export function cityLife(scene, town, vehicle, api) {
     if (api.paused() || fade) return;
     if (police.custody === "jail") {
       if (police.postBail()) return;
-      return say("Bail is " + currency + police.bail + " · You have " + currency + state.cash);
+      return say("Bail is " + currency + police.bail + " · You have " + money(state.cash));
     }
     if (!shop && criminal && near?.style === FLATS) return void heist.pick(near);
     if (!shop || police.custody) return;
@@ -1240,6 +1240,12 @@ export function cityLife(scene, town, vehicle, api) {
     else if (near && w) enter(near);
     else if (!w) api.exitCar();
     else say("Move closer to a door");
+  }
+  // The key to press, and what it does.
+  function prompt(button, key, text) {
+    if (button.dataset.said === key + text) return;
+    button.dataset.said = key + text;
+    button.replaceChildren(Object.assign(document.createElement("kbd"), { textContent: key }), text);
   }
   $("interact").onclick = interact;
   $("crime").onclick = crime;
@@ -1708,7 +1714,7 @@ export function cityLife(scene, town, vehicle, api) {
       } else if (getaway(w)) {
         hint = "Get in the car";
       } else if (escape.stage === "pickup" && escape.ready && pickupRun && distance(w ?? vehicle, pickupRun.end) < 12) {
-        hint = "Jump in the cab";
+        hint = escape.instruction;
         hintKey = "C";
       } else if (escape.ready && escape.alley && w && distance(w, vanAt(escape.alley, escape.van)) < 6) {
         hint = "Get in the van";
@@ -1747,16 +1753,15 @@ export function cityLife(scene, town, vehicle, api) {
       if (heist.busy || fade || fleeing || cabDrive) hint = offer = "";
       const illegal = $("crime");
       illegal.hidden = !offer || !$("orderDesk").hidden || !$("phone").hidden;
-      if (offer && illegal.textContent !== "X · " + offer) illegal.textContent = "X · " + offer;
+      if (offer) prompt(illegal, "X", offer);
       illegal.classList.toggle("bail", jailed);
       const button = $("interact");
       button.hidden = !hint || !$("orderDesk").hidden || !$("phone").hidden;
-      if (hint && button.textContent !== hintKey + " · " + hint)
-        button.textContent = hintKey + " · " + hint;
+      if (hint) prompt(button, hintKey, hint);
+      if (!button.hidden && hint === alert.textContent) alert.hidden = true; // the button says it already
       $("leaveRoom").hidden = !shop || shop.style === HANGAR || shop.style === HIDEOUT || !$("carDesk").hidden || heist.busy || !!fade || !$("phone").hidden;
       const status =
-        currency +
-        state.cash +
+        money(state.cash) +
         (state.alias ? " · " + state.alias : "") +
         (state.gun ? " · Armed" : "") +
         (heist.loot ? " · Bag " + currency + heist.loot : "") +

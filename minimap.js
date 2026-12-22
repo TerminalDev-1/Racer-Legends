@@ -26,9 +26,9 @@ export function minimap(renderer, town, panel) {
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(38, 1.3, 5, 900),
     flat = (color) => new T.MeshBasicMaterial({ color });
-  scene.background = new T.Color(0x101a26);
-  scene.fog = new T.Fog(0x101a26, 330, 560);
-  scene.add(new T.HemisphereLight(0xcfe2ff, 0x233044, 2.1));
+  scene.background = new T.Color(0xdbe3e8);
+  scene.fog = new T.Fog(0xdbe3e8, 330, 560);
+  scene.add(new T.HemisphereLight(0xffffff, 0x8b9aa6, 2.2));
   const sun = new T.DirectionalLight(0xffffff, 2.3);
   sun.position.set(-0.5, 1, 0.35);
   scene.add(sun);
@@ -39,9 +39,9 @@ export function minimap(renderer, town, panel) {
     if (!sheets.has(color)) sheets.set(color, []);
     sheets.get(color).push([x, y, z, w, l]);
   };
-  const ROAD = 0xa9b8ca,
-    WATER = 0x1d5f94,
-    LAND = 0x27384a;
+  const ROAD = 0xffffff,
+    WATER = 0x79bdea,
+    LAND = 0xbfcbd2;
   for (const { west, east, north, south } of grids) {
     sheet(LAND, -0.6, (west + east) / 2, (north + south) / 2, east - west + 26, south - north + 26);
     for (let x = west; x <= east; x += 120) sheet(ROAD, 0, x, (north + south) / 2, 16, south - north + 16);
@@ -88,7 +88,7 @@ export function minimap(renderer, town, panel) {
     scene.add(mesh);
   }
   const blocks = town.buildings.filter((b) => b.w > 3 && b.l > 3 && b.w < 60 && b.l < 60);
-  batch(new T.BoxGeometry(2, 1, 2).translate(0, 0.5, 0), new T.MeshLambertMaterial({ color: 0x40566f }), blocks, (b) => {
+  batch(new T.BoxGeometry(2, 1, 2).translate(0, 0.5, 0), new T.MeshLambertMaterial({ color: 0xe3e9ec }), blocks, (b) => {
     // The footprints are real. The heights only have to look like a city.
     const tall = 5 + ((Math.abs(Math.round(b.x * 7 + b.z * 13)) * 37) % 11);
     place.position.set(b.x, 0, b.z);
@@ -98,7 +98,7 @@ export function minimap(renderer, town, panel) {
   // ---- Whoever is on it ----------------------------------------------------------
   const down = arrow(),
     nose = pointer(),
-    me = new T.Mesh(nose, new T.MeshLambertMaterial({ color: 0x4f9bff, emissive: 0x1f5fd0 }));
+    me = new T.Mesh(nose, new T.MeshLambertMaterial({ color: 0x2f7dff, emissive: 0x0d49b8 }));
   me.scale.setScalar(11);
   scene.add(me);
   const marks = [0, 1, 2, 3].map(() => {
@@ -115,7 +115,7 @@ export function minimap(renderer, town, panel) {
   // ---- Onto the page -----------------------------------------------------------------
   const picture = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, samples: 4 });
   const glass = new T.ShaderMaterial({
-    uniforms: { map: { value: picture.texture }, size: { value: new T.Vector2(1, 1) }, round: { value: 18 }, alarm: { value: 0 } },
+    uniforms: { map: { value: picture.texture }, size: { value: new T.Vector2(1, 1) }, round: { value: 10 }, alarm: { value: 0 } },
     transparent: true,
     depthTest: false,
     depthWrite: false,
@@ -126,9 +126,11 @@ export function minimap(renderer, town, panel) {
         vec2 p=abs(st-.5)*size-size*.5+round;
         float edge=length(max(p,0.))+min(max(p.x,p.y),0.)-round;
         vec3 col=texture2D(map,st).rgb;
-        vec3 rim=mix(vec3(.16,.3,.55),st.x<.5?vec3(1.,.08,.12):vec3(.1,.35,1.),alarm);
-        col=mix(col,rim,smoothstep(-2.6,-1.2,edge));
-        gl_FragColor=vec4(col,(1.-smoothstep(-.8,.4,edge))*.96);
+        // With the siren on, its edge flashes red and blue.
+        vec3 rim=st.x<.5?vec3(1.,.08,.12):vec3(.1,.35,1.);
+        col=mix(col,rim,smoothstep(-5.,-3.6,edge)*alarm);
+        // A little under the frame, so there is no gap in the corners.
+        gl_FragColor=vec4(col,1.-smoothstep(1.,2.,edge));
         #include <colorspace_fragment>
       }`,
   });
@@ -179,8 +181,9 @@ export function minimap(renderer, town, panel) {
         const off = k < 1,
           x = who.x + dx * k,
           z = who.z + dz * k;
-        material.color.setHex(c.color);
-        material.emissive.setHex(c.color).multiplyScalar(c.on ? 0.75 : 0.35);
+        // Any brighter and the amber bleaches to yellow on the white map.
+        material.color.setHex(c.color).multiplyScalar(0.55);
+        material.emissive.setHex(c.color).multiplyScalar(c.on ? 0.34 : 0.22);
         const size = c.on ? 25 : 19;
         pin.scale.setScalar(size);
         if (off) {
@@ -202,18 +205,23 @@ export function minimap(renderer, town, panel) {
         shown.set(x, off ? 26 : 8 + size * 1.75, z).project(cam);
         if (label.textContent !== c.text) label.textContent = c.text;
         label.className = c.on ? "on" : "";
-        label.style.color = "#" + new T.Color(c.color).getHexString();
+        label.style.setProperty("--tone", "#" + new T.Color(c.color).getHexString());
         label.style.left = Math.max(12, Math.min(88, 50 + shown.x * 50)) + "%";
-        label.style.top = Math.max(9, Math.min(90, 50 - shown.y * 50 + (off ? (shown.y < -0.3 ? -9 : 17) : 0))) + "%";
+        // A flat map has less room above its first name.
+        label.style.top = Math.max(2600 / box.height, Math.min(90, 50 - shown.y * 50 + (off ? (shown.y < -0.3 ? -9 : 17) : 0))) + "%";
       });
-      // Two names on one spot: the target keeps its name, or else the first.
-      const named = marks.map(({ label }) => label).filter((label) => !label.hidden),
+      // Two names on one spot: the target keeps its name, or else the first. At
+      // the edge of the map an arrow without a name says nothing, so it goes too.
+      const named = marks.filter(({ label }) => !label.hidden),
         kept = [];
-      named.sort((a, b) => (b.className === "on") - (a.className === "on"));
-      for (const { label, r } of named.map((label) => ({ label, r: label.getBoundingClientRect() }))) {
-        const free = kept.every((o) => r.right < o.left || r.left > o.right || r.bottom < o.top || r.top > o.bottom);
-        label.style.opacity = free ? 1 : 0;
+      named.sort((a, b) => (b.label.className === "on") - (a.label.className === "on"));
+      for (const { mark, r } of named.map((mark) => ({ mark, r: mark.label.getBoundingClientRect() }))) {
+        const far = !mark.car.visible,
+          room = far ? 30 : 2,
+          free = kept.every((o) => r.right < o.left || r.left > o.right || r.bottom + room < o.top || r.top - room > o.bottom);
+        mark.label.style.opacity = free ? 1 : 0;
         if (free) kept.push(r);
+        else if (far) mark.pin.visible = false;
       }
       const canvas = renderer.domElement.getBoundingClientRect(),
         ratio = renderer.domElement.width / canvas.width,

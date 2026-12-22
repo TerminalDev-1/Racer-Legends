@@ -1,13 +1,10 @@
-/* The start menu: a direction sign over the road, with the real city behind
-   it. And the loading screen that comes before it. */
+/* The start menu: a white slab with a key for each life, and the real city
+   behind it. And the loading screen that comes before it. */
 #menu {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: linear-gradient(90deg, #050a0899, #050a0833 46%, transparent 62%);
-}
-#menu[hidden] {
-  display: none;
+  background: linear-gradient(90deg, #0b12164d, #0b121600 55%);
 }
 #menu::before {
   content: "";
@@ -30,82 +27,56 @@
   opacity: 1;
   transition: opacity 0.2s;
 }
-.gantry {
+.deck {
   position: absolute;
   left: clamp(16px, 4.2vw, 84px);
   top: 50%;
   width: min(500px, calc(100vw - 32px));
   transform: translateY(-50%);
-  filter: drop-shadow(0 18px 34px #0008);
 }
-/* The two posts it stands on. */
-.gantry::before,
-.gantry::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: calc(100% - 6px);
-  width: 18px;
-  height: 100vh;
-  background: linear-gradient(90deg, #6d7775, #c3cbc8 38%, #8b9593 62%, #4f5856);
+#menu .title {
+  margin: 0 0 clamp(16px, 2.6vh, 26px) 6px;
+  font: 800 clamp(48px, 9.4vh, 86px)/0.86 var(--narrow);
+  letter-spacing: -0.005em;
+  white-space: nowrap;
 }
-.gantry::before {
-  left: 16%;
+/* The keys stand in a tray that is sunk into the slab. */
+#menu .panel {
+  padding: 13px;
+  border-radius: 21px;
 }
-.gantry::after {
-  right: 16%;
-}
-/* The name of the game sits on top like the number of an exit. */
-.gantry .tab {
-  width: max-content;
-  margin-left: 22px;
-  padding: 13px 22px 14px;
-  border-radius: 12px 12px 0 0;
-  background: var(--sign);
-  box-shadow: inset 0 4px var(--sign), inset 0 6.5px var(--edge), inset 4px 0 var(--sign), inset 6.5px 0 var(--edge), inset -4px 0 var(--sign), inset -6.5px 0 var(--edge);
-  font: 800 clamp(34px, 5.6vh, 52px)/0.95 var(--narrow);
-  letter-spacing: 0.002em;
-}
-.gantry .lives {
+#menu .lives {
   display: grid;
-  gap: 2px;
-  padding: 16px;
-  border-radius: 16px;
-  background: var(--sign);
-  box-shadow: inset 0 0 0 4px var(--sign), inset 0 0 0 7px var(--edge);
+  gap: 9px;
+  padding: 10px 10px 13px;
+  background: var(--well);
+  border-radius: 13px;
+  box-shadow: var(--well-sink);
 }
 .life {
   display: grid;
   grid-template-columns: 1fr auto;
+  gap: 0;
   align-items: center;
   height: auto;
   width: 100%;
-  padding: 9px 14px 8px;
+  padding: clamp(5px, 1vh, 9px) 12px clamp(5px, 1vh, 9px) 16px;
   text-align: left;
-  color: #fff;
-  background: none;
-  border: 0;
-  border-radius: 7px;
   white-space: normal;
 }
 .life > b {
-  font: 700 clamp(25px, 4vh, 35px)/1.05 var(--narrow);
+  font: 700 clamp(24px, 3.7vh, 33px)/1.05 var(--narrow);
 }
 .life .worth {
-  padding: 5px 9px 3px;
-  border-radius: 4px;
-  background: var(--plate);
-  color: var(--on-plate);
+  padding: 6px 9px 4px;
+  border-radius: 5px;
   font: 800 19px/1 var(--narrow);
   font-variant-numeric: tabular-nums;
 }
-.life:hover:not(.on) {
-  background: var(--sign-deep);
-}
 .life.on {
-  color: var(--on-plate);
+  padding-block: 12px 15px;
   background: #fff;
-  padding: 13px 14px 14px;
+  box-shadow: inset 0 0 0 3px var(--sign-lit), 0 3px 0 var(--sign-deep), 0 7px 10px #0b121652;
 }
 .life .more {
   grid-column: 1 / -1;
@@ -113,7 +84,7 @@
 }
 .life.on .more {
   display: grid;
-  gap: 11px;
+  gap: 10px;
   justify-items: start;
 }
 .life p {
@@ -125,7 +96,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 5px 14px;
-  color: #47524e;
+  color: var(--ink-2);
   font: 600 14px/1.2 Barlow, sans-serif;
 }
 .life .go {
@@ -134,28 +105,20 @@
   gap: 12px;
   margin-top: 3px;
   padding: 9px 11px 9px 18px;
-  border-radius: 6px;
-  background: var(--sign);
-  color: #fff;
+  border-radius: 9px;
   font: 700 17px/1 Barlow, sans-serif;
-}
-.life .go kbd {
-  height: 24px;
-  background: #ffffff2b;
-  color: #fff;
-}
-.life:hover .go {
-  background: var(--sign-deep);
 }
 .legend {
   position: absolute;
   right: clamp(16px, 3vw, 54px);
-  bottom: 26px;
+  bottom: 28px;
   display: flex;
   align-items: center;
-  gap: 18px;
-  font: 600 15px Barlow, sans-serif;
-  text-shadow: 0 1px 5px #000c;
+  gap: 14px;
+  padding: 7px 8px 8px 12px;
+  background: var(--slab);
+  border-radius: 13px;
+  box-shadow: var(--slab-small);
 }
 .legend span,
 .legend .reset {
@@ -165,42 +128,46 @@
 }
 .legend .reset {
   height: 34px;
-  padding: 0 10px 0 6px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
+  padding: 0 12px 0 8px;
   font: inherit;
-  text-shadow: inherit;
-}
-.legend .reset:hover,
-.legend .reset:focus-visible {
-  background: #0c1110b3;
-}
-.legend .reset.armed {
-  background: var(--stop);
-  text-shadow: none;
 }
 @media (max-width: 900px) {
-  .gantry {
+  .deck {
     top: auto;
-    bottom: 74px;
+    bottom: 88px;
     transform: none;
   }
   .legend {
-    bottom: 18px;
+    bottom: 20px;
+  }
+}
+@media (max-width: 520px) {
+  #menu .title {
+    font-size: min(48px, 14.5vw);
   }
 }
 @media (max-height: 700px) {
+  #menu .title {
+    margin-bottom: 14px;
+    font-size: 44px;
+  }
+  #menu .panel {
+    padding: 9px;
+  }
+  #menu .lives {
+    gap: 7px;
+    padding: 8px 8px 11px;
+  }
   .life p {
+    margin-top: 3px;
     font-size: 14px;
     line-height: 1.3;
   }
-  .life {
-    padding-block: 5px 4px;
+  .life.on {
+    padding-block: 7px 10px;
   }
-  .gantry .tab {
-    font-size: 30px;
-    padding-block: 11px 9px;
+  .life.on .more {
+    gap: 7px;
   }
 }
 
@@ -212,18 +179,16 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  color: #fff;
-  background: #0c1110;
+  background: radial-gradient(#ffffff, #d3dbdf);
   transition: opacity 0.6s ease, visibility 0s linear 0.6s;
 }
-#loading[hidden] {
-  display: none;
-}
+/* A still picture, blurred once, while nothing else is being drawn. */
 #loading .shot {
   position: absolute;
   inset: -40px;
-  background: #0c1110 center / cover no-repeat;
-  filter: blur(16px) brightness(0.42);
+  background: center / cover no-repeat;
+  filter: blur(16px);
+  opacity: 0.55;
 }
 #loading.gone {
   opacity: 0;
@@ -234,27 +199,36 @@
   position: relative;
   display: grid;
   justify-items: center;
-  padding: 26px 40px 24px;
-  border-radius: 18px;
-  background: var(--sign);
-  box-shadow: inset 0 0 0 5px var(--sign), inset 0 0 0 8px var(--edge), 0 24px 60px #000a;
+  max-width: calc(100vw - 32px);
+  padding: 26px 36px 24px;
+  border-radius: 24px;
 }
 #loading strong {
   font: 800 clamp(46px, 7vw, 92px)/0.95 var(--narrow);
   white-space: nowrap;
+  text-shadow: 0 1px 0 #fff, 0 2px 0 #aeb9bf, 0 4px 5px #0b121640;
 }
 #loading .loader > span {
-  font: 600 17px Barlow, sans-serif;
+  color: var(--ink-2);
+  font-size: 17px;
 }
-/* The black and white arrows of a sharp bend. They slide on the compositor,
-   so they keep moving while the page is busy. */
+/* The arrows of a sharp bend, in a slot. They slide on the compositor, so they
+   keep moving while the page is busy. */
 .arrows {
+  position: relative;
   width: 100%;
   height: 44px;
-  margin: 16px 0 14px;
+  margin: 30px 0 15px;
   overflow: hidden;
-  border-radius: 5px;
-  background: #111413;
+  border-radius: 12px;
+  background: var(--sign);
+}
+.arrows::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 4px 8px #00000080, inset 0 0 0 1px #0003;
 }
 .arrows i {
   display: block;
@@ -268,5 +242,13 @@
 @keyframes arrows {
   to {
     transform: translateX(72px);
+  }
+}
+@media (max-width: 480px) {
+  #loading .loader {
+    padding-inline: 22px;
+  }
+  #loading strong {
+    font-size: 13vw;
   }
 }

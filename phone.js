@@ -222,26 +222,32 @@ export function phone(act, life, api) {
       c.fillStyle = color;
       c.fill();
     };
-    const labels = [{ x: X(pos.x), y: Z(pos.z), width: 68 }];
-    for (const [name, p] of Object.entries(
+    const labels = [{ x: X(pos.x), y: Z(pos.z), width: 68 }],
+      onMap = (x, y) => x >= 0 && x <= 520 && y >= 24 && y <= 640;
+    const spots = Object.entries(
       nav ? { [nav.name]: nav.goal } : { ...(life.alleyPin ? { Alley: life.alleyPin } : {}), Home: nearestShop(life.doors, pos, HOME), ...Object.fromEntries(venues.map((v) => [v.name, v])), ...places },
-    )) {
+    ).filter(([, p]) => onMap(X(p.x), Z(p.z)));
+    for (const [name, p] of spots) {
       const x = X(p.x),
         y = Z(p.z);
-      if (x < 0 || x > 520 || y < 121 || y > 640) continue;
+      if (!onMap(x, y)) continue;
       c.font = "bold 23px Arial";
       c.textAlign = "center";
       const width = c.measureText(name).width + 32;
-      const u = Math.max(width / 2 + 7, Math.min((y < 223 ? 405 : 513) - width / 2, x));
+      const inside = (u) => Math.max(width / 2 + 7, Math.min(513 - width / 2, u)),
+        beside = width / 2 + 22;
       // Leave every pin tappable, even when several names compete for space.
-      const labelY = [-37, 37, -86, 86]
-        .map((d) => y + d)
-        .find(
-          (v) =>
-            v > 60 &&
-            v < 585 &&
-            !labels.some((b) => Math.abs(b.x - u) < (b.width + width) / 2 + 6 && Math.abs(b.y - v) < 54),
+      const free = [[0, -37], [0, 37], [beside, 0], [-beside, 0], [0, -86], [0, 86]]
+        .map(([right, down]) => ({ u: inside(x + right), v: y + down }))
+        .filter(
+          ({ u, v }) =>
+            v > 26 &&
+            v < 590 &&
+            !labels.some((b) => Math.abs(b.x - u) < (b.width + width) / 2 + 6 && Math.abs(b.y - v) < 46),
         );
+      // A name never covers a pin, its own included.
+      const covers = ({ u, v }) => spots.some(([, o]) => Math.abs(X(o.x) - u) < width / 2 + 13 && Math.abs(Z(o.z) - v) < 33);
+      const { u, v: labelY } = free.find((at) => !covers(at)) ?? {};
       pins.push({ x, y, width: 28, name });
       if (labelY !== undefined) {
         c.strokeStyle = "#8496a8";

@@ -8,9 +8,10 @@
     />
     <link rel="icon" href="data:," />
     <title>Racer Legends</title>
+    <link rel="stylesheet" href="/shell.css" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/phone.css" />
-    <link rel="stylesheet" href="/signs.css" />
+    <link rel="stylesheet" href="/events.css" />
     <link rel="stylesheet" href="/hud.css" />
     <link rel="stylesheet" href="/menu.css" />
   </head>
@@ -38,9 +39,9 @@
     <dialog id="departures" aria-label="Buy a ticket"></dialog>
     <div id="boarding" hidden></div>
     <div id="menu" hidden role="dialog" aria-label="Choose who you are">
-      <div class="gantry">
-        <div class="tab">Racer Legends</div>
-        <div class="lives"></div>
+      <div class="deck">
+        <h1 class="title">Racer Legends</h1>
+        <div class="panel"><div class="lives"></div></div>
       </div>
       <div class="legend">
         <span><kbd>↑</kbd><kbd>↓</kbd>Choose</span>
@@ -247,7 +248,7 @@
     <button hidden id="leaveRoom">Exit building</button>
     <div id="orderDesk" hidden>
       <button id="endOrder" aria-label="Leave counter">×</button>
-      <small>CUSTOMER REQUEST</small>
+      <small>Customer request</small>
       <h3 id="request"></h3>
       <div id="choices"></div>
     </div>
@@ -338,6 +339,7 @@
     </button>
     <div id="guide" hidden>
       <h2>How to play</h2>
+      <div class="pages">
       <p>
         <b>Keys</b> W drive · S or ↓ brake, hold to reverse · A/D steer · G phone · E get
         in/out · F exit · V camera · Drag to look · On foot: W/↑ forward, S/↓ back, you run by yourself outdoors, A/D or
@@ -457,6 +459,7 @@
         <b>Controls</b> Pause · Resume · Restart · Mute · Sound on · Microphone
         off
       </p>
+      </div>
       <button id="close">Close</button>
     </div>
     <div id="banner" hidden></div>
@@ -487,9 +490,12 @@
       <div id="limit" hidden><span>LIMIT</span><b></b></div>
       <div id="dial">
         <svg viewBox="0 0 200 200" aria-hidden="true">
+          <path class="top" d="M43.4 156.6A80 80 0 1 1 156.6 156.6" pathLength="100" />
           <path class="track" d="M43.4 156.6A80 80 0 1 1 156.6 156.6" pathLength="100" />
-          <path class="level" d="M43.4 156.6A80 80 0 1 1 156.6 156.6" pathLength="100" />
+          <path class="long" d="M43.4 156.6A80 80 0 1 1 156.6 156.6" pathLength="100" />
         </svg>
+        <i class="needle"></i>
+        <i class="cap"></i>
         <span id="action">Ready</span>
         <div id="speed">0</div>
         <b id="unit">MPH</b>
@@ -523,7 +529,7 @@
         </button>
         <button id="help" aria-label="How to play">
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M8.5 9a3.5 3.5 0 1 1 5.2 3c-1.2.7-1.7 1.3-1.7 2.6M12 18.4v.2" />
+            <path d="M7 8a5 5 0 1 1 7.4 4.4C12.7 13.4 12 14.3 12 16.5M12 21v.3" />
           </svg>
           <span>Help</span>
         </button>

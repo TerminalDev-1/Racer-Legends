@@ -31,7 +31,7 @@ export function rainfall(scene) {
       depthWrite: false,
       side: T.DoubleSide,
       vertexShader: `
-        attribute vec4 seed;uniform float time,amount,hole;uniform vec2 wind;uniform vec3 eye;varying vec3 at;
+        attribute vec4 seed;uniform float time,amount,hole;uniform vec2 wind;uniform vec3 eye;centroid varying vec3 at;
         const vec3 box=vec3(${BOX.map((v) => v.toFixed(1)).join()});
         void main(){
           float fast=17.+5.*seed.w;
@@ -50,8 +50,10 @@ export function rainfall(scene) {
           if(fract(seed.w*91.7)>amount)gl_Position=vec4(2.,2.,2.,1.);
         }`,
       fragmentShader: `
-        uniform vec3 light;varying vec3 at;
-        void main(){gl_FragColor=vec4(light,.34*at.z*(1.-at.x*at.x)*smoothstep(1.,.5,at.y)*smoothstep(0.,.1,at.y));}`,
+        uniform vec3 light;centroid varying vec3 at;
+        // A drop is thinner than a pixel, so a sample can lie outside it. Without
+        // the limit its opacity goes below zero there, and the drop is black.
+        void main(){gl_FragColor=vec4(light,.34*at.z*max(0.,1.-at.x*at.x)*smoothstep(1.,.5,at.y)*smoothstep(0.,.1,at.y));}`,
     }),
   );
   // Little crowns of water, over in a fifth of a second.

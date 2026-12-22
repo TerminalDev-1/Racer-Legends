@@ -19,8 +19,8 @@ const light = () =>
     uniforms: { tone: { value: new T.Color() }, power: { value: 1 }, time: { value: 0 } },
     vertexShader: `varying vec2 at;void main(){at=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `uniform vec3 tone;uniform float power,time;varying vec2 at;
-      void main(){float side=1.-abs(at.x*2.-1.);float a=pow(side,1.6)+.9*smoothstep(.82,1.,side);
-      a*=pow(1.-at.y,1.25)*(.82+.18*sin(at.y*70.-time*7.));gl_FragColor=vec4(tone*(1.+side*.6),a*power);}`,
+      void main(){float side=max(0.,1.-abs(at.x*2.-1.));float a=pow(side,1.6)+.9*smoothstep(.82,1.,side);
+      a*=pow(max(0.,1.-at.y),1.25)*(.82+.18*sin(at.y*70.-time*7.));gl_FragColor=vec4(tone*(1.+side*.6),a*power);}`,
     transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, toneMapped: false,
   });
 export function spotlight(scene, camera, shellOf, count = 4) {
@@ -46,7 +46,9 @@ export function spotlight(scene, camera, shellOf, count = 4) {
     list.append(tag);
     return { body, beam, ring, tag, text: tag.querySelector("b"), far: tag.querySelector("span"), needle: tag.firstChild };
   });
-  const p = new T.Vector3();
+  const p = new T.Vector3(),
+    said = [],
+    half = [];
   const write = (el, text) => el.textContent !== text && (el.textContent = text);
   return {
     // `found` is a list of { at, car, color, text, away, main }: `car` when it
@@ -62,18 +64,21 @@ export function spotlight(scene, camera, shellOf, count = 4) {
         body.position.set(at.x, 0, at.z);
         body.rotation.y = at.yaw ?? 0;
         body.material.uniforms.tone.value.setHex(color);
-        body.material.uniforms.power.value = main ? 0.5 + 0.3 * beat : 0.4;
-        const gone = Math.hypot(at.x - camera.position.x, at.z - camera.position.z);
+        const gone = Math.hypot(at.x - camera.position.x, at.z - camera.position.z),
+          // Nobody needs help to find what is right in front of them.
+          apart = T.MathUtils.smoothstep(gone, 5, 16);
+        body.material.uniforms.power.value = (main ? 0.5 + 0.3 * beat : 0.4) * apart;
         beam.position.set(at.x, car ? 1.5 : 1.9, at.z);
         beam.rotation.y = Math.atan2(camera.position.x - at.x, camera.position.z - at.z);
         // As wide on the screen from far away as it is from close by.
         beam.scale.x = Math.max(car ? 1.6 : 0.8, gone * 0.022);
         beam.material.uniforms.tone.value.setHex(color);
         beam.material.uniforms.time.value = time;
-        beam.material.uniforms.power.value = (main ? 1 : 0.6) * (0.5 + 0.5 * day) * Math.min(1, gone / 9);
+        beam.material.uniforms.power.value = (main ? 1 : 0.6) * (0.5 + 0.5 * day) * apart;
         ring.position.set(at.x, 0.07, at.z);
         ring.scale.setScalar((car ? 3.1 : 0.9) + (main ? 0.35 * beat : 0));
         ring.material.color.setHex(color);
+        ring.material.opacity = apart;
         ring.material.opacity = main ? 0.9 : 0.5;
       });
     },
@@ -82,13 +87,15 @@ export function spotlight(scene, camera, shellOf, count = 4) {
       // The map and the target card are in the top right corner.
       const wide = innerWidth, low = innerHeight,
         panel = document.getElementById("radar").getBoundingClientRect(),
+        talk = document.getElementById("roadside").getBoundingClientRect(),
         dial = document.getElementById("meter").getBoundingClientRect(),
         street = document.getElementById("corner").getBoundingClientRect(),
+        purse = document.querySelector(".purse").getBoundingClientRect(),
         taken = [];
       marks.forEach(({ tag, text, far, needle }, i) => {
         const f = found[i];
-        tag.hidden = !f;
-        if (!f) return;
+        tag.hidden = !f || f.away < 7;
+        if (tag.hidden) return;
         const { at, car, color, main } = f;
         p.set(at.x, car ? 2.5 : 2.35, at.z).applyMatrix4(camera.matrixWorldInverse);
         const behind = p.z > -0.5;
@@ -99,7 +106,15 @@ export function spotlight(scene, camera, shellOf, count = 4) {
           x = -x;
           y = -1.5;
         }
-        const left = 74, top = 108, bottom = low - 118;
+        write(text, f.text);
+        write(far, Math.round(f.away) + " m");
+        // Half of its own width, measured only when the words on it change. The
+        // arrow is not always there, but there has to be room for it.
+        if (said[i] !== f.text + main) {
+          said[i] = f.text + main;
+          half[i] = (tag.offsetWidth + (tag.classList.contains("out") ? 0 : 31)) / 2;
+        }
+        const left = half[i] + 18, top = 142, bottom = low - 118;
         let sx = ((x + 1) / 2) * wide,
           sy = ((1 - y) / 2) * low;
         const out = behind || sx < left || sx > wide - left || sy < 0 || sy > low;
@@ -109,11 +124,21 @@ export function spotlight(scene, camera, shellOf, count = 4) {
           if (out) sy = panel.bottom + 56;
           else sx = Math.min(sx, panel.left - left);
         }
+        if (sx < purse.right + left && sy < purse.bottom + 48) sy = purse.bottom + 48;
         // Neither do they cover the dial or the name of the street.
         if (dial.width && sx > dial.left - left && sy > dial.top - 14) sy = dial.top - 14;
         if (street.width && sx < street.right + left && sy > street.top - 10) sy = street.top - 10;
+        if (talk.width && sx > talk.left - left && sy > talk.top - 30) sy = talk.top - 30;
+        // What the keys do is written in the middle, so go round that.
+        const aside = 236 + half[i];
+        if (sy > low - 262 && Math.abs(sx - wide / 2) < aside) {
+          // A narrow window has no room beside them, only above.
+          if (aside + left > wide / 2) sy = low - 262;
+          else sx = wide / 2 + (sx < wide / 2 ? -aside : aside);
+          sy = Math.min(sy, low - 190);
+        }
         // Two in the same corner stand on top of each other.
-        while (taken.some((o) => Math.abs(o.x - sx) < 150 && Math.abs(o.y - sy) < 34)) sy -= 38;
+        while (taken.some((o) => Math.abs(o.x - sx) < 175 && Math.abs(o.y - sy) < 42)) sy -= 44;
         taken.push({ x: sx, y: sy });
         tag.style.transform = `translate(${Math.round(sx)}px,${Math.round(sy)}px)`;
         tag.className = (main ? "main" : "") + (out ? " out" : "");
@@ -122,8 +147,6 @@ export function spotlight(scene, camera, shellOf, count = 4) {
           const way = Math.atan2(camera.position.x - at.x, camera.position.z - at.z) - camera.rotation.y;
           needle.style.transform = `rotate(${-way}rad)`;
         }
-        write(text, f.text);
-        write(far, Math.round(f.away) + " m");
       });
     },
     hide() {
