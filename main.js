@@ -70,6 +70,7 @@ function resize() {
 }
 onresize = resize;
 resize();
+fit();
 scene.fog = new T.FogExp2(0xffbc97, 0.0057);
 const ambient = new T.HemisphereLight(0xd5e7ff, 0xc29d85, 1.05);
 scene.add(ambient);
@@ -105,6 +106,7 @@ import { anthropic, criminal, mode, onDuty, cityChase, save } from "./mode.js";
 import { placards } from "./placards.js";
 import { bend as curl, guard } from "./clearway.js";
 import { Voyage } from "./voyage.js";
+import { fit } from "./fit.js";
 import { fleet } from "./fleet.js";
 import { WATER, bridges, slipAt, slips } from "./river.js";
 import { voices } from "./voices.js";

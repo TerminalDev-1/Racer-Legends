@@ -290,6 +290,8 @@ Rings on the road, and dots on the map, mark a place with something to do. Stop 
 
 Everything on the screen is drawn as a road sign, in the colours of the country you are in. Money, place and time are at the top left, a street map that turns with you is at the bottom left with the name of the street under it (`chart.js`), and the speed, the limit and any damage are at the bottom right. `signs.css` holds the colours, `hud.css` the driving screen, `menu.css` the menu and `phone.css` the phone.
 
+In a window narrower than about 1020 pixels the controls get the bottom to themselves, the map and the dial stand on them, and messages hang under each other at the top. `fit.js` measures whatever changes size, so nothing lands on top of anything else.
+
 ## Jobs
 
 Pick a shift in Jobs or ask Ara. Go in with **F**, walk to the counter and match three customer requests to get paid. Wallet keeps your balance and history in the browser.

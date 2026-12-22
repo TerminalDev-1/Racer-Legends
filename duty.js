@@ -246,7 +246,7 @@ export function duty(scene, town, api, options) {
       chosen = visible ? pick(me) : [];
       if (visible) marks.update(chosen, time, day);
       else marks.hide();
-      radar.hidden = !visible;
+      radar.hidden = !visible || !desk.hidden; // the talk needs that corner
       const { camera } = api;
       pins.forEach(([pin, ghost], i) => {
         const c = beat.suspects[i],
@@ -277,7 +277,7 @@ export function duty(scene, town, api, options) {
           text: c.kind === "wanted" ? "WANTED" : c.state === "stopped" ? "STOPPED" : c.kind === "speeding" ? Math.round(c.state === "cruise" ? c.clocked : c.speed / 0.447) + " MPH" : "STOP",
         };
       });
-      map.draw(me, list, time, beat.siren ? (Math.sin(time * 9) > 0 ? 1 : 0.35) : 0);
+      if (!radar.hidden) map.draw(me, list, time, beat.siren ? (Math.sin(time * 9) > 0 ? 1 : 0.35) : 0);
     },
     // For everybody who should make way.
     get lead() {

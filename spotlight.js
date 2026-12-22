@@ -83,6 +83,7 @@ export function spotlight(scene, camera, shellOf, count = 4) {
       const wide = innerWidth, low = innerHeight,
         panel = document.getElementById("radar").getBoundingClientRect(),
         dial = document.getElementById("meter").getBoundingClientRect(),
+        street = document.getElementById("corner").getBoundingClientRect(),
         taken = [];
       marks.forEach(({ tag, text, far, needle }, i) => {
         const f = found[i];
@@ -108,8 +109,9 @@ export function spotlight(scene, camera, shellOf, count = 4) {
           if (out) sy = panel.bottom + 56;
           else sx = Math.min(sx, panel.left - left);
         }
-        // Neither do they cover the dial.
+        // Neither do they cover the dial or the name of the street.
         if (dial.width && sx > dial.left - left && sy > dial.top - 14) sy = dial.top - 14;
+        if (street.width && sx < street.right + left && sy > street.top - 10) sy = street.top - 10;
         // Two in the same corner stand on top of each other.
         while (taken.some((o) => Math.abs(o.x - sx) < 150 && Math.abs(o.y - sy) < 34)) sy -= 38;
         taken.push({ x: sx, y: sy });

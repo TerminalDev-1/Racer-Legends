@@ -206,6 +206,15 @@ export function minimap(renderer, town, panel) {
         label.style.left = Math.max(12, Math.min(88, 50 + shown.x * 50)) + "%";
         label.style.top = Math.max(9, Math.min(90, 50 - shown.y * 50 + (off ? (shown.y < -0.3 ? -9 : 17) : 0))) + "%";
       });
+      // Two names on one spot: the target keeps its name, or else the first.
+      const named = marks.map(({ label }) => label).filter((label) => !label.hidden),
+        kept = [];
+      named.sort((a, b) => (b.className === "on") - (a.className === "on"));
+      for (const { label, r } of named.map((label) => ({ label, r: label.getBoundingClientRect() }))) {
+        const free = kept.every((o) => r.right < o.left || r.left > o.right || r.bottom < o.top || r.top > o.bottom);
+        label.style.opacity = free ? 1 : 0;
+        if (free) kept.push(r);
+      }
       const canvas = renderer.domElement.getBoundingClientRect(),
         ratio = renderer.domElement.width / canvas.width,
         w = Math.round(box.width * ratio),
