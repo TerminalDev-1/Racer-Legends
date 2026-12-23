@@ -2,6 +2,7 @@
 #include "../assets/assets.hpp"
 #include "../engine/unpack.hpp"
 #include "../engine/voice.hpp"
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cstring>
@@ -160,7 +161,7 @@ std::string word(const std::string& text, bool british, Place place, bool whole)
   const std::string small = lower(text);
   if (known(small, british, place, out)) return out;
   if (whole && !capitals && built(small, british, place, out)) return out;
-  if (!vowels || (capitals && text.size() < 4)) {
+  if (!vowels || (capitals && text.size() < 6)) {
     // Letter by letter, the last one the loudest.
     for (size_t i = 0; i < small.size(); i++) {
       std::string one;
@@ -273,6 +274,7 @@ std::string plain(const std::string& s) {
 // Everything between two pauses.
 std::string stretch(const std::string& text, bool british) {
   std::vector<std::string> list;
+  std::vector<int> joined; // words with nothing between them and the one before
   for (size_t i = 0; i < text.size();) {
     size_t j = i;
     if (digit(text[i])) {
@@ -287,6 +289,10 @@ std::string stretch(const std::string& text, bool british) {
       }
     } else if (letter(text[i])) {
       while (j < text.size() && (letter(text[j]) || (text[j] == '\'' && j + 1 < text.size() && letter(text[j + 1])))) j++;
+      // Two words in one, such as DeepMind.
+      for (size_t k = i + 1; k + 1 < j; k++)
+        if (islower((unsigned char)text[k - 1]) && isupper((unsigned char)text[k]) && islower((unsigned char)text[k + 1])) j = k;
+      if (i && text[i - 1] == '-' && i > 1 && letter(text[i - 2])) joined.push_back((int)list.size());
       list.push_back(text.substr(i, j - i));
     } else {
       j++;
@@ -300,14 +306,18 @@ std::string stretch(const std::string& text, bool british) {
   for (int i = (int)list.size() - 1; i >= 0; i--) {
     const bool last = i + 1 == (int)list.size();
     const Place place = last ? i ? END : ALONE : open(out) ? VOWEL : MIDDLE;
+    const int at = i;
     std::string one;
     // Little words that melt together, such as "in the".
     if (i && known(lower(list[i - 1] + " " + list[i]), british, last && i == 1 ? ALONE : place, one))
       i--;
     else
       one = word(list[i], british, place);
-    if (!one.empty()) out = one + (out.empty() ? "" : " ") + out;
+    if (!i && list.size() > 1 && one.starts_with("w") && (lower(list[0]) == "what" || lower(list[0]) == "what's")) one.insert(1, "ˌ");
+    const bool close = std::find(joined.begin(), joined.end(), at + 1) != joined.end();
+    if (!one.empty()) out = one + (out.empty() || close ? "" : " ") + out;
   }
+  if (british) swap(out, "hˈʌndɹɪd and ", "hˈʌndɹɪdən ");
   return out;
 }
 }
