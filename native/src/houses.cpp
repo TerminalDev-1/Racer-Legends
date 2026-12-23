@@ -2,6 +2,7 @@
 #include "houses.hpp"
 
 #include "navigation.hpp"
+#include "world.hpp"
 
 static double hash(double a, double b) {
   const double n = std::sin(a * 127.1 + b * 311.7) * 43758.5453;
@@ -201,4 +202,14 @@ std::vector<Door> buildHouses(T::Scene& scene, double x, double z, const Plot& p
     }
   }
   return util::map(here, [&](const auto& h) { return h.door; });
+}
+const Door* homeDoor(const std::vector<Door>& doors, P from, const std::string& home) {
+  const std::string id = home.empty() ? STARTER : home;
+  if (region == Region::uk)
+    for (auto& d : doors)
+      if (!d.house.empty() && d.house == id) return &d;
+  const Door* best = nullptr;
+  for (auto& d : doors)
+    if (d.style == HOME && d.house.empty() && (!best || distance({d.x, d.z}, from) < distance({best->x, best->z}, from))) best = &d;
+  return best;
 }

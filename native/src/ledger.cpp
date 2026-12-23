@@ -43,12 +43,15 @@ Ledger Ledger::of(Mode m) {
   l.fresh = false;
   l.cash = std::max(0., n.number("cash", 120));
   l.tickets = int(n.number("tickets"));
+  l.shifts = int(n.number("shifts"));
+  l.job = int(n.number("job", -1));
   l.region = n.text("region", "uk");
   if (util::every(worlds, [&](auto& w) { return l.region != w.key; })) l.region = "uk";
   std::istringstream cars(n.text("cars"));
   for (std::string id; cars >> id;)
     if (modelOf(id).id == id) l.cars.push_back(id);
   l.drives = n.text("drives");
+  l.home = n.text("home");
   for (auto& [name, value] : n.all)
     if (name.rfind("paint-", 0) == 0) l.paints[name.substr(6)] = std::max(0, std::atoi(value.c_str()));
   auto count = [&](const char* name) { return int(n.number(std::string("duty-") + name)); };
@@ -59,11 +62,14 @@ void Ledger::save() const {
   Notes n;
   n.put("cash", cash);
   n.put("tickets", tickets);
+  n.put("shifts", shifts);
+  n.put("job", job);
   n.put("region", region);
   std::string list;
   for (auto& id : cars) list += (list.empty() ? "" : " ") + id;
   n.put("cars", list);
   n.put("drives", drives);
+  n.put("home", home);
   for (auto& [id, color] : paints) n.put("paint-" + id, color);
   if (onDuty)
     for (auto [name, value] : {std::pair{"tickets", duty.tickets},
@@ -121,6 +127,8 @@ bool Ledger::forgive(const std::string& title) {
   save();
   return true;
 }
+void Ledger::accept(int style) { job = style, save(); }
+void Ledger::cancel() { accept(-1); }
 int Ledger::color(const std::string& id) const {
   const auto& colors = modelOf(id).colors;
   auto it = paints.find(id);

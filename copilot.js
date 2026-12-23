@@ -31,7 +31,7 @@ export function routeRequest(text) {
     .replace(/\bdowntown\b/, "city center")
     .replace("centre", "center")
     .replace(/\b(?:the |a )?(?:jewel(?:le)?ry (?:store|shop|stop)|jewel(?:l)?ers?)\b(?<!crown jewelers)/, "crown jewelers");
-  if (/\b(?:home|my (?:place|apartment|flat|room|crib)|bayview|the apartments?)\b/.test(term)) return { tool: "go to home" };
+  if (/\b(?:home(?! park)|my (?:place|apartment|flat|room|crib)|bayview|the apartments?)\b/.test(term)) return { tool: "go to home" };
   const found = Object.keys(places).filter((name) =>
     term.includes(name.toLowerCase()),
   );

@@ -78,7 +78,7 @@ std::optional<Wanted> routeRequest(const std::string& text) {
   term = replace(term, "centre", "center");
   // Its full name stays the way it is.
   if (term.find("crown jewelers") == std::string::npos) term = replace(term, "\\b(?:the |a )?(?:jewel(?:le)?ry (?:store|shop|stop)|jewel(?:l)?ers?)\\b", "crown jewelers");
-  if (has(term, "\\b(?:home|my (?:place|apartment|flat|room|crib)|bayview|the apartments?)\\b")) return Wanted{std::nullopt, "go to home"};
+  if (has(term, "\\b(?:home(?! park)|my (?:place|apartment|flat|room|crib)|bayview|the apartments?)\\b")) return Wanted{std::nullopt, "go to home"};
   std::vector<std::string> found, work;
   for (auto& p : places)
     if (term.find(util::lower(p.name)) != std::string::npos) found.push_back(p.name);
@@ -124,7 +124,7 @@ void TripReporter::tick(const State& now, double dt) {
     if (now.indoors) return;
     if (was->s >= was->length - 0.01) {
       if (was->door)
-        report("You're at " + was->name + ". Press F to step inside.");
+        report("You're at " + was->name + ".");
       else if (!now.trip && !was->shop)
         report("You've arrived at " + named(was->name) + ".");
     } else if (!now.trip)

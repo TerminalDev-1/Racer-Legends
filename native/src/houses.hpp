@@ -15,6 +15,9 @@ struct House {
 extern std::vector<House> houses;
 extern std::string STARTER;
 const House* houseById(const std::string& id);
+// The front door of where the player lives, seen from `from`.
+const Door* homeDoor(const std::vector<Door>& doors, P from, const std::string& home);
 std::vector<const House*> housesForSale();
 void startHouses();
-std::vector<Door> buildHouses(T::Scene& scene, double x, double z, const Plot& plot, const T::Mat& stone, const T::Geometry& roof, const T::Mat& bulb, const T::Geometry& round, const Solid4& solid);
+std::vector<Door> buildHouses(T::Scene& scene, double x, double z, const Plot& plot, const T::Mat& stone, const T::Geometry& roof, const T::Mat& bulb, const T::Geometry& round,
+                              const Solid4& solid);

@@ -80,8 +80,10 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
   }
   chart.draw(me, seconds, nav, marks, "", gap);
 
-  const double x = screen.w - gap - d, y = screen.h - gap + 4 - d;
-  if (!now.still) {
+  // The phone takes the place of the dial.
+  const bool dialled = !now.room;
+  const double x = screen.w - gap - (dialled ? d : now.room), y = screen.h - gap + 4 - d;
+  if (!now.still && dialled) {
     ring.w = ring.h = d;
     ring.draw(std::to_string(d), [&](Canvas& c) { face(c, d); });
     ring.show(x, y);
@@ -122,7 +124,7 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
     });
     cap.show(x + d * 0.2, y + d * 0.2);
   }
-  if (limit > 0 && limit <= 100) {
+  if (limit > 0 && limit <= 100 && dialled) {
     const bool over = !now.relaxed && dial.number > limit, round = region != Region::us;
     sign.draw(std::to_string(int(limit)) + (over ? "!" : ""), [&](Canvas& c) {
       const Paint back = over ? Paint("#ffd21c") : vertical(0, 64, {{0, "#ffffff"}, {1, "#eceff1"}});
@@ -140,9 +142,9 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
     });
     sign.show(x - 13 - 64, screen.h - gap + 4 - 9 - 64);
   }
-  double side = (now.still ? x + d : x - 13) - (limit > 0 && limit <= 100 ? 77 : 0);
+  double side = !dialled ? x : (now.still ? x + d : x - 13) - (limit > 0 && limit <= 100 ? 77 : 0);
   // What the next junction wants.
-  if (now.ahead != RoadRules::Sign::none) {
+  if (now.ahead != RoadRules::Sign::none && dialled) {
     const bool stop = now.ahead == RoadRules::Sign::stop;
     lights.w = stop ? 64 : 31, lights.h = stop ? 64 : 70;
     lights.draw(std::to_string(int(now.ahead)), [&](Canvas& c) {
@@ -190,7 +192,7 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
     side -= lights.w + 13;
   }
 
-  if (damage.condition() < 100 && !now.walking) {
+  if (damage.condition() < 100 && !now.walking && dialled) {
     const auto zones = damage.zones();
     std::string key;
     for (auto& [name, bad] : zones) key += std::to_string(int(bad * 100)) + " ";
@@ -249,8 +251,8 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
   std::vector<std::string> lines;
   std::istringstream in(conditions);
   for (std::string s; std::getline(in, s);) lines.push_back(s);
-  purse.w = 340, purse.h = 80 + 19 * double(lines.size());
-  purse.draw(conditions + "|" + now.cash + "|" + now.status, [&](Canvas& c) {
+  purse.w = 340, purse.h = 80 + 19 * double(lines.size()) + (now.queue.empty() ? 0 : 37);
+  purse.draw(conditions + "|" + now.cash + "|" + now.status + "|" + now.queue, [&](Canvas& c) {
     c.font = "600 14.5px Barlow";
     double w = 0;
     for (auto& s : lines) w = std::max(w, c.measureText(s));
@@ -258,10 +260,16 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
     c.font = "800 21px \"Barlow Condensed\"";
     const double plate = c.measureText(now.cash) + 20;
     if (top) w = std::max(w, plate + (now.status.empty() ? 0 : 11 + status) - 3);
-    const double h = 21 + top + 19 * double(lines.size());
+    const double under = now.queue.empty() ? 0 : 37, h = 21 + top + 19 * double(lines.size()) + under;
+    if (under) {
+      c.font = "600 13.5px Barlow";
+      w = std::min(300., std::max(w, c.measureText(now.queue) + 14));
+    }
+    taken = w + 29;
     box(c, 0, 0, w + 29, h, 16, slabPaint(0, h), slabLift);
     if (top) {
       box(c, 11, 11, plate, 30, 5, platePaint(11, 30), plateLift());
+      c.font = "800 21px \"Barlow Condensed\"";
       c.fillStyle = INK;
       c.fillText(now.cash, 21, 33.5);
       c.font = "600 14.5px Barlow";
@@ -270,6 +278,11 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
     c.font = "600 14.5px Barlow";
     c.fillStyle = INK2;
     for (size_t i = 0; i < lines.size(); i++) c.fillText(lines[i], 14, top + 24.5 + 19 * double(i));
+    if (!under) return;
+    box(c, 11, h - 40, w + 7, 29, 8, "#dce3e7", wellSink);
+    c.font = "600 13.5px Barlow";
+    c.fillStyle = INK;
+    c.fillText(now.queue, 21, h - 20.5, w - 13);
   });
   purse.show(gap, gap);
   report(gap, side, now);
@@ -289,8 +302,13 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
       c.textAlign = "center";
       c.fillText(message, wide / 2, 24.5, wide - 30);
     });
-    notice.show((screen.w - wide) / 2, gap + (now.banner.empty() ? 0 : banner.h + 14) - 6 * (1 - shown), shown);
+    notice.show((screen.w - now.room - wide) / 2, gap + (now.banner.empty() ? 0 : banner.h + 14) - 6 * (1 - shown), shown);
   }
+  orb.spin(dt, now.thinking);
+  const bool said = shown > 0 && !message.empty() && message != now.alert;
+  // Ara speaks in the middle, or as near to it as the money leaves room for.
+  const double free = gap + taken + 14, right = screen.w - now.room - gap;
+  speech(gap + (now.banner.empty() ? 0 : banner.h + 14) + (said ? 53 * shown : 0), free, right, now);
   if (now.black > 0) {
     black.draw("", [&](Canvas& c) { c.fillStyle = "#05080a", c.fillRect(-1, -1, 4, 4); });
     black.stretch(0, 0, screen.w, screen.h, now.black);
@@ -304,4 +322,41 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
       night.show(screen.w / 2 - 300, screen.h / 2 - 30, util::clamp((now.black - 0.9) * 10, 0, 1));
     }
   }
+}
+
+// What Ara says, for whoever does not have her chat open.
+void Hud::speech(double top, double left, double right, const Situation& now) {
+  chancePlace.reset();
+  if (now.said.empty()) return;
+  const double most = std::min(560., right - left);
+  Canvas ruler(1, 1);
+  ruler.font = "600 15px Barlow";
+  const double tag = now.offer.empty() ? 0 : ruler.measureText(now.offer) + 30, side = 60;
+  const auto lines = wrapText(ruler, now.said, most - side - 16 - (tag ? tag + 16 : 0));
+  double wide = 60;
+  for (auto& l : lines) wide = std::max(wide, ruler.measureText(l));
+  const double h = std::max(60., 37 + 20.3 * double(lines.size()));
+  caption.w = side + wide + 16 + (tag ? tag + 16 : 0), caption.h = h;
+  caption.draw(now.said + "|" + now.offer + std::to_string(int(caption.w)), [&](Canvas& c) {
+    box(c, 0, 0, caption.w, h, 16, slabPaint(0, h), slabLift);
+    c.font = "600 13px Barlow";
+    c.fillStyle = INK2;
+    c.fillText("Ara", side, 23);
+    c.font = "600 15px Barlow";
+    c.fillStyle = INK;
+    for (size_t i = 0; i < lines.size(); i++) c.fillText(lines[i], side, 41.5 + 20.3 * double(i));
+    if (!tag) return;
+    const double x = caption.w - tag - 14, y = (h - 38) / 2 - 1;
+    box(c, x, y, tag, 38, 10, vertical(y, 38, {{0, signs.lit}, {0.65, signs.sign}}), mainLift());
+    c.fillStyle = "#ffffff";
+    c.textAlign = "center";
+    c.fillText(now.offer, x + tag / 2, y + 24);
+  });
+  const double x = std::max(left, (screen.w - now.room - caption.w) / 2), y = top - 14 * (1 - now.fade) * (1 - now.fade);
+  caption.show(x, y, now.fade);
+  orb.draw(x + 12, y + (h - 36) / 2, 36, now.fade);
+  if (tag) chancePlace = Spot{x + caption.w - tag - 14, y + (h - 38) / 2 - 1, tag, 41};
+}
+bool Hud::offered(double x, double y) const {
+  return chancePlace && x >= chancePlace->x && y >= chancePlace->y && x < chancePlace->x + chancePlace->w && y < chancePlace->y + chancePlace->h;
 }

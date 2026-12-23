@@ -1,12 +1,16 @@
 #include "game.hpp"
+#include "houses.hpp"
 #include "../platform/platform.hpp"
 #include "greenery.hpp"
 #include "navigation.hpp"
+#include "voices.hpp"
 #include "world.hpp"
+#include <utility>
 
 Options options;
 static const char* const MUTED = "racer-muted";
-static bool muted() { return local.get(MUTED).has_value(); }
+bool Game::muted() { return local.get(MUTED).has_value(); }
+void Game::mute(bool on) { on ? local.set(MUTED, "yes") : local.remove(MUTED); }
 // Close enough to reach the door handle, in metres from the car's middle.
 constexpr double REACH = 3.4;
 constexpr double PATROL = 58; // metres in which a police car on its round sees something
@@ -36,6 +40,8 @@ Game::Game() {
   police->lenient = onDuty;
   if (cityChase) run = std::make_unique<CityChase>(*police);
   if (onDuty) beat = std::make_unique<Beat>(ledger, [this] { return traffic.nearby(); });
+  ara = std::make_unique<Ara>(ledger, *police, town.shops, hands());
+  phone = std::make_unique<Phone>(*ara, ledger, town.shops, buttons());
   if (!std::isnan(options.at[0])) vehicle = {options.at[0], options.at[1], options.at[2]};
   if (options.car.empty())
     drive(ledger.drives, ledger.color(ledger.drives));
@@ -71,7 +77,14 @@ void Game::restart() {
   third = footThird = true;
   recovery = impactTimer = shake = slew = black = speed = steer = look = pitch = 0;
   motion.reset();
-  reverse = false;
+  reverse = paused = leaving = false;
+  nav.reset();
+  task.reset();
+  gaze.reset();
+  beams.reset();
+  talk.clear();
+  talk.last.clear();
+  phone->hide();
   gears.clear();
   keys.clear();
   damage.repair();
@@ -86,20 +99,15 @@ void Game::restart() {
   hud.say(run ? "City Chase · Run" : "Back at the start");
 }
 void Game::key(Key k) {
-  if (k == Key::P) {
-    paused = !paused;
-    keys.clear();
-    return;
-  }
-  if (k == Key::M) {
-    const bool quiet = !muted();
-    quiet ? local.set(MUTED, "yes") : local.remove(MUTED);
-    return hud.say(quiet ? "Muted" : "Sound on");
-  }
-  if (k == Key::R) {
-    paused = false;
-    return restart();
-  }
+  if (phone->key(k)) return;
+  const bool chat = phone->chatting();
+  if (k == Key::Escape && phone->open) return act("Hide");
+  if (k == Key::P) return act(paused ? "Resume" : "Pause");
+  if (k == Key::M) return act(muted() ? "Sound" : "Quiet");
+  if (k == Key::R) return act("Restart");
+  if (k == Key::G) return act(phone->open ? "Hide" : "Phone");
+  if (k == Key::N) return act(chat ? "Hide" : "Ara");
+  if (k == Key::C) return act(phone->open && phone->page == "cars" ? "Hide" : "Cars");
   if (paused || police->custody()) return;
   const bool talking = beat && beat->talking();
   if (talking && k >= Key::D1 && k <= Key::D5) {
@@ -121,25 +129,22 @@ void Game::key(Key k) {
   } else if (k == Key::F || k == Key::E)
     board();
   else if (k == Key::Space && walker) {
-    if (walker->jump(walker->remaining && walker->sprint ? 1.12 : 1) && !muted()) sound.tone(150, 0.08);
+    if (!(nav && nav->foot) && walker->jump(walker->remaining && walker->sprint ? 1.12 : 1) && !muted()) sound.tone(150, 0.08);
   } else if (k == Key::T || k == Key::Y) {
     static const char* const next[] = {"Cloudy", "Rain", "Storm", "Fog", "Sunny", "Sunny"};
     const double h = sky.climate.hour;
-    const std::string to = k == Key::Y ? next[sky.climate.index] : h < 6 ? "Dawn" : h < 12 ? "Evening" : h < 18 ? "Night" : "Day";
-    sky.climate.set(to);
-    hud.say(to);
-  } else if (k == Key::C && !onDuty) {
-    if (walker || speed > 0.2 || motion || police->chasing() || !police->units.empty()) return hud.say("Stop somewhere quiet to change cars");
-    if (ledger.cars.size() < 2) return hud.say("This is your only car");
-    ledger.next();
-    drive(ledger.drives, ledger.color(ledger.drives));
-    hud.say(model.name + " · " + std::to_string(int(model.top)) + " mph");
+    act(k == Key::Y ? next[sky.climate.index] : h < 6 ? "Dawn" : h < 12 ? "Evening" : h < 18 ? "Night" : "Day");
   }
 }
+void Game::type(unsigned letter) { phone->type(letter); }
+void Game::wheel(double x, double y, double by) { phone->wheel(x, y, by); }
 void Game::click(double x, double y) {
+  if (phone->click(x, y)) return;
+  if (hud.offered(x, y) && ara->caption.offer) return Ara::Offer(*ara->caption.offer).run();
   if (const int i = hud.press(x, y); i >= 0) key(Key(int(Key::D1) + i));
 }
 void Game::turn(double dx, double dy) {
+  gaze.reset();
   if (walker && (!footThird || walker->remaining))
     walker->yaw -= dx * 0.005;
   else
@@ -298,6 +303,7 @@ void Game::frame(double dt) {
   shake *= std::exp(-3.2 * dt);
   if (ride.rig->hazards) ride.rig->hazards->visible = impactTimer > 0 && std::sin(seconds * 9) > 0;
   move(dt);
+  company(dt);
   streets(dt);
   wearAndTear(dt);
   // An arrest happens in the dark.
@@ -313,6 +319,13 @@ void Game::frame(double dt) {
   const P at = beat && beat->siren ? vehicle : unit ? unit->at() : P{};
   pavement.beacon->value.set(at.x, at.z, sky.climate.seconds, unit || (beat && beat->siren) ? 1.7 : 0);
   chase += (((unit && police->stage != Patrol::Stage::talk) || pursuing() ? 1 : 0) - chase) * (1 - std::exp(-2.1 * dt));
+  if (gaze && (nav || walker || speed > 0)) gaze.reset(), look = pitch = 0;
+  if (gaze) {
+    const double ease = std::min(1., dt * 2.6);
+    look += (gaze->x - look) * ease;
+    pitch += (gaze->z - pitch) * ease;
+    if (std::abs(gaze->x - look) < 0.01) gaze.reset();
+  }
   if (dragged)
     dragged = false;
   else if (speed > 12 || (walker && walker->remaining))
@@ -322,7 +335,14 @@ void Game::frame(double dt) {
   dashboard(dt);
   listen(dt, false);
 }
+// Ara and the voices go on while the game is paused.
+void Game::company(double dt) {
+  thinking.update();
+  voices.update(dt, muted() || away);
+  ara->tick(dt, phone->typing);
+}
 void Game::still(double dt) {
+  company(dt);
   listen(0, true);
   aim(0);
   render();
@@ -335,6 +355,8 @@ static void measure() {
 }
 void Game::hall(double dt, Menu& menu) {
   measure();
+  thinking.update();
+  voices.update(dt, true);
   motor.update(0, false, true, 0, 1, false);
   sound.update(vehicle, {}, dt, Sirens::Tune::none, true);
   weather.update(sky.climate.rain, sky.climate.storm, gale->value, WeatherSound::Place::car, 0, away || muted());
@@ -384,6 +406,18 @@ Situation Game::situation() {
   }
   if (police->custody()) s.night = night;
   s.black = black;
+  s.room = phone->open ? phone->width() + 20 : 0;
+  if (!talk.queue.empty()) {
+    s.queue = "Up next · ";
+    for (size_t i = 0; i < std::min<size_t>(3, talk.queue.size()); i++) s.queue += (i ? " → " : "") + describe(talk.queue[i]);
+    if (talk.queue.size() > 3) s.queue += " +" + std::to_string(talk.queue.size() - 3);
+  }
+  if (const auto& c = ara->caption; c.on && c.left > 0) {
+    s.said = c.text;
+    s.offer = c.offer ? c.offer->label : "";
+    s.fade = c.shown;
+  }
+  s.thinking = ara->wondering();
   s.paused = paused;
   if (helping > 0 || paused) {
     // Where there is no room for all of them, the second one goes first.
@@ -393,8 +427,10 @@ Situation Game::situation() {
               {"T", "Time"},
               {"Y", "Weather"},
               {"P", paused ? "Resume" : "Pause"},
-              {"V", "View"}};
-    if (!onDuty && !walker && ledger.cars.size() > 1) s.keys.push_back({"C", "Next car"});
+              {"V", "View"},
+              {"C", "Cars"},
+              {"G", "Phone"},
+              {"N", "Ara"}};
     if (walker) s.keys.push_back({"Space", "Jump"});
     s.keys.push_back({"Esc", "Menu"});
     if (!walker || distance(walker->at(), vehicle) < REACH) s.keys.push_back({"F", walker ? "Get in" : "Get out"});
@@ -412,10 +448,24 @@ void Game::dashboard(double dt) {
       if (!c->done) marks.push_back({c->x, c->z, c == aim ? Mark::goal : Mark::event, c == aim});
   } else
     for (auto& u : police->units) marks.push_back({u->x, u->z, Mark::police, true});
+  if (!onDuty && !cityChase)
+    if (const Door* home = homeDoor(town.shops, here(), ledger.home)) marks.push_back({home->x, home->z, Mark::home});
+  if (nav) marks.push_back({nav->goal.x, nav->goal.z, Mark::goal, true});
   if (walker) marks.push_back({vehicle.x, vehicle.z, Mark::car});
   const Hud::Dial dial =
       walker ? Hud::Dial{walker->progress, int(walker->steps), doing, "STEPS"} : Hud::Dial{std::min(1., speed / (model.top * KM)), int(util::round(mph())), doing};
-  hud.draw(dt, here(), dial, walker ? 0 : limitAt(vehicle), std::string(world->city) + "\n" + sky.climate.label, damage, nullptr, marks, situation());
+  hud.draw(dt, here(), dial, walker ? 0 : limitAt(vehicle), std::string(world->city) + "\n" + sky.climate.label, damage, nav.get(), marks, situation());
+  Phone::View v;
+  v.me = here();
+  v.nav = nav.get();
+  const std::string& label = sky.climate.label; // "10:26  ·  Sunny"
+  v.time = label.substr(0, label.find(' '));
+  v.sky = label.substr(label.rfind(' ') + 1);
+  if (phone->open && phone->page == "maps") {
+    for (auto& c : traffic.cars) v.cars.push_back({c.x, c.z, c.police ? Mark::police : Mark::car});
+    v.wreck = police->crashSite();
+  }
+  phone->draw(dt, v);
 }
 // Which way the kerb pushes back: towards wherever there still is road.
 static Touch kerb(P car) {
@@ -596,6 +646,9 @@ void Game::wearAndTear(double dt) {
   scars.update(dt, sky.climate.day);
 }
 void Game::move(double dt) {
+  traffic.parked = true;
+  traffic.kerb.reset();
+  traffic.turning = false;
   auto [forward, turn, pressed] = keys.sample();
   if (options.forward) forward = 1;
   if (walker) {
@@ -603,7 +656,11 @@ void Game::move(double dt) {
     action = Drive::Coast;
     reverse = false;
     if (police->custody()) return;
-    if ((pressed || options.forward) && !walker->manual) setOff(forward < 0);
+    if ((pressed || options.forward) && !walker->manual) {
+      nav.reset();
+      talk.clear();
+      setOff(forward < 0);
+    }
     walker->steer(forward);
     // A and D turn the camera for as long as they are held. While walking, the
     // player turns along with it.
@@ -613,7 +670,7 @@ void Game::move(double dt) {
     return walk(dt);
   }
   double wheel = options.turn ? options.turn : turn;
-  const Drive pedal = gears.step(forward > 0, forward < 0, speed == 0, false, dt);
+  const Drive pedal = gears.step(forward > 0, forward < 0, speed == 0, !police->units.empty(), dt);
   // A spin that a cruiser has started runs out by itself.
   if (slew) {
     P rotated = vehicle;
@@ -636,6 +693,13 @@ void Game::move(double dt) {
     doing = "Custody";
     return;
   }
+  const bool hands = forward || pedal != Drive::none;
+  if (nav && (hands || wheel)) {
+    nav.reset();
+    talk.clear();
+    hud.say("Manual driving");
+  }
+  if (hands && !leaving) task.reset(), talk.clear();
   if (motion || recovery > 0) {
     speed = 0;
     action = Drive::Coast;
@@ -643,10 +707,14 @@ void Game::move(double dt) {
     if (motion) skidding(dt);
     return;
   }
+  if (nav) return chauffeur(dt);
   const bool back = pedal == Drive::Reverse;
   const Drive input = back || pedal == Drive::none ? Drive::Coast : pedal;
-  if (speed == 0) reverse = back;
-  if (reverse && input == Drive::Drive)
+  if (speed == 0) reverse = back && !task;
+  if (task && !reverse) {
+    obey(dt);
+    if (walker || nav) return;
+  } else if (reverse && (task || input == Drive::Drive))
     speed = std::max(0., speed - 35 * dt), action = Drive::Brake;
   else if (reverse && back)
     speed = std::min(22., speed + 11 * dt), action = Drive::Reverse;
@@ -655,7 +723,7 @@ void Game::move(double dt) {
     doing = input == Drive::Coast && speed == 0 ? "Parked" : "";
     speed = util::clamp(speed + dt * (input == Drive::Brake ? -35 * model.stop : input == Drive::Drive ? 18 * model.go : -7), 0, model.top * KM);
   }
-  if (doing != "Parked" || action != Drive::Coast || speed) doing = nameOf(action);
+  if (!task && (doing != "Parked" || action != Drive::Coast || speed)) doing = nameOf(action);
   // A bent car is slower and wants to go its own way. Not in City Chase, where
   // it only has to last.
   const double pace = cityChase ? 1 : damage.pace();
@@ -709,6 +777,11 @@ void Game::move(double dt) {
 }
 // ---- On foot --------------------------------------------------------------------
 void Game::seat(bool out) {
+  nav.reset();
+  task.reset();
+  gears.clear();
+  reverse = leaving = false;
+  speed = steer = 0;
   keys.clear();
   look = pitch = 0;
   dragged = false;
@@ -730,12 +803,7 @@ void Game::board() {
     seat(false);
     return hud.say("In car");
   }
-  if (motion || recovery > 0) return;
-  // Nobody does it at speed, or with a police car on their tail.
-  if (speed > 2) return hud.say("Stop the car to get out");
-  if (police->stage != Patrol::Stage::none || !police->units.empty()) return hud.say("Not with the police here");
-  seat(true);
-  hud.say("On foot");
+  act("Exit");
 }
 bool Game::allowed(double x, double z) const {
   const double dx = x - vehicle.x, dz = z - vehicle.z, c = std::cos(vehicle.yaw), s = std::sin(vehicle.yaw);
@@ -754,13 +822,33 @@ void Game::walk(double dt) {
   const double old = walker->steps;
   if (walker->remaining) {
     walker->held += dt;
-    walker->sprint = hurried();
+    walker->sprint = hurried() || (nav && nav->board);
     walker->run = walker->jog || walker->sprint;
+  }
+  if (nav && nav->foot) {
+    const bool there = followFootpath(*walker, *nav, dt);
+    if (!muted() && old != walker->steps) sound.tone(82, 0.13);
+    doing = walker->remaining ? walker->sprint ? "Sprinting" : walker->run ? "Running" : "Walking" : "On foot";
+    if (!there) return;
+    const Trip done = std::exchange(nav, nullptr);
+    if (done->board) return perform("Enter");
+    hud.say(done->door ? "At " + done->name : "Arrived on foot · " + done->name);
+    pitch = done->name == "Garage" ? 0.19 : 0;
+    look = 0;
+    return proceed();
   }
   const auto event = walker->update(dt, [this](double x, double z) { return allowed(x, z); });
   if (!muted() && old != walker->steps && !walker->air) sound.tone(82, 0.13);
   if (walker->fallen(dt) && !muted()) sound.tone(64, 0.18);
-  if (event == Walker::Event::blocked) hud.say("Something is in the way");
+  if (event == Walker::Event::blocked) hud.say("Something is in the way"), talk.clear();
+  if (event == Walker::Event::standing) {
+    hud.say("Walked " + std::to_string(int(walker->steps - walker->startSteps)) + " steps");
+    proceed();
+  } else if (!walker->manual && walker->remaining == INF && !talk.queue.empty() && walker->steps - walker->startSteps >= 2) {
+    // An endless walk makes room for whatever is next.
+    walker->stop();
+    proceed();
+  }
   doing = walker->remaining ? walker->sprint ? "Sprinting" : walker->run ? "Running" : "Walking" : "On foot";
 }
 void Game::follow(double) {
@@ -828,7 +916,7 @@ void Game::aim(double dt) {
     if (v.size() > 6) cam.fov = v[6];
   }
   cam.aspect = double(platform::width) / platform::height;
-  const bool beams = sky.climate.day < 0.43 || sky.climate.fog > 0.45 || sky.climate.rain > 0.45;
+  const bool lit = beams ? *beams : sky.climate.day < 0.43 || sky.climate.fog > 0.45 || sky.climate.rain > 0.45;
   double glare = 620;
   if (walker) {
     // Dip the beams for somebody standing right in front of the car.
@@ -836,7 +924,7 @@ void Game::aim(double dt) {
     if (ahead > 2 && std::abs(right) < ahead * 0.65 + 1) glare = std::min(glare, std::max(45., 8 * std::pow(ahead - 1.5, 1.2)));
   }
   glare *= lampsLeft == 2 ? 1 : lampsLeft == 1 ? 0.55 : 0.03;
-  lamp->intensity = beams ? lamp->intensity + (glare - lamp->intensity) * (dt ? 0.12 : 0) : 0;
+  lamp->intensity = lit ? lamp->intensity + (glare - lamp->intensity) * (dt ? 0.12 : 0) : 0;
   lamp->position.set(vehicle.x - 2.45 * sin, 0.72, vehicle.z - 2.45 * cos);
   lamp->direction = T::Vector3{-11.55 * sin, -0.72, -11.55 * cos}.normalize();
 }

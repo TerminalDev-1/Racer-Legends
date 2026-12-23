@@ -842,7 +842,7 @@ export function apps(act, life, api, show) {
         : "No trip running. Name a place and the car sets off.";
     if (/(?:what.*balance|how much (?:money|cash)|am i (?:broke|rich)|what.*(?:fines|tickets)|how many tickets)/.test(q))
       return "You have " + money(state.cash) + ", " + state.shifts + " finished shifts and " + state.tickets + " tickets.";
-    if (/police|cops?\b|chas|pulled over|pull me over|ticket|fined|speed limit/.test(q))
+    if (!routeRequest(q) && !speechOrder(q) && /police|cops?\b|chas|pulled over|pull me over|ticket|fined|speed limit/.test(q))
       return police.phase === "chase"
         ? "They're " + police.range + " m back. Stop for three seconds, or stay more than " + police.lead + " m ahead until they lose you."
         : police.unit

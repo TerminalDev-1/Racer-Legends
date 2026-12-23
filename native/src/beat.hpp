@@ -30,6 +30,7 @@ struct Beat {
   void reset();
   void update(double dt, const Body& car, double mph, double time);
   SuspectRef target() const;
+  void pick(const SuspectRef& c) { aim = c; }
   void next();
   // The one waiting at the kerb, once the police car stands behind.
   Suspect* talking() const;

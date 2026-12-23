@@ -49,6 +49,8 @@ struct Route {
   bool through = false;             // a turn: drive on at the end of it
   bool foot = false, board = false; // for somebody walking, and back to their car
   std::optional<Door> door, shop;   // to go in through, or to park near
+  bool turning = false;             // it starts the other way
+  double facing = UNSET;            // which way the car stood before that
   size_t index = 1;                 // of the point that comes next, on foot
   P at(double s) const;
 };

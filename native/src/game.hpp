@@ -1,6 +1,7 @@
 #pragma once
 // Port of main.js: one life in the city, from the moment it is built until
 // another one is picked.
+#include "ara.hpp"
 #include "asphalt.hpp"
 #include "beat.hpp"
 #include "cabin.hpp"
@@ -16,6 +17,7 @@
 #include "hud.hpp"
 #include "lobby.hpp"
 #include "menu.hpp"
+#include "phone.hpp"
 #include "sirens.hpp"
 #include "storm.hpp"
 #include "world.hpp"
@@ -28,6 +30,9 @@ struct Options {
   double at[3] = {UNSET, 0, 0};
   int w = 1440, h = 810, from = 0, every = 0, frames = 0, bench = 0, menu = -1, again = 0; // how often to build the city again
   std::vector<std::pair<int, Key>> presses;                                                // which key goes down in which frame
+  std::vector<std::pair<int, std::string>> says;                                           // to Ara, and in which frame
+  std::string page;                                                                        // of the phone, to look at
+  bool talk = false;                                                                       // wake her up, even in a test
   bool forward = false, plain = false;                                                     // without the dashboard
   double turn = 0;
   std::vector<std::string> cast;                          // people to stand in a row, by name or number in the wardrobe
@@ -42,13 +47,20 @@ struct Game {
   void still(double dt);            // paused: the same picture again
   void hall(double dt, Menu& menu); // behind the menu
   void key(Key k);                  // for everything but driving
+  void type(unsigned letter);
+  void wheel(double x, double y, double by);
   void click(double x, double y);
+  bool typing() const { return phone->typing; } // the keyboard is not for driving
+  bool busy() const { return phone->open; }     // Escape closes the phone first
+  void browse(const std::string& page) { phone->show(page); }
+  void tell(const std::string& text) { ara->submit(text); }
   void turn(double dx, double dy); // of the camera
   MovementKeys keys;
   bool paused = false, away = false; // away: somebody is looking at another window
   Cinema& film() { return cinema; }
 
 private:
+  friend struct Passenger; // who tests the orders
   T::Scene scene;
   T::Camera cam;
   Atmosphere sky{scene};
@@ -88,7 +100,24 @@ private:
   EngineSound motor;
   Sirens sound;
   WeatherSound weather;
-  double onAir = 0; // seconds until the radio goes quiet again
+  // What the player has asked for: a trip, a speed, and whatever comes after it.
+  struct Task {
+    Order order;
+    double elapsed = 0;
+    bool reported = false;
+  };
+  Trip nav;
+  std::optional<Task> task;
+  Conversation talk;
+  double held = 0, backing = 0, patience = 0; // seconds that something is in the way, to make room for it, and to look before pulling out
+  double creep = 0;                           // metres to drive on before turning round
+  bool leaving = false;                       // out of the car as soon as it stands still
+  std::optional<bool> beams;                  // when somebody has switched the headlights
+  std::optional<P> gaze;                      // where the driver's eyes are drawn, as look and pitch
+  std::unique_ptr<Ara> ara;
+  std::unique_ptr<Phone> phone;
+  void company(double dt); // the two of them, also while the game is paused
+  double onAir = 0;        // seconds until the radio goes quiet again
   int lampsLeft = 2;
   std::map<const T::Node*, T::Vector3> homes; // of the indicators
   std::optional<Motion> motion;               // sliding after a crash, out of control
@@ -101,6 +130,24 @@ private:
   // On duty with the siren on: the road belongs to the police car.
   bool pursuing() const { return beat && beat->urgent(); }
   P here() const { return walker ? walker->at() : vehicle; }
+  // Orders, in orders.cpp.
+  Ara::Hands hands();
+  Phone::Hands buttons();
+  void act(const Order& next);
+  void execute(std::optional<Order> action, bool chain);
+  void perform(Order next);
+  void proceed(); // with whatever is next
+  void interrupt();
+  void setTrip(Route plan);
+  void walkTo(const Door& door);
+  void travel(int style, std::optional<P> close = {});
+  void accept(int style, std::optional<P> close = {});
+  bool swap(const std::string& id);
+  void chauffeur(double dt);
+  void obey(double dt);
+  bool hunted() const;
+  static bool muted();
+  void mute(bool on);
   // Out of the car, or back into it.
   void seat(bool out);
   void board();

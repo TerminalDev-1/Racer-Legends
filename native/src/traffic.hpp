@@ -25,6 +25,9 @@ struct Car : Body {
   std::optional<P> previous, shy;
   bool waved = false, halt = false, away = false, empty = false, suspect = false;
   double pull = 0, pitch = 0, before = UNSET, spin = 0, tilt = 0, side = 0;
+  bool passing = false;  // going around the player, who is parked in its lane
+  double round = 0;      // how far over it is for that, up to 1
+  double room = 0;       // and how many metres that is, towards the middle of the street
   double unbothered = 0; // seconds without being stopped again
   P at() const { return {x, z, yaw}; }
   void move(P p) {
@@ -52,7 +55,8 @@ struct Lead {
   double speed, curve;
 };
 // `people` are those in the road, the player on foot among them.
-void advanceTraffic(std::vector<Car>& cars, double dt, double time, const Body& player, const std::optional<P>& van, const std::vector<P>& people = {});
+void advanceTraffic(std::vector<Car>& cars, double dt, double time, const Body& player, const std::optional<P>& van, const std::vector<P>& people = {}, bool parked = true,
+                    const std::optional<P>& kerb = {}, bool turning = false);
 void settle(std::vector<Car>& cars);
 void clearway(std::vector<Car>& cars, const Lead* lead, double dt);
 // The co-driver with a hand on the wheel: the same steering if the road is
@@ -67,6 +71,9 @@ struct Traffic {
   explicit Traffic(T::Scene& scene);
   std::vector<Car> cars;
   std::vector<Car*> visible;
+  bool parked = true;    // whether the player lets them drive around
+  bool turning = false;  // or wants them to wait, to turn round
+  std::optional<P> kerb; // where the player is about to pull in
   // `units` are the police and whoever else is not part of the traffic.
   // `hit` is called for somebody who drives into the player. The first of the
   // `people` is the player when they are on foot, and the streets fill up around them.

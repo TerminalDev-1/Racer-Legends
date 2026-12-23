@@ -4,9 +4,12 @@
 #include "../platform/platform.hpp"
 #include "game.hpp"
 #include "navigation.hpp"
+#include "voices.hpp"
 #include "world.hpp"
 #include <cstdio>
 #include <cstring>
+#include <chrono>
+#include <thread>
 
 static void read(int argc, char** argv) {
   for (int i = 1; i < argc; i++) {
@@ -54,7 +57,13 @@ static void read(int argc, char** argv) {
       if (*key >= 'A' && *key <= 'Z') options.presses.push_back({frame, Key(int(Key::A) + *key - 'A')});
       if (*key == '_') options.presses.push_back({frame, Key::Space});
       if (*key == '#') options.presses.push_back({frame, Key(int(Key::D0) + key[1] - '0')});
-    } else if (a == "--at")
+    } else if (a == "--say") // something for Ara, in that frame
+      options.says.push_back({std::atoi(next()), ""}), options.says.back().second = next();
+    else if (a == "--page") // of the phone, open from the start
+      options.page = next();
+    else if (a == "--talk") // with the real model and the real voice
+      options.talk = true;
+    else if (a == "--at")
       for (double& v : options.at) v = std::atof(next());
     else if (a == "--view")
       while (i + 1 < argc && std::strncmp(argv[i + 1], "--", 2)) options.view.push_back(std::atof(next()));
@@ -127,6 +136,14 @@ int main(int argc, char** argv) {
   lap("window");
   if (!options.testing()) local.open(options.saves.empty() ? platform::saves() + "\\saves" : options.saves);
   if (!options.life.empty()) local.set(MODE, options.life);
+  if (!options.testing() || options.talk) {
+    // Ara wakes up in the background. Without her files the game still works,
+    // and she still understands orders.
+    const std::string kokoro = "data/models/kokoro/onnx-community/Kokoro-82M-v1.0-ONNX/onnx/model.onnx";
+    thinking.start(platform::installed("data/models/LFM3-1.7B-QAD-Q4_0.gguf"));
+    voices.start(platform::installed("node_modules/onnxruntime-node/bin/napi-v3/win32/x64/onnxruntime.dll"), platform::installed(kokoro),
+                 platform::installed("node_modules/kokoro-js/voices"));
+  }
   build();
   lap("city");
   for (int i = 0; i < options.again; i++) {
@@ -151,7 +168,12 @@ int main(int argc, char** argv) {
     for (int i = 0; i < std::max(2, options.frames); i++) {
       for (auto& [frame, key] : options.presses)
         if (frame == i) game->key(key);
+      if (i == 5 && !options.page.empty()) game->browse(options.page);
+      for (auto& [frame, text] : options.says)
+        if (frame == i) game->tell(text);
       step(1.0 / 30);
+      if (options.talk) // her thoughts take real time
+        while (platform::now() - begin < i / 30. + 6) std::this_thread::sleep_for(std::chrono::milliseconds(1));
       if (options.every && i >= options.from && (i - options.from) % options.every == 0)
         savePicture(options.shot.substr(0, options.shot.rfind('.')) + "-" + std::to_string((i - options.from) / options.every) + ".ppm");
     }
@@ -167,19 +189,32 @@ int main(int argc, char** argv) {
   // What was picked in the menu happens between two frames.
   Menu::Choice choice = Menu::Choice::none;
   bool dragging = false;
+  double mouseX = 0, mouseY = 0;
+  bool opened = false; // the key that opens Ara's chat is not the first letter in it
   platform::events.key = [&](Key k, bool down, bool again) {
-    if (again) return;
+    if (again && !(k == Key::Backspace && !menu.open && game->typing())) return;
     if (k == Key::F11 && down) return platform::fullscreen(!platform::isFullscreen());
     if (!down) return game->keys.release(k);
+    const bool typed = menu.open || game->typing();
+    opened = false;
     if (menu.open)
       choice = menu.key(k);
-    else if (k == Key::Escape) {
+    else if (k == Key::Escape && !game->busy()) {
       game->keys.clear();
       menu.show();
-    } else {
+    } else if (game->typing())
+      game->key(k);
+    else {
       game->keys.press(k);
       game->key(k);
     }
+    if (!typed && !menu.open && game->typing()) opened = true;
+  };
+  platform::events.character = [&](unsigned letter) {
+    if (!menu.open && !opened) game->type(letter);
+  };
+  platform::events.wheel = [&](double by) {
+    if (!menu.open) game->wheel(mouseX, mouseY, by);
   };
   platform::events.button = [&](int button, bool down, double x, double y) {
     dragging = down && !menu.open;
@@ -188,6 +223,7 @@ int main(int argc, char** argv) {
     menu.open ? void(choice = menu.click(x, y)) : game->click(x, y);
   };
   platform::events.move = [&](double x, double y, double dx, double dy) {
+    mouseX = x / platform::density, mouseY = y / platform::density;
     if (menu.open)
       menu.hover(x / platform::density, y / platform::density);
     else if (dragging)
@@ -211,6 +247,11 @@ int main(int argc, char** argv) {
     }
     const double now = platform::now(), dt = std::min(0.18, now - last);
     last = now;
+    if (options.bench) { // the same things to do as for a picture
+      if (count == 5 && !options.page.empty()) game->browse(options.page);
+      for (auto& [frame, text] : options.says)
+        if (frame == count) game->tell(text);
+    }
     step(dt);
     platform::swap(!options.bench);
     if (!options.bench) continue;

@@ -27,8 +27,20 @@ struct Situation {
   std::vector<std::pair<std::string, std::string>> keys; // help: a key and what it does
   bool paused = false;
   bool walking = false, still = false; // on foot, and not going anywhere
-  double black = 0;                    // how dark it is, and what it says in the dark
+  double room = 0;                     // what the phone takes up on the right, when it is there
+  std::string queue;                   // what the player has asked for next
+  std::string said, offer;             // Ara's last words, and what she offers to do
+  double fade = 0;                     // how far they have come in
+  bool thinking = false;
+  double black = 0; // how dark it is, and what it says in the dark
   std::string night;
+};
+// The colourful ball that stands for Ara.
+struct Orb {
+  Piece base{36, 36, 8}, swirl{36, 36, 0}, shine{36, 36, 0};
+  double turn = 0;
+  void spin(double dt, bool thinking) { turn = std::fmod(turn + dt * (thinking ? 4.5 : 0.9), 2 * PI); }
+  void draw(double x, double y, double size, double alpha = 1);
 };
 struct Hud {
   struct Dial {
@@ -38,6 +50,8 @@ struct Hud {
   };
   Hud();
   void say(const std::string& message);
+  const std::string& saying() const { return message; }
+  bool offered(double x, double y) const; // whether that is on Ara's offer
   void draw(double dt, P me, const Dial& dial, double limit, const std::string& conditions, const Damage& damage, const Route* nav, const std::vector<Mark>& marks,
             const Situation& now);
   // The option of the desk at this point of the screen, or -1.
@@ -45,6 +59,8 @@ struct Hud {
 
 private:
   Chart chart;
+  Orb orb;
+  Piece caption{400, 80};
   Piece ring{200, 200}, needle{8, 90, 8}, cap{140, 140, 14}, sign{64, 64, 24}, lights{64, 70, 24}, wear{52, 89, 30}, purse{200, 60}, notice{400, 40, 30};
   Piece banner{400, 50}, alert{400, 44}, target{250, 150}, desk{520, 200}, help{600, 40, 20}, red{64, 1, 0}, blue{64, 1, 0}, black{1, 1, 0}, night{600, 60, 10}, pause{300, 90};
   std::string message, last;
@@ -53,6 +69,9 @@ private:
     double x, y, w, h;
   };
   std::vector<Spot> spots; // of the desk's options
+  std::optional<Spot> chancePlace;
+  void speech(double top, double left, double right, const Situation& now);
+  double taken = 0; // how wide the money slab is
   // `side` is where the things next to the dial begin.
   void report(double gap, double side, const Situation& now);
 };

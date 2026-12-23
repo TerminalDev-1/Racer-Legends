@@ -16,8 +16,8 @@ struct Notes {
 };
 struct Ledger {
   double cash = 120;
-  int tickets = 0;
-  std::string region = "uk", drives;
+  int tickets = 0, shifts = 0, job = -1;   // the style of the shop they work at
+  std::string region = "uk", drives, home; // home is a house, by its id
   std::vector<std::string> cars;
   std::map<std::string, int> paints;
   struct Duty {
@@ -38,6 +38,8 @@ struct Ledger {
   void earn(const std::string& title, double amount);
   bool pay(const std::string& title, double amount);
   double ticket(double amount, const std::string& title); // what was really paid
+  void accept(int style);
+  void cancel();
   bool forgive(const std::string& title);
   const Model& car() const { return modelOf(drives); }
   int color(const std::string& id) const; // of the paint

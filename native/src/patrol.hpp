@@ -55,6 +55,9 @@ struct Patrol {
   // True when that was the end of the car.
   bool rammed(Car* c, double closing);
   bool custody() const { return stage == Stage::ride || stage == Stage::free; }
+  bool known() const { return cases.known(ledger.tickets); }
+  double lead() const { return on.wanted ? 230 : 170; } // metres that shake them off
+  double speeding() const { return overTotal; }         // seconds over the limit so far
   bool chasing() const { return phase == Phase::chase && !units.empty(); }
   // Where cars hit each other, while anybody still cares.
   std::optional<P> crashSite() const { return wreck ? std::optional(wreck->at) : std::nullopt; }
@@ -120,8 +123,6 @@ private:
   P scene;
   bool sceneChased = false;
 
-  bool known() const { return cases.known(ledger.tickets); }
-  double lead() const { return on.wanted ? 230 : 170; }
   UnitRef cruiser(P at);
   void record();
   void add(double gap, double lane);

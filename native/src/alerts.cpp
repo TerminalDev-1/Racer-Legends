@@ -22,7 +22,7 @@ int Hud::press(double x, double y) const {
 }
 void Hud::report(double gap, double side, const Situation& now) {
   Canvas ruler(1, 1);
-  const double middle = screen.w / 2, chartW = util::clamp(screen.w * 0.18, 212, 284), chartH = (chartW - 16) * 340 / 460 + 49;
+  const double middle = (screen.w - now.room) / 2, chartW = util::clamp(screen.w * 0.18, 212, 284), chartH = (chartW - 16) * 340 / 460 + 49;
   // Slabs at the bottom stand between the map and the dial. In a narrow window
   // there is no room for that, and they stand on the dial, next to the map.
   const double from = gap + chartW + 14;
@@ -61,7 +61,7 @@ void Hud::report(double gap, double side, const Situation& now) {
           star(c, 20 + a + 13 + r + i * (2 * r + 3), 12 + size * 0.53, r);
         }
     });
-    banner.show((screen.w - banner.w) / 2, gap);
+    banner.show(middle - banner.w / 2, gap);
   }
 
   double base = 0; // how far up the middle is taken
@@ -176,7 +176,7 @@ void Hud::report(double gap, double side, const Situation& now) {
   }
 
   // Who to go after, on top of the map.
-  if (now.target) {
+  if (now.target && !(now.room && narrow)) {
     const auto& t = *now.target;
     target.w = chartW, target.h = 118;
     const int way = int(util::round(util::wrap(t.turn) / (PI / 24))), push = int(t.push * 50);

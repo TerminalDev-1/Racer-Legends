@@ -75,8 +75,14 @@ static void rejoin(Car& c, double dt) {
   c.z += c.stray->z * t;
   c.yaw += c.stray->yaw * t;
 }
-void advanceTraffic(std::vector<Car>& cars, double dt, double time, const Body& player, const std::optional<P>& van, const std::vector<P>& people) {
+void advanceTraffic(std::vector<Car>& cars, double dt, double time, const Body& player, const std::optional<P>& van, const std::vector<P>& people, bool parked,
+                    const std::optional<P>& kerb, bool turning) {
   static std::map<double, std::vector<Car*>> lanes;
+  // How long the player has been standing here.
+  static P stood;
+  static double still = 0;
+  still = std::hypot(player.x - stood.x, player.z - stood.z) > 0.02 ? 0 : still + dt;
+  stood = {player.x, player.z};
   for (auto& [key, list] : lanes) list.clear();
   for (auto& c : cars) lanes[c.vertical ? c.lane : c.lane + 5000].push_back(&c);
   for (auto& c : cars) {
@@ -141,6 +147,18 @@ void advanceTraffic(std::vector<Car>& cars, double dt, double time, const Body& 
       (vertical ? c.x : c.z) += aside;
       c.yaw = vertical ? std::atan2(-drift, -dir) : std::atan2(-dir, -drift);
     }
+    // Around somebody who has parked in the lane, by way of the free one next to it.
+    const double middle = -util::sign(lane - snap(lane)), beyond = ((vertical ? player.z : player.x) - s) * dir, over = (vertical ? player.x : player.z) - lane;
+    if (!c.passing && parked && still > 2.5 && c.speed < 0.6 && beyond > 7 && beyond < 13 && std::abs(over) < 2.2 && (until < -8 || until > 24))
+      c.passing = true, c.room = middle * util::clamp(over * middle + 3.6, 3, 5.6);
+    if (c.passing && (beyond < -7 || beyond > 30 || std::abs(over - c.room) < 2.3)) c.passing = false;
+    if (c.passing || c.round > 0) {
+      const double way = c.passing ? 1 : -1, was = c.round;
+      c.round = util::clamp(c.round + way * c.speed * dt / 7.5, 0, 1);
+      const double drift = c.round != was ? way * c.room * 6 * c.round * (1 - c.round) / 7.5 : 0;
+      (vertical ? c.x : c.z) += c.room * c.round * c.round * (3 - 2 * c.round);
+      c.yaw = vertical ? std::atan2(-drift, -dir) : std::atan2(-dir, -drift);
+    }
     const double street = snap(lane), cx = vertical ? street : junction, cz = vertical ? junction : street;
     // Once the player reaches the approach, hold new arrivals at the line.
     // Vehicles already in the junction retain priority and can clear it.
@@ -158,18 +176,31 @@ void advanceTraffic(std::vector<Car>& cars, double dt, double time, const Body& 
       const double far = ((vertical ? z : x) - s) * dir;
       if (far > 0 && std::abs((vertical ? x : z) - lane) < 2.2) gap = std::min(gap, far - room);
     };
-    behind(player.x, player.z, 5.1);
+    if (!c.passing) behind(player.x, player.z, 10.5);
+    if (turning && !c.passing && beyond > 4.5 && beyond < 40 && std::abs(over) < 4.5) gap = std::min(gap, beyond - 10);
+    // Let somebody in who wants to stop at this kerb.
+    if (kerb && beyond > 4.5 && beyond < 40 && std::abs((vertical ? kerb->x : kerb->z) - lane) < 3.5 && ((vertical ? kerb->z : kerb->x) - s) * dir > 0)
+      gap = std::min(gap, beyond - 8);
     for (const P& p : people) behind(p.x, p.z, 3.2);
     for (const Car* other : ahead) {
       if (other == &c || other->vertical != vertical || other->lane != lane || other->edge) continue;
       const double far = (other->s - s) * dir;
       if (far > 0) gap = std::min(gap, far - 5.8);
+      // Never onto a junction without room to get off it again.
+      if (until > 10 && far > until - 9 && far < until + 17 && other->speed < 1) gap = std::min(gap, until - 11.5);
     }
     const double target = std::min(9. + c.id % 5, std::sqrt(8 * std::max(0., gap)));
     c.speed = std::max(c.speed - 7 * dt, std::min(leaving ? 0 : target, c.speed + 3.3 * dt));
     c.s += dir * std::min(std::max(0., gap), c.speed * dt);
-    if (c.s > c.hi + 4) c.s = c.lo - 4;
-    if (c.s < c.lo - 4) c.s = c.hi + 4;
+    // Off the edge of the map and back on at the other end, but never right in
+    // front of the player.
+    if (const bool past = c.s > c.hi + 4; past || c.s < c.lo - 4) {
+      const double to = past ? c.lo - 4 : c.hi + 4;
+      if (std::hypot(player.x - (vertical ? lane : to), player.z - (vertical ? to : lane)) > 45)
+        c.s = to;
+      else
+        c.s = past ? c.hi + 4 : c.lo - 4, c.speed = 0;
+    }
   }
 }
 
@@ -387,7 +418,7 @@ void Traffic::lights(P pos, double time) {
 void Traffic::update(double dt, double time, const Body& player, double day, const std::vector<Car*>& units, const Lead* lead, const std::function<void(Car&)>& hit,
                      const std::vector<P>& people, bool onFoot) {
   settle(cars);
-  advanceTraffic(cars, dt, time, player, lead ? std::optional(lead->at) : std::nullopt, people);
+  advanceTraffic(cars, dt, time, player, lead ? std::optional(lead->at) : std::nullopt, people, parked, kerb, turning);
   const P me = onFoot ? people[0] : P{player.x, player.z, player.yaw};
   // Nobody is in the way of a police car in pursuit.
   clearway(cars, lead, dt);
@@ -513,8 +544,8 @@ void Traffic::recover() {
   visible.clear();
   for (auto& c : cars) {
     c.shy.reset(), c.dent.reset(), c.motion.reset(), c.stray.reset(), c.previous.reset();
-    c.halt = c.empty = c.active = false;
-    c.stalled = 0;
+    c.halt = c.empty = c.active = c.passing = false;
+    c.stalled = c.round = 0;
     if (!std::isnan(c.lawful)) c.yaw = c.lawful;
   }
 }
