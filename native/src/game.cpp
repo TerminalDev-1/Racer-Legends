@@ -1,9 +1,12 @@
 #include "game.hpp"
 #include "../platform/platform.hpp"
+#include "greenery.hpp"
 #include "navigation.hpp"
 #include "world.hpp"
 
 Options options;
+static const char* const MUTED = "racer-muted";
+static bool muted() { return local.get(MUTED).has_value(); }
 constexpr double PATROL = 58; // metres in which a police car on its round sees something
 
 Game::Game() {
@@ -71,6 +74,11 @@ void Game::key(Key k) {
     keys.clear();
     return;
   }
+  if (k == Key::M) {
+    const bool quiet = !muted();
+    quiet ? local.set(MUTED, "yes") : local.remove(MUTED);
+    return hud.say(quiet ? "Muted" : "Sound on");
+  }
   if (k == Key::R) {
     paused = false;
     return restart();
@@ -105,6 +113,15 @@ void Game::turn(double dx, double dy) {
   dragged = true;
 }
 void Game::advance(double dt) {
+  const auto news = lightning.update(dt, sky.climate.storm);
+  sky.climate.flash = lightning.flash;
+  if (news.strike) bolts.strike(*news.strike, cam.position);
+  bolts.update(lightning.flash);
+  if (news.thunder) {
+    weather.thunder(*news.thunder, vehicle.yaw + look);
+    // A strike nearby can be felt.
+    if (news.thunder->far < 450) shake = std::max(shake, 0.16);
+  }
   sky.update(scene, dt, water, pavement);
   clouds.paint(sky.climate.seconds, cam.position);
   relight.update(sky.climate.seconds);
@@ -148,6 +165,13 @@ std::optional<Unit> Game::sighted(P me) {
   return std::nullopt;
 }
 void Game::heard(const std::string& what) {
+  const std::optional<P> unit = police->units.empty() ? std::nullopt : std::optional(police->units[0]->at());
+  if (what == "siren" || what == "chase") sound.airhorn(unit);
+  if (what == "wrecked" || what == "pit") sound.crash();
+  if (what == "flat") sound.burst();
+  if (what == "arrest") sound.cuffs();
+  if (what == "free") sound.cell();
+  if (what != "siren" && what != "clear" && what != "arrest" && what != "free" && what != "pit") transmit();
   if (what == "pit") {
     // A cruiser hits the rear corner: the car slews round and loses its speed.
     speed *= 0.2;
@@ -165,6 +189,27 @@ void Game::heard(const std::string& what) {
     police->announce(text);
     hud.say(text);
   }
+}
+// Dispatch presses the button, says something and lets go of it.
+void Game::transmit() {
+  if (onAir <= 0) sound.radio(), sound.carrier(12);
+  onAir = 1.8;
+}
+void Game::listen(double dt, bool quiet) {
+  quiet |= away || muted();
+  if (onAir > 0 && (onAir -= dt) <= 0) sound.endCarrier(), sound.radio(true);
+  motor.update(speed, action == Drive::Drive || action == Drive::Boost, quiet, 0, model.pitch, model.electric);
+  std::vector<Voice> units;
+  if (beat && beat->siren) units.push_back({vehicle, speed, true, true, true});
+  for (auto& u : police->units) units.push_back({u->at(), u->speed * 3.6, u->active});
+  const auto tune = police->units.empty() || police->stage != Patrol::Stage::none ? Sirens::Tune::none
+                    : police->phase == Patrol::Phase::chase                       ? Sirens::Tune::chase
+                    : police->phase == Patrol::Phase::stop                        ? Sirens::Tune::stop
+                                                                                  : Sirens::Tune::none;
+  P ear = vehicle;
+  ear.yaw += look;
+  sound.update(ear, units, dt, tune, quiet, police->custody());
+  weather.update(sky.climate.rain, sky.climate.storm, gale->value, WeatherSound::Place::car, speed / 3.6, quiet);
 }
 void Game::streets(double dt) {
   std::string event;
@@ -232,8 +277,10 @@ void Game::frame(double dt) {
   aim(dt);
   render();
   dashboard(dt);
+  listen(dt, false);
 }
 void Game::still(double dt) {
+  listen(0, true);
   aim(0);
   render();
   dashboard(dt);
@@ -245,6 +292,9 @@ static void measure() {
 }
 void Game::hall(double dt, Menu& menu) {
   measure();
+  motor.update(0, false, true, 0, 1, false);
+  sound.update(vehicle, {}, dt, Sirens::Tune::none, true);
+  weather.update(sky.climate.rain, sky.climate.storm, gale->value, WeatherSound::Place::car, 0, away || muted());
   water.clock->value += dt;
   ride.car->visible = false;
   traffic.hide();
@@ -289,7 +339,7 @@ Situation Game::situation() {
   s.black = black;
   s.paused = paused;
   if (helping > 0 || paused) {
-    s.keys = {{"W A S D", "Drive"}, {"R", "Restart"}, {"P", paused ? "Resume" : "Pause"}, {"Esc", "Menu"}};
+    s.keys = {{"W A S D", "Drive"}, {"R", "Restart"}, {"P", paused ? "Resume" : "Pause"}, {"M", !muted() ? "Mute" : "Sound"}, {"Esc", "Menu"}};
     if (!onDuty && ledger.cars.size() > 1) s.keys.insert(s.keys.begin() + 2, {"G", "Next car"});
   }
   if (s.desk || !s.night.empty()) s.keys.clear();
@@ -348,6 +398,7 @@ bool Game::nudge(Car* other, const Touch& touch, const Rebound& hit, P theirs) {
     if (!other->dent || dent.power > other->dent->power) other->dent = dent;
     scars.burst(touch, hit.closing, {Traffic::paintOf(*other)});
     shake = std::max(shake, std::min(0.3, hit.closing / 30));
+    sound.crash(std::min(0.6, hit.closing / 18));
     beat->rammed(other, hit.closing);
     return true;
   }
@@ -380,7 +431,7 @@ bool Game::impact(Car* other, const Touch& touch) {
       scars.scrape(touch.at, touch.normal, 3, speed / 14);
       shake = std::max(shake, 0.14);
       const Dent here = dentOn(vehicle, touch, 2);
-      if (util::every(damage.dents, [&](const Dent& d) { return std::hypot(d.x - here.x, d.z - here.z) >= 0.9; })) mark(2.6);
+      if (util::every(damage.dents, [&](const Dent& d) { return std::hypot(d.x - here.x, d.z - here.z) >= 0.9; })) mark(2.6), sound.scrape();
     }
     if (speed < 2) {
       speed = 0;
@@ -398,6 +449,7 @@ bool Game::impact(Car* other, const Touch& touch) {
     const Dent dent = dentOn(other->at(), back, closing);
     if (!other->dent || dent.power > other->dent->power) other->dent = dent;
     shake = std::max(shake, std::min(0.7, closing / 16));
+    sound.crash(std::min(1., closing / 14));
     if (beat) beat->rammed(other, closing);
     return true;
   }
@@ -415,6 +467,8 @@ bool Game::impact(Car* other, const Touch& touch) {
     other->speed = 0;
   }
   shake = std::max(shake, std::min(1., closing / 14));
+  sound.crash(std::min(1., closing / 14));
+  if (closing > 6) sound.glass();
   // A light hit leaves the driver in control. A hard one does not.
   if (!motion && closing < 5 && rest > 5)
     speed = std::min(speed, rest * 3.6);

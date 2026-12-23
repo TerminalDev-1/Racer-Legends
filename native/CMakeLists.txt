@@ -31,3 +31,7 @@ target_link_options(golden PRIVATE -static)
 add_executable(lives EXCLUDE_FROM_ALL tests/lives.cpp)
 target_link_libraries(lives PRIVATE game)
 target_link_options(lives PRIVATE -static)
+# Plays every sound into a file and checks that it can be heard.
+add_executable(sounds EXCLUDE_FROM_ALL tests/sounds.cpp)
+target_link_libraries(sounds PRIVATE game)
+target_link_options(sounds PRIVATE -static)

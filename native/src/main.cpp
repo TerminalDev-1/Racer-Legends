@@ -1,5 +1,6 @@
 // Opens the window, shows the menu and hands the keys to whoever needs them.
 #include "../engine/gl.hpp"
+#include "../engine/synth.hpp"
 #include "../platform/platform.hpp"
 #include "game.hpp"
 #include "navigation.hpp"
@@ -31,6 +32,8 @@ static void read(int argc, char** argv) {
       options.w = std::atoi(next()), options.h = std::atoi(next());
     else if (a == "--frames")
       options.frames = std::atoi(next());
+    else if (a == "--reel") // also save every so many frames, from this one on
+      options.from = std::atoi(next()), options.every = std::atoi(next());
     else if (a == "--again")
       options.again = std::atoi(next());
     else if (a == "--bench")
@@ -143,6 +146,8 @@ int main(int argc, char** argv) {
       for (auto& [frame, key] : options.presses)
         if (frame == i) game->key(key);
       step(1.0 / 30);
+      if (options.every && i >= options.from && (i - options.from) % options.every == 0)
+        savePicture(options.shot.substr(0, options.shot.rfind('.')) + "-" + std::to_string((i - options.from) / options.every) + ".ppm");
     }
     lap("frames");
     savePicture(options.shot);
@@ -183,11 +188,13 @@ int main(int argc, char** argv) {
       game->turn(dx, dy);
   };
   platform::events.focus = [&](bool on) {
+    game->away = !on;
     if (on) return;
     game->keys.clear();
     dragging = false;
     if (!menu.open && !options.bench) game->paused = true;
   };
+  if (!options.bench) platform::startAudio([](float* out, int frames) { synth::mixer.render(out, frames); });
   double last = platform::now(), first = 0;
   int count = 0;
   while (platform::pump()) {

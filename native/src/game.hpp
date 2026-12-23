@@ -8,10 +8,13 @@
 #include "city.hpp"
 #include "citychase.hpp"
 #include "clouds.hpp"
+#include "engine.hpp"
 #include "environment.hpp"
 #include "hud.hpp"
 #include "lobby.hpp"
 #include "menu.hpp"
+#include "sirens.hpp"
+#include "storm.hpp"
 #include "world.hpp"
 #include "wreck.hpp"
 
@@ -21,9 +24,9 @@ struct Options {
   std::string shot, region, sky, time, car, life, saves;
   std::vector<double> view; // where the camera is, where it looks and the lens
   double at[3] = {UNSET, 0, 0};
-  int w = 1440, h = 810, frames = 0, bench = 0, menu = -1, again = 0; // how often to build the city again
-  std::vector<std::pair<int, Key>> presses;                           // which key goes down in which frame
-  bool forward = false, plain = false;                                // without the dashboard
+  int w = 1440, h = 810, from = 0, every = 0, frames = 0, bench = 0, menu = -1, again = 0; // how often to build the city again
+  std::vector<std::pair<int, Key>> presses;                                                // which key goes down in which frame
+  bool forward = false, plain = false;                                                     // without the dashboard
   double turn = 0;
   bool testing() const { return !shot.empty() || bench; } // leaves the saves alone
 };
@@ -38,13 +41,15 @@ struct Game {
   void click(double x, double y);
   void turn(double dx, double dy); // of the camera
   MovementKeys keys;
-  bool paused = false;
+  bool paused = false, away = false; // away: somebody is looking at another window
   Cinema& film() { return cinema; }
 
 private:
   T::Scene scene;
   T::Camera cam;
   Atmosphere sky{scene};
+  Lightning lightning;
+  Bolts bolts{scene};
   Clouds clouds{sky.uniforms};
   Skylight relight{scene, sky};
   PlayerCar ride{scene};
@@ -72,6 +77,10 @@ private:
   Damage damage;
   Aftermath scars{scene};
   Hud hud;
+  EngineSound motor;
+  Sirens sound;
+  WeatherSound weather;
+  double onAir = 0; // seconds until the radio goes quiet again
   int lampsLeft = 2;
   std::map<const T::Node*, T::Vector3> homes; // of the indicators
   std::optional<Motion> motion;               // sliding after a crash, out of control
@@ -86,6 +95,8 @@ private:
   void restart();
   void advance(double dt);
   void showDamage();
+  void listen(double dt, bool quiet); // to all of it
+  void transmit();
   void streets(double dt);             // everybody else
   void heard(const std::string& what); // from the police
   std::optional<Unit> sighted(P me);
