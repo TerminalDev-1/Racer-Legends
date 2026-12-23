@@ -1,7 +1,7 @@
 #pragma once
 // A piece of the city, usually one block. Everything in it that shares a shape
 // and a material is drawn in one go. In city.js this is the function `group`.
-#include "../engine/three.hpp"
+#include "../engine/graphics.hpp"
 #include "districts.hpp"
 
 struct Plot {

@@ -1,6 +1,6 @@
 #pragma once
 // Port of facade.js: walls with rooms behind their windows, and masonry.
-#include "../engine/three.hpp"
+#include "../engine/graphics.hpp"
 
 // Light from the street lamps at any point in town. The lamps stand on the
 // same pattern in every block, so nothing has to be passed to the shader.

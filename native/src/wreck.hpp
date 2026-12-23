@@ -1,6 +1,6 @@
 #pragma once
 // Port of wreck.js: bent bodywork, and what a crash leaves on the road.
-#include "../engine/three.hpp"
+#include "../engine/graphics.hpp"
 #include "damage.hpp"
 
 struct Dentable {

@@ -1,6 +1,6 @@
 #include "chunks.hpp"
 #include "gl.hpp"
-#include "three.hpp"
+#include "graphics.hpp"
 #include <cstdio>
 #include <cstring>
 #include <set>

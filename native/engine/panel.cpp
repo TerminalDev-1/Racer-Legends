@@ -20,10 +20,10 @@ Paint slabPaint(double y, double h) { return vertical(y, h, {{0, "#ffffff"}, {0.
 // How much of a pixel lies inside a box with round corners, or in its blur.
 static double cover(double px, double py, double x, double y, double w, double h, double r, double blur) {
   if (w <= 0 || h <= 0) return 0;
-  r = js::clamp(r, 0, std::min(w, h) / 2);
+  r = util::clamp(r, 0, std::min(w, h) / 2);
   const double dx = std::abs(px - x - w / 2) - w / 2 + r, dy = std::abs(py - y - h / 2) - h / 2 + r;
   const double d = std::hypot(std::max(0., dx), std::max(0., dy)) + std::min(0., std::max(dx, dy)) - r;
-  if (blur < 0.6) return js::clamp(0.5 - d, 0, 1);
+  if (blur < 0.6) return util::clamp(0.5 - d, 0, 1);
   return 0.5 * std::erfc(d / (blur * 0.5 * 1.41421356));
 }
 static void over(uint8_t* to, const double* c, double a) {
@@ -93,7 +93,7 @@ void Piece::show(double x, double y, double alpha, double turn, double px, doubl
   map->value = picture;
   // On whole pixels, so letters stay sharp.
   const double X = (x - edge) * k, Y = (y - edge) * k;
-  place->value.set(turn ? X : js::round(X), turn ? Y : js::round(Y), picture->width, picture->height);
+  place->value.set(turn ? X : util::round(X), turn ? Y : util::round(Y), picture->width, picture->height);
   pivot->value.set((px + edge) * k, (py + edge) * k, std::cos(turn), std::sin(turn));
   size->value.set(T::renderer.width, T::renderer.height, alpha, 0);
   T::renderer.quad(m);

@@ -2,7 +2,7 @@
 // Port of terrain.js: rolling land around the roads, as one real surface. Its
 // height is a function of where you are, and it is exactly flat anywhere near a
 // road or a town, so no hill can ever end up across the tarmac.
-#include "../engine/three.hpp"
+#include "../engine/graphics.hpp"
 
 namespace land {
 constexpr double CLEAR = 34, // metres beside a road that stay flat

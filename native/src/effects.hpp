@@ -1,6 +1,6 @@
 #pragma once
 // Port of effects.js: brake lights, nitro flames and the surface of the road.
-#include "../engine/three.hpp"
+#include "../engine/graphics.hpp"
 #include "gears.hpp"
 
 std::function<void(Drive)> lights(const T::Object3D& car, const T::Vector3& tail, const std::vector<T::Vector3>& jets);

@@ -14,7 +14,7 @@ const Grid* district(double x, double z, double r = 0);
 bool parkAt(double x, double z);
 extern std::vector<Place> places;
 const P* placeOf(const std::string& name);
-inline double snap(double n) { return js::round(n / block) * block; }
+inline double snap(double n) { return util::round(n / block) * block; }
 // The neighbourhoods on Kingston's east side, where houses are for sale.
 struct Hood {
   const char* name;
@@ -34,7 +34,7 @@ Zone zone(P at);
 inline double limitAt(P car) { return zone(car).limit; }
 inline double distance(P a, P b) { return std::hypot(b.x - a.x, b.z - a.z); }
 inline double bearing(P a, P b) { return std::atan2(a.x - b.x, a.z - b.z); }
-inline double angle(double a) { return js::wrap(a); }
+inline double angle(double a) { return util::wrap(a); }
 
 struct Route {
   struct Point {

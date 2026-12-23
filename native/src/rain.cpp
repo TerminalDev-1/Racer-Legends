@@ -7,7 +7,7 @@ constexpr int DROPS = 9000, SPLASHES = 1500;
 static T::Geometry quads(int count) {
   auto g = T::BufferGeometry({-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0}, {0, 1, 2, 2, 1, 3});
   T::GeometryData::Attribute seeds{"seed", 4, {}, true, 0};
-  for (int i = 0; i < count * 4; i++) seeds.data.push_back(float(js::random()));
+  for (int i = 0; i < count * 4; i++) seeds.data.push_back(float(util::random()));
   g->extra.push_back(seeds);
   return g;
 }

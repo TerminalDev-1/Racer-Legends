@@ -1,6 +1,6 @@
 #pragma once
 // Port of rain.js: falling drops and the splashes they make.
-#include "../engine/three.hpp"
+#include "../engine/graphics.hpp"
 #include "climate.hpp"
 
 struct Rainfall {

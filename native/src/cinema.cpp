@@ -36,7 +36,7 @@ Cinema::Cinema(T::Scene& s, T::Camera& c, const T::Object3D& st, Pavement& p, co
 // Things that would only cost time, or get in the way, in a reflection.
 void Cinema::hide(bool on) {
   if (on) {
-    hidden = js::filter(scene.root->children, [](auto& o) { return o->visible && o->noReflection; });
+    hidden = util::filter(scene.root->children, [](auto& o) { return o->visible && o->noReflection; });
     for (auto& o : hidden) o->visible = false;
   } else
     for (auto& o : hidden) o->visible = true;
@@ -63,9 +63,9 @@ void Cinema::develop(bool room) {
   const T::Vector3 rays = u.sunDir->value, direction = camera.direction();
   const double warm = u.warm->value, day = u.day->value, mist = u.mist->value;
   const T::Vector3 seen = (rays * 500 + camera.position).applyMatrix4(camera.projectionMatrix * camera.matrixWorldInverse);
-  const double strength = room || rays.y < -0.06 ? 0 : js::smoothstep(direction.dot(rays), 0.35, 0.85) * (1 - mist) * day;
-  const double x = seen.x * 0.5 + 0.5, y = seen.y * 0.5 + 0.5, inside = js::least(x, 1 - x, y, 1 - y);
-  sunAt->value.set(x, y, strength ? js::smoothstep(inside, 0, 0.04) : 0, camera.aspect);
+  const double strength = room || rays.y < -0.06 ? 0 : util::smoothstep(direction.dot(rays), 0.35, 0.85) * (1 - mist) * day;
+  const double x = seen.x * 0.5 + 0.5, y = seen.y * 0.5 + 0.5, inside = util::least(x, 1 - x, y, 1 - y);
+  sunAt->value.set(x, y, strength ? util::smoothstep(inside, 0, 0.04) : 0, camera.aspect);
   sunTint->value.set(1, 0.9 - 0.34 * warm, 0.74 - 0.52 * warm);
   if (strength > 0.01) {
     sun->value.set(x, y, strength);
@@ -82,7 +82,7 @@ void Cinema::develop(bool room) {
   corner[0]->value = direction;
   corner[1]->value = T::Vector3{e[0], e[1], e[2]} * (lean * camera.aspect);
   corner[2]->value = T::Vector3{e[4], e[5], e[6]} * lean;
-  const double haze = room ? 0 : day * (1 - 0.8 * u.cover->value) * (1 - mist) * js::smoothstep(rays.y, -0.02, 0.12);
+  const double haze = room ? 0 : day * (1 - 0.8 * u.cover->value) * (1 - mist) * util::smoothstep(rays.y, -0.02, 0.12);
   air->value = T::Vector3{1, 0.86 - 0.36 * warm, 0.66 - 0.5 * warm} * (haze * (0.3 + 0.5 * warm));
   // Under water, shade in far corners would show through the murk.
   murky->value = camera.position.y < WATER;
@@ -93,7 +93,7 @@ void Cinema::develop(bool room) {
   const double moved = eye->value.distanceTo(camera.position);
   eye->value = camera.position;
   before->value = earlier;
-  streak->value = room || moved > 3 || moved < 0.12 ? 0 : 0.55 * js::smoothstep(moved, 0.12, 0.4);
+  streak->value = room || moved > 3 || moved < 0.12 ? 0 : 0.55 * util::smoothstep(moved, 0.12, 0.4);
   earlier = camera.projectionMatrix * camera.matrixWorldInverse;
   r.pass(grade, &finished);
   r.pass(present.material, nullptr);
@@ -125,7 +125,7 @@ void Cinema::draw(T::Scene* room) {
   if (!room && elapsed < 2000) {
     // Saving power makes frames cheaper, so it only ends once there is room to
     // spare. Otherwise the picture would keep switching back and forth.
-    missed = js::clamp(missed + (cost > (saving ? 14 : 27) ? 1 : -0.25), 0, 24);
+    missed = util::clamp(missed + (cost > (saving ? 14 : 27) ? 1 : -0.25), 0, 24);
     if (missed >= 10) saving = true;
     if (missed == 0) saving = false;
   }
@@ -141,11 +141,11 @@ void Cinema::draw(T::Scene* room) {
   const bool lean = saving && !room;
   const double most = std::min(1.0, std::sqrt(2304000.0 / (double(r.width) * r.height)));
   const double resolution = most * sharpest * (lean ? 0.66 : r.height > 720 ? 0.86 * scale : 1);
-  const int w = std::max(16, int(js::round(r.width * resolution))), h = std::max(16, int(js::round(r.height * resolution)));
+  const int w = std::max(16, int(util::round(r.width * resolution))), h = std::max(16, int(util::round(r.height * resolution)));
   if (w != size->value.x || h != size->value.y) {
     size->value.set(w, h);
     frame.setSize(w, h);
-    road.setSize(int(js::round(w * 0.4)), int(js::round(h * 0.4)));
+    road.setSize(int(util::round(w * 0.4)), int(util::round(h * 0.4)));
     finished.setSize(w, h);
     present.texel->value.set(1.0 / w, 1.0 / h);
     corners.setSize(w >> 1, h >> 1);

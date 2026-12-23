@@ -6,7 +6,7 @@
 constexpr size_t LIMIT = 10;
 Dent dentOn(P car, const Touch& touch, double closing) {
   const double c = std::cos(car.yaw), s = std::sin(car.yaw), x = touch.at.x - car.x, z = touch.at.z - car.z;
-  return {x * c - z * s, x * s + z * c, touch.normal.x * c - touch.normal.z * s, touch.normal.x * s + touch.normal.z * c, js::clamp((closing - 1.5) / 18, 0.05, 1)};
+  return {x * c - z * s, x * s + z * c, touch.normal.x * c - touch.normal.z * s, touch.normal.x * s + touch.normal.z * c, util::clamp((closing - 1.5) / 18, 0.05, 1)};
 }
 void Damage::load(const std::string& name) {
   key = name;
@@ -61,7 +61,7 @@ double Damage::total() const {
   for (auto& d : dents) left *= 1 - 0.8 * std::pow(d.power, 1.6);
   return 1 - left;
 }
-int Damage::condition() const { return dents.empty() ? 100 : int(js::clamp(js::round((1 - total()) * 100), 1, 99)); }
+int Damage::condition() const { return dents.empty() ? 100 : int(util::clamp(util::round((1 - total()) * 100), 1, 99)); }
 // The outline of the car in eight parts, and points along each of them.
 static const std::map<std::string, std::vector<P>> panels{
     {"noseLeft", {{-0.95, -2.3}, {-0.5, -2.43}}},
@@ -97,10 +97,10 @@ double Damage::pace() const { return 1 - 0.44 * std::pow(total(), 4); }
 double Damage::pull() const {
   double side = 0;
   for (auto& d : dents)
-    if (d.z < 0.4) side -= js::sign(d.x) * std::min(1., std::abs(d.x)) * d.power;
-  return js::clamp(side * 0.1, -0.12, 0.12);
+    if (d.z < 0.4) side -= util::sign(d.x) * std::min(1., std::abs(d.x)) * d.power;
+  return util::clamp(side * 0.1, -0.12, 0.12);
 }
-double Damage::cost() const { return dents.empty() ? 0 : std::max(10., js::round(total() * 120 / 5) * 5); }
+double Damage::cost() const { return dents.empty() ? 0 : std::max(10., util::round(total() * 120 / 5) * 5); }
 void Damage::repair() {
   dents.clear();
   save();

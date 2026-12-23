@@ -136,7 +136,7 @@ static Rig legend() {
       brush.beginPath();
       for (double k = 0; k < 6; k++) {
         const double a = (k * PI) / 3;
-        brush.lineTo(i * 32 + (js::mod(j, 2)) * 16 + 15 * std::cos(a), 18 * j + 10 * std::sin(a));
+        brush.lineTo(i * 32 + (util::mod(j, 2)) * 16 + 15 * std::cos(a), 18 * j + 10 * std::sin(a));
       }
       brush.fill();
     }
@@ -197,7 +197,7 @@ static Rig build(const std::string& id) {
   std::vector<T::Mat> finish;
   r.root->traverse([&](T::Node& o) {
     for (auto& m : o.materials)
-      if (m->kind == T::Material::physical && !js::has(finish, m)) finish.push_back(m);
+      if (m->kind == T::Material::physical && !util::has(finish, m)) finish.push_back(m);
   });
   for (auto& m : finish) m->color.r < 0.01 && m->metalness == 0.4 ? polish(m, {2.6, 1.5, false}) : polish(m, {1.25, 2, true});
   return r;

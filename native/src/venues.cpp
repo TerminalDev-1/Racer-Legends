@@ -72,10 +72,10 @@ Civic civic(T::Scene& scene, const Grouper& group, const T::Geometry& round) {
       block(o * 6, 0, 42, 41.5);
       // Four outside, three behind the glass.
       const Words show{"apex", "brute", "fenland", "pike", "bramley", "vantor", "legend"};
-      js::each(show, [&](const char* id, double i) {
+      util::each(show, [&](const char* id, double i) {
         const bool outside = i < 4;
         const double u = o * (outside ? 37.5 : 21.5);
-        const double v = js::one<double>({-8.5, 9, 16.5, -16, -13, 7.5, 14.5}, i);
+        const double v = util::one<double>({-8.5, 9, 16.5, -16, -13, 7.5, 14.5}, i);
         if (outside) block(u, v, 5.6, 4.6);
         stands.push_back({.id = id, .i = int(i), .x = x + u, .z = z + v, .y = outside ? 0.14 : 0.2, .yaw = (o * -PI) / 2 + (outside ? 0.5 : 0.35) * (v > 0 ? -1 : 1)});
         if (!outside) g.box(0xc7ccd0, u, 0.17, v, 5.4, 0.08, 5.4, stone, round);
@@ -84,7 +84,7 @@ Civic civic(T::Scene& scene, const Grouper& group, const T::Geometry& round) {
       front = 21;
       const double pale = 0xe2d9c4, shade = 0xcabfa6;
       // Steps, a portico of eight columns and a dome.
-      for (double i = 0; i < 7; i++) g.box(js::mod(i, 2) ? 0xd2c8b2 : 0xdcd3be, o * (27.5 - i * 0.85), 0.1 + i * 0.07, 0, 17 - i * 0.2, 0.14 + i * 0.1, 46 - i * 1.4);
+      for (double i = 0; i < 7; i++) g.box(util::mod(i, 2) ? 0xd2c8b2 : 0xdcd3be, o * (27.5 - i * 0.85), 0.1 + i * 0.07, 0, 17 - i * 0.2, 0.14 + i * 0.1, 46 - i * 1.4);
       g.box(pale, -o * 4, 8, 0, 44, 16, 66);
       for (double y : Each{0.9, 8.3, 15.7}) g.box(shade, -o * 4, y, 0, 45, 0.7, 67);
       for (double s : Each{-1, 1})
@@ -123,7 +123,7 @@ Civic civic(T::Scene& scene, const Grouper& group, const T::Geometry& round) {
         g.box(0x23282c, o * 30.5, 2.4, s * 17.4, 0.22, 4.4, 0.22);
         g.box(0xffe7b8, o * 30.5, 4.9, s * 17.4, 0.7, 0.8, 0.7, bulb);
       }
-      sign(T::replaced(js::upper(venueName(COURT)), " ", "   "), 12.92, 29.35, 17, 1.25, "#cabfa6", "#3b3428");
+      sign(T::replaced(util::upper(venueName(COURT)), " ", "   "), 12.92, 29.35, 17, 1.25, "#cabfa6", "#3b3428");
       block(-o * 4, 0, 44.5, 66.5);
       for (double k = 0; k < 8; k++) block(o * 27.4, -15.4 + k * 4.4, 1.5, 1.5);
       for (double s : Each{-1, 1})
@@ -207,7 +207,7 @@ Civic civic(T::Scene& scene, const Grouper& group, const T::Geometry& round) {
       }
       // A wall of screens at the back and white tables of laptops in front.
       g.box(0x111316, -o * 37.3, 3.6, 0, 0.3, 6, 40);
-      js::each(fins, [&](int c, double k) { g.box(c, -o * 37.1, 3.6, -15 + k * 10, 0.06, 5.4, 9.4, bulb); });
+      util::each(fins, [&](int c, double k) { g.box(c, -o * 37.1, 3.6, -15 + k * 10, 0.06, 5.4, 9.4, bulb); });
       for (double v : Each{-6, 6, 18})
         for (double u : Each{8, -8, -22}) {
           if (v == -6 && u == 8) continue;
@@ -225,7 +225,7 @@ Civic civic(T::Scene& scene, const Grouper& group, const T::Geometry& round) {
         g.box(0x9fc3d8, o * 14.05, y, 0, 0.1, 1.5, 46, bulb);
         g.box(panel, o * 14.15, y + 1.2, 0, 0.2, 0.6, 48.4);
       }
-      for (double k = 0; k < 12; k++) g.box(fins[size_t(js::mod(k, 4))], o * 14.6, 21, -21 + k * 3.8, 0.9, 12.6, 0.36);
+      for (double k = 0; k < 12; k++) g.box(fins[size_t(util::mod(k, 4))], o * 14.6, 21, -21 + k * 3.8, 0.9, 12.6, 0.36);
       g.box(0x23272b, -o * 16, 29, 0, 34, 3.4, 30);
       g.box(0x7c868d, -o * 16, 30.9, 0, 34.4, 0.3, 30.4);
       // The roof terrace over the glass storeys.
@@ -248,7 +248,7 @@ Civic civic(T::Scene& scene, const Grouper& group, const T::Geometry& round) {
       g.box(0x243039, -o * 4, 18, 0, 38, 27, 48);
       for (double y = 5.6; y < 31; y += 3.4) {
         g.box(0x5f8296, -o * 4, y + 1.1, 0, 38.3, 2, 48.3);
-        g.box(0x9fc0cd, o * 15.1, y + 1.1, js::mod(y, 2) > 1 ? -19 : 18.5, 0.1, 1.7, 8);
+        g.box(0x9fc0cd, o * 15.1, y + 1.1, util::mod(y, 2) > 1 ? -19 : 18.5, 0.1, 1.7, 8);
         g.box(0x141a1f, -o * 4, y + 2.4, 0, 39, 0.5, 49);
       }
       for (double s : Each{-1, 1}) g.box(0xd7263d, -o * 4, 18, s * 24.4, 38.6, 27.4, 0.5);
@@ -277,7 +277,7 @@ Civic civic(T::Scene& scene, const Grouper& group, const T::Geometry& round) {
         dish->castShadow = true;
         root->add(dish);
       }
-      for (double i = 0; i < 9; i++) g.box(js::mod(i, 2) ? 0xf2f2ef : 0xd7263d, -o * 6, 34.5 + i * 2.4, 0, 0.7 - i * 0.05, 2.4, 0.7 - i * 0.05);
+      for (double i = 0; i < 9; i++) g.box(util::mod(i, 2) ? 0xf2f2ef : 0xd7263d, -o * 6, 34.5 + i * 2.4, 0, 0.7 - i * 0.05, 2.4, 0.7 - i * 0.05);
       g.box(0xff3b2a, -o * 6, 55.6, 0, 0.5, 0.6, 0.5, bulb);
       // Satellite vans at the kerb side of the building.
       for (double v : Each{-16, 17}) {

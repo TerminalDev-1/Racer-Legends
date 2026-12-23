@@ -119,7 +119,7 @@ std::function<void(const T::Vector3&, double, bool)> clockTower(T::Scene& scene,
   }
 
   // ---- Clock stage -----------------------------------------------------------
-  for (double i = 0; i < 4; i++) square(32.5 + i * 0.34, 10.1 + i * 0.42, 0.36, js::mod(i, 2) ? pale : stone);
+  for (double i = 0; i < 4; i++) square(32.5 + i * 0.34, 10.1 + i * 0.42, 0.36, util::mod(i, 2) ? pale : stone);
   square(38.2, 10.9, 9.4, stone);
   for (double i = -8; i <= 8; i++) side(gilt, i * 0.55, 33.95, 0.26, 0.4, 5.62, 0.12, "gilt");
   // A gilded square frame with a carved quarter in every corner.
@@ -158,7 +158,7 @@ std::function<void(const T::Vector3&, double, bool)> clockTower(T::Scene& scene,
     }
   }
   // The bell itself hangs behind the arches.
-  put(T::LatheGeometry(js::map(std::vector{std::array<double, 2>{0, 48.9}, std::array<double, 2>{0.62, 48.8}, std::array<double, 2>{0.82, 48.2}, std::array<double, 2>{0.98, 47.2},
+  put(T::LatheGeometry(util::map(std::vector{std::array<double, 2>{0, 48.9}, std::array<double, 2>{0.62, 48.8}, std::array<double, 2>{0.82, 48.2}, std::array<double, 2>{0.98, 47.2},
                                            std::array<double, 2>{1.2, 46.5}, std::array<double, 2>{1.42, 46.15}, std::array<double, 2>{1.36, 46.1}, std::array<double, 2>{0, 46.3}},
                                [&](const auto& a2) {
                                  const auto& [a, b] = a2;
@@ -236,9 +236,9 @@ std::function<void(const T::Vector3&, double, bool)> clockTower(T::Scene& scene,
   };
   for (double i = 0; i < 60; i++) {
     const double a = (i * PI) / 30;
-    work.push_back(spoke(js::mod(i, 5) ? 0.035 : 0.09, R * 0.885, R - 0.04, a));
+    work.push_back(spoke(util::mod(i, 5) ? 0.035 : 0.09, R * 0.885, R - 0.04, a));
     // Between the minutes the glass sits in small square panes.
-    if (js::mod(i, 5) == 0) {
+    if (util::mod(i, 5) == 0) {
       work.push_back(spoke(0.04, R * 0.32, R * 0.6, a)), work.push_back(spoke(0.03, 0.4, R * 0.3, a + PI / 12));
       const auto petal = band(0.34, 0.375, 0.05, 32).scale(0.62, 1.25, 1).translate(0, R * 0.46, 0);
       work.push_back(petal.rotateZ(-a - PI / 12));
@@ -292,7 +292,7 @@ std::function<void(const T::Vector3&, double, bool)> clockTower(T::Scene& scene,
   return [=](const T::Vector3& camera, double hour, bool economy) {
     root->visible = std::hypot(camera.x - x, camera.z - z) < (economy ? 264 : 520);
     if (!root->visible) return;
-    const double night = js::most(0, js::least(1, 0.35 - phase->value * 2.2));
+    const double night = util::most(0, util::least(1, 0.35 - phase->value * 2.2));
     glass->emissiveIntensity = 0.06 + 1.15 * night;
     lantern->color.setRGB(1, 0.86, 0.6).multiplyScalar(0.14 + 2.4 * night);
     // The movement lets go once a minute: the hands jump on and settle.

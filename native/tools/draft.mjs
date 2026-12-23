@@ -8,7 +8,7 @@ const file = process.argv[2];
 const src = readFileSync(new URL("../../" + file, import.meta.url), "utf8").replaceAll("\r\n", "\n");
 const ast = parseAst(src, { lang: "js" });
 const LOOK = ["color", "map", "metalness", "roughness", "clearcoat", "clearcoatRoughness", "emissive", "emissiveIntensity", "envMapIntensity", "opacity", "alphaTest", "side", "transparent", "depthWrite", "depthTest", "fog", "vertexColors", "flat", "blending", "polygonOffset"];
-const MATHS = { round: "js::round", sign: "js::sign", max: "js::most", min: "js::least", random: "js::random" };
+const MATHS = { round: "util::round", sign: "util::sign", max: "util::most", min: "util::least", random: "util::random" };
 const NODE = /^(Mesh|Group|Object3D|InstancedMesh|Sprite)$/;
 const NODEY = new Set(["root", "mesh", "group", "car", "body", "scene"]);
 // What a parameter usually is, going by its name. hints.json knows better for
@@ -177,7 +177,7 @@ function gen(n, parent) {
   switch (n.type) {
     case "ImportDeclaration": {
       const from = n.source.value;
-      return from.startsWith("./") ? `#include "${from.slice(2).replace(".js", ".hpp")}"` : `#include "../engine/three.hpp" // ${from}`;
+      return from.startsWith("./") ? `#include "${from.slice(2).replace(".js", ".hpp")}"` : `#include "../engine/graphics.hpp" // ${from}`;
     }
     case "ExportNamedDeclaration": return n.declaration ? gen(n.declaration, n) : "// " + src.slice(n.start, n.end);
     case "VariableDeclaration":
@@ -242,22 +242,22 @@ function gen(n, parent) {
       const c = n.callee;
       if (c.type === "MemberExpression" && !c.computed) {
         const name = c.property.name;
-        if (name === "push") return n.arguments.length === 1 ? `${gen(c.object)}.push_back(${gen(n.arguments[0])})` : n.arguments.map((a) => (a.type === "SpreadElement" ? `js::append(${gen(c.object)}, ${gen(a.argument)})` : `${gen(c.object)}.push_back(${gen(a)})`)).join(", ");
+        if (name === "push") return n.arguments.length === 1 ? `${gen(c.object)}.push_back(${gen(n.arguments[0])})` : n.arguments.map((a) => (a.type === "SpreadElement" ? `util::append(${gen(c.object)}, ${gen(a.argument)})` : `${gen(c.object)}.push_back(${gen(a)})`)).join(", ");
         if (name === "toFixed") return `T::fixed(${gen(c.object)}, ${list(n.arguments)})`;
         if (name === "length") return `${gen(c.object)}.length()`;
         if (name === "replace" && c.object.type !== "Literal") return `T::replaced(${gen(c.object)}, ${list(n.arguments)})`;
-        if (name === "toUpperCase") return `js::upper(${gen(c.object)})`;
+        if (name === "toUpperCase") return `util::upper(${gen(c.object)})`;
         if (/^(map|filter|some|every|find|forEach)$/.test(name) && /Function/.test(n.arguments[0]?.type)) {
           const fn = n.arguments[0], flat = numbers(c.object);
           const what = flat ? `std::vector<double>{${list(c.object.elements)}}` : gen(c.object);
           each = flat ? "double" : "const auto&";
           const call = lambda(fn, "[&]");
           each = null;
-          return `js::${name === "forEach" ? "each" : name}(${what}, ${call})`;
+          return `util::${name === "forEach" ? "each" : name}(${what}, ${call})`;
         }
-        if (name === "forEach") return `js::each(${gen(c.object)}, ${list(n.arguments)})`;
-        if (name === "clamp" && c.object.property?.name === "MathUtils") return `js::clamp(${list(n.arguments)})`;
-        if (/^(lerp|smoothstep)$/.test(name) && c.object.property?.name === "MathUtils") return `js::${name}(${list(n.arguments)})`;
+        if (name === "forEach") return `util::each(${gen(c.object)}, ${list(n.arguments)})`;
+        if (name === "clamp" && c.object.property?.name === "MathUtils") return `util::clamp(${list(n.arguments)})`;
+        if (/^(lerp|smoothstep)$/.test(name) && c.object.property?.name === "MathUtils") return `util::${name}(${list(n.arguments)})`;
       }
       return weave(n);
     }
@@ -266,7 +266,7 @@ function gen(n, parent) {
       if (n.object.name === "T") return "T::" + n.property.name;
       if (n.object.type === "MemberExpression" && n.object.property.name === "userData" && !n.computed) return gen(n.object.object) + "->" + n.property.name;
       if (n.computed) {
-        if (n.object.type === "ArrayExpression") return `js::one({${list(n.object.elements)}}, ${gen(n.property)})`;
+        if (n.object.type === "ArrayExpression") return `util::one({${list(n.object.elements)}}, ${gen(n.property)})`;
         return `${gen(n.object)}[size_t(${gen(n.property)})]`;
       }
       if (n.property.name === "length") return `double(${gen(n.object)}.size())`;
@@ -274,7 +274,7 @@ function gen(n, parent) {
     }
     case "BinaryExpression": {
       const a = gen(n.left), b = gen(n.right);
-      if (n.operator === "%") return `js::mod(${a}, ${b})`;
+      if (n.operator === "%") return `util::mod(${a}, ${b})`;
       if (n.operator === "**") return `std::pow(${a}, ${b})`;
       const whole = (s) => /^\d+$/.test(s);
       const op = n.operator.replace("===", "==").replace("!==", "!=");
@@ -283,10 +283,10 @@ function gen(n, parent) {
       return weave(n, (s) => s.replace("===", "==").replace("!==", "!="));
     }
     case "AssignmentExpression": {
-      if (n.operator === "%=") return `${gen(n.left)} = js::mod(${gen(n.left)}, ${gen(n.right)})`;
+      if (n.operator === "%=") return `${gen(n.left)} = util::mod(${gen(n.left)}, ${gen(n.right)})`;
       return weave(n);
     }
-    case "LogicalExpression": return n.operator === "??" ? `js::orElse(${gen(n.left)}, ${gen(n.right)})` : weave(n);
+    case "LogicalExpression": return n.operator === "??" ? `util::orElse(${gen(n.left)}, ${gen(n.right)})` : weave(n);
     case "Identifier":
       if (n.name === "undefined") return "{}";
       return alias.get(n.name) ?? n.name;

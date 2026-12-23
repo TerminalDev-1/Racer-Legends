@@ -7,11 +7,11 @@ double clearance(const Body& a, const Body& b) {
   return std::max({std::abs(dx * ac - dz * as) - aw - c * bw - s * bl, std::abs(dx * as + dz * ac) - al - s * bw - c * bl, std::abs(dx * bc - dz * bs) - bw - c * aw - s * al,
                    std::abs(dx * bs + dz * bc) - bl - s * aw - c * al});
 }
-P between(P a, P b, double t) { return {a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, a.yaw + js::wrap(b.yaw - a.yaw) * t}; }
-static Body bodyAt(P p) { return {p.x, p.z, js::or0(p.yaw)}; }
+P between(P a, P b, double t) { return {a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, a.yaw + util::wrap(b.yaw - a.yaw) * t}; }
+static Body bodyAt(P p) { return {p.x, p.z, util::or0(p.yaw)}; }
 
 std::optional<Sweep> sweep(P from, P to, const std::vector<const Body*>& others, const Body* ignore) {
-  const double dx = to.x - from.x, dz = to.z - from.z, da = to.yaw - from.yaw, travel = std::hypot(dx, dz) + 2.7 * std::abs(js::wrap(da));
+  const double dx = to.x - from.x, dz = to.z - from.z, da = to.yaw - from.yaw, travel = std::hypot(dx, dz) + 2.7 * std::abs(util::wrap(da));
   if (travel < 1e-8) return std::nullopt;
   const Body* hit = nullptr;
   double fraction = 1;
@@ -75,7 +75,7 @@ Touch contact(const Body& a, const Body& b) {
   // Each centre clamped to the other car. Halfway between is the overlap.
   auto nearest = [](const Body& car, const Body& p) {
     const double dx = p.x - car.x, dz = p.z - car.z, c = std::cos(car.yaw), s = std::sin(car.yaw);
-    const double right = js::clamp(dx * c - dz * s, -car.halfWidth, car.halfWidth), back = js::clamp(dx * s + dz * c, -car.halfLength, car.halfLength);
+    const double right = util::clamp(dx * c - dz * s, -car.halfWidth, car.halfWidth), back = util::clamp(dx * s + dz * c, -car.halfLength, car.halfLength);
     return P{car.x + right * c + back * s, car.z - right * s + back * c};
   };
   const P p = nearest(a, b), q = nearest(b, a);
@@ -87,7 +87,7 @@ Rebound rebound(P a, const P* b, P va, P vb, const Touch& hit, double share) {
   const double closing = std::max(0.0, (vb.x - va.x) * n.x + (vb.z - va.z) * n.z), push = 1.2 * closing;
   auto after = [&](P car, P v, double k) {
     const double jx = n.x * push * k, jz = n.z * push * k, spin = (0.55 * ((hit.at.z - car.z) * jx - (hit.at.x - car.x) * jz)) / turning;
-    return Motion{v.x + jx, v.z + jz, js::clamp(spin, -2.6, 2.6)};
+    return Motion{v.x + jx, v.z + jz, util::clamp(spin, -2.6, 2.6)};
   };
   return {closing, after(a, va, share), b ? after(*b, vb, share - 1) : Motion()};
 }

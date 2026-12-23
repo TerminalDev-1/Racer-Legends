@@ -3,7 +3,7 @@
 // between 1.1 and 3.4 km up, and at every step a second march towards the sun
 // finds how much light is left. That is far too much work for one frame, so the
 // whole sky is painted into a panorama a tile at a time.
-#include "../engine/three.hpp"
+#include "../engine/graphics.hpp"
 
 constexpr double deck = 1700;
 struct SkyUniforms;

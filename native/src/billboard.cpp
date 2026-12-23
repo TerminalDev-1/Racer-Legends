@@ -8,8 +8,8 @@
 // roast.js. Returns which, or -1.
 int roastExtra(double x, double z) {
   const double i = (x - 60) / 120, k = (z - 60) / 120;
-  if ((x == 180 && z == -60) || std::abs(k) > 6 || x > 700 || js::mod(js::mod(i * 3 + k, 4) + 4, 4)) return -1;
-  return 1 + int(js::mod(js::mod(i + k, 3) + 3, 3));
+  if ((x == 180 && z == -60) || std::abs(k) > 6 || x > 700 || util::mod(util::mod(i * 3 + k, 4) + 4, 4)) return -1;
+  return 1 + int(util::mod(util::mod(i + k, 3) + 3, 3));
 }
 static const double W = 18, H = 7.2;
 
@@ -34,7 +34,7 @@ static T::Tex face(const char* const (&copy)[6]) {
   // A smug little aside after the name.
   if (aside) {
     g.fillStyle = "#b9b1a2";
-    const double nameW = js::least(g.measureText(name), 1860);
+    const double nameW = util::least(g.measureText(name), 1860);
     g.font = "italic 700 64px Georgia, serif";
     g.fillText(aside, 120 + nameW, 170);
   }

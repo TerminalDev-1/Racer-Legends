@@ -21,13 +21,13 @@ static T::Geometry sheet(int cols, int rows, const std::function<Spot(double, do
   for (int i = 0; i <= rows; i++)
     for (int j = 0; j <= cols; j++) {
       const Spot p = at(double(i) / rows, double(j) / cols);
-      js::append(pts, std::array{p.x, p.y, p.z});
+      util::append(pts, std::array{p.x, p.y, p.z});
     }
   for (int i = 0; i < rows; i++)
     for (int j = 0; j < cols; j++) {
       const unsigned a = unsigned(i * (cols + 1) + j), b = a + unsigned(cols) + 1;
-      if (flip) js::append(idx, std::array{a, b, a + 1, b, b + 1, a + 1});
-      else js::append(idx, std::array{a, a + 1, b, b, a + 1, b + 1});
+      if (flip) util::append(idx, std::array{a, b, a + 1, b, b + 1, a + 1});
+      else util::append(idx, std::array{a, a + 1, b, b, a + 1, b + 1});
     }
   return T::BufferGeometry(pts, idx).computeVertexNormals();
 }
@@ -49,8 +49,8 @@ T::Geometry lower(const CarSpec& spec, int detail) {
   };
   const int side = 8 * detail, top = 7 * detail, n = side * 2 + top * 2;
   auto at = [&](double row, double col) -> Spot {
-    const double z = zs[size_t(js::round(row * double(zs.size() - 1)))], w = width(z), sh = shoulder(z), dk = deck(z), lip = std::min(bottom(z), sh - 0.05);
-    const int k = int(js::round(col * n)), s = k <= n / 2 ? 1 : -1, q = k <= n / 2 ? k : n - k;
+    const double z = zs[size_t(util::round(row * double(zs.size() - 1)))], w = width(z), sh = shoulder(z), dk = deck(z), lip = std::min(bottom(z), sh - 0.05);
+    const int k = int(util::round(col * n)), s = k <= n / 2 ? 1 : -1, q = k <= n / 2 ? k : n - k;
     if (q <= side) {
       const double y = lip + (sh - lip) * q / side, u = (y - floor) / (sh - floor);
       const double bulge = 1 - 0.085 * std::pow(1 - std::min(1.0, u / 0.62), 2) - 0.055 * std::pow(std::max(0.0, (u - 0.62) / 0.38), 2);
@@ -63,7 +63,7 @@ T::Geometry lower(const CarSpec& spec, int detail) {
   for (int end : {0, 1}) {
     std::vector<Spot> ring;
     for (int j = 0; j <= n; j++) ring.push_back(at(end, double(j) / n));
-    parts.push_back(sheet(n, 1, [&](double i, double j) { return i ? ring[size_t(js::round(j * n))] : Spot{0, ring[0].y, ring[0].z}; }, end == 1));
+    parts.push_back(sheet(n, 1, [&](double i, double j) { return i ? ring[size_t(util::round(j * n))] : Spot{0, ring[0].y, ring[0].z}; }, end == 1));
   }
   return T::mergeGeometries(parts);
 }

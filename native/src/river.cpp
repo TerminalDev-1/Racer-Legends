@@ -41,7 +41,7 @@ std::optional<Launch> launch(P car, double v, bool reverse) {
   double nx = 0, nz = 0, at = 0;
   if (over) {
     const double off = z - over->z;
-    nz = js::sign(off ? off : vz);
+    nz = util::sign(off ? off : vz);
     if (!nz) nz = 1;
     at = over->z;
   } else if (x > EAST && x < -4 && z > NORTH && z < RIVER_SOUTH) {

@@ -1,6 +1,6 @@
 #pragma once
 // Port of greenery.js: trees and palms, and the wind in them.
-#include "../engine/three.hpp"
+#include "../engine/graphics.hpp"
 #include "plot.hpp"
 
 // How hard a storm is shaking the trees, from 0 to 1.

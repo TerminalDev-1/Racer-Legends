@@ -1,7 +1,7 @@
 #pragma once
 // Port of mirrors.js: what the street around you looks like from all sides,
 // drawn one side per frame. Paint, glass and every window reflect it.
-#include "../engine/three.hpp"
+#include "../engine/graphics.hpp"
 
 void mirrorUniforms(T::Uniforms& u);
 struct Polish {

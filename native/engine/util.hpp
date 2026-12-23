@@ -1,5 +1,5 @@
 #pragma once
-// The few habits of JavaScript that the game's arithmetic depends on.
+// Small helpers for numbers, lists and text that the whole game uses.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -14,7 +14,7 @@ constexpr double PI = 3.14159265358979323846;
 constexpr double INF = std::numeric_limits<double>::infinity();
 constexpr double UNSET = std::numeric_limits<double>::quiet_NaN();
 
-namespace js {
+namespace util {
 inline double sign(double v) { return v > 0 ? 1 : v < 0 ? -1 : v; }
 // Halves go up, also below zero, unlike std::round.
 inline double round(double v) { return std::floor(v + 0.5); }

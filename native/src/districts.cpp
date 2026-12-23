@@ -28,7 +28,7 @@ static const Names streets[4][2] = {
 };
 std::string streetName(bool vertical, double i, double z) {
   const Names* s = streets[int(region)];
-  return vertical ? js::pick(s[0], i) : js::pick(s[1], js::round((z - EDGE) / 120) - 1);
+  return vertical ? util::pick(s[0], i) : util::pick(s[1], util::round((z - EDGE) / 120) - 1);
 }
 
 // Each block by its middle, with the point on the street its name leads to.
@@ -95,15 +95,15 @@ P Circuit::at(double s) const {
   const Node &p = nodes[size_t(i)], &q = nodes[(size_t(i) + 1) % count];
   return {p.x + (q.x - p.x) * (t - i), p.z + (q.z - p.z) * (t - i), std::atan2(p.x - q.x, p.z - q.z)};
 }
-double Circuit::bend(double s) const { return js::wrap(at(s + 6).yaw - at(s - 6).yaw) / 12; }
+double Circuit::bend(double s) const { return util::wrap(at(s + 6).yaw - at(s - 6).yaw) / 12; }
 std::optional<Circuit::Near> Circuit::nearest(double x, double z) const {
   std::optional<Near> best;
   auto cell = cells.find(cellOf(std::floor(x / CELL), std::floor(z / CELL)));
   if (cell == cells.end()) return best;
   for (int i : cell->second) {
     const Node &p = nodes[size_t(i)], &q = nodes[size_t(i + 1) % nodes.size()];
-    const double ux = q.x - p.x, uz = q.z - p.z, t = js::clamp(((x - p.x) * ux + (z - p.z) * uz) / (ux * ux + uz * uz), 0, 1), dx = x - p.x - ux * t, dz = z - p.z - uz * t,
-                 d = std::hypot(dx, dz), side = js::sign(ux * dz - uz * dx);
+    const double ux = q.x - p.x, uz = q.z - p.z, t = util::clamp(((x - p.x) * ux + (z - p.z) * uz) / (ux * ux + uz * uz), 0, 1), dx = x - p.x - ux * t, dz = z - p.z - uz * t,
+                 d = std::hypot(dx, dz), side = util::sign(ux * dz - uz * dx);
     if (!best || d < best->d) best = Near{d, p.s + t * step, side ? side : 1};
   }
   return best;
@@ -127,7 +127,7 @@ static void layCircuit() {
     reach.push_back(total);
     total += std::hypot(q.x - raw[i].x, q.z - raw[i].z);
   }
-  const int count = int(js::round(total / 4));
+  const int count = int(util::round(total / 4));
   circuit = Circuit();
   size_t i = 0;
   for (int k = 0; k < count; k++) {
@@ -196,7 +196,7 @@ void startDistricts() {
                        {"stadium", 180, 4, 240, n.stadium}};
   quarter.clear();
   // By the kerb on their own side of the avenue.
-  for (auto& q : list) quarter.push_back({q.kind, q.x, row(q.row), q.stop != 0, {q.stop + js::sign(q.x - q.stop) * 4.6, row(q.row)}, q.name});
+  for (auto& q : list) quarter.push_back({q.kind, q.x, row(q.row), q.stop != 0, {q.stop + util::sign(q.x - q.stop) * 4.6, row(q.row)}, q.name});
   lakes = {{420, row(2)}, {540, row(2)}};
   newPlaces.clear();
   for (auto& q : quarter)

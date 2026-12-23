@@ -18,9 +18,9 @@ static T::Geometry patch(int count) {
                  lean = (random() - 0.5) * 0.13, bow = (random() - 0.5) * 0.13;
     const double c = std::cos(a) * w, s = std::sin(a) * w;
     const float tone = float(0.75 + random() * 0.5);
-    js::append(pos, std::array{x - c, 0., z - s, x + c, 0., z + s, x + lean, tall, z + bow});
-    for (int k = 0; k < 3; k++) js::append(nor, std::array{lean, 1., bow});
-    js::append(tip.data, std::array{0.f, tone, 0.f, tone, 1.f, tone});
+    util::append(pos, std::array{x - c, 0., z - s, x + c, 0., z + s, x + lean, tall, z + bow});
+    for (int k = 0; k < 3; k++) util::append(nor, std::array{lean, 1., bow});
+    util::append(tip.data, std::array{0.f, tone, 0.f, tone, 1.f, tone});
   }
   auto g = T::BufferGeometry(pos, {}, {}, nor);
   g->extra.push_back(tip);

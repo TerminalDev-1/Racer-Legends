@@ -31,7 +31,7 @@ Rig cruiser() {
     add(boxAt(0.34, 0.075, 0.1, s * (spec.w - 0.31), spec.nose - 0.04, spec.front - 0.04), lit);
     add(merge({boxAt(0.354, 0.022, 0.016, s * 0.614, 0.724, -2.396), boxAt(0.022, 0.096, 0.016, s * 0.778, 0.687, -2.396)}), lit);
     rig.beams.push_back(lit);
-    js::append(rear, std::vector{boxAt(0.36, 0.095, 0.04, s * (spec.w - 0.25), spec.tail - 0.02, spec.back + 0.045), boxAt(0.4, 0.024, 0.014, s * 0.617, 0.926, 2.369),
+    util::append(rear, std::vector{boxAt(0.36, 0.095, 0.04, s * (spec.w - 0.25), spec.tail - 0.02, spec.back + 0.045), boxAt(0.4, 0.024, 0.014, s * 0.617, 0.926, 2.369),
                                  boxAt(0.028, 0.13, 0.014, s * 0.796, 0.86, 2.369), boxAt(0.301, 0.021, 0.012, s * 0.153, 1.571, 1.876)});
   }
   add(merge(rear), light);
@@ -72,7 +72,7 @@ Rig cruiser() {
   // Two quick flashes on one side, then two on the other.
   rig.beacons = [flashers](bool on, double time) {
     for (auto& f : flashers) {
-      const double pulse = js::mod(time * 2.15 + (f.s > 0 ? 0.5 : 0), 1);
+      const double pulse = util::mod(time * 2.15 + (f.s > 0 ? 0.5 : 0), 1);
       const bool lit = on && (pulse < 0.128 || (pulse > 0.208 && pulse < 0.336));
       f.lens->color = T::Color(f.tone).multiplyScalar(lit ? 14 : 0.49);
       f.white->color = T::Color(0xd3eeff).multiplyScalar(lit ? 14 : 0.49);

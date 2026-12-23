@@ -6,9 +6,9 @@ Sunlight::Sunlight(T::Scene& scene) {
   scene.shadows = true;
   for (int i = 0; i < 3; i++) {
     auto& c = T::renderer.cascades[i];
-    c.normalBias = js::one({0.007, 0.027, 0.16}, i);
-    c.bias = js::one({-0.00006, -0.00015, -0.0004}, i);
-    c.radius = js::one({2.2, 1.5, 1.1}, i);
+    c.normalBias = util::one({0.007, 0.027, 0.16}, i);
+    c.bias = util::one({-0.00006, -0.00015, -0.0004}, i);
+    c.radius = util::one({2.2, 1.5, 1.1}, i);
     c.projection.makeOrthographic(-halves[i], halves[i], halves[i], -halves[i], 1, ends[i]);
   }
 }
@@ -27,8 +27,8 @@ void Sunlight::follow(T::Scene& scene, const T::Vector3& camera, const T::Vector
     // Moves in whole texels, so edges hold still while driving.
     const double texel = 2 * halves[i] / 2048;
     T::Vector3 at = T::Vector3{camera.x + view.x * ahead[i], 0, camera.z + view.z * ahead[i]}.applyMatrix4(inverse);
-    at.x = js::round(at.x / texel) * texel;
-    at.y = js::round(at.y / texel) * texel;
+    at.x = util::round(at.x / texel) * texel;
+    at.y = util::round(at.y / texel) * texel;
     at.applyMatrix4(grid);
     c.view = T::Matrix4(grid).setPosition(at + toward * reach[i]).invert();
   }

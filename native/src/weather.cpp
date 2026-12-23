@@ -6,7 +6,7 @@
 #include "greenery.hpp"
 #include <cstdio>
 
-static double smooth(double v) { return js::smoothstep(v, 0, 1); }
+static double smooth(double v) { return util::smoothstep(v, 0, 1); }
 void Climate::set(const std::string& mode) {
   if (mode == "Day") hour = 10;
   else if (mode == "Evening") hour = 17.7;
@@ -36,7 +36,7 @@ void Climate::update(double dt) {
 }
 Atmosphere::Atmosphere(T::Scene& scene) : rain(scene), sun(scene) {
   std::vector<uint8_t> grain(256 * 256);
-  for (auto& g : grain) g = uint8_t(js::random() * 256);
+  for (auto& g : grain) g = uint8_t(util::random() * 256);
   auto map = T::DataTexture(std::move(grain), 256, 256, T::Texture::red);
   map->repeatX = map->repeatY = true;
   map->mipmaps = false;
@@ -66,9 +66,9 @@ void Atmosphere::update(T::Scene& scene, double dt, Ocean& water, Pavement& pave
   u.phase->value = day * 2 - 1 - warm * 0.34;
   // Kept off the zenith, so shadows reach into the streets, yet high enough
   // through the afternoon to leave part of the road in the sun.
-  const T::Vector3 dir = T::Vector3{0.76 * std::cos((hour - 6) * PI / 12), 0.84 * js::sign(elevation) * std::pow(std::abs(elevation), 0.75), -0.48}.normalize();
+  const T::Vector3 dir = T::Vector3{0.76 * std::cos((hour - 6) * PI / 12), 0.84 * util::sign(elevation) * std::pow(std::abs(elevation), 0.75), -0.48}.normalize();
   u.sunDir->value = dir;
-  T::Color haze = T::Color(night).lerp(blue, day).lerp(T::Color(gold).multiplyScalar(js::lerp(0.14, 1, js::smoothstep(day, 0, 0.6)) * (1 - 0.45 * cover * (1 - day))), warm).lerp(gray, day * cover * 0.42).multiplyScalar(1 - 0.5 * cover * (1 - day));
+  T::Color haze = T::Color(night).lerp(blue, day).lerp(T::Color(gold).multiplyScalar(util::lerp(0.14, 1, util::smoothstep(day, 0, 0.6)) * (1 - 0.45 * cover * (1 - day))), warm).lerp(gray, day * cover * 0.42).multiplyScalar(1 - 0.5 * cover * (1 - day));
   haze.lerp(T::Color(haze).multiply(murk), storm);
   scene.fogColor = haze;
   scene.fogDensity = 0.0023 + cover * 0.0011 + fog * 0.017 + wet * 0.003;
@@ -89,7 +89,7 @@ void Atmosphere::update(T::Scene& scene, double dt, Ocean& water, Pavement& pave
   water.haze->value = scene.fogDensity;
   water.rain->value = wet;
   water.rough->value = std::max(storm, wet * 0.35);
-  water.sunlight->value = T::Color(scene.sunColor).multiplyScalar(scene.sunIntensity * js::smoothstep(std::abs(elevation), 0, 0.12));
+  water.sunlight->value = T::Color(scene.sunColor).multiplyScalar(scene.sunIntensity * util::smoothstep(std::abs(elevation), 0, 0.12));
   gale->value = std::max(0.62 * storm, 0.12 * wet);
   rain.update(seconds, climate, haze, gale->value);
 }

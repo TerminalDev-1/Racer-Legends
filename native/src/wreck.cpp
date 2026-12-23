@@ -45,28 +45,28 @@ static T::Geometry split(const T::Geometry& shape, double most, int rounds) {
       const Corner &a = now[i], &b = now[i + 1], &c = now[i + 2];
       const double ab = a.at.distanceTo(b.at), bc = b.at.distanceTo(c.at), ac = a.at.distanceTo(c.at);
       if (std::max({ab, bc, ac}) <= most) {
-        js::append(next, std::array{a, b, c});
+        util::append(next, std::array{a, b, c});
         continue;
       }
       more = true;
       if (ab >= bc && ab >= ac) {
         const Corner m = middle(a, b);
-        js::append(next, std::array{a, m, c, m, b, c});
+        util::append(next, std::array{a, m, c, m, b, c});
       } else if (bc >= ab && bc >= ac) {
         const Corner m = middle(b, c);
-        js::append(next, std::array{a, b, m, m, c, a});
+        util::append(next, std::array{a, b, m, m, c, a});
       } else {
         const Corner m = middle(a, c);
-        js::append(next, std::array{a, b, m, m, b, c});
+        util::append(next, std::array{a, b, m, m, b, c});
       }
     }
     std::swap(now, next);
   }
   auto r = T::BufferGeometry({});
   for (auto& c : now) {
-    js::append(r->position, std::array{float(c.at.x), float(c.at.y), float(c.at.z)});
-    if (normals) js::append(r->normal, std::array{float(c.normal.x), float(c.normal.y), float(c.normal.z)});
-    if (uvs) js::append(r->uv, std::array{float(c.uv.x), float(c.uv.y)});
+    util::append(r->position, std::array{float(c.at.x), float(c.at.y), float(c.at.z)});
+    if (normals) util::append(r->normal, std::array{float(c.normal.x), float(c.normal.y), float(c.normal.z)});
+    if (uvs) util::append(r->uv, std::array{float(c.uv.x), float(c.uv.y)});
   }
   return r;
 }
@@ -92,7 +92,7 @@ std::function<void(const std::vector<Dent>&)> bodyshop(const T::Object3D& car, c
     T::GeometryData::Attribute own{"ownAt", 3, {}, false, 0}, harm{"harmAt", 1, {}, false, 0};
     for (int i = 0; i < g.count(); i++) {
       const T::Vector3 p = g.at(i).applyMatrix4(at);
-      js::append(own.data, std::array{float(p.x), float(p.y), float(p.z)});
+      util::append(own.data, std::array{float(p.x), float(p.y), float(p.z)});
     }
     harm.data.resize(size_t(g.count()));
     g->extra = {own, harm};
@@ -129,7 +129,7 @@ std::function<void(const std::vector<Dent>&)> bodyshop(const T::Object3D& car, c
 T::Object3D bonnet(const T::Object3D& car, const std::vector<T::Object3D>& wheels, double limit) {
   auto group = T::Group();
   for (auto& mesh : car->children) {
-    if (!mesh->geometry || js::has(wheels, mesh) || mesh->geometry->extra.empty()) continue;
+    if (!mesh->geometry || util::has(wheels, mesh) || mesh->geometry->extra.empty()) continue;
     const auto& own = mesh->geometry->extra[0].data;
     // The windscreen and roof are part of the cockpit already.
     float top = 0;
@@ -138,7 +138,7 @@ T::Object3D bonnet(const T::Object3D& car, const std::vector<T::Object3D>& wheel
     // Shares the corners of the car by only naming the ones it shows.
     std::vector<unsigned> ahead;
     for (unsigned i = 0; i < own.size() / 3; i += 3)
-      if (std::max({own[i * 3 + 2], own[i * 3 + 5], own[i * 3 + 8]}) < -1.12f) js::append(ahead, std::array{i, i + 1, i + 2});
+      if (std::max({own[i * 3 + 2], own[i * 3 + 5], own[i * 3 + 8]}) < -1.12f) util::append(ahead, std::array{i, i + 1, i + 2});
     if (ahead.empty()) continue;
     auto part = T::Mesh(mesh->geometry, mesh->material());
     part->position = mesh->position;
@@ -187,20 +187,20 @@ Aftermath::Aftermath(T::Scene& scene) : pieces(PIECES), sparks(SPARKS), puffs(PU
   tracks->frustumCulled = false;
   root->add(tracks);
 }
-static double any() { return js::random() - 0.5; }
+static double any() { return util::random() - 0.5; }
 void Aftermath::burst(const Touch& touch, double closing, const std::vector<int>& colors) {
   const auto& [normal, at] = touch;
   const double force = std::min(1., closing / 18);
-  const int many = int(js::round(16 + 92 * force));
+  const int many = int(util::round(16 + 92 * force));
   for (int i = 0; i < many; i++) {
     const bool glass = i % 3 == 0;
-    const double size = glass ? 0.018 + 0.025 * js::random() : 0.03 + 0.11 * std::pow(js::random(), 3), spread = any() * 5.5 * (0.35 + force), out = any() * 6 * force;
+    const double size = glass ? 0.018 + 0.025 * util::random() : 0.03 + 0.11 * std::pow(util::random(), 3), spread = any() * 5.5 * (0.35 + force), out = any() * 6 * force;
     const size_t slot = nextPiece++ % PIECES;
     Piece& p = pieces[slot];
     p.at.x = at.x + any() * 0.8;
-    p.at.y = 0.35 + js::random() * 0.6;
+    p.at.y = 0.35 + util::random() * 0.6;
     p.at.z = at.z + any() * 0.8;
-    p.v.set(-normal.z * spread + normal.x * out, 1 + js::random() * 4 * force, normal.x * spread + normal.z * out);
+    p.v.set(-normal.z * spread + normal.x * out, 1 + util::random() * 4 * force, normal.x * spread + normal.z * out);
     p.turn.x = any() * 6, p.turn.y = any() * 6, p.turn.z = any() * 6;
     p.spin = any() * 22;
     p.size = size;
@@ -208,25 +208,25 @@ void Aftermath::burst(const Touch& touch, double closing, const std::vector<int>
     litter->setColorAt(int(slot), T::Color(glass ? 0xc9e2e6 : i % 3 == 1 ? 0x101214 : colors[size_t(i) % colors.size()]));
   }
   moving = true;
-  scrape(at, normal, int(js::round(8 + 34 * force)), 2 + 6 * force);
+  scrape(at, normal, int(util::round(8 + 34 * force)), 2 + 6 * force);
   for (int i = 0; i < 4 + 7 * force; i++) {
-    const double x = at.x + any(), y = 0.5 + js::random() * 0.5, z = at.z + any(), vx = any() * 2, vz = any() * 2;
+    const double x = at.x + any(), y = 0.5 + util::random() * 0.5, z = at.z + any(), vx = any() * 2, vz = any() * 2;
     puff({x, y, z}, 0.6, 0.34 * (0.4 + force), vx, vz);
   }
 }
 void Aftermath::scrape(P at, P normal, int many, double pace) {
   for (int i = 0; i < many; i++) {
     Spark& s = sparks[nextSpark++ % SPARKS];
-    s.at.set(at.x, 0.3 + js::random() * 0.4, at.z);
-    s.v.x = normal.x * js::random() * pace - normal.z * any() * pace * 1.7;
-    s.v.y = 0.6 + js::random() * pace * 0.45;
-    s.v.z = normal.z * js::random() * pace + normal.x * any() * pace * 1.7;
-    s.life = 0.28 + js::random() * 0.4;
+    s.at.set(at.x, 0.3 + util::random() * 0.4, at.z);
+    s.v.x = normal.x * util::random() * pace - normal.z * any() * pace * 1.7;
+    s.v.y = 0.6 + util::random() * pace * 0.45;
+    s.v.z = normal.z * util::random() * pace + normal.x * any() * pace * 1.7;
+    s.life = 0.28 + util::random() * 0.4;
   }
 }
 void Aftermath::puff(const T::Vector3& at, double light, double alpha, double vx, double vz) {
-  const double span = 1.7 + js::random() * 1.3;
-  puffs[nextPuff++ % PUFFS] = {at, light, alpha, vx, vz, 0, span, js::random() * 6};
+  const double span = 1.7 + util::random() * 1.3;
+  puffs[nextPuff++ % PUFFS] = {at, light, alpha, vx, vz, 0, span, util::random() * 6};
 }
 void Aftermath::skid(P from, P to, double strength) {
   const double dx = to.x - from.x, dz = to.z - from.z, l = std::hypot(dx, dz);
@@ -260,7 +260,7 @@ void Aftermath::update(double dt, double day) {
         p.v.z *= 0.55;
         p.spin *= 0.5;
         p.rest = std::hypot(p.v.x, p.v.z) < 0.25;
-        if (p.rest) p.turn.x = js::random() * 0.5, p.turn.z = js::random() * 0.4;
+        if (p.rest) p.turn.x = util::random() * 0.5, p.turn.z = util::random() * 0.4;
       }
       p.turn.x += p.spin * dt;
       p.turn.y += p.spin * 0.6 * dt;

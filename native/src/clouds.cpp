@@ -71,7 +71,7 @@ void Clouds::paint(double seconds, const T::Vector3& eye) {
     else if (++beat % 2) {
       // Thirty tiles a second however slow the computer is. Any later and the
       // sun has moved too far, and the whole sky has to be done at once.
-      work(int(js::clamp(js::round((seconds - worked) * 30), 1, 4)));
+      work(int(util::clamp(util::round((seconds - worked) * 30), 1, 4)));
       worked = seconds;
     }
     if (tile >= TILES) {

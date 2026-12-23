@@ -46,8 +46,8 @@ T::Tex stones(int size, int cells) {
     for (int x = 0; x < size; x++) {
       const size_t i = size_t(y * size + x);
       const double sx = (at(x + 1, y) - at(x - 1, y)) * 0.8, sy = (at(x, y + 1) - at(x, y - 1)) * 0.8;
-      data[i * 4] = uint8_t(127.5 + 127.5 * js::clamp(sx, -1, 1));
-      data[i * 4 + 1] = uint8_t(127.5 + 127.5 * js::clamp(sy, -1, 1));
+      data[i * 4] = uint8_t(127.5 + 127.5 * util::clamp(sx, -1, 1));
+      data[i * 4 + 1] = uint8_t(127.5 + 127.5 * util::clamp(sy, -1, 1));
       data[i * 4 + 2] = uint8_t(shade[i] * 255);
       data[i * 4 + 3] = uint8_t(height[i] * 255);
     }

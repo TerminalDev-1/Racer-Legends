@@ -7,7 +7,7 @@ P junction, motorwayEnd, airport;
 std::vector<Link> links;
 
 static double wave(double x) {
-  const double s = std::sin(PI * js::clamp(x, 0, 1));
+  const double s = std::sin(PI * util::clamp(x, 0, 1));
   return s * s;
 }
 static double spine(double x) {
@@ -22,7 +22,7 @@ template <class Curve> static Link link(double start, double end, int dir, doubl
   return l;
 }
 double Link::at(double x) const {
-  const double t = js::clamp((x - start) / 20, 0, double(nodes.size()) - 1);
+  const double t = util::clamp((x - start) / 20, 0, double(nodes.size()) - 1);
   const P &a = nodes[size_t(std::floor(t))], &b = nodes[size_t(std::ceil(t))];
   return a.z + (b.z - a.z) * std::fmod(t, 1);
 }
@@ -45,12 +45,12 @@ Zone roadInfo(double x, double z) {
   return divided(x) ? Zone{world->road, 70} : Zone{region == Region::uk ? "M25 Approach" : "Airport Approach", 30};
 }
 std::vector<P> expressNodes(P start, P goal, const Link& trunk) {
-  const double dir = js::sign(goal.x - start.x);
+  const double dir = util::sign(goal.x - start.x);
   if (!dir) return {start, goal};
   const Link* branch = segment(start.x, start.z);
   // A route change on a divided stretch must reach a break in the median.
   if (divided(start.x, trunk)) {
-    const double heading = branch && branch->dir ? branch->dir : js::sign(start.z - trunk.at(start.x)) * laneSign;
+    const double heading = branch && branch->dir ? branch->dir : util::sign(start.z - trunk.at(start.x)) * laneSign;
     if (heading && heading != dir) {
       const double x = heading > 0 ? trunk.end - (trunk.name.empty() ? 200 : 100) : 820 + SHIFT;
       const P turn{x, trunk.at(x) + heading * laneSign * 6};

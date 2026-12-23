@@ -13,7 +13,7 @@ list(FILTER GAME EXCLUDE REGEX "src/main.cpp$")
 # The game itself, which knows nothing about Windows.
 add_library(game STATIC ${GAME} assets/assets.S)
 set_source_files_properties(assets/assets.S PROPERTIES COMPILE_OPTIONS "-I${CMAKE_SOURCE_DIR}/assets")
-target_precompile_headers(game PRIVATE engine/three.hpp)
+target_precompile_headers(game PRIVATE engine/graphics.hpp)
 target_compile_options(game PUBLIC $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wno-missing-field-initializers>)
 if(CHECK_GL)
   target_compile_definitions(game PUBLIC CHECK)

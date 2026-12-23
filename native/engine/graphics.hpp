@@ -1,5 +1,5 @@
 #pragma once
-// A small stand-in for three.js: the same objects under the same names, drawn
+// A small 3D library: the same objects under the same names, drawn
 // with OpenGL 3.3. Only what the game uses.
 #include "canvas.hpp"
 #include "geometry.hpp"

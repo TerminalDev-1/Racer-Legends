@@ -128,13 +128,13 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
         const double a = span[0], b = span[1];
         put(0x958d83, 49, 0.11, 4, a, b);
         put(0xded6c7, 50.8, 0.14, 0.35, a, b);
-        const double lo = js::most(a, -HALF - 0.8), hi = js::least(b, HALF + 0.8);
+        const double lo = util::most(a, -HALF - 0.8), hi = util::least(b, HALF + 0.8);
         if (wall) {
           put(wall, HALF + 0.8, 1.05, 0.45, lo, hi);
           put(0xd6d0c2, HALF + 0.8, 0.1, 0.6, lo, hi, 1.05);
         }
         if (!fence) continue;
-        const double n = js::most(1, js::round((hi - lo) / 4)), step = (hi - lo) / n;
+        const double n = util::most(1, util::round((hi - lo) / 4)), step = (hi - lo) / n;
         for (double i = 0; i <= n; i++) {
           const double v = lo + i * step;
           post(0x7d878b, v, 2.3, 0.09);
@@ -178,7 +178,7 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
       }
   };
   const auto yard = [&](const std::string& kind) {
-    const Yard& y = *js::find(yards, [&](const auto& q) { return q.kind == kind; });
+    const Yard& y = *util::find(yards, [&](const auto& q) { return q.kind == kind; });
     return std::pair<const Yard&, Plot>{y, group(y.x, y.z, "", y.gates)};
   };
 
@@ -190,13 +190,13 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
     for (const auto& [u, v, w, l, high] : y.solid) {
       if (!high) continue;
       const bool along = w >= l;
-      const double slots = js::most(1, js::round((along ? w : l) / 12.7));
+      const double slots = util::most(1, util::round((along ? w : l) / 12.7));
       for (double k = 0; k < slots; k++)
         for (double row : Each{-1, 1})
-          for (double h = 0; h < js::most(1, high - (js::mod(k + row + n, 3) == 0 ? 1 : 0)); h++) {
+          for (double h = 0; h < util::most(1, high - (util::mod(k + row + n, 3) == 0 ? 1 : 0)); h++) {
             const double off = (k - (slots - 1) / 2) * 12.6;
-            n = js::mod(n * 7 + 3, 61);
-            const int color = paints[size_t(js::mod(n, double(paints.size())))];
+            n = util::mod(n * 7 + 3, 61);
+            const int color = paints[size_t(util::mod(n, double(paints.size())))];
             g.box(color, u + (along ? off : row * 1.26), 0.03 + h * 2.6, v + (along ? row * 1.26 : off), 1, 1, 1, steel, container, along ? 0 : PI / 2);
           }
     }
@@ -219,7 +219,7 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
         g.box(0xf2b92c, u, 4.55, 24.85, 6, 0.24, 0.4);
         g.box(0xffe2a8, u, 5.6, 24.6, 1, 0.16, 0.5, bulb);
       }
-      board(scene, js::upper(names->docks), y.x - 26, 8, y.z + 24.7, 26, 2.2, PI, "#13303f");
+      board(scene, util::upper(names->docks), y.x - 26, 8, y.z + 24.7, 26, 2.2, PI, "#13303f");
     } else {
       // A reach stacker with its long arm out.
       const double u = 36, v = 32;
@@ -295,9 +295,9 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
     double n = 11;
     for (double bay = 0; bay < 5; bay++)
       for (double k = -3; k <= 3; k++)
-        for (double up = 0; up < 2 + (js::mod(bay * 3 + k * k, 3)); up++) {
-          n = js::mod(n * 7 + 3, 59);
-          g.box(paints[size_t(js::mod(n, double(paints.size())))], x + k * 2.52, 4.9 + up * 2.6, -25 + bay * 13.2, 1, 1, 1, steel, container, PI / 2);
+        for (double up = 0; up < 2 + (util::mod(bay * 3 + k * k, 3)); up++) {
+          n = util::mod(n * 7 + 3, 59);
+          g.box(paints[size_t(util::mod(n, double(paints.size())))], x + k * 2.52, 4.9 + up * 2.6, -25 + bay * 13.2, 1, 1, 1, steel, container, PI / 2);
         }
     const double aft = l / 2 - 17;
     g.box(0xeef0ee, x, 11, aft, 17, 13, 10);
@@ -324,7 +324,7 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
     enclose(y, g, 0x6a6156);
     // Oil and puddles on the packed earth.
     for (double i = 0; i < 16; i++)
-      g.box(js::mod(i, 3) ? 0x635a50 : 0x5a5248, -34 + (js::mod(i * 37, 71)), 0.031, -20 + (js::mod(i * 53, 40)), 3 + (js::mod(i, 4)), 0.008, 2 + (js::mod(i, 3)), stone, round);
+      g.box(util::mod(i, 3) ? 0x635a50 : 0x5a5248, -34 + (util::mod(i * 37, 71)), 0.031, -20 + (util::mod(i * 53, 40)), 3 + (util::mod(i, 4)), 0.008, 2 + (util::mod(i, 3)), stone, round);
     const Words kinds{"sedan", "hatch", "suv"};
     double n = 3;
     // Rows of wrecks up to three deep, not quite square on each other.
@@ -332,11 +332,11 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
       const double nx = std::floor(w / 5), nz = std::floor(l / 2.2);
       for (double a = 0; a < nx; a++)
         for (double b = 0; b < nz; b++) {
-          const double deep = 1 + (js::mod(a * 2 + b * 5, 3));
+          const double deep = 1 + (util::mod(a * 2 + b * 5, 3));
           for (double up = 0; up < deep; up++) {
-            n = js::mod(n * 5 + 7, 97);
-            const auto color = js::one({0x7a4a30, 0x6b7378, 0x8a5a3a, 0x59656a, 0x8d8577, 0x5e3b2c, 0x4c5a4a, 0xa08a62}, js::mod(n, 8));
-            car(g, std::data(kinds)[size_t(js::mod(n, 3))], cu + (a - (nx - 1) / 2) * 4.9, cv + (b - (nz - 1) / 2) * 2.15, PI / 2 + ((js::mod(n, 7))-3) * 0.035, color,
+            n = util::mod(n * 5 + 7, 97);
+            const auto color = util::one({0x7a4a30, 0x6b7378, 0x8a5a3a, 0x59656a, 0x8d8577, 0x5e3b2c, 0x4c5a4a, 0xa08a62}, util::mod(n, 8));
+            car(g, std::data(kinds)[size_t(util::mod(n, 3))], cu + (a - (nx - 1) / 2) * 4.9, cv + (b - (nz - 1) / 2) * 2.15, PI / 2 + ((util::mod(n, 7))-3) * 0.035, color,
                 up * 1.22 - 0.16, false, rust);
           }
         }
@@ -345,10 +345,10 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
     const auto [bu, bv, bw, bl, bh] = y.solid[1];
     for (double a = 0; a < 10; a++)
       for (double b = 0; b < 6; b++)
-        for (double up = 0; up < 2 + (js::mod(a * b + a, 3)); up++) {
-          n = js::mod(n * 5 + 7, 97);
-          g.box(js::one({0x8c3b2a, 0x4e6472, 0x9a9c98, 0x7a6a4c, 0x5a6b4e, 0x3d454b}, js::mod(n, 6)), bu - bw / 2 + 1.2 + a * 2.38, 0.7 + up * 1.32, bv - bl / 2 + 1 + b * 1.98,
-                2.2, 1.3, 1.85, rust, cube, (js::mod(n, 5)) * 0.03);
+        for (double up = 0; up < 2 + (util::mod(a * b + a, 3)); up++) {
+          n = util::mod(n * 5 + 7, 97);
+          g.box(util::one({0x8c3b2a, 0x4e6472, 0x9a9c98, 0x7a6a4c, 0x5a6b4e, 0x3d454b}, util::mod(n, 6)), bu - bw / 2 + 1.2 + a * 2.38, 0.7 + up * 1.32, bv - bl / 2 + 1 + b * 1.98,
+                2.2, 1.3, 1.85, rust, cube, (util::mod(n, 5)) * 0.03);
         }
     // The crusher: a yellow press with a car half way in.
     const double cu = y.solid[4].u, cv = y.solid[4].v;
@@ -359,7 +359,7 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
     g.box(0x4a4f52, cu, 4.6, cv, 9.4, 1.4, 5.8);
     for (double s : Each{-1, 1}) g.box(0xc7cdd0, cu + s * 2.6, 5.8, cv, 0.8, 1.6, 0.8, steel, round);
     for (double i = 0; i < 8; i++)
-      for (double s : Each{-1, 1}) g.box(js::mod(i, 2) ? 0x16191b : 0xf2c01f, cu - 5.2 + i * 1.5, 1.7, cv + s * 3.84, 1.5, 0.4, 0.06);
+      for (double s : Each{-1, 1}) g.box(util::mod(i, 2) ? 0x16191b : 0xf2c01f, cu - 5.2 + i * 1.5, 1.7, cv + s * 3.84, 1.5, 0.4, 0.06);
     car(g, "hatch", cu, cv, 0.05, 0x3f6d8c, 1.75, false);
     // An office in a cabin with the lights on, and a mountain of tyres.
     const auto [ou, ov, ow, ol, oh] = y.solid[3];
@@ -369,8 +369,8 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
     for (double d : Each{-3.2, 3.2}) g.box(0xffdca0, ou - 3 + d, 2.7, ov - (ol - 4) / 2 - 0.02, 1.8, 1.2, 0.12, bulb);
     g.box(0x2a3133, ou - 3, 1.5, ov - (ol - 4) / 2 - 0.02, 1.1, 2.6, 0.14);
     for (double i = 0; i < 66; i++) {
-      const double layer = std::floor(i / 22), a = i * 2.4, r = (2.9 - layer * 0.8) * std::sqrt(((js::mod(i, 22)) + 0.5) / 22);
-      g.box(0x17191b, ou + 6 + r * std::cos(a), 0.16 + layer * 0.42 + (js::mod(i, 4)) * 0.1, ov + r * std::sin(a), 1.15, 1.15, 1.15, rust, tyre, a);
+      const double layer = std::floor(i / 22), a = i * 2.4, r = (2.9 - layer * 0.8) * std::sqrt(((util::mod(i, 22)) + 0.5) / 22);
+      g.box(0x17191b, ou + 6 + r * std::cos(a), 0.16 + layer * 0.42 + (util::mod(i, 4)) * 0.1, ov + r * std::sin(a), 1.15, 1.15, 1.15, rust, tyre, a);
     }
     g.finish();
     // The magnet crane swings all day with a car on its hook.
@@ -402,13 +402,13 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
                          arm->rotation.y = 0.75 + std::sin(t * 0.11) * 0.8;
                          lifted->rotation.y = std::sin(t * 0.5) * 0.3;
                        }});
-    board(scene, js::upper(names->scrap), y.x + HALF + 1.2, 4.4, y.z + 17, 17, 2.1, PI / 2, "#8a2f1d", "#ffe9b8");
+    board(scene, util::upper(names->scrap), y.x + HALF + 1.2, 4.4, y.z + 17, 17, 2.1, PI / 2, "#8a2f1d", "#ffe9b8");
     board(scene, "WE BUY ANY WRECK   •   CASH", y.x + HALF + 1.2, 2.7, y.z + 17, 17, 1.1, PI / 2, "#1d1f20", "#f2c01f");
     for (double v : Each{9, 25}) scene.add(T::Mesh(T::BoxGeometry(0.2, 5.6, 0.2).translate(y.x + HALF + 1, 2.8, y.z + v), dark));
   };
 
   // ---- The bus station -----------------------------------------------------
-  const int liveries[2] = {int(js::one({0xc4141b, 0xc7272d, 0xc51f1f, 0x1f5fae}, int(region))), int(js::one({0xf2efe6, 0xf1e9d2, 0xf5d76a, 0xf0f3f5}, int(region)))};
+  const int liveries[2] = {int(util::one({0xc4141b, 0xc7272d, 0xc51f1f, 0x1f5fae}, int(region))), int(util::one({0xf2efe6, 0xf1e9d2, 0xf5d76a, 0xf0f3f5}, int(region)))};
   auto bus = [&](const Plot& g, double u, double v, double yaw, bool decker) {
     const double c = std::cos(yaw), s = std::sin(yaw), H = decker ? 4.35 : 3.05;
     const auto put = [&](double color, double x, double y, double z, double w, double h, double l, const T::Mat& m = {}, const T::Geometry& geo = {}) {
@@ -445,13 +445,13 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
     g.box(0x2b343a, 0, 4.8, -30, 80, 0.5, 4);
     for (double i = -9; i <= 9; i++) g.box(0xdfe3e4, i * 4.4, 2.3, -28.4, 0.2, 4.6, 0.2, steel, round);
     for (double i = -8; i <= 8; i += 2) g.box(0xffe9c4, i * 4.4, 4.5, -30, 2.4, 0.08, 0.4, bulb);
-    board(scene, js::upper(names->bus), y.x, 7.4, y.z - 32.3, 42, 2.6, 0, tint);
+    board(scene, util::upper(names->bus), y.x, 7.4, y.z - 32.3, 42, 2.6, 0, tint);
     for (const auto& [k, v] : std::vector{std::array<double, 2>{0, 20}, std::array<double, 2>{1, 36}, std::array<double, 2>{2, -14}}) {
       g.box(0xb9b2a4, 0, 0.1, v, 60, 0.2, 5);
       for (double s : Each{-1, 1}) g.box(0xf2d24a, 0, 0.21, v + s * 2.3, 60, 0.02, 0.25);
       for (double i = -4; i <= 4; i++) {
         g.box(0xcfd5d8, i * 7, 1.9, v, 0.2, 3.6, 0.2, steel, round);
-        if (js::mod(i, 2) || i == 4) continue;
+        if (util::mod(i, 2) || i == 4) continue;
         g.box(0x7a5433, i * 7 + 3.5, 0.62, v, 4, 0.1, 0.6);
         for (double d : Each{-1.6, 1.6}) g.box(0x30383c, i * 7 + 3.5 + d, 0.4, v, 0.1, 0.42, 0.5);
         g.box(0x24506b, i * 7 + 6, 1.35, v, 0.12, 2, 1.3);
@@ -514,7 +514,7 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
           g.box(0x20262b, front + o * 0.5, 3.2, s * 5.6, 0.9, 0.08, 0.1);
           g.box(0x3f7dff, front + o * 1, 3.2, s * 5.6, 0.6, 0.8, 0.6, bulb);
         }
-        face(js::upper(names->police), 34, 2.4, 6.6, "#12356e");
+        face(util::upper(names->police), 34, 2.4, 6.6, "#12356e");
         g.box(0xcfd4d6, bu, 38, 14, 0.35, 14, 0.35, steel, round);
         for (double h : Each{36, 40, 43}) g.box(0xcfd4d6, bu, h, 14, 0.12, 0.12, 4);
         g.box(0xff4427, bu, 45.2, 14, 0.4, 0.4, 0.4, bulb);
@@ -527,7 +527,7 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
           car(g, suv ? "suv" : "sedan", u, v, PI / 2, 0xeef1f3);
           for (double s : Each{-1, 1})
             for (double k = 0; k < 5; k++)
-              g.box(js::mod(k + (s > 0), 2) ? 0x1f4fb0 : region == Region::us ? 0xeef1f3 : 0xe9e02c, u - 1.7 + k * 0.85, suv ? 0.86 : 0.72, v + s * w, 0.85, 0.22, 0.03);
+              g.box(util::mod(k + (s > 0), 2) ? 0x1f4fb0 : region == Region::us ? 0xeef1f3 : 0xe9e02c, u - 1.7 + k * 0.85, suv ? 0.86 : 0.72, v + s * w, 0.85, 0.22, 0.03);
           g.box(0x20262b, u - 0.1, suv ? 1.76 : 1.47, v, 0.3, 0.06, 1.1);
           for (double s : Each{-1, 1}) g.box(s < 0 && region == Region::us ? 0xff2d2d : 0x3166ff, u - 0.1, suv ? 1.83 : 1.54, v + s * 0.3, 0.28, 0.11, 0.48, bulb);
         }
@@ -545,7 +545,7 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
           for (double k = 0; k < 5; k++) g.box(0x8f1712, front + 0.5, 0.6 + k * 1.05, v, 0.06, 0.08, 6.9);
           g.box(0xffe3a6, front + 0.5, 3.2, v, 0.05, 0.6, 5.6, bulb);
         }
-        face(js::upper(names->fire), 36, 1.9, 7.8, "#7b1710", "#ffe9c0", 5, 0.5);
+        face(util::upper(names->fire), 36, 1.9, 7.8, "#7b1710", "#ffe9c0", 5, 0.5);
         for (size_t i = 1; i < y.solid.size(); i++) engine(g, y.solid[i].u, y.solid[i].v, -PI / 2);
         for (double v : Each{-18, -30, -42}) line(g, 28, v, 14, 0.16, 0xf2c94a);
       } else {
@@ -561,7 +561,7 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
         }
         g.box(0xffffff, front + 0.12, 1.9, 0, 0.3, 3.6, 9, glass);
         for (double v : Each{-3, 0, 3}) g.box(0xdfe3e4, front + 0.3, 1.9, v, 0.1, 3.6, 0.14, steel);
-        face(js::upper(names->hospital), 34, 2.4, 7, "#0b5a63");
+        face(util::upper(names->hospital), 34, 2.4, 7, "#0b5a63");
         face(region == Region::us ? "EMERGENCY" : "A & E", 12, 1.6, 5.75, "#c62828", "white", 0, 13);
         const std::vector<double> pad{bu - 4, -12};
         g.box(0x5b6266, pad[0], 31.6, pad[1], 24, 0.8, 24, stone, round);
@@ -595,9 +595,9 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
         const double u = -40 + i * 10;
         if (row == 2 && std::abs(u) < 8) continue; // the square in the middle
         if (row == 2 && u > 30) continue;          // and the way in
-        n = js::mod(n * 5 + 11, 101);
-        const auto [a, b] = awnings[size_t(js::mod(n, 5))];
-        const double s = js::mod(row, 2) ? 1 : -1;
+        n = util::mod(n * 5 + 11, 101);
+        const auto [a, b] = awnings[size_t(util::mod(n, 5))];
+        const double s = util::mod(row, 2) ? 1 : -1;
         solid(x + u, z + v, 5.4, 3.6);
         g.box(0x6b4a31, u, 0.62, v + s * 0.9, 5, 0.98, 1.5);
         g.box(0x8a6242, u, 1.14, v + s * 0.9, 5.2, 0.08, 1.7);
@@ -606,38 +606,38 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
           for (double q : Each{-1.6, 1.7}) g.box(0x5b4030, u + p, 1.4, v + q, 0.1, 2.8, 0.1);
         // The awning, in stripes, stepping down towards the customer.
         for (double k = 0; k < 8; k++) {
-          const double at = u - 2.45 + k * 0.7, tone = js::mod(k, 2) ? a : b;
+          const double at = u - 2.45 + k * 0.7, tone = util::mod(k, 2) ? a : b;
           g.box(tone, at, 2.95, v - s * 0.6, 0.7, 0.07, 2.5, cloth);
           g.box(tone, at, 2.72, v + s * 1.5, 0.7, 0.07, 1.9, cloth);
           g.box(tone, at, 2.56, v + s * 2.45, 0.7, 0.34, 0.05, cloth);
         }
         // Heaps of fruit, bolts of cloth, or pots on the boil.
-        const double kind = js::mod(n, 3);
+        const double kind = util::mod(n, 3);
         for (double k = 0; k < 5; k++) {
           const double at = u - 2 + k;
-          const auto tone = goods[size_t(js::mod(n + k, 7))];
+          const auto tone = goods[size_t(util::mod(n + k, 7))];
           if (kind == 0)
             for (double q = 0; q < 6; q++)
-              g.box(tone, at + ((js::mod(q, 3))-1) * 0.24, 1.3 + (q > 2 ? 0.17 : 0), v + s * (0.7 + (js::mod(q, 2)) * 0.3), 0.26, 0.26, 0.26, cloth, ball);
+              g.box(tone, at + ((util::mod(q, 3))-1) * 0.24, 1.3 + (q > 2 ? 0.17 : 0), v + s * (0.7 + (util::mod(q, 2)) * 0.3), 0.26, 0.26, 0.26, cloth, ball);
           else if (kind == 1)
-            for (double q = 0; q < 3; q++) g.box(goods[size_t(js::mod(n + k + q, 7))], at, 1.27 + q * 0.17, v + s * 0.9, 0.85, 0.16, 1.1 - q * 0.1, cloth, soft);
+            for (double q = 0; q < 3; q++) g.box(goods[size_t(util::mod(n + k + q, 7))], at, 1.27 + q * 0.17, v + s * 0.9, 0.85, 0.16, 1.1 - q * 0.1, cloth, soft);
           else {
             g.box(0x9aa1a5, at, 1.36, v + s * 0.9, 0.66, 0.4, 0.66, steel, round);
             g.box(tone, at, 1.56, v + s * 0.9, 0.58, 0.04, 0.58, cloth, round);
           }
-          g.box(goods[size_t(js::mod(n + k * 3, 7))], at, 1.9, v - s * 1.35, 0.7, 0.6, 0.18, cloth, soft);
+          g.box(goods[size_t(util::mod(n + k * 3, 7))], at, 1.9, v - s * 1.35, 0.7, 0.6, 0.18, cloth, soft);
         }
         for (double d : Each{0, 2}) g.box(0xffcf87, u + d, 2.5, v + s * 0.4, 0.3, 0.34, 0.3, bulb, ball);
       }
       // Strings of bulbs and paper lanterns over the aisles.
       if (row < 4)
         for (double i = 0; i < 29; i++) {
-          const double u = -42 + i * 3, sag = std::pow(((js::mod(i, 7))-3) / 3, 2) * 0.8;
-          if (js::mod(i, 7) == 3)
-            g.box(js::one({0xff7a45, 0xffc04d, 0xff5a6e}, js::mod(i + row, 3)), u, 4 + sag - 0.1, v + 9, 0.8, 0.95, 0.8, bulb, ball);
+          const double u = -42 + i * 3, sag = std::pow(((util::mod(i, 7))-3) / 3, 2) * 0.8;
+          if (util::mod(i, 7) == 3)
+            g.box(util::one({0xff7a45, 0xffc04d, 0xff5a6e}, util::mod(i + row, 3)), u, 4 + sag - 0.1, v + 9, 0.8, 0.95, 0.8, bulb, ball);
           else
             g.box(0xffe0a0, u, 4 + sag, v + 9, 0.16, 0.16, 0.16, bulb, ball);
-          if (js::mod(i, 7) == 0) g.box(0x3c4246, u, 2.5, v + 9, 0.12, 5, 0.12, steel, round);
+          if (util::mod(i, 7) == 0) g.box(0x3c4246, u, 2.5, v + 9, 0.12, 5, 0.12, steel, round);
         }
     }
     // A gate on the avenue with the name in lights.
@@ -649,7 +649,7 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
     g.box(0x7b2f25, 46.5, 6.2, 0, 0.8, 2, 13.4);
     for (double i = 0; i < 17; i++)
       for (double h : Each{5.1, 7.3}) g.box(0xffd27a, 47, h, -6.4 + i * 0.8, 0.18, 0.18, 0.18, bulb, ball);
-    for (double s : Each{-1, 1}) board(scene, js::upper(names->market), x + 46.5 + s * 0.42, 6.2, z, 11.6, 1.6, (s * PI) / 2, "#5c1d17", "#ffdf9a");
+    for (double s : Each{-1, 1}) board(scene, util::upper(names->market), x + 46.5 + s * 0.42, 6.2, z, 11.6, 1.6, (s * PI) / 2, "#5c1d17", "#ffdf9a");
     g.finish();
   };
 
@@ -664,7 +664,7 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
     g.box(0xf3c13a, 0, 7.05, 1.1, 1.8, 0.2, 0.72);
     for (double s : Each{-1, 1}) {
       g.box(0xf3c13a, s * 0.79, 3.6, 0.9, 0.1, 6.7, 0.16);
-      for (double k = 0; k < 13; k++) g.box(js::one({0xffe2a0, 0xff9db5}, js::mod(k, 2)), s * 0.79, 0.7 + k * 0.52, 0.78, 0.13, 0.13, 0.13, bulb, ball);
+      for (double k = 0; k < 13; k++) g.box(util::one({0xffe2a0, 0xff9db5}, util::mod(k, 2)), s * 0.79, 0.7 + k * 0.52, 0.78, 0.13, 0.13, 0.13, bulb, ball);
     }
     g.box(0x3a4149, 0, 1.32, 0.55, 0.18, 0.18, 0.7, steel, soft);
     g.box(0xd9a13a, 0, 7.55, 1.1, 0.74, 0.66, 0.74, steel, ball);
@@ -682,9 +682,9 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
       g.root->add(m);
       lamps.push_back(m);
     }
-    const auto tones = js::map(std::vector<double>{0x35c46a, 0xffc62e, 0xff7a1f, 0xff2d3d}, [](double c) { return T::Color(int(c)); });
+    const auto tones = util::map(std::vector<double>{0x35c46a, 0xffc62e, 0xff7a1f, 0xff2d3d}, [](double c) { return T::Color(int(c)); });
     out.tester = {.at = {x, z - 0.95, PI}, .set = [=](double level, double hit) {
-                    js::each(lamps, [&](const auto& m, double k) {
+                    util::each(lamps, [&](const auto& m, double k) {
                       m->material()->color = T::Color(tones[size_t(k > 18 ? 3 : k > 16 ? 2 : k > 13 ? 1 : 0)]).multiplyScalar(level * 20 > k ? 1.9 : 0.13);
                     });
                     pad->position.z = 0.12 + hit * 0.22;
@@ -698,7 +698,7 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
     g.finish();
     auto spin = T::Group();
     g.root->add(spin);
-    const auto mats = js::map(std::vector<double>{0xe2433b, 0xf7efdd, 0xe0ac3a, 0x2f9fb0},
+    const auto mats = util::map(std::vector<double>{0xe2433b, 0xf7efdd, 0xe0ac3a, 0x2f9fb0},
                               [](double color) { return T::MeshStandardMaterial({.color = int(color), .roughness = 0.6, .side = T::DoubleSide}); });
     const auto add = [&](const T::Geometry& geo, const T::Mat& m, double px, double py, double pz, double ry = 0) {
       auto o = T::Mesh(geo, m);
@@ -709,7 +709,7 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
       return o;
     };
     add(T::CylinderGeometry(1.4, 1.6, 5, 12), mats[size_t(1)], 0, 3, 0);
-    for (double k = 0; k < 12; k++) add(T::CylinderGeometry(0, 8, 3, 3, 1, true, (k / 12) * PI * 2, PI / 6), mats[size_t(js::mod(k, 2))], 0, 6.9, 0);
+    for (double k = 0; k < 12; k++) add(T::CylinderGeometry(0, 8, 3, 3, 1, true, (k / 12) * PI * 2, PI / 6), mats[size_t(util::mod(k, 2))], 0, 6.9, 0);
     add(T::CylinderGeometry(7.9, 7.9, 0.9, 24, 1, true), mats[size_t(2)], 0, 5.2, 0);
     add(T::SphereGeometry(0.5, 14, 10), mats[size_t(2)], 0, 8.5, 0);
     auto lamp = T::MeshBasicMaterial({.color = 0xffdf9a});
@@ -725,12 +725,12 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
     auto pole = T::CylinderGeometry(0.045, 0.045, 4.4, 8);
     const auto saddle = T::CylinderGeometry(0.345, 0.345, 0.45, 12).rotateX(PI / 2);
     const auto coats =
-        js::map(std::vector<double>{0xf4efe4, 0x4a3226, 0xc9b28a, 0x2b2b2e}, [](double color) { return T::MeshStandardMaterial({.color = int(color), .roughness = 0.45}); });
+        util::map(std::vector<double>{0xf4efe4, 0x4a3226, 0xc9b28a, 0x2b2b2e}, [](double color) { return T::MeshStandardMaterial({.color = int(color), .roughness = 0.45}); });
     std::vector<std::tuple<T::Object3D, T::Object3D, double>> herd;
     for (double k = 0; k < 16; k++) {
-      const double a = (k / 16) * PI * 2, r = js::mod(k, 2) ? 6.2 : 4, px = r * std::cos(a), pz = r * std::sin(a);
+      const double a = (k / 16) * PI * 2, r = util::mod(k, 2) ? 6.2 : 4, px = r * std::cos(a), pz = r * std::sin(a);
       add(pole, mats[size_t(2)], px, 2.8, pz);
-      herd.push_back({add(horse, coats[size_t(js::mod(k, 4))], px, 1.8, pz, PI - a), add(saddle, mats[size_t(js::one({0, 3, 2}, js::mod(k, 3)))], px, 1.84, pz, PI - a), k});
+      herd.push_back({add(horse, coats[size_t(util::mod(k, 4))], px, 1.8, pz, PI - a), add(saddle, mats[size_t(util::one({0, 3, 2}, util::mod(k, 3)))], px, 1.84, pz, PI - a), k});
     }
     moving->push_back({.at = {x, z}, .tick = [=](double t) {
                          spin->rotation.y = t * 0.42;
@@ -738,7 +738,7 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
                            h->position.y = 1.75 + 0.3 * std::sin(t * 2 + k * 1.7);
                            s->position.y = h->position.y + 0.04;
                          }
-                         lamp->color.setRGB(1, 0.87, 0.6).multiplyScalar(1.2 + js::most(0, -phase->value) * 2.6);
+                         lamp->color.setRGB(1, 0.87, 0.6).multiplyScalar(1.2 + util::most(0, -phase->value) * 2.6);
                        }});
   };
 
@@ -754,19 +754,19 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
     for (double v : Each{-13, 13})
       for (double i = 0; i < 4; i++) {
         const double u = -38 + i * 9.4;
-        const auto tone = colours[size_t(js::mod(i + (v > 0 ? 2 : 0), 5))];
-        const double s = js::sign(v);
+        const auto tone = colours[size_t(util::mod(i + (v > 0 ? 2 : 0), 5))];
+        const double s = util::sign(v);
         solid(x + u, z + v, 6.4, 4.4);
         g.box(tone, u, 0.6, v - s * 1.8, 6.2, 1.1, 0.2);
         g.box(0xf6efdf, u, 1.2, v - s * 1.8, 6.4, 0.1, 0.6);
         g.box(0x7d3b45, u, 1.7, v + s * 2, 6.2, 3.3, 0.2);
         for (double p : Each{-3.05, 3.05}) g.box(0x7d3b45, u + p, 1.7, v + s * 0.2, 0.15, 3.3, 3.8);
         for (double k = 0; k < 10; k++) {
-          g.box(js::mod(k, 2) ? tone : 0xf8f3e6, u - 2.93 + k * 0.65, 3.5, v, 0.65, 0.12, 4.8, cloth);
-          g.box(js::mod(k, 2) ? tone : 0xf8f3e6, u - 2.93 + k * 0.65, 3.28, v - s * 2.4, 0.65, 0.42, 0.06, cloth);
+          g.box(util::mod(k, 2) ? tone : 0xf8f3e6, u - 2.93 + k * 0.65, 3.5, v, 0.65, 0.12, 4.8, cloth);
+          g.box(util::mod(k, 2) ? tone : 0xf8f3e6, u - 2.93 + k * 0.65, 3.28, v - s * 2.4, 0.65, 0.42, 0.06, cloth);
         }
         for (double k = 0; k < 12; k++)
-          g.box(colours[size_t(js::mod(k + i, 5))], u - 2.5 + (js::mod(k, 6)), 1.7 + std::floor(k / 6) * 0.8, v + s * 1.7, 0.55, 0.6, 0.5, cloth, ball);
+          g.box(colours[size_t(util::mod(k + i, 5))], u - 2.5 + (util::mod(k, 6)), 1.7 + std::floor(k / 6) * 0.8, v + s * 1.7, 0.55, 0.6, 0.5, cloth, ball);
         for (double k = 0; k < 9; k++) g.box(0xffe2a0, u - 2.8 + k * 0.7, 3.62, v - s * 2.42, 0.13, 0.13, 0.13, bulb, ball);
       }
     // The big top.
@@ -780,7 +780,7 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
       for (size_t i = 0; i < uv.size() / 2; i++) {
         const size_t j = i / 3 * 3;
         const double mid = (uv[j * 2] + uv[j * 2 + 2] + uv[j * 2 + 4]) / 3;
-        const T::Color& tone = js::mod(std::floor(mid * 20), 2) ? red : cream;
+        const T::Color& tone = util::mod(std::floor(mid * 20), 2) ? red : cream;
         for (double c : {tone.r, tone.g, tone.b}) striped->color.push_back(float(c));
       }
       auto m = T::Mesh(striped, T::MeshStandardMaterial({.roughness = 0.9, .side = T::DoubleSide, .vertexColors = true}));
@@ -795,15 +795,15 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
       g.box(0x2f9fb0, -46.4, 3.6, s * 6.4, 1.6, 7.2, 1.6);
       g.box(0xf3c13a, -46.4, 7.6, s * 6.4, 1.1, 1.3, 1.1, steel, ball);
       solid(x - 46.4, z + s * 6.4, 1.7, 1.7);
-      board(scene, js::upper(names->fair), x - 46.4 + s * 0.52, 6.4, z, 11.6, 1.9, (s * PI) / 2, "#a51d3a", "#fff1c9");
+      board(scene, util::upper(names->fair), x - 46.4 + s * 0.52, 6.4, z, 11.6, 1.9, (s * PI) / 2, "#a51d3a", "#fff1c9");
     }
     g.box(0xe2433b, -46.4, 6.4, 0, 1, 2.4, 13);
     for (double i = 0; i < 18; i++)
-      for (double h : Each{5.1, 7.7}) g.box(js::one({0xffe2a0, 0xff9db5, 0x9de8ff}, js::mod(i, 3)), -47, h, -6.6 + i * 0.78, 0.22, 0.22, 0.22, bulb, ball);
+      for (double h : Each{5.1, 7.7}) g.box(util::one({0xffe2a0, 0xff9db5, 0x9de8ff}, util::mod(i, 3)), -47, h, -6.6 + i * 0.78, 0.22, 0.22, 0.22, bulb, ball);
     for (double u : Each{-6, 8})
       for (double v : Each{-4, 4}) {
         g.box(0x3c4246, u, 2.6, v, 0.14, 5.2, 0.14, steel, round);
-        for (double k = 0; k < 4; k++) g.box(js::one({0xffe2a0, 0xff9db5, 0x9de8ff, 0xffd27a}, k), u, 5 - k * 0.42, v, 0.3, 0.3, 0.3, bulb, ball);
+        for (double k = 0; k < 4; k++) g.box(util::one({0xffe2a0, 0xff9db5, 0x9de8ff, 0xffd27a}, k), u, 5 - k * 0.42, v, 0.3, 0.3, 0.3, bulb, ball);
       }
     solid(wheelAt.x + 4, wheelAt.z, 14, 26);
     solid(x + 12, z + 32, 15, 15);
@@ -832,13 +832,13 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
     };
     std::vector<Frame> frames;
     for (double i = 0; i <= N; i++) {
-      const auto p = rail.getPointAt(js::mod(i / N, 1));
-      const auto d = rail.getTangentAt(js::mod(i / N, 1));
-      const auto e = rail.getTangentAt(js::mod((i + 5) / N, 1));
+      const auto p = rail.getPointAt(util::mod(i / N, 1));
+      const auto d = rail.getTangentAt(util::mod(i / N, 1));
+      const auto e = rail.getTangentAt(util::mod((i + 5) / N, 1));
       const double turn = d.x * e.z - d.z * e.x; // lean into the bend
       const auto side = T::Vector3().crossVectors(d, up).normalize();
-      const auto level = js::smoothstep(js::least(i, N - i), 16, 44); // flat in the station
-      const auto n = up.clone().addScaledVector(side, level * js::most(-0.95, js::least(0.95, turn * 4.2))).normalize();
+      const auto level = util::smoothstep(util::least(i, N - i), 16, 44); // flat in the station
+      const auto n = up.clone().addScaledVector(side, level * util::most(-0.95, util::least(0.95, turn * 4.2))).normalize();
       frames.push_back({.p = p, .d = d, .n = n, .side = T::Vector3().crossVectors(d, n).normalize()});
     }
     const auto beside = [&](double offset, double drop) {
@@ -866,8 +866,8 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
       const T::Vector3 p = frames[size_t(i)].p;
       if (p.y < 3.4) continue;
       bool clear = true;
-      js::each(frames, [&](const Frame& f, double j) {
-        clear = clear && (js::least(std::abs(i - j), N - std::abs(i - j)) < 12 || f.p.y > p.y || std::hypot(f.p.x - p.x, f.p.z - p.z) > 1.9);
+      util::each(frames, [&](const Frame& f, double j) {
+        clear = clear && (util::least(std::abs(i - j), N - std::abs(i - j)) < 12 || f.p.y > p.y || std::hypot(f.p.x - p.x, f.p.z - p.z) > 1.9);
       });
       if (!clear) continue;
       g.box(0xf1efe8, p.x, (p.y - 0.6) / 2, p.z, 0.42, p.y - 0.6, 0.42, steel, round);
@@ -878,12 +878,12 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
     solid(x + 32.6, z + 14, 9, 24);
     g.box(0x8a6242, 34, 1.3, 14, 5, 2.6, 24);
     g.box(0xe9e2d2, 34, 2.64, 14, 5.2, 0.1, 24.2);
-    for (double i = 0; i < 12; i++) g.box(js::mod(i, 2) ? 0x2f9fb0 : 0xf7efdd, 32, 6.4, 3 + i * 2, 11, 0.22, 2, cloth);
+    for (double i = 0; i < 12; i++) g.box(util::mod(i, 2) ? 0x2f9fb0 : 0xf7efdd, 32, 6.4, 3 + i * 2, 11, 0.22, 2, cloth);
     for (double u : Each{27, 36.6})
       for (double v : Each{3, 14, 25}) g.box(0xf1efe8, u, 3.2, v, 0.3, 6.4, 0.3, steel, round);
     for (double i = 0; i < 24; i++) g.box(0xffdf9a, 37.6, 6.2, 2.5 + i, 0.2, 0.2, 0.2, bulb, ball);
     g.box(0x1a5f78, 37.4, 8, 14, 0.3, 3.2, 20.4);
-    board(scene, js::upper(names->coaster), x + 37.6, 8, z + 14, 20, 3, PI / 2, "#1a5f78", "#ffe08a");
+    board(scene, util::upper(names->coaster), x + 37.6, 8, z + 14, 20, 3, PI / 2, "#1a5f78", "#ffe08a");
     solid(x + 40, z - 24, 4, 4);
     g.box(0xe2433b, 40, 1.5, -24, 3.6, 3, 3.6, steel, soft);
     g.box(0xffe2a0, 41.85, 1.9, -24, 0.06, 1, 1.8, bulb);
@@ -896,13 +896,13 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
       for (double b : Each{0.3, -0.56})
         people.push_back(T::SphereGeometry(0.17, 10, 8).translate(a, 1.42, b)), people.push_back(T::CapsuleGeometry(0.19, 0.32, 3, 8).translate(a, 0.98, b));
     const auto riders = T::mergeGeometries(people);
-    const auto cars = js::map(std::vector<double>{0, 1, 2, 3, 4}, [&](double i) {
+    const auto cars = util::map(std::vector<double>{0, 1, 2, 3, 4}, [&](double i) {
       auto c = T::Group();
       c->turned = true;
       auto body = T::Mesh(shell, T::MeshStandardMaterial({.color = i ? 0xf3c13a : 0xd23a35, .metalness = 0.2, .roughness = 0.35}));
       body->castShadow = true;
       c->add(body);
-      c->add(T::Mesh(riders, T::MeshStandardMaterial({.color = int(js::one({0x7b5540, 0x33567a, 0x9b3f4d, 0x55713f, 0xc9a27a}, i)), .roughness = 0.8})));
+      c->add(T::Mesh(riders, T::MeshStandardMaterial({.color = int(util::one({0x7b5540, 0x33567a, 0x9b3f4d, 0x55713f, 0xc9a27a}, i)), .roughness = 0.8})));
       g.root->add(c);
       return c;
     });
@@ -914,8 +914,8 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
   };
   auto run = std::make_shared<Run>();
   const auto show = [=] {
-    js::each(cars, [&](const T::Object3D& c, double i) {
-      const double t = js::mod((js::mod((run->s - i * 2.35) / length, 1)) + 1, 1), k = js::least(N - 1, std::floor(t * N));
+    util::each(cars, [&](const T::Object3D& c, double i) {
+      const double t = util::mod((util::mod((run->s - i * 2.35) / length, 1)) + 1, 1), k = util::least(N - 1, std::floor(t * N));
       const auto f = frames[size_t(k)];
       const auto q = frames[size_t(k + 1)];
       const double m = t * N - k;
@@ -947,7 +947,7 @@ SouthQuarter southQuarter(T::Scene& scene, const Grouper& group, const T::Geomet
     cam.up = {0, 1, 0};
   };
   moving->push_back({.at = {x, z}, .tick = [=, finished = out.train.done](double t) {
-                       const double dt = js::clamp(t - js::orElse(run->last, t), 0, 0.1);
+                       const double dt = util::clamp(t - util::orElse(run->last, t), 0, 0.1);
                        run->last = t;
                        if (run->wait > 0) {
                          run->wait -= dt;

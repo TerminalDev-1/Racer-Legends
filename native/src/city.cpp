@@ -20,7 +20,7 @@ static std::string hex(int color) {
   return text;
 }
 City city(T::Scene& scene, const T::Mat& pavement, const T::Ref<double>& phase, const T::Ref<T::Vector3>& sunDir, const T::Ref<double>& clock) {
-  seedCity(js::one({37, 89, 54, 173}, int(region)));
+  seedCity(util::one({37, 89, 54, 173}, int(region)));
   const auto random = cityRandom;
   auto street = T::Mesh(T::PlaneGeometry(east + 20, south - north + 20), pavement);
   street->rotation.x = -PI / 2;
@@ -91,7 +91,7 @@ City city(T::Scene& scene, const T::Mat& pavement, const T::Ref<double>& phase, 
     for (double z = north + 60; z < south; z += block) {
       for (double x = west + 60; x < east; x += block) {
         const std::string kind = quarterAt(x, z);
-        const Yard* yard = js::find(yards, [&](auto& y) { return y.x == x && y.z == z; });
+        const Yard* yard = util::find(yards, [&](auto& y) { return y.x == x && y.z == z; });
         if (kind.empty()) yard = nullptr;
         using Gates = std::vector<Gate>;
         const Plot a6 = group(x, z, "",
@@ -163,10 +163,10 @@ City city(T::Scene& scene, const T::Mat& pavement, const T::Ref<double>& phase, 
           if (site != "civic" && (kind.empty() || kind == "stadium"))
             buildSite(site, a6, round, [&](double u, double v, double w, double l) { return obstacles.push_back({.x = x + u, .z = z + v, .w = w / 2 + .3, .l = l / 2 + .3}); });
         } else if (hood) {
-          js::append(homes, buildHouses(scene, x, z, a6, stone, roof, bulb, round,
+          util::append(homes, buildHouses(scene, x, z, a6, stone, roof, bulb, round,
                                         [&](double u, double v, double w, double l) { obstacles.push_back({x + u, z + v, w / 2 + 0.3, l / 2 + 0.3}); }));
         } else if (park) {
-          const bool lake = js::some(lakes, [&](const auto& l) { return l.x == x && l.z == z; });
+          const bool lake = util::some(lakes, [&](const auto& l) { return l.x == x && l.z == z; });
           for (double u : Each{-23, 23})
             for (double v : Each{-23, 23}) {
               a6.box(0x3d4f26, u, 0.12, v, 43, 0.05, 43);
@@ -181,11 +181,11 @@ City city(T::Scene& scene, const T::Mat& pavement, const T::Ref<double>& phase, 
             if (!lake || std::hypot(u / 36, v / 27) > 1.06) a6.tree(u, v);
           }
         } else {
-          const bool historic = region == Region::uk   ? (x < 300 || (z > 0 && x < 720)) && !(x < -600 && z < -900 && js::mod(x + z, 240) == 0)
+          const bool historic = region == Region::uk   ? (x < 300 || (z > 0 && x < 720)) && !(x < -600 && z < -900 && util::mod(x + z, 240) == 0)
                                 : region == Region::pk ? x < 420
                                                        : std::hypot(x - 600, z - 120) < 112;
           // Kingston has a second cluster of towers on the east side, at Eden Walk.
-          const double density = js::most(std::exp(-std::hypot(x - 360, z + 360) / 210), region == Region::uk ? 0.8 * std::exp(-std::hypot(x - 1080, z + 180) / 190) : 0);
+          const double density = util::most(std::exp(-std::hypot(x - 360, z + 360) / 210), region == Region::uk ? 0.8 * std::exp(-std::hypot(x - 1080, z + 180) / 190) : 0);
           for (double i = -1; i <= 1; i++)
             for (double j = -1; j <= 1; j++) {
               if (i == 0 && j == 0) continue;
@@ -201,7 +201,7 @@ City city(T::Scene& scene, const T::Mat& pavement, const T::Ref<double>& phase, 
               double u = i * 30, v = j * 30, w = 22 + random() * 7, l = 23 + random() * 6;
               double h = historic ? 3.45 * (3 + std::floor(random() * 2)) : 3.45 * std::floor(2 + std::pow(random(), 2) * (8 + density * 32));
               double color =
-                  historic ? js::one({world->stone, 0xad7252, 0x944936, 0xd5b594}, std::floor(random() * 4)) : palette[size_t(std::floor(random() * double(palette.size())))];
+                  historic ? util::one({world->stone, 0xad7252, 0x944936, 0xd5b594}, std::floor(random() * 4)) : palette[size_t(std::floor(random() * double(palette.size())))];
               if (region == Region::us) h *= 2.6;
               if (region == Region::in) {
                 h *= 1.45;
@@ -213,7 +213,7 @@ City city(T::Scene& scene, const T::Mat& pavement, const T::Ref<double>& phase, 
               const double floors = lived == HOME ? 12 : 7;
               if (residence) {
                 h = 3.45 * floors;
-                color = lived == HOME ? 0xd9cdb8 : js::one({0xa8684c, 0xc7b79a, 0x8d9aa2}, js::mod(std::abs((x + z) / 60 + j), 3));
+                color = lived == HOME ? 0xd9cdb8 : util::one({0xa8684c, 0xc7b79a, 0x8d9aa2}, util::mod(std::abs((x + z) / 60 + j), 3));
               }
               a6.box(color, u, h / 2, v, w, h, l, walls);
               obstacles.push_back({.x = x + u, .z = z + v, .w = w / 2 + 0.38, .l = l / 2 + 0.38});
@@ -224,8 +224,8 @@ City city(T::Scene& scene, const T::Mat& pavement, const T::Ref<double>& phase, 
                 roastBoard(root, u, h + 0.32, v + l / 2 - 4.5, roastExtra(x, z), 0);
               if (region == Region::in && !residence) {
                 // Projecting sunshades and stepped pastel parapets along the sea.
-                const auto accent = js::one({0x28787b, 0xc16c46, 0x6278a4, 0xb18844}, js::mod(std::abs((x + z) / 120 + i + j), 4));
-                for (double floor = 1; floor <= js::least(9, h / 3.45); floor += 2) {
+                const auto accent = util::one({0x28787b, 0xc16c46, 0x6278a4, 0xb18844}, util::mod(std::abs((x + z) / 120 + i + j), 4));
+                for (double floor = 1; floor <= util::least(9, h / 3.45); floor += 2) {
                   const double y = floor * 3.45;
                   a6.box(0xffefd2, u, y, v, w + 1.4, .26, l + 1.4);
                   a6.box(accent, u, y - .19, v, w + 1.1, .14, l + 1.1);
@@ -322,7 +322,7 @@ City city(T::Scene& scene, const T::Mat& pavement, const T::Ref<double>& phase, 
                     for (double q = -2; q <= 2; q++) {
                       // Necks of velvet with a chain of gold, between ring stands.
                       const double at = v + sign * 3.1 + q * 0.4, out = front + i * 0.2;
-                      if (js::mod(q, 2) == 0) {
+                      if (util::mod(q, 2) == 0) {
                         a6.box(0xe9dfca, out, 1.06, at, 0.1, 0.4, 0.2, stone, round);
                         a6.box(0xe9dfca, out, 1.32, at, 0.07, 0.16, 0.09, stone, round);
                         a6.box(0xf2c14e, out + i * 0.03, 1.2, at, 0.1, 0.035, 0.2, stone, round);
@@ -358,13 +358,13 @@ City city(T::Scene& scene, const T::Mat& pavement, const T::Ref<double>& phase, 
                       a6.box(0xeae4d8, front + i * 0.75, deck, bay, 1.5, 0.16, l * 0.24);
                       a6.box(0x8fb0b8, front + i * 1.46, deck + 0.55, bay, 0.05, 0.86, l * 0.24);
                       a6.box(0x4b4f52, front + i * 1.46, deck + 1.01, bay, 0.08, 0.06, l * 0.24);
-                      if (js::mod(floor + q, 3) == 0) a6.box(0x55793f, front + i * 1.05, deck + 0.42, bay + l * 0.08, 0.5, 0.65, 0.5, stone, round);
+                      if (util::mod(floor + q, 3) == 0) a6.box(0x55793f, front + i * 1.05, deck + 0.42, bay + l * 0.08, 0.5, 0.65, 0.5, stone, round);
                     }
                 }
                 // Vary the depth and profile of the street-facing elevations.
-                if (!historic && !residence && js::mod(style, 3) == 0) {
+                if (!historic && !residence && util::mod(style, 3) == 0) {
                   for (double floor = 2; floor * 3.45 < h; floor += 2) a6.box(0x737b80, u + i * (w / 2 + 0.32), floor * 3.45, v, 0.72, 0.18, l - 0.4);
-                } else if (!historic && !residence && js::mod(style, 3) == 1) {
+                } else if (!historic && !residence && util::mod(style, 3) == 1) {
                   for (double q = -2; q <= 2; q++) a6.box(0x58616b, u + i * (w / 2 + 0.18), h * 0.5 + 1.9, v + q * l * 0.18, 0.4, h - 3.6, 0.18);
                 }
                 for (double s : Each{-1, 1}) a6.box(historic ? 0xb9a98c : 0x596066, u + i * (w / 2 + 0.02), 1.7, v + s * (l / 2 - 0.25), 0.3, 3.4, 0.56);
@@ -373,7 +373,7 @@ City city(T::Scene& scene, const T::Mat& pavement, const T::Ref<double>& phase, 
                 for (double s : Each{-1, 1}) a6.box(historic ? 0xb9a98c : 0x596066, u + s * (w / 2 - 0.25), 1.7, v + j * (l / 2 + 0.02), 0.56, 3.4, 0.3);
               }
               if (h > 15 && j != 0) {
-                const double count = js::least(9, std::floor(h / 6.9));
+                const double count = util::least(9, std::floor(h / 6.9));
                 for (double tier = 1; tier < count; tier++) {
                   const double fy = tier * 6.9;
                   const double bz = v + j * (l / 2 + 0.57);
@@ -394,7 +394,7 @@ City city(T::Scene& scene, const T::Mat& pavement, const T::Ref<double>& phase, 
   }
   Civic halls = civic(scene, group, round);
   town.screen = halls.screen;
-  js::append(obstacles, halls.solid);
+  util::append(obstacles, halls.solid);
   const Solid4 solid = [&](double x, double z, double w, double l) { obstacles.push_back({x, z, w / 2 + 0.3, l / 2 + 0.3}); };
   town.quarter = southQuarter(scene, group, round, phase, solid);
   town.track = speedwayScene(scene, group, round, clock, phase, solid);
@@ -407,19 +407,19 @@ City city(T::Scene& scene, const T::Mat& pavement, const T::Ref<double>& phase, 
   // Homes sit in the tenth row, between the jeweler and the chains.
   const auto rowOf = [&](int style) { return style == FLATS ? rows - 1 : style == HOME ? 9 : isChain(style) ? style + 1 : style; };
   std::string wide;
-  for (char c : js::upper(flats)) wide += c == ' ' ? std::string("   ") : std::string(1, c);
+  for (char c : util::upper(flats)) wide += c == ' ' ? std::string("   ") : std::string(1, c);
   names.resize(size_t(rows - 1)), names.push_back(wide);
   colors.resize(size_t(rows)), colors.back() = "#2a3640";
-  js::each(names, [&](const auto& name, double i) {
+  util::each(names, [&](const auto& name, double i) {
     if (name.empty()) return;
     pen.fillStyle = colors[size_t(i)];
     pen.fillRect(0, i * 128, 1024, 128);
-    pen.font = js::mod(i, 2) ? "600 66px Arial" : "bold 70px Georgia";
-    pen.fillStyle = js::mod(i, 3) ? "#f7f0df" : "#ffd697";
+    pen.font = util::mod(i, 2) ? "600 66px Arial" : "bold 70px Georgia";
+    pen.fillStyle = util::mod(i, 3) ? "#f7f0df" : "#ffd697";
     pen.textAlign = "center";
     pen.fillText(name, 512, i * 128 + 88, 925);
   });
-  js::each(businesses, [&](const Business& b, double index) {
+  util::each(businesses, [&](const Business& b, double index) {
     const int style = int(index);
     if (!isChain(style)) return;
     const double y = rowOf(style) * 128;
@@ -450,7 +450,7 @@ City city(T::Scene& scene, const T::Mat& pavement, const T::Ref<double>& phase, 
         "attribute float row;\n" + T::replaced(shader.vertexShader, "#include <uv_vertex>", "#include <uv_vertex>\n vMapUv.y=(row+.035+.93*vMapUv.y)/" + T::fixed(rows, 1) + ";");
   };
   auto fronts = T::InstancedMesh(panels, lettering, int(shops.size()));
-  js::each(shops, [&](const Door& shop, double k) {
+  util::each(shops, [&](const Door& shop, double k) {
     const auto [x, z, side] = std::tuple{shop.x, shop.z, shop.side};
     const int style = shop.style;
     const auto chain = isChain(style);
@@ -462,14 +462,14 @@ City city(T::Scene& scene, const T::Mat& pavement, const T::Ref<double>& phase, 
   });
   scene.add(fronts);
   // These have signs of their own.
-  js::append(shops, halls.doors), js::append(shops, homes);
+  util::append(shops, halls.doors), util::append(shops, homes);
   std::function<void(double)> eye;
   if (region == Region::uk) eye = kingstonEye(scene, 1020, -540, phase);
   signs(scene);
   // The new quarter has its names on the buildings.
   limits(scene);
   for (const auto& [name, at] : places) {
-    if (name == "Garage" || name == "Airport" || name == "Big Ben" || name == ::names->speedway || js::some(quarter, [&](auto& q) { return q.name == name; })) continue;
+    if (name == "Garage" || name == "Airport" || name == "Big Ben" || name == ::names->speedway || util::some(quarter, [&](auto& q) { return q.name == name; })) continue;
     const double x = at.x, z = at.z;
     Canvas ctx(512, 100);
     ctx.fillStyle = hex(world->paint);
@@ -497,16 +497,16 @@ City city(T::Scene& scene, const T::Mat& pavement, const T::Ref<double>& phase, 
   // Streets, pavements, the promenades on both banks, bridges and the upper
   // part of every ramp.
   const auto dry = [=](double x, double z) {
-    if (x > -14.2) return inside(js::most(x, -8), z, 0.35);
+    if (x > -14.2) return inside(util::most(x, -8), z, 0.35);
     if (x > -225.8) return bridgeAt(x, z, 0.35) || (slipAt(x, z, 0.4) ? slipAt(x, z, 0.4)->along : 99) < 11;
-    return inside(js::least(x, -232), z, 0.35);
+    return inside(util::least(x, -232), z, 0.35);
   };
   town.street = street;
   town.walkable = [=](double x, double z) {
     if (region == Region::uk ? x >= entrance && x < entrance + 96 && std::abs(z - aisle) < 48 : x >= entrance - 8) return terminalFloor(x, z);
     if (!dry(x, z)) return false;
     const auto here = lots.find(lot(x, z));
-    return here == lots.end() || !js::some(here->second, [&](const Block4& b) { return std::abs(x - b.x) < b.w && std::abs(z - b.z) < b.l; });
+    return here == lots.end() || !util::some(here->second, [&](const Block4& b) { return std::abs(x - b.x) < b.w && std::abs(z - b.z) < b.l; });
   };
   const auto chunks = stock.chunks;
   town.update = [=, look = halls.update, south = town.quarter.update](const T::Vector3& camera, double seconds, bool economy, double hour) {
@@ -554,15 +554,15 @@ static void pond(const Plot& plot, const T::Geometry& round) {
     const double a = (i / 110) * PI * 2;
     const auto [u, v] = shore(-a, 0.35);
     const double s = 1.5 + 0.5 * std::sin(i * 7.3);
-    plot.box(js::one({0x8f8a7e, 0x9d978a, 0x7f7b71}, js::mod(i, 3)), u, 0.2, v, s * 1.15, 0.62, s, {}, PEBBLE);
+    plot.box(util::one({0x8f8a7e, 0x9d978a, 0x7f7b71}, util::mod(i, 3)), u, 0.2, v, s * 1.15, 0.62, s, {}, PEBBLE);
   }
   for (double i = 0; i < 26; i++) {
     const double a = i * 2.4;
-    const auto [u, v] = shore(-a, -3.2 - (js::mod(i, 4)) * 0.9);
-    plot.box(js::mod(i, 5) ? 0x4d8a3c : 0x5f9c48, u, 0.225, v, 0.9 + (js::mod(i, 3)) * 0.25, 0.02, 0.9 + (js::mod(i, 3)) * 0.25, {}, round);
-    if (js::mod(i, 5) == 0) plot.box(0xf2c6d8, u, 0.3, v, 0.24, 0.14, 0.24, {}, round);
+    const auto [u, v] = shore(-a, -3.2 - (util::mod(i, 4)) * 0.9);
+    plot.box(util::mod(i, 5) ? 0x4d8a3c : 0x5f9c48, u, 0.225, v, 0.9 + (util::mod(i, 3)) * 0.25, 0.02, 0.9 + (util::mod(i, 3)) * 0.25, {}, round);
+    if (util::mod(i, 5) == 0) plot.box(0xf2c6d8, u, 0.3, v, 0.24, 0.14, 0.24, {}, round);
   }
-  for (double i = 0; i < 26; i++) plot.box(js::mod(i, 2) ? 0x8a6a48 : 0x7d5f40, 0, 0.62, 30 - i * 0.62, 3, 0.09, 0.56);
+  for (double i = 0; i < 26; i++) plot.box(util::mod(i, 2) ? 0x8a6a48 : 0x7d5f40, 0, 0.62, 30 - i * 0.62, 3, 0.09, 0.56);
   for (double s : Each{-1.45, 1.45})
     for (double i = 0; i < 6; i++) plot.box(0x5c4630, s, 0.7, 29.6 - i * 3, 0.2, 1.5, 0.2, {}, round);
 }

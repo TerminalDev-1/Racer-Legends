@@ -60,7 +60,7 @@ bool road(double x, double z) {
   return district(x, z, 1.2) && std::min(std::abs(x - snap(x)), std::abs(z - snap(z))) <= 7.7;
 }
 Zone zone(P at) {
-  const double x = at.x, z = at.z, yaw = js::or0(at.yaw), offX = std::abs(x - snap(x)), offZ = std::abs(z - snap(z));
+  const double x = at.x, z = at.z, yaw = util::or0(at.yaw), offX = std::abs(x - snap(x)), offZ = std::abs(z - snap(z));
   const bool uk = region == Region::uk, along = std::abs(std::cos(yaw)) > 0.7;
   const Bridge* bridge = bridgeAt(x, z);
   const Grid* here = district(x, z);
@@ -76,25 +76,25 @@ Zone zone(P at) {
                                          "Hampton Road",  "Vicarage Road",       "Seymour Road", "Glamorgan Road",  "Cedars Road",    "Kingston Bridge Road",   "School Lane",
                                          "Cross Street",  "Warner Avenue",       "Home Park Road", "Pavilion Terrace", "Longwater Road", "Seething Wells Lane",  "Portsmouth Way"};
     const bool vertical = offX < offZ || (offX < 8 && along);
-    return {vertical ? js::pick(down, (snap(x) + 960) / 120) : js::pick(across, (snap(z) + 1800) / 120), vertical && x > -250 ? 40.0 : 30.0};
+    return {vertical ? util::pick(down, (snap(x) + 960) / 120) : util::pick(across, (snap(z) + 1800) / 120), vertical && x > -250 ? 40.0 : 30.0};
   }
   if (uk && here == &grids[2]) return {std::abs(z) < 8 ? "Hounslow High Street" : "Bath Road", 30};
   if (uk && x > 728 && x <= east + 8 && here == &grids[0]) {
     static const char* const down[] = {"Eastern Avenue", "Terminal Way", "Eden Street", "Orchard Road", "Kingsway", "Elm Avenue", "Eastern Parkway"};
     constexpr double n = double(std::size(crossNames));
-    const std::string name = offX < offZ ? js::pick(down, (snap(x) - 720) / block) : js::pick(crossNames, std::fmod(std::fmod((snap(z) + 2400) / block, n) + n, n));
+    const std::string name = offX < offZ ? util::pick(down, (snap(x) - 720) / block) : util::pick(crossNames, std::fmod(std::fmod((snap(z) + 2400) / block, n) + n, n));
     return {name, neighbourhood(x, z) ? 20.0 : z < -1200 ? 50.0 : 30.0};
   }
   if (uk && x <= east + 8 && z > 360 && z <= EDGE + 60) {
     static const char* const down[] = {"Thames Walk", "Garden Lane", "Station Road", "Hotel Drive", "Museum Lane", "Hangar Lane", "South Circular"};
     static const char* const across[] = {"South Road", "Seething Wells Road", "Lido Drive", "Riverside Road", "Museum Way", "Southern Avenue"};
-    return {offX < offZ ? js::pick(down, snap(x) / block) : js::pick(across, snap(z) / block - 3), 30};
+    return {offX < offZ ? util::pick(down, snap(x) / block) : util::pick(across, snap(z) / block - 3), 30};
   }
   if (grids.size() > 1 && here == &grids[1]) {
     static const char* const down[] = {"Palace Road", "Station Road", "Park Lane", "Queens Road", "High Road", "London Road"};
     static const char* const across[] = {"Whitton Road",    "Rugby Road",    "Richmond Road",  "Manor Road",      "Broad Street", "Park Road",
                                          "Chestnut Avenue", "Victoria Road", "Claremont Road", "Portsmouth Road", "South Lane"};
-    return {offX < offZ ? js::pick(down, (snap(x) - 2400 - SHIFT) / 120) : js::pick(across, (snap(z) + 2040) / 120), 30};
+    return {offX < offZ ? util::pick(down, (snap(x) - 2400 - SHIFT) / 120) : util::pick(across, (snap(z) + 2040) / 120), 30};
   }
   if (x > east + 8) return roadInfo(x, z);
   // At a junction the direction of travel decides which road counts.
@@ -119,7 +119,7 @@ Route route(P start, const std::string& name) {
     const P entry{avenue, (start.z < goal.z ? std::floor(goal.z / block) : std::ceil(goal.z / block)) * block};
     std::vector<P> points = std::abs(start.x - avenue) <= 7.7 ? std::vector<P>{start} : streetNodes(start, entry);
     const P from = points.back();
-    const double way = js::sign(from.z - goal.z);
+    const double way = util::sign(from.z - goal.z);
     if (std::abs(from.z - goal.z) > 25) {
       points.push_back({avenue + laneSign * way * 2.2, goal.z + way * 20});
       // Straighten along the kerb before stopping at the departures doors.
@@ -165,7 +165,7 @@ std::vector<P> streetNodes(P start, P goal) {
   }
   // Over the river, by the bridge that costs the least driving.
   if (far3 && from != to && (from == far3 || to == far3)) {
-    const double near = from == far3 ? -240 : 0, far = -240 - near, way = js::sign(far - near);
+    const double near = from == far3 ? -240 : 0, far = -240 - near, way = util::sign(far - near);
     const P other = from == &grids[0] || from == far3 ? start : junction, last = to == &grids[0] || to == far3 ? goal : junction;
     auto cost = [&](const Bridge& e) { return std::abs(other.z - e.z) + 1.01 * std::abs(last.z - e.z); };
     const Bridge* best = &bridges[0];
@@ -210,7 +210,7 @@ std::vector<P> streetNodes(P start, P goal) {
     join(path, streetNodes({exit.x, exit.z, PI / 2}, goal), 1);
     return path;
   }
-  const double x = snap(start.x), z = snap(start.z), dx = goal.x - start.x, dz = goal.z - start.z, sx = js::sign(dx), sz = js::sign(dz);
+  const double x = snap(start.x), z = snap(start.z), dx = goal.x - start.x, dz = goal.z - start.z, sx = util::sign(dx), sz = util::sign(dz);
   // An unset yaw compares false, as it does in the original.
   const bool vertical = std::abs(start.x - x) <= 7.7 && (std::abs(start.z - z) > 7.7 || (goal.z != z && (goal.x == x || std::abs(std::cos(start.yaw)) > 0.7)));
   std::vector<P> nodes{{start.x, start.z}}, via;
@@ -278,7 +278,7 @@ double autopilot(P& car, Route& nav, double speed, double dt) {
   if (nav.s == 0 && remaining > 0.01) {
     const double delta = angle(bearing(car, nav.at(3)) - car.yaw);
     if (std::abs(delta) > 0.12) {
-      car.yaw += js::sign(delta) * std::min(std::abs(delta), dt * 1.6);
+      car.yaw += util::sign(delta) * std::min(std::abs(delta), dt * 1.6);
       return std::max(0.0, speed - 25 * dt);
     }
   }
@@ -293,7 +293,7 @@ double autopilot(P& car, Route& nav, double speed, double dt) {
   nav.s = std::min(nav.length, nav.s + v * dt);
   const P pos = nav.at(nav.s);
   const double yaw = bearing(nav.at(std::max(0.0, nav.s - 0.1)), nav.at(std::min(nav.length, nav.s + 3)));
-  if (remaining > 0.001) car.yaw += js::clamp(angle(yaw - car.yaw), -2.6 * dt, 2.6 * dt);
+  if (remaining > 0.001) car.yaw += util::clamp(angle(yaw - car.yaw), -2.6 * dt, 2.6 * dt);
   car.x = pos.x;
   car.z = pos.z;
   return nav.s == nav.length && !nav.through ? 0 : v * 3.6;

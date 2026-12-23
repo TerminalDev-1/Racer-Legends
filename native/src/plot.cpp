@@ -46,11 +46,11 @@ void Plot::tree(double u, double v, double ground) const {
     box(0x393d39, u, 0.125, v, 1.64, 0.035, 1.64);
     box(0x443a2b, u, 0.147, v, 1.29, 0.03, 1.29);
   }
-  const double spread = 5.7 + random() * 1.9, color = js::one({0xffffff, 0xe6f0cf, 0xfff0d2, 0xd5e6c6}, std::floor(random() * 4)), tall = spread * (0.92 + random() * 0.2), turn = random() * 6.28;
+  const double spread = 5.7 + random() * 1.9, color = util::one({0xffffff, 0xe6f0cf, 0xfff0d2, 0xd5e6c6}, std::floor(random() * 4)), tall = spread * (0.92 + random() * 0.2), turn = random() * 6.28;
   box(color, u, ground + height + spread * 0.33, v, spread, tall, spread, stock.leaves, stock.crown, turn);
 }
 void Plot::bush(double u, double v, double size, double ground) const {
-  const double color = js::one({0xd9e6bd, 0xc7d8a8, 0xe9efcf}, std::floor(random() * 3)), turn = random() * 6.28;
+  const double color = util::one({0xd9e6bd, 0xc7d8a8, 0xe9efcf}, std::floor(random() * 3)), turn = random() * 6.28;
   box(color, u, ground + size * 0.36, v, size, size * 0.95, size, stock.leaves, stock.crown, turn);
 }
 void Plot::palmTree(double u, double v) const {

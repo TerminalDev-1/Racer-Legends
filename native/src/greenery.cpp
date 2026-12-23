@@ -132,7 +132,7 @@ Plant palm(const Random& random, const T::Ref<double>& clock) {
   p.trunk = T::CylinderGeometry(0.13, 0.2, 1, 9, 12, true).translate(0, 0.5, 0);
   for (int i = 0; i < p.trunk.count(); i++) {
     const T::Vector3 v = p.trunk.at(i);
-    const double ring = 1 + 0.09 * std::fmod(js::round(v.y * 12), 2) + 0.35 * std::max(0.0, 0.08 - v.y) * 8;
+    const double ring = 1 + 0.09 * std::fmod(util::round(v.y * 12), 2) + 0.35 * std::max(0.0, 0.08 - v.y) * 8;
     p.trunk.setAt(i, v.x * ring + 0.55 * v.y * v.y, v.y, v.z * ring);
   }
   p.trunk.computeVertexNormals();

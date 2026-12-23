@@ -10,7 +10,7 @@ using land::height;
 // Reusable enamel signs, lit like the rest of the street.
 T::Object3D board(const T::Object3D& parent, const std::string& text, double x, double y, double z, double width, double high, double yaw, const std::string& color,
                   const std::string& ink) {
-  Canvas c(int(1024), int(js::most(80, js::round((1024 * high) / width))));
+  Canvas c(int(1024), int(util::most(80, util::round((1024 * high) / width))));
 
   c.fillStyle = color;
   c.fillRect(0, 0, c.width, c.height);
@@ -57,7 +57,7 @@ void countryside(T::Scene& scene, const Grouper& group, const Random& random, co
     for (double n = 0; n < double(edge.nodes.size()) - 1; n += 6) {
       const auto origin = edge.nodes[size_t(n)];
       const auto lot = group(origin.x, origin.z);
-      for (double j = n; j < js::least(double(edge.nodes.size()) - 1, n + 6); j++) {
+      for (double j = n; j < util::least(double(edge.nodes.size()) - 1, n + 6); j++) {
         const auto a = edge.nodes[size_t(j)];
         const auto b = edge.nodes[size_t(j + 1)];
         const double x = a.x + 10;
@@ -70,7 +70,7 @@ void countryside(T::Scene& scene, const Grouper& group, const Random& random, co
           strip(0xffc04b, 0, 0.58, 0.14, 0.61, 0.4);
         }
         for (double s : Each{-1, 1}) {
-          const bool merge = js::some(links, [&](const auto& r) { return &r != &motorway() && std::abs(r.at(x) - edge.at(x)) < 18 && &r != &edge && x >= r.start && x <= r.end; });
+          const bool merge = util::some(links, [&](const auto& r) { return &r != &motorway() && std::abs(r.at(x) - edge.at(x)) < 18 && &r != &edge && x >= r.start && x <= r.end; });
           if (edge.dir && std::abs(edge.at(x) - motorway().at(x)) < 19) continue;
           if (!merge) strip(0xf5f2da, s * (edge.width - 0.45), 0.008, 0.012, 0.14);
           if (!edge.dir)
@@ -85,23 +85,23 @@ void countryside(T::Scene& scene, const Grouper& group, const Random& random, co
             }
           }
           const double at = v + s * (edge.width + 3 + random() * 6);
-          if (js::some(links, [&](const auto& r) { return &r != &edge && x >= r.start - 12 && x <= r.end + 12 && std::abs(r.at(x) - origin.z - at) < r.width + 6; })) continue;
+          if (util::some(links, [&](const auto& r) { return &r != &edge && x >= r.start - 12 && x <= r.end + 12 && std::abs(r.at(x) - origin.z - at) < r.width + 6; })) continue;
           if (edge.name.size() && std::abs(x - SHIFT - ((edge.name[0] == 'A') ? 1560 : 1780)) < 25) continue;
-          if (js::mod(j, 3) == 0 && !edge.dir)
+          if (util::mod(j, 3) == 0 && !edge.dir)
             lot.lamp(u, v + s * 14, -s);
           else if (region == Region::in)
             lot.palmTree(u, at);
           else
             lot.tree(u, at, -0.09);
-          if (js::mod(j, 2) == 0) lot.tree(u + 5, at + s * 7, -0.09);
+          if (util::mod(j, 2) == 0) lot.tree(u + 5, at + s * 7, -0.09);
           for (double k = 0; k < 4; k++) {
             const double depth = 25 + random() * 52;
             const double across = random() * 15;
-            if (!js::some(links, [&](const auto& r) { return &r != &edge && x >= r.start - 25 && x <= r.end + 25 && std::abs(r.at(x) - origin.z - at - s * depth) < r.width + 12; }))
+            if (!util::some(links, [&](const auto& r) { return &r != &edge && x >= r.start - 25 && x <= r.end + 25 && std::abs(r.at(x) - origin.z - at - s * depth) < r.width + 12; }))
               lot.tree(u + across, at + s * depth, height(origin.x + u + across, origin.z + at + s * depth) - 0.15);
           }
           // A hedgerow of separate bushes, and only where the verge is clear.
-          if (js::mod(j, 5) == 1)
+          if (util::mod(j, 5) == 1)
             for (double k = 0; k < 11; k++) {
               const double bx = u - 14 + k * 2.7, bz = edge.at(origin.x + bx) - origin.z + s * (edge.width + 13 + random());
               if (land::clearance(origin.x + bx, origin.z + bz) > 8) lot.bush(bx, bz, 2.5 + random());

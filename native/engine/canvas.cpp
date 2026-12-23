@@ -148,11 +148,11 @@ void Canvas::arcTo(double x1, double y1, double x2, double y2, double r) {
   const double la = std::hypot(ax, ay), lb = std::hypot(bx, by);
   if (la < 1e-6 || lb < 1e-6 || r <= 0) return lineTo(x1, y1);
   ax /= la, ay /= la, bx /= lb, by /= lb;
-  const double half = std::acos(js::clamp(ax * bx + ay * by, -1, 1)) / 2;
+  const double half = std::acos(util::clamp(ax * bx + ay * by, -1, 1)) / 2;
   if (half < 1e-4 || half > PI / 2 - 1e-4) return lineTo(x1, y1);
   const double run = r / std::tan(half), far = r / std::sin(half), mx = ax + bx, my = ay + by, l = std::hypot(mx, my), cx = x1 + mx / l * far, cy = y1 + my / l * far;
   const double from = std::atan2(y1 + ay * run - cy, x1 + ax * run - cx), end = std::atan2(y1 + by * run - cy, x1 + bx * run - cx);
-  arc(cx, cy, r, from, end, js::wrap(end - from) < 0);
+  arc(cx, cy, r, from, end, util::wrap(end - from) < 0);
 }
 void Canvas::rect(double x, double y, double w, double h) {
   moveTo(x, y), lineTo(x + w, y), lineTo(x + w, y + h), lineTo(x, y + h);
@@ -189,7 +189,7 @@ void Canvas::edge(Dot a, Dot b) {
     const double next = x + slope * dy, area = sign * dy;
     double lo = std::min(x, next), hi = std::max(x, next);
     x = next;
-    lo = js::clamp(lo, 0, width), hi = js::clamp(hi, 0, width);
+    lo = util::clamp(lo, 0, width), hi = util::clamp(hi, 0, width);
     float* line = &cover[size_t(row) * stride];
     const int first = int(lo), last = int(std::ceil(hi));
     if (last <= first + 1) {
@@ -216,8 +216,8 @@ void Canvas::begin(const std::vector<Line>& lines) {
   for (auto& l : lines)
     for (auto& d : l.dots) x0 = std::min(x0, d.x), x1 = std::max(x1, d.x), y0 = std::min(y0, d.y), y1 = std::max(y1, d.y);
   if (!(x0 <= x1)) x0 = x1 = y0 = y1 = 0;
-  left = int(js::clamp(std::floor(x0), 0, width)), right = int(js::clamp(std::ceil(x1) + 1, 0, width));
-  top = int(js::clamp(std::floor(y0), 0, height)), bottom = int(js::clamp(std::ceil(y1), 0, height));
+  left = int(util::clamp(std::floor(x0), 0, width)), right = int(util::clamp(std::ceil(x1) + 1, 0, width));
+  top = int(util::clamp(std::floor(y0), 0, height)), bottom = int(util::clamp(std::ceil(y1), 0, height));
   for (int y = top; y < bottom; y++) std::fill_n(&cover[size_t(y) * size_t(width + 2)], width + 2, 0.f);
   for (auto& l : lines)
     for (size_t i = 0; i < l.dots.size(); i++) edge(l.dots[i], l.dots[(i + 1) % l.dots.size()]);
@@ -227,7 +227,7 @@ void Canvas::paint(const Paint& p) {
   const bool flat = p.kind == Paint::flat;
   const bool solid = flat && p.c[3] >= 1 && s.alpha >= 1 && !s.erase && !s.lighter;
   uint8_t plain[4];
-  for (int i = 0; i < 4; i++) plain[i] = uint8_t(js::clamp(p.c[i], 0, 1) * 255 + 0.5);
+  for (int i = 0; i < 4; i++) plain[i] = uint8_t(util::clamp(p.c[i], 0, 1) * 255 + 0.5);
   for (int y = top; y < bottom; y++) {
     float sum = 0;
     float* line = &cover[size_t(y) * size_t(width + 2)];
@@ -278,7 +278,7 @@ void Canvas::paint(const Paint& p) {
         continue;
       }
       const double all = a + under * (1 - a);
-      for (int i = 0; i < 3; i++) out[i] = uint8_t(js::clamp((c[i] * a + out[i] / 255.0 * under * (1 - a)) / all, 0, 1) * 255 + 0.5);
+      for (int i = 0; i < 3; i++) out[i] = uint8_t(util::clamp((c[i] * a + out[i] / 255.0 * under * (1 - a)) / all, 0, 1) * 255 + 0.5);
       out[3] = uint8_t(all * 255 + 0.5);
     }
   }
@@ -525,8 +525,8 @@ void Canvas::drawImage(const Canvas& from, double x, double y, double w, double 
       double k = std::min(1.f, std::abs(sum)) * s.alpha;
       if (px < left || k < 0.002) continue;
       if (s.clip) k *= (*s.clip)[size_t(py) * size_t(width) + size_t(px)] / 255.0;
-      const double dx = px + 0.5 - a.x, dy = py + 0.5 - a.y, u = js::clamp((dx * vy - dy * vx) / det - 0.5, 0, from.width - 1),
-                   v = js::clamp((dy * ux - dx * uy) / det - 0.5, 0, from.height - 1);
+      const double dx = px + 0.5 - a.x, dy = py + 0.5 - a.y, u = util::clamp((dx * vy - dy * vx) / det - 0.5, 0, from.width - 1),
+                   v = util::clamp((dy * ux - dx * uy) / det - 0.5, 0, from.height - 1);
       const int iu = int(u), iv = int(v), ju = std::min(iu + 1, from.width - 1), jv = std::min(iv + 1, from.height - 1);
       double t[4] = {};
       for (auto [i, j, f] :
@@ -540,7 +540,7 @@ void Canvas::drawImage(const Canvas& from, double x, double y, double w, double 
       if (al <= 0) continue;
       uint8_t* out = &pixels[(size_t(py) * size_t(width) + size_t(px)) * 4];
       const double under = out[3] / 255.0, all = al + under * (1 - al);
-      for (int n = 0; n < 3; n++) out[n] = uint8_t(js::clamp((t[n] * k + out[n] / 255.0 * under * (1 - al)) / all, 0, 1) * 255 + 0.5);
+      for (int n = 0; n < 3; n++) out[n] = uint8_t(util::clamp((t[n] * k + out[n] / 255.0 * under * (1 - al)) / all, 0, 1) * 255 + 0.5);
       out[3] = uint8_t(all * 255 + 0.5);
     }
   }

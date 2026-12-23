@@ -1,6 +1,6 @@
 #include "world.hpp"
 #include "terminal-floor.hpp"
-#include "../engine/js.hpp"
+#include "../engine/util.hpp"
 #include "districts.hpp"
 #include "mode.hpp"
 #include "navigation.hpp"
@@ -42,14 +42,14 @@ void startWorld(Region r) {
   startNavigation();
   startTerminal();
 }
-double js::random() {
+double util::random() {
   static uint64_t s = 0x9e3779b97f4a7c15ull;
   s ^= s << 13, s ^= s >> 7, s ^= s << 17;
   return double(s >> 11) / 9007199254740992.0;
 }
-std::string js::thousands(double n) {
-  std::string s = std::to_string((long long)js::round(std::abs(n)));
+std::string util::thousands(double n) {
+  std::string s = std::to_string((long long)util::round(std::abs(n)));
   for (int i = int(s.size()) - 3; i > 0; i -= 3) s.insert(size_t(i), ",");
   return (n < 0 ? "-" : "") + s;
 }
-std::string money(double n) { return world->money + js::thousands(n); }
+std::string money(double n) { return world->money + util::thousands(n); }

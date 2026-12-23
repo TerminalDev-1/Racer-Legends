@@ -1,7 +1,7 @@
 #pragma once
 // The 2D canvas of the browser, drawn by the processor: paths, strokes,
 // gradients and text straight from the outlines in the system's font files.
-#include "js.hpp"
+#include "util.hpp"
 #include <map>
 #include <memory>
 

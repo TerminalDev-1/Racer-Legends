@@ -2,7 +2,7 @@
 // What the interface is made of, from shell.css: white moulded plastic. A slab
 // is a thick panel with a side you can see. A key stands on a slab. A well is
 // sunk into it, and a plate holds money.
-#include "three.hpp"
+#include "graphics.hpp"
 
 struct BoxShadow {
   bool inset;

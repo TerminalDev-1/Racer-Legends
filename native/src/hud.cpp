@@ -26,7 +26,7 @@ static void face(Canvas& c, double d) {
   const double k = c.s.m[0], r = d * k / 2, X = c.s.m[4] + r, Y = c.s.m[5] + r;
   for (int j = int(Y - r); j < int(Y + r) + 1; j++)
     for (int i = int(X - r); i < int(X + r) + 1; i++) {
-      const double dx = i + 0.5 - X, dy = j + 0.5 - Y, in = js::clamp(r - 0.5 - std::hypot(dx, dy), 0, 1);
+      const double dx = i + 0.5 - X, dy = j + 0.5 - Y, in = util::clamp(r - 0.5 - std::hypot(dx, dy), 0, 1);
       if (!in) continue;
       double at = (std::atan2(dx, -dy) * 180 / PI - 210) / 360;
       at -= std::floor(at);
@@ -34,7 +34,7 @@ static void face(Canvas& c, double d) {
       while (metal[n].first < at) n++;
       const double t = (at - metal[n - 1].first) / (metal[n].first - metal[n - 1].first);
       uint8_t* p = &c.pixels[size_t(j * c.width + i) * 4];
-      for (int q = 0; q < 3; q++) p[q] = uint8_t(js::lerp(p[q], js::lerp(metal[n - 1].second.c[q], metal[n].second.c[q], t) * 255, in) + 0.5);
+      for (int q = 0; q < 3; q++) p[q] = uint8_t(util::lerp(p[q], util::lerp(metal[n - 1].second.c[q], metal[n].second.c[q], t) * 255, in) + 0.5);
     }
   box(c, 0, 0, d, d, d / 2, "#0000", {{true, 0, 0, 0, 1, "#ffffffb3"}});
   const double e = d * 0.046, w = d - 2 * e;
@@ -59,7 +59,7 @@ static void face(Canvas& c, double d) {
 }
 void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::string& conditions, const Damage& damage, const Route* nav, const std::vector<Mark>& marks) {
   seconds += dt;
-  const double gap = js::clamp(screen.w * 0.019, 14, 30), d = js::clamp(screen.w * 0.134, 156, 204);
+  const double gap = util::clamp(screen.w * 0.019, 14, 30), d = util::clamp(screen.w * 0.134, 156, 204);
   chart.draw(me, seconds, nav, marks, "", gap);
 
   const double x = screen.w - gap - d, y = screen.h - gap + 4 - d;
@@ -151,7 +151,7 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
         c.fillStyle = "#ffffff";
         if (bad > 0.015) {
           char hex[8];
-          std::snprintf(hex, sizeof hex, "#ff%02x14", int(js::lerp(20, 208, js::clamp(1 - bad, 0, 1))));
+          std::snprintf(hex, sizeof hex, "#ff%02x14", int(util::lerp(20, 208, util::clamp(1 - bad, 0, 1))));
           c.fillStyle = std::string(hex);
         }
         c.fill();
@@ -192,7 +192,7 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
   purse.show(gap, gap);
 
   left -= dt;
-  shown = js::clamp(shown + (left > 0 ? dt : -dt) * 4, 0, 1);
+  shown = util::clamp(shown + (left > 0 ? dt : -dt) * 4, 0, 1);
   if (shown > 0 && !message.empty()) {
     double wide = 0;
     Canvas ruler(1, 1);

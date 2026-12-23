@@ -609,11 +609,11 @@ Geometry TubeGeometry(const CatmullRomCurve3& path, int tubular, double radius, 
   across.push_back(first.cross(first.cross(out).normalize()));
   for (size_t i = 1; i < along.size(); i++) {
     Vector3 n = across.back(), axis = along[i - 1].cross(along[i]);
-    if (axis.length() > 1e-9) n.applyQuaternion(Quaternion().setFromAxisAngle(axis.normalize(), std::acos(js::clamp(along[i - 1].dot(along[i]), -1, 1))));
+    if (axis.length() > 1e-9) n.applyQuaternion(Quaternion().setFromAxisAngle(axis.normalize(), std::acos(util::clamp(along[i - 1].dot(along[i]), -1, 1))));
     across.push_back(n);
   }
   if (closed) {
-    double turn = std::acos(js::clamp(across.front().dot(across.back()), -1, 1)) / tubular;
+    double turn = std::acos(util::clamp(across.front().dot(across.back()), -1, 1)) / tubular;
     if (first.dot(across.front().cross(across.back())) > 0) turn = -turn;
     for (size_t i = 0; i < across.size(); i++) across[i].applyQuaternion(Quaternion().setFromAxisAngle(along[i], double(i) * turn));
   }

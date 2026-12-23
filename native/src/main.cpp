@@ -172,7 +172,7 @@ struct Game {
     screen.scale = platform::density;
     screen.w = platform::width / screen.scale;
     screen.h = platform::height / screen.scale;
-    hud.draw(dt, vehicle, {std::min(1., speed / (model.top * KM)), int(js::round(speed / KM)), doing}, limitAt(vehicle), std::string(world->city) + "\n" + sky.climate.label,
+    hud.draw(dt, vehicle, {std::min(1., speed / (model.top * KM)), int(util::round(speed / KM)), doing}, limitAt(vehicle), std::string(world->city) + "\n" + sky.climate.label,
              damage, nullptr, {});
   }
   // Which way the kerb pushes back: towards wherever there still is road.
@@ -285,7 +285,7 @@ struct Game {
     smoking -= dt;
     if (total > 0.3 && damage.front() > 0.5 && smoking <= 0) {
       const bool bad = total > 0.7;
-      const double s = std::sin(vehicle.yaw), c = std::cos(vehicle.yaw), x = (js::random() - 0.5) * 0.7;
+      const double s = std::sin(vehicle.yaw), c = std::cos(vehicle.yaw), x = (util::random() - 0.5) * 0.7;
       smoking = bad ? 0.09 : 0.2;
       scars.puff({vehicle.x + x * c - 1.6 * s, 0.85, vehicle.z - x * s - 1.6 * c}, bad ? 0.12 : 0.85, bad ? 0.42 : 0.2);
     }
@@ -313,7 +313,7 @@ struct Game {
     else {
       action = input;
       doing = input == Drive::Coast && speed == 0 ? "Parked" : "";
-      speed = js::clamp(speed + dt * (input == Drive::Brake ? -35 * model.stop : input == Drive::Drive ? 18 * model.go : -7), 0, model.top * KM);
+      speed = util::clamp(speed + dt * (input == Drive::Brake ? -35 * model.stop : input == Drive::Drive ? 18 * model.go : -7), 0, model.top * KM);
     }
     if (doing != "Parked" || action != Drive::Coast || speed) doing = nameOf(action);
     // A bent car is slower and wants to go its own way.

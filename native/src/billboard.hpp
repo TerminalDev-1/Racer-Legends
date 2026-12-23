@@ -1,6 +1,6 @@
 #pragma once
 // Port of billboard.js.
-#include "../engine/three.hpp"
+#include "../engine/graphics.hpp"
 
 int roastExtra(double x, double z);
 // `x`, `z` is the middle of the roof edge it stands on and `y` the roof, in the

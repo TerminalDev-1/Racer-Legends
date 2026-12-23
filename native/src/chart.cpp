@@ -4,7 +4,7 @@ constexpr double REACH = 210, // metres from the middle to the top of the map
     EVERY = 0.06,             // seconds between two drawings
     W = 460, H = 340, K = H * 0.62 / REACH;
 void Chart::draw(P me, double now, const Route* nav, const std::vector<Mark>& marks, const std::string& room, double gap) {
-  const double w = js::clamp(screen.w * 0.18, 212, 284), high = (w - 16) * H / W;
+  const double w = util::clamp(screen.w * 0.18, 212, 284), high = (w - 16) * H / W;
   if (panel.w != w) {
     panel.w = w, panel.h = high + 49;
     view.w = rim.w = w - 16, view.h = rim.h = high;
@@ -14,7 +14,7 @@ void Chart::draw(P me, double now, const Route* nav, const std::vector<Mark>& ma
     last = now;
     name = room.empty() ? zone(me).name : room;
     if (!name.empty()) name[0] = char(std::toupper(name[0]));
-    const double off = js::wrap(me.yaw - turn);
+    const double off = util::wrap(me.yaw - turn);
     turn = std::isnan(turn) || std::abs(off) > 2.6 ? me.yaw : turn + off * 0.22;
     view.draw(std::to_string(++beat), [&](Canvas& c) { map(c, view.w, me, now, nav, marks); });
   }
@@ -155,6 +155,6 @@ void Chart::map(Canvas& c, double w, P me, double now, const Route* nav, const s
   for (int y = 0; y < c.height; y++)
     for (int x = 0; x < c.width; x++) {
       const double dx = std::max({r - x - 0.5, x + 0.5 - c.width + r, 0.}), dy = std::max({r - y - 0.5, y + 0.5 - c.height + r, 0.});
-      if (dx && dy) c.pixels[size_t(y * c.width + x) * 4 + 3] = uint8_t(255 * js::clamp(r + 0.5 - std::hypot(dx, dy), 0, 1));
+      if (dx && dy) c.pixels[size_t(y * c.width + x) * 4 + 3] = uint8_t(255 * util::clamp(r + 0.5 - std::hypot(dx, dy), 0, 1));
     }
 }

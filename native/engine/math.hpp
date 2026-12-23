@@ -1,7 +1,7 @@
 #pragma once
 // Vectors, colours and matrices, with the names and conventions of three.js, so
 // a translated file reads like the original.
-#include "js.hpp"
+#include "util.hpp"
 
 namespace T {
 struct Quaternion;

@@ -26,7 +26,7 @@ void startHouses() {
         for (double side : Each{-1, 1})
           for (double v : kind.slots) {
             House h;
-            const double avenue = x + side * 60, along = js::round((z + v + 2400) / 33), r = hash(x + v, z + side * 7);
+            const double avenue = x + side * 60, along = util::round((z + v + 2400) / 33), r = hash(x + v, z + side * 7);
             // Odd numbers on the west side of the street, even on the east.
             const int number = int(2 * along - (side == 1 ? 1 : 0));
             const double front = side * (kind.centre + kind.depth / 2), door = v + (side > 0 ? -1 : 1) * kind.width * 0.22;
@@ -36,13 +36,13 @@ void startHouses() {
             h.hood = hood.name;
             h.big = hood.big;
             h.address = std::to_string(number) + " " + h.street;
-            h.price = hood.big ? 2800 + js::round(r * 16) * 200 : 800 + js::round(r * 16) * 50;
+            h.price = hood.big ? 2800 + util::round(r * 16) * 200 : 800 + util::round(r * 16) * 50;
             h.bedrooms = int(hood.big ? 4 + std::floor(r * 3) : 2 + std::floor(r * 2.2));
             h.forSale = hash(z - v, x + side) < 0.42;
             h.x = x, h.z = z, h.v = v, h.side = side;
             h.door = {avenue, x + front + side * 1.05, z + door, side, HOME, h.id};
-            h.colour = hood.big ? js::one({0xe9e2d2, 0xcfc4ae, 0xb9b3a8, 0xdcd6c8}, std::floor(r * 4))
-                                : js::one({0xa8573d, 0x9a4b36, 0xd8cdb4, 0xc4b59a, 0x8c8f8f, 0xb46a4a}, std::floor(r * 6));
+            h.colour = hood.big ? util::one({0xe9e2d2, 0xcfc4ae, 0xb9b3a8, 0xdcd6c8}, std::floor(r * 4))
+                                : util::one({0xa8573d, 0x9a4b36, 0xd8cdb4, 0xc4b59a, 0x8c8f8f, 0xb46a4a}, std::floor(r * 6));
             houses.push_back(h);
           }
   }
@@ -96,7 +96,7 @@ static T::Mat signFace() {
 // `stone` is the plain material, `roof` the hip roof and `bulb` lit glass.
 std::vector<Door> buildHouses(T::Scene& scene, double x, double z, const Plot& plot, const T::Mat& stone, const T::Geometry& roof, const T::Mat& bulb, const T::Geometry& round,
                               const Solid4& solid) {
-  const auto here = js::filter(houses, [&](const auto& h) { return h.x == x && h.z == z; });
+  const auto here = util::filter(houses, [&](const auto& h) { return h.x == x && h.z == z; });
   const auto face = signFace();
   // Back gardens meet in the middle: fences between them, a shed or two.
   plot.box(0x4d6630, 0, 0.12, 0, 46, 0.04, 100);
@@ -111,7 +111,7 @@ std::vector<Door> buildHouses(T::Scene& scene, double x, double z, const Plot& p
     const auto garage = kind.garage;
     const double door = h.door.z - z,
                  // The garage stands beside the house, on the side away from the door.
-        drive = v - js::sign(door - v) * (width / 2 + garage / 2 + 0.4);
+        drive = v - util::sign(door - v) * (width / 2 + garage / 2 + 0.4);
     // Front lawn, the path to the door and the driveway.
     plot.box(h.big ? 0x557232 : 0x5a7434, s * 40.6, 0.135, v, 11.2, 0.05, h.big ? 52 : 31.5);
     // Each surface sits a few centimetres above the one below it, never one
@@ -161,7 +161,7 @@ std::vector<Door> buildHouses(T::Scene& scene, double x, double z, const Plot& p
         plot.box(0x5d4f3c, u, y, v + t * (width / 2 + 0.07), 1.5, 1.2, 0.06, bulb);
       }
     // Front door, a step, a canopy and the light beside it.
-    plot.box(js::one({0x1f3b5a, 0x7a1f26, 0x234a35, 0x2b2b2e}, std::floor(hash(h.v, h.z) * 4)), front + s * 0.07, 1.1, door, 0.12, 2.2, 1.12);
+    plot.box(util::one({0x1f3b5a, 0x7a1f26, 0x234a35, 0x2b2b2e}, std::floor(hash(h.v, h.z) * 4)), front + s * 0.07, 1.1, door, 0.12, 2.2, 1.12);
     plot.box(0xd9a441, front + s * 0.16, 1.05, door + (s > 0 ? 0.36 : -0.36), 0.06, 0.06, 0.06);
     plot.box(0xd6d0c4, front + s * 0.5, 0.1, door, 1, 0.2, 2);
     plot.box(0x3a4249, front + s * 0.75, 2.55, door, 1.5, 0.14, 2.4);
@@ -200,5 +200,5 @@ std::vector<Door> buildHouses(T::Scene& scene, double x, double z, const Plot& p
       scene.add(sign);
     }
   }
-  return js::map(here, [&](const auto& h) { return h.door; });
+  return util::map(here, [&](const auto& h) { return h.door; });
 }

@@ -26,7 +26,7 @@ Rig body(const Model& model) {
   auto yellow = T::MeshStandardMaterial({.color = 0xffc400, .roughness = 0.4});
   std::vector<std::pair<T::Mat, std::vector<T::Geometry>>> sets;
   const auto put = [&](const T::Mat& material, const auto&... parts) {
-    auto* set = js::find(sets, [&](auto& s) { return s.first == material; });
+    auto* set = util::find(sets, [&](auto& s) { return s.first == material; });
     if (!set) set = &sets.emplace_back(material, std::vector<T::Geometry>());
     (set->second.push_back(parts), ...);
   };
@@ -46,13 +46,13 @@ Rig body(const Model& model) {
   // Where the side of the car is at a height, for parts that sit on it.
   const auto side = [&](double z, double y) {
     const double u = (y - spec.floor) / (shoulder(z) - spec.floor);
-    return width(z) * (1 - 0.085 * std::pow(1 - js::least(1, u / 0.62), 2) - 0.055 * std::pow(js::most(0, (u - 0.62) / 0.38), 2));
+    return width(z) * (1 - 0.085 * std::pow(1 - util::least(1, u / 0.62), 2) - 0.055 * std::pow(util::most(0, (u - 0.62) / 0.38), 2));
   };
   put(dark, boxAt(width(0) * 1.7, 0.03, 3.1, 0, spec.floor + 0.01, 0));
   for (double s : Each{-1, 1}) {
     put(dark, boxAt(0.06, 0.09, gap, s * (side(mid, spec.floor + 0.05) - 0.005), spec.floor + 0.04, mid));
     // Doors: two shut lines and a flush handle.
-    const double a = z0 + 0.36, b = js::least(a + 1.12, spec.arches[1] - spec.radius + 0.12);
+    const double a = z0 + 0.36, b = util::least(a + 1.12, spec.arches[1] - spec.radius + 0.12);
     for (double z : Each{a, b}) {
       const double low = spec.floor + 0.12, high = shoulder(z) - 0.03;
       const auto g = T::PlaneGeometry(0.012, high - low, 1, 8).rotateY((s * PI) / 2);
@@ -279,11 +279,11 @@ Rig body(const Model& model) {
   pen.fillStyle = "#111";
   pen.font = "900 46px Arial";
   pen.textAlign = "center";
-  pen.fillText("RL26 " + js::upper(model.id.substr(0, 3)), 128, 47, 236);
+  pen.fillText("RL26 " + util::upper(model.id.substr(0, 3)), 128, 47, 236);
   auto map = T::CanvasTexture(pen);
 
   const auto back = add(T::PlaneGeometry(0.5, 0.115), T::MeshStandardMaterial({.map = map, .roughness = 0.5}));
-  back->position.set(look.spare ? -0.5 : 0, look.chrome ? 0.5 : look.spare ? 0.66 : js::most(spec.floor + 0.3, tailY - 0.2), rear + (look.chrome ? 0.01 : 0.045));
+  back->position.set(look.spare ? -0.5 : 0, look.chrome ? 0.5 : look.spare ? 0.66 : util::most(spec.floor + 0.3, tailY - 0.2), rear + (look.chrome ? 0.01 : 0.045));
 
   for (const auto& [material, list] : sets) add(merge(list), material);
 

@@ -56,9 +56,9 @@ std::function<void(double)> kingstonEye(T::Scene& scene, double x, double z, con
 
   for (double k = 0; k < 48; k++) {
     const double a = (k / 48) * PI * 2;
-    auto rim = T::Vector3(js::mod(k, 2) ? 1.5 : -1.5, R * std::sin(a), R * std::cos(a));
-    strut(wheel, T::Vector3(js::mod(k, 2) ? 1.2 : -1.2, 0, 0), rim, 0.07, grey)->castShadow = false;
-    if (js::mod(k, 2) == 0) strut(wheel, T::Vector3(-1.5, R * std::sin(a), R * std::cos(a)), T::Vector3(1.5, R * std::sin(a), R * std::cos(a)), 0.16, white);
+    auto rim = T::Vector3(util::mod(k, 2) ? 1.5 : -1.5, R * std::sin(a), R * std::cos(a));
+    strut(wheel, T::Vector3(util::mod(k, 2) ? 1.2 : -1.2, 0, 0), rim, 0.07, grey)->castShadow = false;
+    if (util::mod(k, 2) == 0) strut(wheel, T::Vector3(-1.5, R * std::sin(a), R * std::cos(a)), T::Vector3(1.5, R * std::sin(a), R * std::cos(a)), 0.16, white);
   }
   // The pods: glass capsules with a floor and a white collar, always level.
   const auto capsule = T::CapsuleGeometry(1.55, 4.6, 6, 16).rotateZ(PI / 2);
@@ -86,7 +86,7 @@ std::function<void(double)> kingstonEye(T::Scene& scene, double x, double z, con
   const double turn = (PI * 2) / (minutes * 60);
 
   return [=](double time) {
-    const double night = js::most(0, js::least(1, -phase->value * 3 + 0.3));
+    const double night = util::most(0, util::least(1, -phase->value * 3 + 0.3));
     const double a = time * turn;
     wheel->rotation.x = a;
     for (size_t k = 0; k < pods.size(); k++) {
@@ -95,7 +95,7 @@ std::function<void(double)> kingstonEye(T::Scene& scene, double x, double z, con
     }
     // Pink and violet after dark, slowly changing; a soft white by day.
     T::Color glow;
-    glow.setHSL(js::mod(0.82 + std::sin(time * 0.05) * 0.08 + 1, 1), 0.75, 0.6);
+    glow.setHSL(util::mod(0.82 + std::sin(time * 0.05) * 0.08 + 1, 1), 0.75, 0.6);
     led->color.setRGB(1, 1, 1).lerp(glow, night).multiplyScalar(0.9 + night * 2.2);
     podGlow->color.setRGB(1, 0.92, 0.78).multiplyScalar(0.7 + night * 2.4);
   };

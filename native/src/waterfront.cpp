@@ -6,7 +6,7 @@
 
 static T::Geometry cube(double w, double h, double l, double x, double y, double z) { return T::BoxGeometry(w, h, l).translate(x, y, z); }
 static bool beside(const std::vector<double>& list, double z, double reach) {
-  return js::some(list, [&](double v) { return std::abs(v - z) < reach; });
+  return util::some(list, [&](double v) { return std::abs(v - z) < reach; });
 }
 
 // Both banks of the river: promenade, quay walls, railings that give way,
@@ -20,7 +20,7 @@ Quay waterfront(T::Scene& scene, const Grouper& group, const Random& random, con
   auto ashlar = T::MeshStandardMaterial({.color = 0xcfc6b2, .roughness = 0.9});
   std::vector<T::Geometry> rails;
   for (double z : Each{-1.95, -1.15, -0.35, 0.45, 1.25}) rails.push_back(cube(0.05, 0.86, 0.05, 0, 0.68, z));
-  js::append(rails, std::vector{cube(0.11, 1.28, 0.11, 0, 0.64, -1.95), cube(0.17, 0.09, 0.17, 0, 1.3, -1.95), cube(0.075, 0.07, 4, 0, 1.14, 0), cube(0.06, 0.06, 4, 0, 0.24, 0)});
+  util::append(rails, std::vector{cube(0.11, 1.28, 0.11, 0, 0.64, -1.95), cube(0.17, 0.09, 0.17, 0, 1.3, -1.95), cube(0.075, 0.07, 4, 0, 1.14, 0), cube(0.06, 0.06, 4, 0, 0.24, 0)});
   const auto rail = T::mergeGeometries(rails);
   auto baluster = T::CylinderGeometry(0.085, 0.12, 0.6, 7);
   std::vector<T::Geometry> stones{cube(0.42, 0.22, 4, 0, 0.2, 0), cube(0.5, 0.16, 4, 0, 1, 0), cube(0.46, 1.16, 0.5, 0, 0.6, -1.85)};
@@ -86,7 +86,7 @@ Quay waterfront(T::Scene& scene, const Grouper& group, const Random& random, con
           for (double i = -24; i > end; i -= 10)
             for (double side : Each{-1, 1}) {
               const double v = -39 + side * 10, y = WATER + 0.42;
-              coast.box(js::one({0x1c3043, 0x5b1f22, 0x24443a}, js::mod(std::abs(i + side), 3)), i, y - 0.25, v, 3, 0.9, 10);
+              coast.box(util::one({0x1c3043, 0x5b1f22, 0x24443a}, util::mod(std::abs(i + side), 3)), i, y - 0.25, v, 3, 0.9, 10);
               coast.box(0xe3e5e4, i, y + 0.3, v, 3.3, 0.3, 11);
               coast.box(0xb98d5c, i, y + 0.47, v, 2.9, 0.06, 10.4);
               coast.box(0xd4d9d6, i, y + 0.85, v, 2.2, 0.75, 4.1);
@@ -99,11 +99,11 @@ Quay waterfront(T::Scene& scene, const Grouper& group, const Random& random, con
       std::vector<double> cuts;
       for (double b : crossings)
         if (std::abs(b - z) <= 72) cuts.push_back(b - z);
-      const double lo = js::has(cuts, -60) ? -50.7 : -60, hi = js::has(cuts, 60) ? 50.7 : 60;
+      const double lo = util::has(cuts, -60) ? -50.7 : -60, hi = util::has(cuts, 60) ? 50.7 : 60;
       coast.box(0xa5998a, u(12), 0.025, (lo + hi) / 2, 6, 0.14, hi - lo);
       coast.box(0xd9d1c0, u(9.15), 0.03, (lo + hi) / 2, 0.3, 0.15, hi - lo);
       // Wall, capping stones and a dark tide mark.
-      const double* gapAt = js::find(rampsHere, [&](double r) { return std::abs(r - z) < 60; });
+      const double* gapAt = util::find(rampsHere, [&](double r) { return std::abs(r - z) < 60; });
       const double gap = gapAt ? *gapAt : 0;
       const auto stretches =
           !gapAt ? std::vector{std::array<double, 2>{-60, 60}} : std::vector{std::array<double, 2>{-60, gap - z - SLIP}, std::array<double, 2>{gap - z + SLIP, 60}};
@@ -167,7 +167,7 @@ Quay waterfront(T::Scene& scene, const Grouper& group, const Random& random, con
     shape.lineTo(WEST + 0.2 - mid, -0.02);
     shape.lineTo(WEST + 0.2 - mid, BED);
     for (double a = WEST + 1.5; a < EAST - 2;) {
-      const double b = js::least(EAST - 1.5, a + (a < WEST + 2 ? EAST - SPAN * 4 - 1.6 - WEST - 1.5 : SPAN - 3.2));
+      const double b = util::least(EAST - 1.5, a + (a < WEST + 2 ? EAST - SPAN * 4 - 1.6 - WEST - 1.5 : SPAN - 3.2));
       const double l = a - mid, r = b - mid, spring = -1.62, crown = -0.42;
       shape.lineTo(l, BED);
       shape.lineTo(l, spring);
@@ -197,8 +197,8 @@ Quay waterfront(T::Scene& scene, const Grouper& group, const Random& random, con
       for (double x = EAST - 2.2; x > WEST + 2; x -= 4) row.push_back({.x = x, .z = z + side * 10.95, .yaw = PI / 2});
       fence(deck.root, parapet, ashlar, {.x = mid, .z = z}, row);
     }
-    board(scene, js::upper(name), -2, 4.4, z + 12.6, 5.4, 0.9, -PI / 2, "#123e2d");
-    board(scene, js::upper(name), -238, 4.4, z - 12.6, 5.4, 0.9, PI / 2, "#123e2d");
+    board(scene, util::upper(name), -2, 4.4, z + 12.6, 5.4, 0.9, -PI / 2, "#123e2d");
+    board(scene, util::upper(name), -238, 4.4, z - 12.6, 5.4, 0.9, PI / 2, "#123e2d");
     for (const auto& [x, side] : std::vector{std::array<double, 2>{0, 1}, std::array<double, 2>{-240, -1}})
       deck.box(0x3f4a50, x + (x ? 2.1 : -2.1) - mid, 2.2, side * 12.6, 0.12, 4.4, 0.12);
     deck.finish();
@@ -212,7 +212,7 @@ Quay waterfront(T::Scene& scene, const Grouper& group, const Random& random, con
   }
   // Weirs close off both ends, with a line of buoys in front of them.
   for (const auto& [z, way] : std::vector{std::array<double, 2>{NORTH, -1}, std::array<double, 2>{SOUTH, 1}}) {
-    const double width = js::least(EAST - WEST, 420);
+    const double width = util::least(EAST - WEST, 420);
     const auto weir = group(EAST - width / 2, z);
     weir.box(0x7d7a70, 0, WATER - 0.9, way * 6, width, 3, 2.4);
     for (double x = -width / 2 + 12; x < width / 2; x += 24) {
@@ -277,5 +277,5 @@ void Quay::mend(const P* from, double far) const {
   }
 }
 bool Quay::broken(double z, double x) const {
-  return js::some(*panels, [&](const Panel& p) { return p.broken && std::hypot(p.x - x, p.z - z) < 3; });
+  return util::some(*panels, [&](const Panel& p) { return p.broken && std::hypot(p.x - x, p.z - z) < 3; });
 }

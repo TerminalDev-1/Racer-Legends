@@ -40,7 +40,7 @@ void signs(T::Scene& scene) {
       for (double z = north; z <= south; z += block) {
         for (double i = 0; i < 4; i++) {
           const double yaw = (i * PI) / 2;
-          const double u = js::round(std::sin(yaw)), v = js::round(std::cos(yaw));
+          const double u = util::round(std::sin(yaw)), v = util::round(std::cos(yaw));
           if (x + u * block < west || x + u * block > east || z + v * block < north || z + v * block > south) continue;
           if (!stopSigned(x, z)) continue;
           posts.push_back({.x = x + u * 13 + v * laneSign * 9.4, .z = z + v * 13 - u * laneSign * 9.4, .yaw = yaw});
@@ -49,7 +49,7 @@ void signs(T::Scene& scene) {
   }
   auto pole = T::InstancedMesh(T::BoxGeometry(0.07, 2.6, 0.07), T::MeshStandardMaterial({.color = 0x818790}), double(posts.size()));
   auto sign = T::InstancedMesh(T::PlaneGeometry(1.18, 1.18), face, double(posts.size()));
-  js::each(posts, [&](const auto& a2, int i) {
+  util::each(posts, [&](const auto& a2, int i) {
     const auto x = a2.x;
     const auto z = a2.z;
     const auto yaw = a2.yaw;
@@ -78,7 +78,7 @@ void limits(T::Scene& scene) {
     for (double x = west; x <= east; x += block)
       for (double z = north; z <= south; z += block)
         for (double i = 0; i < 4; i++) {
-          const double yaw = (i * PI) / 2, u = -js::round(std::sin(yaw)), v = -js::round(std::cos(yaw));
+          const double yaw = (i * PI) / 2, u = -util::round(std::sin(yaw)), v = -util::round(std::cos(yaw));
           const P next{.x = x + u * block, .z = z + v * block};
           if (next.x < west || next.x > east || next.z < north || next.z > south) continue;
           // On the near kerb, facing the cars that just came through.
@@ -91,7 +91,7 @@ void limits(T::Scene& scene) {
   }
   for (const auto& edge : links) {
     for (double dir : edge.dir ? std::vector<double>{double(edge.dir)} : std::vector<double>{-1, 1}) {
-      const auto positions = js::map(edge.name.size() ? std::vector<double>{780, 935, 1600, 2190, 2320}
+      const auto positions = util::map(edge.name.size() ? std::vector<double>{780, 935, 1600, 2190, 2320}
                                      : edge.dir       ? std::vector<double>{1370, 2310, 3330}
                                                       : std::vector<double>{780, 935, 1600, 2600, 3150, 3940, 4110},
                                      [&](double x) { return x + SHIFT; });
@@ -119,7 +119,7 @@ void limits(T::Scene& scene) {
     dummy->updateMatrix();
     mesh->setMatrixAt(i, dummy->matrix);
   };
-  js::each(posts, [&](const auto& post, int i) {
+  util::each(posts, [&](const auto& post, int i) {
     put(pole, i, post, 1.6, 0);
     put(back, i, post, 2.55, 0.06);
   });
@@ -158,7 +158,7 @@ void limits(T::Scene& scene) {
       c.fillText(std::to_string(limit), 128, 270, 212);
     });
     auto sign = T::InstancedMesh(T::PlaneGeometry(1.2, region == Region::us ? 1.5 : 1.2), face, double(list.size()));
-    js::each(list, [&](const auto& post, int i) { return put(sign, i, post, 2.55, 0.09); });
+    util::each(list, [&](const auto& post, int i) { return put(sign, i, post, 2.55, 0.09); });
     scene.add(sign);
   }
 }
@@ -214,10 +214,10 @@ std::function<void(const T::Vector3&, double, bool)> skyline(T::Scene& scene, co
     }
     block.box(0xffc066, -27, 148, 0, 0.7, 34, 0.7);
     for (int i = 0; i < 3; i++) {
-      const char* label = js::one<const char*>({"BROADWAY", "N Y C", "MIDTOWN"}, i);
-      const double side = js::mod(i, 2) ? 1 : -1;
+      const char* label = util::one<const char*>({"BROADWAY", "N Y C", "MIDTOWN"}, i);
+      const double side = util::mod(i, 2) ? 1 : -1;
       block.box(slate, side * 13.5, 15, -i * 33, 0.5, 12, 11);
-      board(scene, label, 120 + side * 13.1, 15, -32 - i * 33, 11, 9, (-side * PI) / 2, js::one<const char*>({"#bd294c", "#144bb5", "#ffd143"}, i), i == 2 ? "black" : "white");
+      board(scene, label, 120 + side * 13.1, 15, -32 - i * 33, 11, 9, (-side * PI) / 2, util::one<const char*>({"#bd294c", "#144bb5", "#ffd143"}, i), i == 2 ? "black" : "white");
     }
   } else if (region == Region::in) {
     // Art Deco cinema marquee over the boulevard, on twin fluted piers.

@@ -1,4 +1,4 @@
-#include "three.hpp"
+#include "graphics.hpp"
 #include <cstdio>
 #include <cstdlib>
 
@@ -21,7 +21,7 @@ Tex DataTexture(std::vector<uint8_t> pixels, int w, int h, Texture::Format forma
   return t;
 }
 uint16_t toHalfFloat(double v) {
-  const float f = float(js::clamp(v, -65504, 65504));
+  const float f = float(util::clamp(v, -65504, 65504));
   uint32_t b;
   static_assert(sizeof b == sizeof f);
   std::copy_n(reinterpret_cast<const char*>(&f), 4, reinterpret_cast<char*>(&b));

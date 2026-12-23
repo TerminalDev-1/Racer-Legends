@@ -164,19 +164,19 @@ void buildSite(const std::string& site, const Plot& g, const T::Geometry& round,
         solid(x, z, 17, 9);
         g.box(0x886349, x, 1, z, 17, 2, 9);
         for (double d : Each{-8, 8}) g.box(slate, x + d, 2, z, 0.2, 4, 0.2);
-        for (double k = -4; k <= 4; k++) g.box(js::mod(k, 2) ? white : x ? red : 0x267462, x + 2 * k, 4, z, 2, 0.55, 11);
+        for (double k = -4; k <= 4; k++) g.box(util::mod(k, 2) ? white : x ? red : 0x267462, x + 2 * k, 4, z, 2, 0.55, 11);
       }
   } else if (site == "minar") {
     garden();
     solid(0, 0, 22, 22);
-    for (double j = 0; j < 6; j++) cylinder(js::mod(j, 2) ? white : 0xbcb6a4, 0, 0.32 + j * 0.42, 0, 36 - j * 3, 0.44);
+    for (double j = 0; j < 6; j++) cylinder(util::mod(j, 2) ? white : 0xbcb6a4, 0, 0.32 + j * 0.42, 0, 36 - j * 3, 0.44);
     g.box(white, 0, 29, 0, 10, 54, 10, {}, taper);
     for (double j = 0; j < 12; j++) {
       const double a = (j * PI) / 6;
       // Petal-shaped ribs flare out at the foot of the tower.
       for (double k = 0; k < 12; k++) {
         const double r = 4.6 + 6.1 * std::pow(1 - k / 12, 2);
-        g.box(js::mod(j, 2) ? 0xdacbb6 : white, r * std::sin(a), 3.5 + k * 1.68, r * std::cos(a), 1.2, 2.05, 1.55, {}, {}, a);
+        g.box(util::mod(j, 2) ? 0xdacbb6 : white, r * std::sin(a), 3.5 + k * 1.68, r * std::cos(a), 1.2, 2.05, 1.55, {}, {}, a);
       }
       g.box(0xc1bbaa, 3.4 * std::sin(a), 35, 3.4 * std::cos(a), 0.55, 29, 0.64, {}, {}, a);
     }
@@ -261,7 +261,7 @@ void buildSite(const std::string& site, const Plot& g, const T::Geometry& round,
     for (double x : Each{-21, 21}) g.box(white, x, 0.3, 0, 0.18, 0.02, 38);
     for (double s : Each{-1, 1}) {
       for (double j = 0; j < 7; j++) {
-        g.box(js::mod(j, 2) ? 0x1e5747 : 0x328569, 0, 1.4 + j * 1.65, s * (24 + 2 * j), 76, 2.75, 2.4);
+        g.box(util::mod(j, 2) ? 0x1e5747 : 0x328569, 0, 1.4 + j * 1.65, s * (24 + 2 * j), 76, 2.75, 2.4);
         g.box(0x2b6251, s * (27 + j * 1.7), 1.4 + j * 1.65, 0, 2, 2.75, 49);
       }
       g.box(glass, 0, 7, s * 39, 79, 14, 3);
@@ -314,7 +314,7 @@ void buildSite(const std::string& site, const Plot& g, const T::Geometry& round,
         g.box(cream, x, y + 2, 12.94, 2.4, 0.18, 0.16);
       }
       g.box(red, x, 15, 12, 0.95, 2.5, 1);
-      if (js::mod(j, 2) == 0)
+      if (util::mod(j, 2) == 0)
         for (double d : Each{-1, 1}) {
           cylinder(red, x + d * 0.68, 17, -3, 1, 6);
           cylinder(cream, x + d * 0.68, 20, -3, 1.28, 0.37);

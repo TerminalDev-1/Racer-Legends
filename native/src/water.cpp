@@ -15,7 +15,7 @@ static T::Tex ripples(int size = 256) {
   std::vector<Sine> sines;
   for (int i = 0; i < 42; i++) {
     const double a = random() * 6.283, r = 2 + std::pow(random(), 1.7) * 26, p = random() * 6.283;
-    const Sine s{js::round(std::cos(a) * r), js::round(std::sin(a) * r), p};
+    const Sine s{util::round(std::cos(a) * r), util::round(std::sin(a) * r), p};
     if (s.x || s.z) sines.push_back(s);
   }
   std::vector<uint8_t> data(size_t(size) * size_t(size) * 4);
@@ -55,11 +55,11 @@ Ocean::Ocean(T::Scene& scene) {
   std::vector<double> pos;
   std::vector<unsigned> idx;
   for (int j = 0; j <= n; j++)
-    for (int i = 0; i <= n; i++) js::append(pos, std::array{2. * i / n - 1, 0., 2. * j / n - 1});
+    for (int i = 0; i <= n; i++) util::append(pos, std::array{2. * i / n - 1, 0., 2. * j / n - 1});
   for (unsigned j = 0; j < n; j++)
     for (unsigned i = 0; i < n; i++) {
       const unsigned a = j * (n + 1) + i;
-      js::append(idx, std::array{a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2});
+      util::append(idx, std::array{a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2});
     }
   sea = T::Mesh(T::BufferGeometry(pos, idx), T::ShaderMaterial(vertex, fragment, u, {.side = T::DoubleSide}));
   sea->frustumCulled = false;

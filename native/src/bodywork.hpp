@@ -1,7 +1,7 @@
 #pragma once
 // Port of bodywork.js: car bodies made from a list of cross-sections, smooth
 // enough to carry a clear coat.
-#include "../engine/three.hpp"
+#include "../engine/graphics.hpp"
 
 struct CarSpec {
   double floor = 0, hub = 0, radius = 0;

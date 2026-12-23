@@ -113,13 +113,13 @@ int shopStyle(double avenue, double z, double side) {
   if (avenue == 120 && region == Region::uk)
     for (auto& h : high)
       if (h.z == z && h.side == side) return named(h.name);
-  const double row = std::floor(z / 120) * 3 + js::round((around(z, 120) - 30) / 30);
+  const double row = std::floor(z / 120) * 3 + util::round((around(z, 120) - 30) / 30);
   // A few more jewelers, spread over the city.
   if (around(row * 5 + avenue / 120 * 3 + (side == 1 ? 2 : 0), 19) == 4) return JEWELER;
   const double kind = around(row * 7 + avenue / 120 * 5 + (side == 1 ? 3 : 0), 17);
   if (kind == 6 || kind == 13) return FLATS;
   if (kind == 9) return BAR;
-  return stalls[size_t(around(row * 3 + js::round(avenue / 120) * 5 + (side == 1 ? 4 : 0), double(stalls.size())))];
+  return stalls[size_t(around(row * 3 + util::round(avenue / 120) * 5 + (side == 1 ? 4 : 0), double(stalls.size())))];
 }
 const Door* nearestShop(const std::vector<Door>& shops, P pos, int style) {
   const Door* best = nullptr;

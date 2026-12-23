@@ -98,12 +98,12 @@ Fittings fittings() {
   std::vector<T::Geometry> bright{boxAt(0.53, 0.125, 0.025, 0, 0.378, -2.394), boxAt(0.842, 0.018, 0.022, 0, 0.671, -2.4), tube(0.063, 0.025, 0, 0.579, -2.407, 24, 'z')};
   for (int i = -2; i <= 2; i++) bright.push_back(boxAt(0.79, 0.008, 0.016, 0, 0.567 + i * 0.033, -2.396));
   for (double s : Each{-1, 1}) {
-    js::append(dark, std::vector{boxAt(0.094, 0.089, 0.2, s * 0.432, 1.637, 0.135), boxAt(0.042, 0.044, 1.68, s * 0.565, 1.566, 0.64), boxAt(0.4, 0.145, 0.102, s * 0.6, 0.665, -2.336),
+    util::append(dark, std::vector{boxAt(0.094, 0.089, 0.2, s * 0.432, 1.637, 0.135), boxAt(0.042, 0.044, 1.68, s * 0.565, 1.566, 0.64), boxAt(0.4, 0.145, 0.102, s * 0.6, 0.665, -2.336),
                                  boxAt(0.44, 0.164, 0.071, s * 0.619, 0.87, 2.33), boxAt(0.264, 0.132, 0.069, s * 0.655, 0.363, -2.352), boxAt(0.045, 0.074, 2, s * 0.911, 0.225, 0),
                                  boxAt(0.038, 0.052, 0.26, s * 0.942, 1.035, -0.61)});
     for (double z : Each{-0.03, 0.846}) dark.push_back(boxAt(0.025, 0.038, 0.169, s * 0.94, 0.818, z));
     for (double z : interceptor.arches) dark.push_back(T::TorusGeometry(0.383, 0.025, 7, 30, PI).rotateY(PI / 2).translate(s * 0.922, 0.33, z));
-    js::append(bright, std::vector{tube(0.05, 0.028, s * 0.614, 0.667, -2.399, 18, 'z'), tube(0.051, 0.11, s * 0.637, 0.219, 2.356, 16, 'z'), boxAt(0.155, 0.019, 0.028, s * 0.94, 0.827, -0.032)});
+    util::append(bright, std::vector{tube(0.05, 0.028, s * 0.614, 0.667, -2.399, 18, 'z'), tube(0.051, 0.11, s * 0.637, 0.219, 2.356, 16, 'z'), boxAt(0.155, 0.019, 0.028, s * 0.94, 0.827, -0.032)});
   }
   return {dark, merge(bright), wheel(0.33, 0.233, 12).rim};
 }

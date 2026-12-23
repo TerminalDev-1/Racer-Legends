@@ -1,7 +1,7 @@
 #pragma once
 // Port of river.js: where the water is, what stands in it, and the ways in and
 // out. Drawing, driving, boating and the police all read it from here.
-#include "../engine/js.hpp"
+#include "../engine/util.hpp"
 #include <optional>
 
 constexpr double WATER = -2.6, // how far the surface lies below the street

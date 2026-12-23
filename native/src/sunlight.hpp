@@ -2,7 +2,7 @@
 // Port of sunlight.js. Shadows from the sun in three layers: a very sharp one
 // for faces, hands and wheels right around the player, one for the street and a
 // wide one for the rest of the city. The shaders fade from one into the next.
-#include "../engine/three.hpp"
+#include "../engine/graphics.hpp"
 
 struct Sunlight {
   explicit Sunlight(T::Scene& scene);

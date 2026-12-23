@@ -1,6 +1,6 @@
 #pragma once
 // Port of water.js: the river, from above and from below.
-#include "../engine/three.hpp"
+#include "../engine/graphics.hpp"
 
 struct Ocean {
   T::Ref<double> clock = T::ref(0.0), light = T::ref(1.0), rough = T::ref(0.0), rain = T::ref(0.0), haze = T::ref(0.003);

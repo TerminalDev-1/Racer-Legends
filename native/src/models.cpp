@@ -28,7 +28,7 @@ const Model& steal(const std::string& kind, int color) {
       {"suv", "fenland", "SUV", {.wheel = {0.33, 0.24, 6}, .rim = 0x8b9094, .lamps = "wide", .tail = "stack", .grille = "plain"}},
       {"van", "van", "van", {.wheel = {0.33, 0.23, 6}, .rim = 0x8b9094, .lamps = "wide", .tail = "stack", .grille = "plain"}},
   };
-  const Shape* shape = js::find(shapes, [&](auto& s) { return s.kind == kind; });
+  const Shape* shape = util::find(shapes, [&](auto& s) { return s.kind == kind; });
   if (!shape) shape = &shapes[0];
   stolen = modelOf(shape->like);
   stolen.id = "stolen";
