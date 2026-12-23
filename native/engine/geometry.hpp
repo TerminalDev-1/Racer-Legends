@@ -55,6 +55,7 @@ Geometry PlaneGeometry(double w = 1, double h = 1, int sw = 1, int sh = 1);
 Geometry CylinderGeometry(double top = 1, double bottom = 1, double height = 1, int radial = 32, int rows = 1, bool open = false, double start = 0, double sweep = 2 * PI);
 Geometry ConeGeometry(double radius = 1, double height = 1, int radial = 32, int rows = 1, bool open = false);
 Geometry SphereGeometry(double r = 1, int w = 32, int h = 16, double phi = 0, double phiSweep = 2 * PI, double theta = 0, double thetaSweep = PI);
+Geometry OctahedronGeometry(double r = 1); // with flat faces
 Geometry CapsuleGeometry(double r = 1, double height = 1, int cap = 4, int radial = 8);
 Geometry TorusGeometry(double r = 1, double tube = 0.4, int radial = 12, int tubular = 48, double arc = 2 * PI);
 Geometry CircleGeometry(double r = 1, int segments = 32, double start = 0, double sweep = 2 * PI);

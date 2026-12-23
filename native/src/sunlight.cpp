@@ -4,6 +4,10 @@ constexpr double CLOSE = 11, STREET = 46, WIDE = 235; // half the width of each 
 static const double halves[3] = {CLOSE, STREET, WIDE}, reach[3] = {120, 120, 420}, ends[3] = {260, 260, 900};
 Sunlight::Sunlight(T::Scene& scene) {
   scene.shadows = true;
+  wake();
+}
+void Sunlight::wake() {
+  turn = 0;
   for (int i = 0; i < 3; i++) {
     auto& c = T::renderer.cascades[i];
     c.normalBias = util::one({0.007, 0.027, 0.16}, i);

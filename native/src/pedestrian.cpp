@@ -123,6 +123,7 @@ Pedestrian::Pedestrian(const T::Object3D& s, const Who& person, double keen, con
     : rig(puppet(person.woman)), scene(s), who(person), police(outfit == "police"), booted(person.shoes.part == "boot"), seed(util::random() * 10) {
   const Stuff& k = stuff();
   const auto &root = rig.root, &head = rig.head, &body = rig.body;
+  root->name = "person"; // whose joints move, see Room::settle
   scene->add(root);
   // Women are a little shorter. Their shoulders are narrower as it is.
   root->scale.setScalar((who.woman ? 0.945 : 1) * who.tall);

@@ -200,8 +200,10 @@ Geometry CylinderGeometry(double top, double bottom, double height, int radial, 
       push(g->uv, c * 0.5 + 0.5, s * 0.5 * sign + 0.5);
     }
     for (unsigned x = 0; x < unsigned(radial); x++)
-      if (up) g->index.insert(g->index.end(), {rim + x, rim + x + 1, center + x});
-      else g->index.insert(g->index.end(), {rim + x + 1, rim + x, center + x});
+      if (up)
+        g->index.insert(g->index.end(), {rim + x, rim + x + 1, center + x});
+      else
+        g->index.insert(g->index.end(), {rim + x + 1, rim + x, center + x});
     g->groups.push_back({from, int(g->index.size()) - from, up ? 1 : 2});
   };
   if (!open) {
@@ -264,7 +266,8 @@ Geometry TorusGeometry(double r, double tube, int radial, int tubular, double ar
   for (int j = 0; j <= radial; j++)
     for (int i = 0; i <= tubular; i++) {
       const double u = double(i) / tubular * arc, v = double(j) / radial * 2 * PI;
-      const Vector3 p{(r + tube * std::cos(v)) * std::cos(u), (r + tube * std::cos(v)) * std::sin(u), tube * std::sin(v)}, n = (p - Vector3{r * std::cos(u), r * std::sin(u), 0}).normalize();
+      const Vector3 p{(r + tube * std::cos(v)) * std::cos(u), (r + tube * std::cos(v)) * std::sin(u), tube * std::sin(v)},
+          n = (p - Vector3{r * std::cos(u), r * std::sin(u), 0}).normalize();
       push(g->position, p.x, p.y, p.z);
       push(g->normal, n.x, n.y, n.z);
       push(g->uv, double(i) / tubular, double(j) / radial);
@@ -274,6 +277,20 @@ Geometry TorusGeometry(double r, double tube, int radial, int tubular, double ar
       const unsigned w = unsigned(tubular) + 1, a = w * unsigned(j) + unsigned(i) - 1, b = w * unsigned(j - 1) + unsigned(i) - 1;
       g->index.insert(g->index.end(), {a, b, a + 1, b, b + 1, a + 1});
     }
+  return g;
+}
+Geometry OctahedronGeometry(double r) {
+  Geometry g = fresh();
+  for (int i = 0; i < 8; i++) {
+    const double x = i & 1 ? -1 : 1, y = i & 2 ? -1 : 1, z = i & 4 ? -1 : 1, n = 1 / std::sqrt(3.);
+    const bool back = x * y * z < 0;
+    const Vector3 corners[3] = {{x * r, 0, 0}, {0, back ? 0 : y * r, back ? z * r : 0}, {0, back ? y * r : 0, back ? 0 : z * r}};
+    for (auto& c : corners) {
+      for (const double v : {c.x, c.y, c.z}) g->position.push_back(float(v));
+      for (const double v : {x * n, y * n, z * n}) g->normal.push_back(float(v));
+      g->uv.push_back(0), g->uv.push_back(0);
+    }
+  }
   return g;
 }
 Geometry CircleGeometry(double r, int segments, double start, double sweep) {
@@ -398,8 +415,8 @@ vector<unsigned> triangulate(const vector<Vector2>& p, const vector<int>& holes)
       if (cross(p[a], p[b], p[c]) <= 1e-14) continue;
       bool ear = true;
       for (unsigned k : ring)
-        if (k != a && k != b && k != c && cross(p[a], p[b], p[k]) >= 0 && cross(p[b], p[c], p[k]) >= 0 && cross(p[c], p[a], p[k]) >= 0 && p[k].distanceTo(p[a]) > 1e-9 && p[k].distanceTo(p[b]) > 1e-9 &&
-            p[k].distanceTo(p[c]) > 1e-9) {
+        if (k != a && k != b && k != c && cross(p[a], p[b], p[k]) >= 0 && cross(p[b], p[c], p[k]) >= 0 && cross(p[c], p[a], p[k]) >= 0 && p[k].distanceTo(p[a]) > 1e-9 &&
+            p[k].distanceTo(p[b]) > 1e-9 && p[k].distanceTo(p[c]) > 1e-9) {
           ear = false;
           break;
         }
@@ -558,10 +575,13 @@ Vector3 CatmullRomCurve3::getPoint(double t) const {
   const double p = (n - (closed ? 0 : 1)) * t;
   int k = int(std::floor(p));
   double w = p - k;
-  if (closed) k += k > 0 ? 0 : (std::abs(k) / n + 1) * n;
-  else if (w == 0 && k == n - 1) k = n - 2, w = 1;
+  if (closed)
+    k += k > 0 ? 0 : (std::abs(k) / n + 1) * n;
+  else if (w == 0 && k == n - 1)
+    k = n - 2, w = 1;
   auto at = [&](int i) { return points[size_t(((i % n) + n) % n)]; };
-  const Vector3 b = at(k), c = at(k + 1), a = closed || k > 0 ? at(k - 1) : points[0] * 2 - points[1], d = closed || k + 2 < n ? at(k + 2) : points[size_t(n) - 1] * 2 - points[size_t(n) - 2];
+  const Vector3 b = at(k), c = at(k + 1), a = closed || k > 0 ? at(k - 1) : points[0] * 2 - points[1],
+                d = closed || k + 2 < n ? at(k + 2) : points[size_t(n) - 1] * 2 - points[size_t(n) - 2];
   double d0 = std::pow(a.distanceTo(b), 0.5), d1 = std::pow(b.distanceTo(c), 0.5), d2 = std::pow(c.distanceTo(d), 0.5);
   if (d1 < 1e-4) d1 = 1;
   if (d0 < 1e-4) d0 = d1;

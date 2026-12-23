@@ -35,7 +35,19 @@ struct Situation {
   std::string ears, heard; // what the microphone is doing, and what was understood
   double level = 0;        // how loud it is, from 0 to 1
   double black = 0;        // how dark it is, and what it says in the dark
-  std::string night;
+  std::string night, subtitle;
+  std::string hint;     // what F does here
+  std::string place;    // the name of the building they are in
+  bool indoors = false; // with a way out
+  // A car or a computer that somebody is standing next to.
+  struct Card {
+    std::string title, kind, tag, about, note, button;
+    bool mine = false, can = false;
+    std::vector<std::pair<std::string, double>> bars;
+    std::vector<int> colors;
+    int chosen = -1;
+  };
+  std::optional<Card> card;
 };
 // The sign for the microphone.
 void mike(Canvas& c, double x, double y, double size, const std::string& color);
@@ -60,13 +72,20 @@ struct Hud {
             const Situation& now);
   // The option of the desk at this point of the screen, or -1.
   int press(double x, double y) const;
+  // Any other button: F, O for the way out, and x, g and c on a card, to close
+  // it, to go ahead, and for a colour.
+  struct Hit {
+    char kind;
+    int index;
+  };
+  std::optional<Hit> hit(double x, double y) const;
 
 private:
   Chart chart;
   Orb orb;
   Piece caption{400, 80}, ears{212, 70}, loud{212, 10, 0};
   Piece ring{200, 200}, needle{8, 90, 8}, cap{140, 140, 14}, sign{64, 64, 24}, lights{64, 70, 24}, wear{52, 89, 30}, purse{200, 60}, notice{400, 40, 30};
-  Piece banner{400, 50}, alert{400, 44}, target{250, 150}, desk{520, 200}, help{600, 40, 20}, red{64, 1, 0}, blue{64, 1, 0}, black{1, 1, 0}, night{600, 60, 10}, pause{300, 90};
+  Piece banner{400, 50}, alert{400, 44}, target{250, 150}, desk{520, 200}, help{600, 40, 20}, red{64, 1, 0}, blue{64, 1, 0}, black{1, 1, 0}, night{600, 84, 10}, pause{300, 90};
   std::string message, last;
   double left = 0, shown = 0, seconds = 0;
   struct Spot {
@@ -74,6 +93,9 @@ private:
   };
   std::vector<Spot> spots; // of the desk's options
   std::optional<Spot> chancePlace;
+  std::vector<std::pair<Spot, Hit>> hits;
+  Piece prompt{400, 47}, way{118, 39}, offer{390, 300}, close{36, 36};
+  void counter(double gap, const Situation& now);
   void speech(double top, double left, double right, const Situation& now);
   double taken = 0; // how wide the money slab is
   // `side` is where the things next to the dial begin.

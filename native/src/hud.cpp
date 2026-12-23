@@ -78,7 +78,7 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
     red.stretch(0, 0, screen.w * 0.17, screen.h, glow);
     blue.stretch(screen.w * 0.83, 0, screen.w * 0.17, screen.h, glow);
   }
-  chart.draw(me, seconds, nav, marks, "", gap);
+  chart.draw(me, seconds, nav, marks, now.place, gap);
   if (!now.ears.empty()) {
     Canvas ruler(1, 1);
     ruler.font = "600 14px Barlow";
@@ -312,6 +312,7 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
   });
   purse.show(gap, gap);
   report(gap, side, now);
+  counter(gap, now);
 
   left -= dt;
   shown = util::clamp(shown + (left > 0 ? dt : -dt) * 4, 0, 1);
@@ -339,11 +340,14 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
     black.draw("", [&](Canvas& c) { c.fillStyle = "#05080a", c.fillRect(-1, -1, 4, 4); });
     black.stretch(0, 0, screen.w, screen.h, now.black);
     if (now.black > 0.9 && !now.night.empty()) {
-      night.draw(now.night, [&](Canvas& c) {
+      night.draw(now.night + "|" + now.subtitle, [&](Canvas& c) {
         c.font = "700 34px \"Barlow Condensed\"";
         c.fillStyle = "#ffffff";
         c.textAlign = "center";
         c.fillText(now.night, 300, 42, 590);
+        c.font = "600 16px Barlow";
+        c.fillStyle = "#ffffffb0";
+        c.fillText(now.subtitle, 300, 72, 590);
       });
       night.show(screen.w / 2 - 300, screen.h / 2 - 30, util::clamp((now.black - 0.9) * 10, 0, 1));
     }

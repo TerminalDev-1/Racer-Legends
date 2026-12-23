@@ -43,9 +43,9 @@ int main(int argc, char** argv) {
   const P me{0, 0, 0}, near{4, -6, 0};
   {
     EngineSound e;
-    save(to, "idle", listen(3, [&](double) { e.update(0, false, false, 0, 1, false); }));
-    save(to, "engine", listen(8, [&](double t) { e.update(t * 40, true, false, 0, 1, false); }));
-    save(to, "electric", listen(5, [&](double t) { e.update(t * 40, true, false, 0, 2.1, true); }));
+    save(to, "idle", listen(3, [&](double) { e.update(0, false, false, false, 0, 1, false); }));
+    save(to, "engine", listen(8, [&](double t) { e.update(t * 40, true, false, false, 0, 1, false); }));
+    save(to, "electric", listen(5, [&](double t) { e.update(t * 40, true, false, false, 0, 2.1, true); }));
   }
   {
     WeatherSound w;

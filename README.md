@@ -315,7 +315,7 @@ Flicker between close surfaces (the clock faces, house paths and drives) is avoi
 
 ## The desktop version
 
-`native/` holds a translation of the game into C++ without any graphics library. It is unfinished: the menu, all five lives, traffic, the police and City Chase work, there are people on the pavements, and you can get out and walk around. Ara works too: she drives you to every place on the map, takes orders in plain words and chats with the same language model and voice. Press B to talk to her. No doors open yet. [native/README.md](native/README.md) says how to build it, how fast it is and what is left.
+`native/` holds a translation of the game into C++ without any graphics library. It is unfinished: the menu, all five lives, traffic, the police and City Chase work, there are people on the pavements, and you can get out and walk around. Ara works too: she drives you to every place on the map, takes orders in plain words and chats with the same language model and voice. Press B to talk to her. Shops, pubs, the car showroom and your home are open, so you can work, buy cars and sleep; robberies, court and flying are still to come. [native/README.md](native/README.md) says how to build it, how fast it is and what is left.
 
 ## License
 

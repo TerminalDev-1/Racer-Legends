@@ -52,6 +52,83 @@ static T::Tex cube() {
   t->format = T::Texture::half;
   return t;
 }
+// A picture in all six directions from the middle of a scene.
+static void photograph(T::Scene& stage, const T::Tex& raw, const std::shared_ptr<T::Target>* faces) {
+  static const T::Vector3 ways[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+  for (int i = 0; i < 6; i++) {
+    T::Camera c;
+    c.fov = 90;
+    c.near = 1;
+    c.far = 1000;
+    c.up = i == 2 ? T::Vector3{0, 0, 1} : i == 3 ? T::Vector3{0, 0, -1} : T::Vector3{0, -1, 0};
+    c.lookAt(ways[i]);
+    c.updateProjectionMatrix();
+    c.updateMatrixWorld();
+    T::renderer.render(stage, c, faces[i].get());
+  }
+  raw->use(5);
+  glGenerateMipmap(GL_TEXTURE_CUBE_MAP);
+}
+// The same, rougher with every level. The last one holds what a matt surface
+// gathers from all sides.
+static void soften(const T::Tex& raw, const std::shared_ptr<T::Target> levels[6][6]) {
+  static const auto source = T::ref<T::Tex>({});
+  static const auto side = T::ref(0.0), rough = T::ref(0.0);
+  static const T::Mat blur = T::ShaderMaterial("varying vec2 st;void main(){st=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}", gather,
+                                               {{"source", source}, {"side", side}, {"rough", rough}}, {.depthWrite = false, .depthTest = false, .fog = false});
+  source->value = raw;
+  for (int level = 0; level < 6; level++)
+    for (int i = 0; i < 6; i++) {
+      side->value = i;
+      rough->value = level == 5 ? 2 : level / 4.0;
+      T::renderer.pass(blur, levels[level][i].get());
+    }
+}
+T::Tex roomLight() {
+  static T::Tex soft;
+  if (soft) return soft;
+  const T::Tex raw = cube();
+  soft = cube();
+  T::Scene stage;
+  stage.environmentIntensity = 0;
+  const auto unit = T::BoxGeometry();
+  const auto put = [&](const T::Mat& m, double x, double y, double z, double w, double h, double d, double turn = 0) {
+    const auto o = T::Mesh(unit, m);
+    o->position.set(x, y - 3.5, z);
+    o->rotation.y = turn;
+    o->scale.set(w, h, d);
+    stage.add(o);
+  };
+  const auto lamp = std::make_shared<T::Lamp>();
+  lamp->position.set(0.418, 12.699, 0.3);
+  lamp->intensity = 900;
+  lamp->distance = 28;
+  stage.lamps.push_back(lamp);
+  const auto white = T::MeshStandardMaterial({});
+  put(T::MeshStandardMaterial({.side = T::BackSide}), -0.757, 13.219, 0.717, 31.713, 28.305, 28.591);
+  put(white, -10.906, 2.009, 1.846, 2.328, 7.905, 4.651, -0.195);
+  put(white, -5.607, -0.754, -0.758, 1.97, 1.534, 3.955, 0.994);
+  put(white, 6.167, 0.857, 7.803, 3.927, 6.285, 3.687, 0.561);
+  put(white, -2.017, 0.018, 6.124, 2.002, 4.566, 2.064, 0.333);
+  put(white, 2.291, -0.756, -2.621, 1.546, 1.552, 1.496, -0.286);
+  put(white, -2.193, -0.369, -5.547, 3.875, 3.487, 2.986, 0.516);
+  const auto glow = [](double power) { return T::MeshBasicMaterial({.color = T::Color(power, power, power)}); };
+  put(glow(50), -16.116, 14.37, 8.208, 0.1, 2.428, 2.739);
+  put(glow(50), -16.109, 18.021, -8.207, 0.1, 2.425, 2.751);
+  put(glow(17), 14.904, 12.198, -1.832, 0.15, 4.265, 6.331);
+  put(glow(43), -0.462, 8.89, 14.52, 4.38, 5.441, 0.088);
+  put(glow(20), 3.235, 11.486, -12.541, 2.5, 2, 0.1);
+  put(glow(100), 0, 20, 0, 1, 0.1, 1);
+  stage.root->updateMatrixWorld();
+  std::shared_ptr<T::Target> faces[6], levels[6][6];
+  for (int i = 0; i < 6; i++) {
+    faces[i] = std::make_shared<T::Target>(raw, i, 0, true);
+    for (int level = 0; level < 6; level++) levels[level][i] = std::make_shared<T::Target>(soft, i, level);
+  }
+  photograph(stage, raw, faces);
+  soften(raw, levels);
+  return soft;
+}
 Skylight::Skylight(T::Scene& s, const Atmosphere& sky) : scene(s), u(sky.uniforms), raw(cube()) {
   blurred[0] = cube(), blurred[1] = cube();
   auto dome = T::Mesh(T::SphereGeometry(900, 32, 16), sky.dome->material());
@@ -80,8 +157,6 @@ Skylight::Skylight(T::Scene& s, const Atmosphere& sky) : scene(s), u(sky.uniform
     for (int k = 0; k < 2; k++)
       for (int level = 0; level < 6; level++) levels[k][level][i] = std::make_shared<T::Target>(blurred[k], i, level);
   }
-  blur = T::ShaderMaterial("varying vec2 st;void main(){st=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}", gather, {{"source", source}, {"side", side}, {"rough", rough}}, {.depthWrite = false, .depthTest = false, .fog = false});
-  source->value = raw;
 }
 void Skylight::update(double seconds) {
   const double now[4] = {u.day->value, u.warm->value, u.cover->value, u.mist->value};
@@ -97,28 +172,9 @@ void Skylight::update(double seconds) {
   walls->color = T::Color(0.2 + warm * 0.12, 0.19, 0.18).multiplyScalar(0.1 + day * (1 - cover * 0.4)).add(T::Color(0.34, 0.24, 0.13).multiplyScalar(lamps));
   // The directional light already stands for the disc.
   u.disc->value = 0.1;
-  static const T::Vector3 ways[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-  for (int i = 0; i < 6; i++) {
-    T::Camera c;
-    c.fov = 90;
-    c.near = 1;
-    c.far = 1000;
-    c.up = i == 2 ? T::Vector3{0, 0, 1} : i == 3 ? T::Vector3{0, 0, -1} : T::Vector3{0, -1, 0};
-    c.lookAt(ways[i]);
-    c.updateProjectionMatrix();
-    c.updateMatrixWorld();
-    T::renderer.render(stage, c, faces[i].get());
-  }
+  photograph(stage, raw, faces);
   u.disc->value = 1;
-  raw->use(5);
-  glGenerateMipmap(GL_TEXTURE_CUBE_MAP);
   take ^= 1;
-  // The last level holds what a matt surface gathers from all sides.
-  for (int level = 0; level < 6; level++)
-    for (int i = 0; i < 6; i++) {
-      side->value = i;
-      rough->value = level == 5 ? 2 : level / 4.0;
-      T::renderer.pass(blur, levels[take][level][i].get());
-    }
+  soften(raw, levels[take]);
   scene.environment = blurred[take];
 }

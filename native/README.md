@@ -1,6 +1,6 @@
 # Racer Legends in C++
 
-A translation of the browser game into a native Windows program. It has the menu, all five lives, traffic, the police and people on the street. You can get out of the car and walk, run and jump around the city. Ara, the assistant on your phone, understands what you type, drives you wherever you want and answers with a real language model and voice that run on your own computer. It is unfinished: no doors open yet, so a shift cannot be worked.
+A translation of the browser game into a native Windows program. It has the menu, all five lives, traffic, the police and people on the street. You can get out of the car and walk, run and jump around the city. Ara, the assistant on your phone, understands what you type, drives you wherever you want and answers with a real language model and voice that run on your own computer. Shops, pubs, the car showroom, the computer stores and your own home are open: work a shift, buy a car or sleep until morning. It is unfinished: there are no robberies, court cases or flights yet.
 
 Graphics and sound use no libraries, only what Windows already has: a window from Win32 and OpenGL 3.3 from the graphics driver. The fonts and the sculpted people are inside the program, so `racer.exe` is a single file of about 19 MB.
 
@@ -22,11 +22,13 @@ native/build/racer.exe
 | --- | --- |
 | W A S D or the arrows | Drive, brake, steer, and reverse once you have stopped |
 | F or E | Get out of the car once it has stopped, and back in next to it |
+| F, on foot | Go through a door, and use what you are standing at |
+| 1 to 3, or click | At work: hand over what the customer asked for |
 | W A S D or the arrows, on foot | Walk, which becomes a run away from the car, step back, turn |
 | Space, on foot | Jump |
 | V | From behind, or from the driver's seat or your own eyes |
 | Drag with the mouse | Look around |
-| Esc | Close the phone, or the menu to pick another life |
+| Esc | Close the phone or the card you are looking at, or the menu to pick another life |
 | G | Phone: maps, jobs, wallet and your cars |
 | N | Ara. Type what you want, then Enter. Enter on its own, or the microphone button, asks out loud |
 | B | Microphone on or off, to talk while you drive |
@@ -70,6 +72,7 @@ Everything is saved in `Saved Games\Racer Legends` in your user folder. It is se
 | `--forward`, `--turn 0.3` | Hold the accelerator or the wheel, for tests |
 | `--menu 1` to `--menu 5` | The menu with that life picked, for pictures |
 | `--press 30Q`, `--press 60#1` | Press a letter or a number in that frame, for pictures. `30_` is the space bar |
+| `--enter 101`, `--stand x z` | Start inside the nearest place of that kind, by its number in `career.hpp` (99 is the pub), and at that spot in there |
 | `--page maps` | The phone open on that page: home, maps, jobs, wallet, cars or nova |
 | `--say 30 "go to the marina"` | Something for Ara, in that frame |
 | `--talk` | With `--shot`: wake up her language model, voice and hearing as well |
@@ -80,7 +83,7 @@ Everything is saved in `Saved Games\Racer Legends` in your user folder. It is se
 
 ## Layout
 
-- `src/` has one file for each JavaScript file, with the same name. `game` and `main` share `main.js`, `alerts` is the part of `hud.css` about the police, `ledger` is the money and the garage, and `orders` is the part of `main.js` and `life.js` that carries out what Ara is told. `ara` is her half of `apps.js`; `thinking` runs the language model for her and everybody else, and `voices` lets them speak. `src/glsl/` holds the shaders, copied from the original by `tools/glsl.mjs`.
+- `src/` has one file for each JavaScript file, with the same name. `game` and `main` share `main.js`, `alerts` is the part of `hud.css` about the police, `ledger` is the money and the garage, and `orders` is the part of `main.js` and `life.js` that carries out what Ara is told. `life` is what happens at doors and indoors, `counter` draws the prompts and cards for it, and `room` is what all the rooms share. `ara` is her half of `apps.js`; `thinking` runs the language model for her and everybody else, and `voices` lets them speak. `src/glsl/` holds the shaders, copied from the original by `tools/glsl.mjs`.
 - `engine/` does what three.js and the browser did: maths, shapes, the renderer, a 2D canvas, fonts, sound, the language model (`language`), the voice model (`voice`), the listening model (`ear`), both of them on top of `neural`, and in `panel` the materials of `shell.css`.
 - `platform/` is all that talks to Windows. A second one, on top of Raylib, is planned.
 - `tests/golden` asks the original and the port the same questions about the map, routes and collisions, and compares the answers:
@@ -121,6 +124,15 @@ native/build/orders.exe uk orders
 
 331 checks in four countries, none wrong.
 
+- `tests/doors` walks into one of every kind of place, checks that everything in there can be reached on foot, works a shift in every shop, buys a car and a computer, and goes to bed:
+
+```
+cmake --build native/build --target doors
+native/build/doors.exe uk
+```
+
+393 checks in four countries, none wrong.
+
 - `tests/talk` asks the original and the port what they make of the same sentences, about 7,000 per country, none wrong:
 
 ```
@@ -143,19 +155,19 @@ Measured on a Ryzen 5 8640HS with Radeon 760M graphics, in a 1440 by 810 window,
 
 ## Progress
 
-74 of 145 files are finished, about 18,500 of 42,000 lines.
+84 of 145 files are finished, about 21,300 of 42,000 lines.
 
-**Finished:** asphalt, billboard, bodywork, cabin, car, career, casebook, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, copilot, countryside, crowd, damage, directions, districts, docket, effects, engine, environment, eye, fabric, facade, footpath, gears, grass, greenery, houses, intent, interceptor, landmarks, lobby, locomotion, menu, microphone, minds, mirrors, mode, movement, navigation, network, patrolcar, pedestrian, people, phone, quarter, rain, rig, river, rules, sirens, sites, speech, speedway, storm, sunlight, terrain, traffic, umbrella, venues, voices, wardrobe, water, waterfront, weather, world, wreck
+**Finished:** asphalt, billboard, bodywork, cabin, car, cardesk, career, casebook, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, computers, copilot, countryside, crowd, damage, directions, districts, docket, effects, engine, environment, eye, fabric, facade, flat, footpath, gears, grass, greenery, home, houses, intent, interceptor, interior, jeweler, landmarks, lobby, locomotion, menu, microphone, minds, mirrors, mode, movement, navigation, network, patrolcar, pedestrian, people, phone, pub, quarter, rain, rig, river, rules, showroom, sirens, sites, speech, speedway, stock, storm, sunlight, techstore, terrain, traffic, umbrella, venues, voices, wardrobe, water, waterfront, weather, world, wreck
 
-**Partly:** main (everything about driving and walking), patrol, beat and duty (everything that happens from inside a car: officers do not get out, and arrests happen behind a black screen), apps (Ara, maps, jobs, wallet and cars), roast (the billboard). `hud` and `alerts` draw what `hud.css` lays out for a driver.
+**Partly:** main (everything about driving and walking), life (doors, shifts, shopping and home), patrol, beat and duty (everything that happens from inside a car: officers do not get out, and arrests happen behind a black screen), apps (Ara, maps, jobs, wallet and cars), roast (the billboard). `hud` and `alerts` draw what `hud.css` lays out for a driver.
 
 **Left**
 
 - On the road: streetcars, spotlight, cops, detour, motorbike, ambulance, rescue
 - People: strangers, gossip
-- On foot and indoors: passage, interior, flat, home, pub, jeweler, techstore, showroom, computers, station, hideout, jail, courtroom, studio
+- On foot and indoors: passage, station, hideout, jail, courtroom, studio
 - On the water and in the air: voyage, fleet, marine, terminal, travel, hangar, bushplane, flight, flight-sky, flight-materials
-- Lives and events: life, pullover, interview, summons, hearing, trial, escape, heist, chains, gunfire, ballistics, activities, events, broadcast, newsroom, stock, street, alley, placards
-- Screen: computer, minimap, cardesk, fit, warmup
+- Lives and events: pullover, interview, summons, hearing, trial, escape, heist, chains, gunfire, ballistics, activities, events, broadcast, newsroom, street, alley, placards
+- Screen: computer, minimap, fit, warmup
 
-There is no way to earn money except as a police officer, and no way to buy a car or fly to another country yet. `--region` picks the country.
+The television and the computer on your desk are blank, houses cannot be bought, and there is no way to fly to another country yet. `--region` picks the country.

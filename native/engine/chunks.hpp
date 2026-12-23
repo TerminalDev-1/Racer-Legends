@@ -9,8 +9,8 @@ layout(std140) uniform Frame{
  vec4 shadowLook[3]; // normal bias, bias, radius
  vec4 eyeAt;         // w: how many lamps
  vec4 sunColor,sunView,skyColor,groundColor,fogTint; // fogTint.w: density
- vec4 lampAt[8],lampColor[8],lampWay[8]; // at.w: reach, color.w: decay, way.w: cone
- vec4 lampEdge[8];
+ vec4 lampAt[12],lampColor[12],lampWay[12]; // at.w: reach, color.w: decay, way.w: cone
+ vec4 lampEdge[12];
  vec4 envLook;
 };
 #define cameraPosition eyeAt.xyz

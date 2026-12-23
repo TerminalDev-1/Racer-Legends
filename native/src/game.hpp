@@ -18,6 +18,7 @@
 #include "lobby.hpp"
 #include "menu.hpp"
 #include "phone.hpp"
+#include "room.hpp"
 #include "sirens.hpp"
 #include "storm.hpp"
 #include "world.hpp"
@@ -32,6 +33,8 @@ struct Options {
   std::vector<std::pair<int, Key>> presses;                                                // which key goes down in which frame
   std::vector<std::pair<int, std::string>> hears;                                          // recordings for the microphone
   std::vector<std::pair<int, std::string>> says;                                           // to Ara, and in which frame
+  int enter = -1;                                                                          // walk into the nearest place of this kind
+  double stand[2] = {UNSET, 0};                                                            // and go to this spot in there
   std::string page;                                                                        // of the phone, to look at
   bool talk = false;                                                                       // wake her up, even in a test
   bool forward = false, plain = false;                                                     // without the dashboard
@@ -51,8 +54,8 @@ struct Game {
   void type(unsigned letter);
   void wheel(double x, double y, double by);
   void click(double x, double y);
-  bool typing() const { return phone->typing; } // the keyboard is not for driving
-  bool busy() const { return phone->open; }     // Escape closes the phone first
+  bool typing() const { return phone->typing; }                 // the keyboard is not for driving
+  bool busy() const { return phone->open || card || ordering; } // Escape closes that first
   void browse(const std::string& page) { phone->show(page); }
   void tell(const std::string& text) { ara->submit(text); }
   void overhear(const std::string& text); // what somebody said to the microphone
@@ -132,7 +135,49 @@ private:
   Body body() const;
   // On duty with the siren on: the road belongs to the police car.
   bool pursuing() const { return beat && beat->urgent(); }
-  P here() const { return walker ? walker->at() : vehicle; }
+  P here() const { return shop ? outside.at() : walker ? walker->at() : vehicle; }
+  // Behind a door, in life.cpp. While the player is in there, `walker` walks
+  // about in the room and `outside` is where they came in.
+  std::map<std::string, Rooms> rooms;
+  std::optional<Door> shop;
+  Room* room = nullptr;
+  Walker outside;
+  T::Mat television;
+  int progress = 0, wanted = -1; // orders filled, and what the customer wants
+  bool ordering = false;
+  struct Shown {
+    const Model* car;
+    const Computer* computer;
+    int tint; // a colour they are only looking at
+  };
+  std::optional<Shown> card;
+  struct Fade { // the lift, or a night's sleep
+    std::string title, detail;
+    double seconds, t;
+    std::function<void()> then, after;
+  };
+  std::optional<Fade> fade;
+  std::string subtitle;
+  bool within = false; // the last picture was of a room
+  static std::string doorName(const Door& d);
+  Room& roomFor(int style);
+  void dim(const std::string& title, const std::string& detail, double seconds, std::function<void()> then, std::function<void()> after = {});
+  void fading(double dt);
+  void enter(const Door& target);
+  void leave();
+  void work();
+  void serve(int item);
+  void lookAt(const Chance& c);
+  void closeCard();
+  void choose();
+  void tint(int i);
+  void sleep();
+  void interact();
+  const Door* doorNear() const;
+  std::string hint() const;
+  void indoors(double dt);
+  void enact(const Hud::Hit& hit);
+  void inside(Situation& s) const;
   // Orders, in orders.cpp.
   Ara::Hands hands();
   Phone::Hands buttons();

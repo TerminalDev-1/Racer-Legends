@@ -20,6 +20,10 @@ struct Ledger {
   std::string region = "uk", drives, home; // home is a house, by its id
   std::vector<std::string> cars;
   std::map<std::string, int> paints;
+  std::vector<std::string> computers;
+  std::string computer;            // the one on the desk
+  std::vector<std::string> houses; // they own
+  int jacket = 0;
   struct Duty {
     int tickets = 0, arrests = 0, warnings = 0, complaints = 0, escaped = 0, calls = 0;
   } duty;
@@ -40,9 +44,13 @@ struct Ledger {
   double ticket(double amount, const std::string& title); // what was really paid
   void accept(int style);
   void cancel();
+  void finish(const std::string& role, double wage); // a shift
   bool forgive(const std::string& title);
   const Model& car() const { return modelOf(drives); }
   int color(const std::string& id) const; // of the paint
   void take(const std::string& id);
-  void next(); // the car after this one
+  void next();                // the car after this one
+  bool buy(const Model& car); // which is not the same as driving it
+  void live(const std::string& house);
+  bool buy(const std::string& computer, const std::string& name, double price);
 };

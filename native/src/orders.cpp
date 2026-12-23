@@ -74,6 +74,7 @@ void Game::perform(Order next) {
   const std::string mode = next.mode;
   auto is = [&](std::initializer_list<const char*> list) { return util::some(list, [&](const char* m) { return mode == m; }); };
   auto say = [&](const std::string& text) { hud.say(text); };
+  if (shop && is({"Navigate", "Enter", "Restart", "Park", "Landmark"})) leave();
   if (mode == "QueueStatus") return say(talk.queue.empty() ? "Nothing queued" : "Next · " + describe(talk.queue[0]) + " (" + std::to_string(talk.queue.size()) + " queued)");
   if (mode == "SpeedStatus") return say(whole(mph()) + " mph");
   if (mode == "UndoQueue") {
@@ -325,6 +326,9 @@ void Game::walkTo(const Door& door) {
 void Game::travel(int style, std::optional<P> close) {
   if (onDuty) return hud.say("Not while you are on duty");
   if (paused) return hud.say("Resume to travel");
+  if (fade) return;
+  if (shop && shop->style == style) return hud.say(style == HOME ? "You are home" : style > HOME ? "You are inside" : "Walk up to the counter");
+  leave();
   interrupt();
   talk.clear();
   keys.clear();
@@ -341,12 +345,15 @@ void Game::travel(int style, std::optional<P> close) {
 void Game::accept(int style, std::optional<P> close) {
   if (onDuty) return hud.say("You already have a job · You are on duty");
   ledger.accept(style);
+  progress = 0, wanted = -1;
+  ordering = false;
   travel(style, close);
 }
 bool Game::swap(const std::string& id) {
   if (id == ledger.drives) return true;
   const char* no = onDuty                                                          ? "The station only hands out this one"
                    : police->chasing() || !police->units.empty()                   ? "Not with the police after you"
+                   : shop                                                          ? "Step outside first"
                    : speed > 0.2 || motion || police->stage != Patrol::Stage::none ? "Stop the car first"
                                                                                    : nullptr;
   if (no) return hud.say(no), false;

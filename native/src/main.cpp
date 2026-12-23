@@ -67,6 +67,10 @@ static void read(int argc, char** argv) {
       options.says.push_back({std::atoi(next()), ""}), options.says.back().second = next();
     else if (a == "--hear") // a recording for the microphone, in that frame
       options.hears.push_back({std::atoi(next()), ""}), options.hears.back().second = next();
+    else if (a == "--enter") // a kind of shop, from its number in career.hpp, or 99 for the pub
+      options.enter = std::atoi(next());
+    else if (a == "--stand") // where in there
+      for (double& v : options.stand) v = std::atof(next());
     else if (a == "--page") // of the phone, open from the start
       options.page = next();
     else if (a == "--talk") // with the real model and the real voice

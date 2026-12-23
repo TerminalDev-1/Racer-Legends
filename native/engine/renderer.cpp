@@ -438,8 +438,8 @@ static void bind(Node& o) {
 
 // ---- Drawing ---------------------------------------------------------------------
 struct FrameData {
-  float projection[16], view[16], shadow[3][16], look[3][4], eye[4], sunColor[4], sunView[4], sky[4], ground[4], fog[4], lampAt[8][4], lampColor[8][4], lampWay[8][4],
-      lampEdge[8][4], env[4];
+  float projection[16], view[16], shadow[3][16], look[3][4], eye[4], sunColor[4], sunView[4], sky[4], ground[4], fog[4], lampAt[12][4], lampColor[12][4], lampWay[12][4],
+      lampEdge[12][4], env[4];
 };
 static GLuint frameBuffer = 0;
 static void put(float* to, const Matrix4& m) {
@@ -457,7 +457,7 @@ static void fill(Scene& s, const Vector3& eye, const Matrix4& view, const Matrix
   }
   int n = 0;
   for (auto& l : s.lamps) {
-    if (n == 8 || l->intensity <= 0) continue;
+    if (n == 12 || l->intensity <= 0) continue;
     put(f.lampAt[n], l->position.x, l->position.y, l->position.z, l->distance);
     put(f.lampColor[n], l->color.r * l->intensity, l->color.g * l->intensity, l->color.b * l->intensity, l->decay);
     put(f.lampWay[n], l->direction.x, l->direction.y, l->direction.z, l->angle > 0 ? std::cos(l->angle) : 0);

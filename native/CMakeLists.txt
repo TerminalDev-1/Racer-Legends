@@ -60,6 +60,11 @@ target_link_options(talk PRIVATE -static)
 add_executable(pronounce EXCLUDE_FROM_ALL tests/pronounce.cpp)
 target_link_libraries(pronounce PRIVATE game)
 target_link_options(pronounce PRIVATE -static)
+# Walks into every kind of building and does what can be done there.
+add_executable(doors EXCLUDE_FROM_ALL tests/doors.cpp platform/win32.cpp)
+target_link_libraries(doors PRIVATE game opengl32 gdi32 user32 ole32 shell32 uuid winmm)
+target_link_options(doors PRIVATE -static)
+
 # Gives Ara orders and checks that the car and the player do them.
 add_executable(orders EXCLUDE_FROM_ALL tests/orders.cpp platform/win32.cpp)
 target_link_libraries(orders PRIVATE game opengl32 gdi32 user32 ole32 shell32 uuid winmm)

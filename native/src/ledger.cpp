@@ -1,4 +1,5 @@
 #include "ledger.hpp"
+#include "houses.hpp"
 #include "world.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -50,8 +51,15 @@ Ledger Ledger::of(Mode m) {
   std::istringstream cars(n.text("cars"));
   for (std::string id; cars >> id;)
     if (modelOf(id).id == id) l.cars.push_back(id);
+  std::istringstream machines(n.text("computers"));
+  for (std::string id; machines >> id;) l.computers.push_back(id);
+  l.computer = n.text("computer");
   l.drives = n.text("drives");
   l.home = n.text("home");
+  std::istringstream owned(n.text("houses"));
+  for (std::string id; owned >> id;) l.houses.push_back(id);
+  if (l.houses.empty() && !l.home.empty()) l.houses.push_back(l.home);
+  l.jacket = int(n.number("jacket"));
   for (auto& [name, value] : n.all)
     if (name.rfind("paint-", 0) == 0) l.paints[name.substr(6)] = std::max(0, std::atoi(value.c_str()));
   auto count = [&](const char* name) { return int(n.number(std::string("duty-") + name)); };
@@ -68,8 +76,15 @@ void Ledger::save() const {
   std::string list;
   for (auto& id : cars) list += (list.empty() ? "" : " ") + id;
   n.put("cars", list);
+  list.clear();
+  for (auto& id : computers) list += (list.empty() ? "" : " ") + id;
+  if (!list.empty()) n.put("computers", list), n.put("computer", computer);
   n.put("drives", drives);
   n.put("home", home);
+  list.clear();
+  for (auto& id : houses) list += (list.empty() ? "" : " ") + id;
+  if (!list.empty()) n.put("houses", list);
+  n.put("jacket", jacket);
   for (auto& [id, color] : paints) n.put("paint-" + id, color);
   if (onDuty)
     for (auto [name, value] : {std::pair{"tickets", duty.tickets},
@@ -98,6 +113,8 @@ void Ledger::open() {
     drives = "vantor";
   }
   if (!util::has(cars, drives)) drives = cars[0];
+  // Kingston has houses, and everybody starts with a small one.
+  if (!STARTER.empty() && houses.empty()) houses = {STARTER}, home = STARTER;
   save();
 }
 static void transact(Ledger& l, const std::string& title, double amount) {
@@ -128,6 +145,14 @@ bool Ledger::forgive(const std::string& title) {
   return true;
 }
 void Ledger::accept(int style) { job = style, save(); }
+void Ledger::finish(const std::string& role, double wage) {
+  job = -1;
+  shifts++;
+  earn(role, wage);
+}
+void Ledger::live(const std::string& house) {
+  if (util::has(houses, house)) home = house, save();
+}
 void Ledger::cancel() { accept(-1); }
 int Ledger::color(const std::string& id) const {
   const auto& colors = modelOf(id).colors;
@@ -142,4 +167,17 @@ void Ledger::take(const std::string& id) {
 void Ledger::next() {
   for (size_t i = 0; i < cars.size(); i++)
     if (cars[i] == drives) return take(cars[(i + 1) % cars.size()]);
+}
+bool Ledger::buy(const Model& car) {
+  if (util::has(cars, car.id) || !pay(car.name, car.price)) return false;
+  cars.push_back(car.id);
+  save();
+  return true;
+}
+bool Ledger::buy(const std::string& id, const std::string& name, double price) {
+  if (util::has(computers, id) || !pay(name, price)) return false;
+  computers.push_back(id);
+  computer = id;
+  save();
+  return true;
 }
