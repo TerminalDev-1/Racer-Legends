@@ -4,7 +4,7 @@ Racer Legends is proprietary (see [LICENSE](LICENSE)). The components below belo
 
 ## Installed separately
 
-`npm ci`, `Voice setup.cmd` and `npm run model` download these. They are not part of this repository.
+`npm ci`, `Voice setup.cmd`, `npm run model` and `npm run hearing` download these. They are not part of this repository.
 
 | Component | License |
 | --- | --- |
@@ -13,7 +13,8 @@ Racer Legends is proprietary (see [LICENSE](LICENSE)). The components below belo
 | [Vite](https://github.com/vitejs/vite) | MIT |
 | [Barlow and Barlow Condensed](https://github.com/jpt/barlow), through Fontsource | SIL Open Font License 1.1 |
 | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and [Whisper](https://github.com/openai/whisper) | MIT |
-| [ONNX Runtime](https://github.com/microsoft/onnxruntime), which the C++ version loads for the voice | MIT |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime), which the C++ version loads for the voice and the hearing | MIT |
+| [Whisper base.en for ONNX](https://huggingface.co/onnx-community/whisper-base.en), the hearing of the C++ version | Apache 2.0 |
 | [Kokoro 82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX), the voices, and [kokoro-js](https://github.com/hexgrad/kokoro) | Apache 2.0 |
 | [LFM3 1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF), Liquid AI | See the license on the model page |
 

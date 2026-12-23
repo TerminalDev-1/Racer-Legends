@@ -8,56 +8,8 @@
 #include <stdexcept>
 #include <unordered_map>
 
-// ONNX Runtime hands out one long table of functions, always in this order.
-enum { MESSAGE = 2, WORLD = 3, SESSION = 7, RUN = 9, SETTINGS = 10, EFFORT = 23, THREADS = 24, WRAP = 49, CONTENT = 51, COUNT = 64, SHAPE = 65, MEMORY = 69 };
-enum { FREE_WORLD = 92, FREE_STATUS, FREE_MEMORY, FREE_SESSION, FREE_VALUE, FREE_SHAPE = 99, FREE_SETTINGS };
-constexpr uint32_t VERSION = 21; // of that table
-enum { FLOATS = 1, WHOLES = 7 };
-
-template <int INDEX, class... Values>
-void Voice::call(Values... values) {
-  check(((void* (*)(Values...))api[INDEX])(values...));
-}
-static void drop(const void* const* api, int index, void* what) {
-  if (what) ((void (*)(void*))api[index])(what);
-}
-void Voice::check(void* status) {
-  if (!status) return;
-  const std::string text = ((const char* (*)(const void*))api[MESSAGE])(status);
-  drop(api, FREE_STATUS, status);
-  throw std::runtime_error(text);
-}
-
-Voice::Voice(Find find, const std::string& library, const std::string& model, const std::string& voices, int threads) : folder(voices) {
-  struct Base {
-    const void* const* (*table)(uint32_t);
-    const char* (*version)();
-  };
-  const auto open = (const Base* (*)())find(library, "OrtGetApiBase");
-  if (!open) throw std::runtime_error("cannot open " + library);
-  api = open()->table(VERSION);
-  if (!api) throw std::runtime_error("ONNX Runtime is too old");
-  const std::filesystem::path path((const char8_t*)model.c_str());
-  if (!std::filesystem::exists(path)) throw std::runtime_error("no voice model at " + model);
-  try {
-    call<WORLD>(3 /* only errors */, "voice", &world);
-    call<SETTINGS>(&settings);
-    call<EFFORT>(settings, 99);
-    call<THREADS>(settings, threads);
-    call<SESSION>((const void*)world, path.c_str(), (const void*)settings, &session);
-    call<MEMORY>(1, 0, &memory);
-  } catch (...) {
-    drop(api, FREE_SETTINGS, settings);
-    drop(api, FREE_WORLD, world);
-    throw;
-  }
-}
-Voice::~Voice() {
-  drop(api, FREE_MEMORY, memory);
-  drop(api, FREE_SESSION, session);
-  drop(api, FREE_SETTINGS, settings);
-  drop(api, FREE_WORLD, world);
-}
+Voice::Voice(Neural::Find find, const std::string& library, const std::string& model, const std::string& voices, int threads)
+    : model(find, library, model, threads), folder(voices) {}
 
 int Voice::sound(uint32_t letter) {
   // Kokoro's list: where a run of neighbours starts, and the run itself.
@@ -102,33 +54,12 @@ std::vector<float> Voice::say(std::span<const int> sounds, const std::string& vo
   std::vector<int64_t> row(n + 2); // with silence before and after
   std::copy(sounds.begin(), sounds.begin() + n, row.begin() + 1);
   // Kokoro has a way of speaking for every length of line.
-  float* manner = &style[size_t(std::min(n, LONGEST - 1)) * STYLE];
-  const int64_t length[] = {1, n + 2}, wide[] = {1, STYLE}, one[] = {1};
-  void *in[3] = {}, *out = nullptr, *shape = nullptr;
-  std::vector<float> samples;
-  auto clean = [&] {
-    for (void* v : in) drop(api, FREE_VALUE, v);
-    drop(api, FREE_VALUE, out);
-    drop(api, FREE_SHAPE, shape);
-  };
-  try {
-    call<WRAP>((const void*)memory, (void*)row.data(), row.size() * 8, length, size_t(2), int(WHOLES), &in[0]);
-    call<WRAP>((const void*)memory, (void*)manner, size_t(STYLE * 4), wide, size_t(2), int(FLOATS), &in[1]);
-    call<WRAP>((const void*)memory, (void*)&speed, size_t(4), one, size_t(1), int(FLOATS), &in[2]);
-    const char *names[] = {"input_ids", "style", "speed"}, *result[] = {"waveform"};
-    call<RUN>(session, (const void*)nullptr, (const char* const*)names, (void* const*)in, size_t(3), (const char* const*)result, size_t(1), &out);
-    size_t count = 0;
-    float* data = nullptr;
-    call<SHAPE>((const void*)out, &shape);
-    call<COUNT>((const void*)shape, &count);
-    call<CONTENT>(out, (void**)&data);
-    samples.assign(data, data + count);
-  } catch (...) {
-    clean();
-    throw;
-  }
-  clean();
-  return samples;
+  const float* manner = &style[size_t(std::min(n, LONGEST - 1)) * STYLE];
+  const Neural::Value in[] = {model.wrap(row, {1, n + 2}), model.wrap({manner, STYLE}, {1, STYLE}), model.wrap({&speed, 1}, {1})};
+  const char *names[] = {"input_ids", "style", "speed"}, *result[] = {"waveform"};
+  const auto out = model.run(names, in, result);
+  const auto sound = model.read(out[0]);
+  return {sound.begin(), sound.end()};
 }
 
 // Kokoro speaks softly, well under the engine and the sirens. The loudness is

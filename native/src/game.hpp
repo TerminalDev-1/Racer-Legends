@@ -30,6 +30,7 @@ struct Options {
   double at[3] = {UNSET, 0, 0};
   int w = 1440, h = 810, from = 0, every = 0, frames = 0, bench = 0, menu = -1, again = 0; // how often to build the city again
   std::vector<std::pair<int, Key>> presses;                                                // which key goes down in which frame
+  std::vector<std::pair<int, std::string>> hears;                                          // recordings for the microphone
   std::vector<std::pair<int, std::string>> says;                                           // to Ara, and in which frame
   std::string page;                                                                        // of the phone, to look at
   bool talk = false;                                                                       // wake her up, even in a test
@@ -54,6 +55,8 @@ struct Game {
   bool busy() const { return phone->open; }     // Escape closes the phone first
   void browse(const std::string& page) { phone->show(page); }
   void tell(const std::string& text) { ara->submit(text); }
+  void overhear(const std::string& text); // what somebody said to the microphone
+  ~Game();
   void turn(double dx, double dy); // of the camera
   MovementKeys keys;
   bool paused = false, away = false; // away: somebody is looking at another window

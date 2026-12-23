@@ -11,7 +11,8 @@
     "build": "vite build",
     "people": "node tools/sculpt/index.js",
     "model": "node install-model.js",
-    "voice": "node install-voice.js"
+    "voice": "node install-voice.js",
+    "hearing": "node install-hearing.js"
   },
   "keywords": [],
   "type": "module",

@@ -2,6 +2,7 @@
 #include "houses.hpp"
 #include "../platform/platform.hpp"
 #include "greenery.hpp"
+#include "microphone.hpp"
 #include "navigation.hpp"
 #include "voices.hpp"
 #include "world.hpp"
@@ -40,6 +41,7 @@ Game::Game() {
   police->lenient = onDuty;
   if (cityChase) run = std::make_unique<CityChase>(*police);
   if (onDuty) beat = std::make_unique<Beat>(ledger, [this] { return traffic.nearby(); });
+  microphone.hint = Microphone::expected();
   ara = std::make_unique<Ara>(ledger, *police, town.shops, hands());
   phone = std::make_unique<Phone>(*ara, ledger, town.shops, buttons());
   if (!std::isnan(options.at[0])) vehicle = {options.at[0], options.at[1], options.at[2]};
@@ -107,6 +109,11 @@ void Game::key(Key k) {
   if (k == Key::R) return act("Restart");
   if (k == Key::G) return act(phone->open ? "Hide" : "Phone");
   if (k == Key::N) return act(chat ? "Hide" : "Ara");
+  if (k == Key::B) {
+    if (microphone.on()) return microphone.stop();
+    voices.quiet("nova");
+    return microphone.listen([this](const std::string& text) { overhear(text); });
+  }
   if (k == Key::C) return act(phone->open && phone->page == "cars" ? "Hide" : "Cars");
   if (paused || police->custody()) return;
   const bool talking = beat && beat->talking();
@@ -136,6 +143,15 @@ void Game::key(Key k) {
     act(k == Key::Y ? next[sky.climate.index] : h < 6 ? "Dawn" : h < 12 ? "Evening" : h < 18 ? "Night" : "Day");
   }
 }
+void Game::overhear(const std::string& text) {
+  const auto order = speechOrder(text);
+  if (order && order->mode == "Off") return microphone.stop();
+  if (order)
+    act(*order);
+  else if (!ara->hear(text))
+    microphone.heard = text + " · say it another way";
+}
+Game::~Game() { microphone.stop(); }
 void Game::type(unsigned letter) { phone->type(letter); }
 void Game::wheel(double x, double y, double by) { phone->wheel(x, y, by); }
 void Game::click(double x, double y) {
@@ -238,7 +254,7 @@ void Game::transmit() {
 void Game::listen(double dt, bool quiet) {
   quiet |= away || muted();
   if (onAir > 0 && (onAir -= dt) <= 0) sound.endCarrier(), sound.radio(true);
-  motor.update(speed, action == Drive::Drive || action == Drive::Boost, quiet, walker ? distance(walker->at(), vehicle) : 0, model.pitch, model.electric);
+  motor.update(speed, action == Drive::Drive || action == Drive::Boost, quiet, microphone.on(), walker ? distance(walker->at(), vehicle) : 0, model.pitch, model.electric);
   std::vector<Siren> units;
   if (beat && beat->siren) units.push_back({vehicle, speed, true, true, true});
   for (auto& u : police->units) units.push_back({u->at(), u->speed * 3.6, u->active});
@@ -339,6 +355,7 @@ void Game::frame(double dt) {
 void Game::company(double dt) {
   thinking.update();
   voices.update(dt, muted() || away);
+  microphone.update(dt, away || voices.heard() < 0.3);
   ara->tick(dt, phone->typing);
 }
 void Game::still(double dt) {
@@ -355,9 +372,10 @@ static void measure() {
 }
 void Game::hall(double dt, Menu& menu) {
   measure();
+  microphone.stop();
   thinking.update();
   voices.update(dt, true);
-  motor.update(0, false, true, 0, 1, false);
+  motor.update(0, false, true, false, 0, 1, false);
   sound.update(vehicle, {}, dt, Sirens::Tune::none, true);
   weather.update(sky.climate.rain, sky.climate.storm, gale->value, WeatherSound::Place::car, 0, away || muted());
   water.clock->value += dt;
@@ -418,6 +436,11 @@ Situation Game::situation() {
     s.fade = c.shown;
   }
   s.thinking = ara->wondering();
+  // In her chat the text field says the same.
+  if (!phone->chatting() || (microphone.on() && !microphone.asking())) {
+    s.ears = microphone.status, s.heard = microphone.heard;
+    s.level = microphone.level;
+  }
   s.paused = paused;
   if (helping > 0 || paused) {
     // Where there is no room for all of them, the second one goes first.
@@ -430,7 +453,8 @@ Situation Game::situation() {
               {"V", "View"},
               {"C", "Cars"},
               {"G", "Phone"},
-              {"N", "Ara"}};
+              {"N", "Ara"},
+              {"B", microphone.on() ? "Mic off" : "Talk"}};
     if (walker) s.keys.push_back({"Space", "Jump"});
     s.keys.push_back({"Esc", "Menu"});
     if (!walker || distance(walker->at(), vehicle) < REACH) s.keys.push_back({"F", walker ? "Get in" : "Get out"});

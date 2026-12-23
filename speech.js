@@ -42,6 +42,7 @@ export function normalizedSpeech(raw){
   return raw.toLowerCase().trim().replace(/[.,!?]+$/,"").replace(/[-,]/g," ")
     .replace(/^(?:(?:yo|bro|brother|man|so|alright|just|um|uh|hey|okay|ok) +)+(?=\S)/,"")
     .replace(/^(?:nova|ara|arra|ahra|aura|era|ra)[ .:]+/,"").replace(/\s+/g," ").trim()
+    .replace(/(?<=\S)(?: (?:please|bro|brother|sir|man|mate|thanks|thank you))+$/,"")
     .replace(/^drive (left|right)$/,"turn $1")
     .replace(/^(?:get|hit|it|make) rain(?:ed)?$/,"make it rain")
     .replace(/^blow down$/,"slow down")

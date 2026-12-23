@@ -64,3 +64,7 @@ target_link_options(pronounce PRIVATE -static)
 add_executable(orders EXCLUDE_FROM_ALL tests/orders.cpp platform/win32.cpp)
 target_link_libraries(orders PRIVATE game opengl32 gdi32 user32 ole32 shell32 uuid winmm)
 target_link_options(orders PRIVATE -static)
+# Says things to Ara with the voices of the game and checks what she heard.
+add_executable(hearing EXCLUDE_FROM_ALL tests/hearing.cpp platform/win32.cpp)
+target_link_libraries(hearing PRIVATE game opengl32 gdi32 user32 ole32 shell32 uuid winmm)
+target_link_options(hearing PRIVATE -static)

@@ -11,6 +11,7 @@ class Voices {
 public:
   Voices();
   ~Voices();
+  void close(); // waits for whatever is still being made, before the program ends
   // The folder of the game's libraries and voices, and the model.
   void start(const std::string& library, const std::string& model, const std::string& voices);
   struct Line {

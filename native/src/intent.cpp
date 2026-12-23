@@ -102,6 +102,7 @@ std::string normalizedSpeech(const std::string& raw) {
   t = replace(t, "^(?:(?:yo|bro|brother|man|so|alright|just|um|uh|hey|okay|ok) +)+(?=\\S)", "");
   t = replace(t, "^(?:nova|ara|arra|ahra|aura|era|ra)[ .:]+", "");
   t = replaceAll(replaceAll(t, "\\s+", " "), "^ | $", "");
+  t = replace(t, "(\\S)(?: (?:please|bro|brother|sir|man|mate|thanks|thank you))+$", "$1");
   t = replace(t, "^drive (left|right)$", "turn $1");
   t = replace(t, "^(?:get|hit|it|make) rain(?:ed)?$", "make it rain");
   t = replace(t, "^blow down$", "slow down");

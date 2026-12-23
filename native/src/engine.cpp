@@ -18,7 +18,7 @@ EngineSound::~EngineSound() {
   std::lock_guard hold(mixer.lock);
   unplug(master, mixer.out);
 }
-void EngineSound::update(double speed, bool load, bool quiet, double distance, double pitch, bool electric) {
+void EngineSound::update(double speed, bool load, bool quiet, bool microphone, double distance, double pitch, bool electric) {
   constexpr double gears[] = {62, 106, 163, 227, 302, 390, 487};
   while (gear < 6 && speed > gears[gear]) gear++;
   while (gear > 0 && speed < gears[gear - 1] * 0.86) gear--;
@@ -27,6 +27,6 @@ void EngineSound::update(double speed, bool load, bool quiet, double distance, d
   for (int i = 0; i < 2; i++) motors[i]->frequency.follow(rpm / 15 * RATIOS[i], t, 0.065);
   filter->frequency.follow(580 + rpm * 0.185 + (load ? 680 : 0), t, 0.1);
   wind->gain.follow(0.038 + speed * 0.00048, t, 0.08);
-  const double level = (load ? 0.32 : speed ? 0.225 : 0.146) * (electric ? (speed ? 0.5 : 0.28) : 1) / (1 + distance * 0.24);
+  const double level = (load ? 0.32 : speed ? 0.225 : 0.146) * (electric ? (speed ? 0.5 : 0.28) : 1) * (microphone ? 0.68 : 1) / (1 + distance * 0.24);
   master->gain.follow(quiet ? 0 : level, t, 0.032);
 }

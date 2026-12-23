@@ -20,6 +20,7 @@ public:
   using Done = std::function<void(const Answer&)>;
   Thinking();
   ~Thinking();
+  void close(); // before the program ends
   // Opens the model in the background and reads Ara's instructions. The first
   // time that takes a while, so what was read is kept next to the model.
   void start(const std::string& model);

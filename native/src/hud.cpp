@@ -79,6 +79,32 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
     blue.stretch(screen.w * 0.83, 0, screen.w * 0.17, screen.h, glow);
   }
   chart.draw(me, seconds, nav, marks, "", gap);
+  if (!now.ears.empty()) {
+    Canvas ruler(1, 1);
+    ruler.font = "600 14px Barlow";
+    auto lines = wrapText(ruler, now.heard, 178);
+    if (lines.size() > 3) lines.resize(3), lines[2] += "…";
+    if (now.heard.empty()) lines.clear();
+    ears.h = 58 + (lines.empty() ? 0 : 5 + 19 * double(lines.size()));
+    ears.draw(now.ears + "|" + now.heard, [&](Canvas& c) {
+      box(c, 0, 0, 212, ears.h, 14, slabPaint(0, ears.h), slabLift);
+      mike(c, 13, 12, 20, signs.sign);
+      c.font = "600 15px Barlow";
+      c.fillStyle = INK;
+      c.fillText(now.ears, 40, 27, 160);
+      box(c, 14, 40, 184, 6, 3, "#ccd4d9", {{true, 0, 1, 1, 0, "#0b121640"}});
+      c.font = "600 14px Barlow";
+      c.fillStyle = INK2;
+      for (size_t i = 0; i < lines.size(); i++) c.fillText(lines[i], 15, 67 + 19 * double(i));
+    });
+    const double x = gap, y = screen.h - gap + 4 - 200 - 12 - ears.h;
+    ears.show(x, y);
+    const int wide = int(184 * now.level);
+    if (wide > 5) {
+      loud.draw(std::to_string(wide), [&](Canvas& c) { box(c, 0, 0, wide, 6, 3, signs.sign); });
+      loud.show(x + 14, y + 40);
+    }
+  }
 
   // The phone takes the place of the dial.
   const bool dialled = !now.room;
@@ -322,6 +348,22 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
       night.show(screen.w / 2 - 300, screen.h / 2 - 30, util::clamp((now.black - 0.9) * 10, 0, 1));
     }
   }
+}
+
+void mike(Canvas& c, double x, double y, double size, const std::string& color) {
+  c.save();
+  c.translate(x, y);
+  c.scale(size / 24, size / 24);
+  box(c, 8.5, 1.5, 7, 13, 3.5, color);
+  c.strokeStyle = color;
+  c.lineWidth = 2.4;
+  c.s.roundCap = true;
+  c.beginPath();
+  c.moveTo(4.8, 10.5), c.quadraticCurveTo(4.8, 18.2, 12, 18.2), c.quadraticCurveTo(19.2, 18.2, 19.2, 10.5);
+  c.moveTo(12, 18.2), c.lineTo(12, 22.3);
+  c.moveTo(8, 22.3), c.lineTo(16, 22.3);
+  c.stroke();
+  c.restore();
 }
 
 // What Ara says, for whoever does not have her chat open.

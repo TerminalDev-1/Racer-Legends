@@ -8,7 +8,7 @@ struct EngineSound {
   ~EngineSound();
   // `pitch` sets the note. An electric motor has one gear, less rumble and
   // rises with the speed alone. `distance` is to whoever listens.
-  void update(double kmh, bool load, bool quiet, double distance, double pitch, bool electric);
+  void update(double kmh, bool load, bool quiet, bool microphone, double distance, double pitch, bool electric);
 
 private:
   std::shared_ptr<synth::Gain> master, wind;

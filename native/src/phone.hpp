@@ -62,6 +62,7 @@ private:
   int version = 0, last = -1;
   double top() const { return h * (page == "maps" ? 0.126 : 0.135); }
   double tall() const { return h * (page == "maps" ? 1 - 0.126 : 0.815); }
+  void talk(); // the microphone button in the chat, on and off
   void select(const std::string& place);
   std::string font(int weight, double size, bool narrow = false) const;
   void press(double x, double y, double w, double h, std::function<void()> run) { spots.push_back({x, y, w, h, std::move(run)}); }

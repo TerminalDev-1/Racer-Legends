@@ -3,12 +3,17 @@
 #include "../engine/synth.hpp"
 #include "../platform/platform.hpp"
 #include "game.hpp"
+#include "microphone.hpp"
 #include "navigation.hpp"
+#include "thinking.hpp"
 #include "voices.hpp"
 #include "world.hpp"
+#include <chrono>
 #include <cstdio>
 #include <cstring>
-#include <chrono>
+#include <fstream>
+#include <iterator>
+#include <map>
 #include <thread>
 
 static void read(int argc, char** argv) {
@@ -55,10 +60,13 @@ static void read(int argc, char** argv) {
       char* key = nullptr;
       const int frame = int(std::strtol(next(), &key, 10));
       if (*key >= 'A' && *key <= 'Z') options.presses.push_back({frame, Key(int(Key::A) + *key - 'A')});
+      if (*key == '+') options.presses.push_back({frame, Key::Enter});
       if (*key == '_') options.presses.push_back({frame, Key::Space});
       if (*key == '#') options.presses.push_back({frame, Key(int(Key::D0) + key[1] - '0')});
     } else if (a == "--say") // something for Ara, in that frame
       options.says.push_back({std::atoi(next()), ""}), options.says.back().second = next();
+    else if (a == "--hear") // a recording for the microphone, in that frame
+      options.hears.push_back({std::atoi(next()), ""}), options.hears.back().second = next();
     else if (a == "--page") // of the phone, open from the start
       options.page = next();
     else if (a == "--talk") // with the real model and the real voice
@@ -121,6 +129,27 @@ static void choose(Menu::Choice c) {
   menu.close();
   build();
 }
+// The threads that think, speak and listen finish before anything they use goes.
+static void close() {
+  platform::events = {};
+  game.reset();
+  microphone.close();
+  voices.close();
+  thinking.close();
+}
+// One frame of a recording, for the microphone.
+static void playBack(const std::string& file, size_t frame) {
+  static std::map<std::string, std::vector<float>> recordings;
+  auto& s = recordings[file];
+  if (s.empty()) {
+    std::ifstream in(file, std::ios::binary);
+    const std::string raw(std::istreambuf_iterator<char>(in), {});
+    s.resize(raw.size() / 4 + 1);
+    std::memcpy(s.data(), raw.data(), raw.size());
+  }
+  const size_t from = std::min(s.size(), frame * 16000 / 30), to = std::min(s.size(), (frame + 1) * 16000 / 30);
+  microphone.pour(s.data() + from, int(to - from));
+}
 int main(int argc, char** argv) {
   read(argc, argv);
   const double begin = platform::now();
@@ -143,6 +172,8 @@ int main(int argc, char** argv) {
     thinking.start(platform::installed("data/models/LFM3-1.7B-QAD-Q4_0.gguf"));
     voices.start(platform::installed("node_modules/onnxruntime-node/bin/napi-v3/win32/x64/onnxruntime.dll"), platform::installed(kokoro),
                  platform::installed("node_modules/kokoro-js/voices"));
+    microphone.install(platform::installed("node_modules/onnxruntime-node/bin/napi-v3/win32/x64/onnxruntime.dll"), platform::installed("data/models/whisper-base.en"));
+    microphone.pretend = options.testing(); // nobody is listened to in a test
   }
   build();
   lap("city");
@@ -171,6 +202,8 @@ int main(int argc, char** argv) {
       if (i == 5 && !options.page.empty()) game->browse(options.page);
       for (auto& [frame, text] : options.says)
         if (frame == i) game->tell(text);
+      for (auto& [frame, file] : options.hears)
+        if (i >= frame) playBack(file, size_t(i - frame));
       step(1.0 / 30);
       if (options.talk) // her thoughts take real time
         while (platform::now() - begin < i / 30. + 6) std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -180,7 +213,7 @@ int main(int argc, char** argv) {
     lap("frames");
     savePicture(options.shot);
     std::printf("%d draws, %lld triangles, %d programs, GL error %x\n", T::renderer.draws, T::renderer.triangles, T::renderer.programs, glGetError());
-    game.reset();
+    close();
     lap("tidied up");
     platform::close();
     lap("closed");
@@ -263,7 +296,6 @@ int main(int argc, char** argv) {
     }
   }
   // A window still talks while it closes, and by then nobody is there.
-  platform::events = {};
-  game.reset();
+  close();
   platform::close();
 }

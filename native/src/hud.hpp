@@ -32,9 +32,13 @@ struct Situation {
   std::string said, offer;             // Ara's last words, and what she offers to do
   double fade = 0;                     // how far they have come in
   bool thinking = false;
-  double black = 0; // how dark it is, and what it says in the dark
+  std::string ears, heard; // what the microphone is doing, and what was understood
+  double level = 0;        // how loud it is, from 0 to 1
+  double black = 0;        // how dark it is, and what it says in the dark
   std::string night;
 };
+// The sign for the microphone.
+void mike(Canvas& c, double x, double y, double size, const std::string& color);
 // The colourful ball that stands for Ara.
 struct Orb {
   Piece base{36, 36, 8}, swirl{36, 36, 0}, shine{36, 36, 0};
@@ -60,7 +64,7 @@ struct Hud {
 private:
   Chart chart;
   Orb orb;
-  Piece caption{400, 80};
+  Piece caption{400, 80}, ears{212, 70}, loud{212, 10, 0};
   Piece ring{200, 200}, needle{8, 90, 8}, cap{140, 140, 14}, sign{64, 64, 24}, lights{64, 70, 24}, wear{52, 89, 30}, purse{200, 60}, notice{400, 40, 30};
   Piece banner{400, 50}, alert{400, 44}, target{250, 150}, desk{520, 200}, help{600, 40, 20}, red{64, 1, 0}, blue{64, 1, 0}, black{1, 1, 0}, night{600, 60, 10}, pause{300, 90};
   std::string message, last;

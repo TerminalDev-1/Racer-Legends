@@ -375,4 +375,75 @@ void stopAudio() {
   if (!playing.exchange(false)) return;
   speaker.join();
 }
+
+// ---- The microphone ------------------------------------------------------------
+static std::thread listener;
+static std::atomic<bool> listening{false};
+static std::atomic<Mic> mic{Mic::off};
+static void hear(std::function<void(const float*, int)> take) {
+  CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+  const GUID clsid = {0xbcde0395, 0xe52f, 0x467c, {0x8e, 0x3d, 0xc4, 0x57, 0x92, 0x91, 0x69, 0x2e}},
+             iid = {0xa95664d2, 0x9614, 0x4f35, {0xa7, 0x46, 0xde, 0x8d, 0xb6, 0x36, 0x17, 0xe6}},
+             clientId = {0x726778cd, 0xf60a, 0x4eda, {0x82, 0xde, 0xe4, 0x76, 0x10, 0xcd, 0x78, 0xaa}},
+             captureId = {0xc8adbd64, 0xe71e, 0x48a0, {0xa4, 0xde, 0x18, 0x5c, 0x39, 0x5c, 0xd3, 0x17}};
+  // A headset comes and goes, just like the speakers do.
+  while (listening) {
+    IMMDeviceEnumerator* all = nullptr;
+    IMMDevice* device = nullptr;
+    IAudioClient2* client = nullptr;
+    IAudioCaptureClient* in = nullptr;
+    WAVEFORMATEX f = {WAVE_FORMAT_IEEE_FLOAT, 1, 16000, 16000 * 4, 4, 32, 0};
+    HRESULT r = CoCreateInstance(clsid, nullptr, CLSCTX_ALL, iid, reinterpret_cast<void**>(&all));
+    if (SUCCEEDED(r)) r = all->GetDefaultAudioEndpoint(eCapture, eConsole, &device);
+    if (SUCCEEDED(r)) r = device->Activate(clientId, CLSCTX_ALL, nullptr, reinterpret_cast<void**>(&client));
+    if (SUCCEEDED(r)) {
+      // Windows cleans the sound up when it knows that it is speech.
+      AudioClientProperties what = {};
+      what.cbSize = sizeof what;
+      what.eCategory = AudioCategory_Speech;
+      client->SetClientProperties(&what);
+      r = client->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, 2000000, 0, &f, nullptr);
+    }
+    if (SUCCEEDED(r)) r = client->GetService(captureId, reinterpret_cast<void**>(&in));
+    if (SUCCEEDED(r)) r = client->Start();
+    if (SUCCEEDED(r)) {
+      mic = Mic::on;
+      std::vector<float> silence;
+      while (listening && SUCCEEDED(r)) {
+        UINT32 n = 0;
+        while (SUCCEEDED(r = in->GetNextPacketSize(&n)) && n) {
+          BYTE* data = nullptr;
+          DWORD flags = 0;
+          if (FAILED(r = in->GetBuffer(&data, &n, &flags, nullptr, nullptr))) break;
+          if (flags & AUDCLNT_BUFFERFLAGS_SILENT) {
+            silence.assign(n, 0);
+            take(silence.data(), int(n));
+          } else
+            take(reinterpret_cast<const float*>(data), int(n));
+          in->ReleaseBuffer(n);
+        }
+        Sleep(10);
+      }
+      client->Stop();
+    } else
+      mic = r == E_ACCESSDENIED ? Mic::blocked : Mic::missing;
+    if (in) in->Release();
+    if (client) client->Release();
+    if (device) device->Release();
+    if (all) all->Release();
+    for (int i = 0; i < 10 && listening; i++) Sleep(50);
+  }
+  CoUninitialize();
+}
+void startMicrophone(std::function<void(const float*, int)> take) {
+  if (listening.exchange(true)) return;
+  mic = Mic::starting;
+  listener = std::thread(hear, std::move(take));
+}
+void stopMicrophone() {
+  if (!listening.exchange(false)) return;
+  listener.join();
+  mic = Mic::off;
+}
+Mic microphone() { return mic; }
 }

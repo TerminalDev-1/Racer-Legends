@@ -1,7 +1,10 @@
 #include "phone.hpp"
 #include "houses.hpp"
+#include "hud.hpp"
+#include "microphone.hpp"
 #include "mode.hpp"
 #include "sites.hpp"
+#include "voices.hpp"
 #include "world.hpp"
 #include <cstdio>
 #include <utility>
@@ -102,7 +105,13 @@ void Orb::draw(double x, double y, double size, double alpha) {
 }
 
 Phone::Phone(Ara& ara, Ledger& ledger, const std::vector<Door>& doors, Hands h) : ara(ara), ledger(ledger), doors(doors), hands(std::move(h)) {}
+void Phone::talk() {
+  if (microphone.asking()) return microphone.finish();
+  voices.quiet("nova");
+  microphone.ask([this](const std::string& said) { ara.submit(said, true); });
+}
 void Phone::show(const std::string& name) {
+  if (name != "nova" && microphone.asking()) microphone.stop();
   open = true;
   if (page != name) scroll = 0;
   page = name;
@@ -114,6 +123,7 @@ void Phone::show(const std::string& name) {
 }
 void Phone::hide() {
   open = typing = false;
+  if (microphone.asking()) microphone.stop();
   spots.clear(), pins.clear();
 }
 double Phone::width() const {
@@ -800,13 +810,22 @@ void Phone::draw(double dt, const View& now) {
   if (page == "nova") {
     field.w = w * 0.88, field.h = 2.95 * em;
     const bool blink = typing && std::fmod(seconds, 1.06) < 0.53;
-    field.draw(size + text + (blink ? "|" : "") + (typing ? "+" : ""), [&](Canvas& c) {
+    // Listening takes the place of typing for a moment.
+    const bool asking = microphone.asking(), silent = text.empty() && microphone.possible();
+    const std::string wait = asking || (!microphone.on() && !microphone.status.empty()) ? microphone.status : "Ask Ara…";
+    const int loud = asking ? int(microphone.level * 8) : 0;
+    field.draw(size + text + (blink ? "|" : "") + (typing ? "+" : "") + (silent ? "m" : "") + (asking ? std::to_string(loud) : "") + wait, [&](Canvas& c) {
       if (typing) box(c, -4, -4, field.w + 8, field.h + 8, 0.9 * em + 4, signs.lit);
       if (typing) box(c, -1, -1, field.w + 2, field.h + 2, 0.9 * em + 1, "#eef2f4");
       box(c, 0, 0, field.w, field.h, 0.9 * em, "#dce3e7", wellSink);
       const double key = 2.23 * em, right = field.w - 0.35 * em - 2.36 * em;
-      button(c, right, 0.33 * em, 2.36 * em, key, 0.65 * em, text.empty() ? 0 : 1);
-      picture(c, right + 0.53 * em, 0.8 * em, 1.3 * em, "M12 20V4M5 11l7-7 7 7", text.empty() ? INK : "#ffffff", 2.6);
+      const bool lit = asking || !text.empty();
+      if (loud) box(c, right - 0.05 * em * loud, 0.33 * em - 0.03 * em * loud, 2.36 * em + 0.1 * em * loud, key + 0.06 * em * loud, 0.75 * em, "#14764f40");
+      button(c, right, 0.33 * em, 2.36 * em, key, 0.65 * em, lit ? 1 : 0);
+      if (silent)
+        mike(c, right + 0.53 * em, 0.73 * em, 1.3 * em, lit ? "#ffffff" : INK);
+      else
+        picture(c, right + 0.53 * em, 0.8 * em, 1.3 * em, "M12 20V4M5 11l7-7 7 7", lit ? "#ffffff" : INK, 2.6);
       c.font = font(600, 1);
       c.fillStyle = text.empty() ? INK2 : INK;
       // The end of a long line is what somebody is typing at.
@@ -817,8 +836,8 @@ void Phone::draw(double dt, const View& now) {
         while (n < part.size() && (part[n] & 0xc0) == 0x80) n++;
         part.erase(0, n);
       }
-      c.fillText(text.empty() && !blink ? "Ask Ara…" : text.empty() ? "  Ask Ara…" : part, em, 1.85 * em);
-      if (blink) {
+      c.fillText(!text.empty() ? part : blink && !asking ? "  " + wait : wait, em, 1.85 * em);
+      if (blink && !asking) {
         c.fillStyle = INK;
         c.fillRect(em + (text.empty() ? 0 : c.measureText(part) + 1), 0.8 * em, 1.6, 1.4 * em);
       }
@@ -918,7 +937,7 @@ bool Phone::key(Key k) {
     typing = false;
   else if (k == Key::Enter) {
     const std::string said = std::exchange(text, "");
-    if (!said.empty()) ara.submit(said);
+    said.empty() ? talk() : ara.submit(said);
   } else if (k == Key::Backspace && !text.empty()) {
     size_t n = text.size() - 1;
     while (n && (text[n] & 0xc0) == 0x80) n--;

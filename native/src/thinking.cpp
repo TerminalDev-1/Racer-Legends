@@ -187,7 +187,8 @@ struct Thinking::Inside {
 };
 
 Thinking::Thinking() : in(std::make_unique<Inside>()) {}
-Thinking::~Thinking() {
+Thinking::~Thinking() { close(); }
+void Thinking::close() {
   forget();
   {
     std::lock_guard hold(in->lock);

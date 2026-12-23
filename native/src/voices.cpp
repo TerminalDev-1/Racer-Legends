@@ -160,7 +160,8 @@ struct Voices::Inside {
   }
 };
 Voices::Voices() : in(std::make_unique<Inside>()) {}
-Voices::~Voices() {
+Voices::~Voices() { close(); }
+void Voices::close() {
   forget();
   {
     std::lock_guard hold(in->lock);

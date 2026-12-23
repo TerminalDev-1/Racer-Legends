@@ -36,6 +36,11 @@ void message(const std::string& title, const std::string& text);
 // Asks for sound: pairs of left and right at 48 kHz, from a thread of its own.
 bool startAudio(std::function<void(float* out, int frames)> mix);
 void stopAudio();
+// Asks for the microphone: one channel at 16 kHz, from a thread of its own.
+enum class Mic { off, starting, on, blocked, missing };
+void startMicrophone(std::function<void(const float* samples, int n)> hear);
+void stopMicrophone();
+Mic microphone(); // how that is going
 // A function out of a program library, which is opened the first time. Nothing
 // when there is no such library or function.
 void* function(const std::string& library, const char* name);

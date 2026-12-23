@@ -4,7 +4,7 @@ A translation of the browser game into a native Windows program. It has the menu
 
 Graphics and sound use no libraries, only what Windows already has: a window from Win32 and OpenGL 3.3 from the graphics driver. The fonts and the sculpted people are inside the program, so `racer.exe` is a single file of about 19 MB.
 
-Ara's language model and voice are the files the browser version installs (`npm run model` and `Voice setup.cmd`). The game looks for them next to itself and in the folders above. Without them it still runs, and Ara still understands orders, but she cannot chat or speak. The first start with them takes about 16 seconds in the background; after that she is awake in one.
+Ara's language model and voice are the files the browser version installs (`npm run model` and `Voice setup.cmd`). `npm run hearing` fetches the model that listens, about 80 MB. The game looks for them next to itself and in the folders above. Without them it still runs, and Ara still understands typed orders, but she cannot chat, speak or hear. The first start with them takes about 16 seconds in the background; after that she is awake in one.
 
 ## Build
 
@@ -28,7 +28,8 @@ native/build/racer.exe
 | Drag with the mouse | Look around |
 | Esc | Close the phone, or the menu to pick another life |
 | G | Phone: maps, jobs, wallet and your cars |
-| N | Ara. Type what you want, then Enter |
+| N | Ara. Type what you want, then Enter. Enter on its own, or the microphone button, asks out loud |
+| B | Microphone on or off, to talk while you drive |
 | C | Your cars, to swap or paint them |
 | T, Y | Time of day, weather |
 | Q, Z | On duty: siren, next target |
@@ -41,7 +42,7 @@ native/build/racer.exe
 
 Tell her things like "take me to the marina", "find me a job", "turn left then stop", "accelerate to 40", "get out and walk 10 steps", "park on the right", "make it rain" or "how far is it". Several orders in one sentence happen one after the other. Taking the wheel yourself always ends what she is doing.
 
-She stops at red lights, looks before pulling out and turns round only when there is room. She cannot hear you yet: the browser version used a separate Python program for that.
+She stops at red lights, looks before pulling out and turns round only when there is room. Press B and say any of it instead. She answers about a second after you stop talking. The sound is turned into words inside the game, by the same Whisper model the browser version used, and is never saved or sent anywhere. She does not listen while she is talking herself, while the window is in the background, or in the menu.
 
 ## Lives
 
@@ -71,7 +72,8 @@ Everything is saved in `Saved Games\Racer Legends` in your user folder. It is se
 | `--press 30Q`, `--press 60#1` | Press a letter or a number in that frame, for pictures. `30_` is the space bar |
 | `--page maps` | The phone open on that page: home, maps, jobs, wallet, cars or nova |
 | `--say 30 "go to the marina"` | Something for Ara, in that frame |
-| `--talk` | With `--shot`: wake up her language model and voice as well |
+| `--talk` | With `--shot`: wake up her language model, voice and hearing as well |
+| `--hear 30 file.f32` | With `--talk`: play a recording into the microphone from that frame on. It holds 32-bit numbers, 16,000 a second. Tests never open the real microphone |
 | `--cast 0 1 police`, `--pose 25` | People in a row in front of the car, by number or by name from `wardrobe.js`, and what they do |
 | `--again 10` | Build the city that many times first, to look for leaks |
 | `--bench 600` | Measure that many frames and stop |
@@ -79,7 +81,7 @@ Everything is saved in `Saved Games\Racer Legends` in your user folder. It is se
 ## Layout
 
 - `src/` has one file for each JavaScript file, with the same name. `game` and `main` share `main.js`, `alerts` is the part of `hud.css` about the police, `ledger` is the money and the garage, and `orders` is the part of `main.js` and `life.js` that carries out what Ara is told. `ara` is her half of `apps.js`; `thinking` runs the language model for her and everybody else, and `voices` lets them speak. `src/glsl/` holds the shaders, copied from the original by `tools/glsl.mjs`.
-- `engine/` does what three.js and the browser did: maths, shapes, the renderer, a 2D canvas, fonts, sound, the language model (`language`), the voice model (`voice`), and in `panel` the materials of `shell.css`.
+- `engine/` does what three.js and the browser did: maths, shapes, the renderer, a 2D canvas, fonts, sound, the language model (`language`), the voice model (`voice`), the listening model (`ear`), both of them on top of `neural`, and in `panel` the materials of `shell.css`.
 - `platform/` is all that talks to Windows. A second one, on top of Raylib, is planned.
 - `tests/golden` asks the original and the port the same questions about the map, routes and collisions, and compares the answers:
 
@@ -128,15 +130,22 @@ native/build/talk.exe talk.txt
 
 - `tests/thinking` talks to Ara, an officer and a stranger with the real model and lets Ara speak. `tests/language` compares the language model with the original's, `tests/voice` the sound of the voice, and `tests/pronounce` how words are read out.
 
+- `tests/hearing` has four of the game's voices say 17 things to the microphone over a little hiss, and checks that they are understood. Then it plays hiss, rumble, a hum, a fan and knocks, none of which may be taken for words. 29 checks, none wrong, 0.8 seconds for a sentence:
+
+```
+cmake --build native/build --target hearing
+native/build/hearing.exe .
+```
+
 ## Speed
 
 Measured on a Ryzen 5 8640HS with Radeon 760M graphics, in a 1440 by 810 window, with traffic, people on the pavements and the dashboard: 125 frames a second in the car and 122 on foot. The browser version managed about 48. The phone and Ara thinking make no measurable difference. On battery it is about 100.
 
 ## Progress
 
-72 of 145 files are finished, about 18,300 of 42,000 lines.
+74 of 145 files are finished, about 18,500 of 42,000 lines.
 
-**Finished:** asphalt, billboard, bodywork, cabin, car, career, casebook, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, copilot, countryside, crowd, damage, directions, districts, docket, effects, engine, environment, eye, fabric, facade, footpath, gears, grass, greenery, houses, intent, interceptor, landmarks, lobby, locomotion, menu, minds, mirrors, mode, movement, navigation, network, patrolcar, pedestrian, people, phone, quarter, rain, rig, river, rules, sirens, sites, speedway, storm, sunlight, terrain, traffic, umbrella, venues, voices, wardrobe, water, waterfront, weather, world, wreck
+**Finished:** asphalt, billboard, bodywork, cabin, car, career, casebook, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, copilot, countryside, crowd, damage, directions, districts, docket, effects, engine, environment, eye, fabric, facade, footpath, gears, grass, greenery, houses, intent, interceptor, landmarks, lobby, locomotion, menu, microphone, minds, mirrors, mode, movement, navigation, network, patrolcar, pedestrian, people, phone, quarter, rain, rig, river, rules, sirens, sites, speech, speedway, storm, sunlight, terrain, traffic, umbrella, venues, voices, wardrobe, water, waterfront, weather, world, wreck
 
 **Partly:** main (everything about driving and walking), patrol, beat and duty (everything that happens from inside a car: officers do not get out, and arrests happen behind a black screen), apps (Ara, maps, jobs, wallet and cars), roast (the billboard). `hud` and `alerts` draw what `hud.css` lays out for a driver.
 
@@ -148,6 +157,5 @@ Measured on a Ryzen 5 8640HS with Radeon 760M graphics, in a 1440 by 810 window,
 - On the water and in the air: voyage, fleet, marine, terminal, travel, hangar, bushplane, flight, flight-sky, flight-materials
 - Lives and events: life, pullover, interview, summons, hearing, trial, escape, heist, chains, gunfire, ballistics, activities, events, broadcast, newsroom, stock, street, alley, placards
 - Screen: computer, minimap, cardesk, fit, warmup
-- Speech: speech, microphone and the server that listens
 
 There is no way to earn money except as a police officer, and no way to buy a car or fly to another country yet. `--region` picks the country.
