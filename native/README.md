@@ -1,6 +1,6 @@
 # Racer Legends in C++
 
-A translation of the browser game into a native Windows program. It has the menu, all five lives, traffic, the police and people on the street. You can get out of the car and walk, run and jump around the city. Ara, the assistant on your phone, understands what you type, drives you wherever you want and answers with a real language model and voice that run on your own computer. Shops, pubs, the car showroom, the computer stores and your own home are open: work a shift, buy a car or sleep until morning. It is unfinished: there are no robberies, court cases or flights yet.
+A translation of the browser game into a native Windows program. It has the menu, all five lives, traffic, the police and people on the street. You can get out of the car and walk, run and jump around the city. Ara, the assistant on your phone, understands what you type, drives you wherever you want and answers with a real language model and voice that run on your own computer. Shops, pubs, the car showroom, the computer stores and your own home are open: work a shift, buy a car or sleep until morning. Glowing rings in the street are races and paid work, people on the pavement are up for a chat, and everything with a till can be robbed. It is unfinished: there are no gunfights, boats or flights yet.
 
 Graphics and sound use no libraries, only what Windows already has: a window from Win32 and OpenGL 3.3 from the graphics driver. The fonts and the sculpted people are inside the program, so `racer.exe` is a single file of about 19 MB.
 
@@ -22,7 +22,10 @@ native/build/racer.exe
 | --- | --- |
 | W A S D or the arrows | Drive, brake, steer, and reverse once you have stopped |
 | F or E | Get out of the car once it has stopped, and back in next to it |
-| F, on foot | Go through a door, and use what you are standing at |
+| F, on foot | Go through a door, use what you are standing at, talk to somebody, or break into a car that has stopped |
+| Q, on foot | Punch |
+| X | Rob the till, smash a display case. In a mask, F does it |
+| F, in a ring | See which races or jobs start here. R starts one again, Backspace leaves it |
 | 1 to 3, or click | At work: hand over what the customer asked for |
 | W A S D or the arrows, on foot | Walk, which becomes a run away from the car, step back, turn |
 | Space, on foot | Jump |
@@ -51,7 +54,7 @@ She stops at red lights, looks before pulling out and turns round only when ther
 ## Lives
 
 - **Civilian** and **Anthropic**: limits, red lights, stop signs, the right side of the road, radar and crashes all count. A police car asks you to pull over. Drive on and it becomes a chase, with spike strips, roadblocks, ramming and boxing in. The officer walks to your window and asks questions, and what you say decides between a warning, a ticket and handcuffs. An arrest goes all the way: the cruiser, the interrogation room, a trial and nights in a cell. A ticket gets you a date in court, and not turning up a warrant.
-- **Criminal**: every police car that sees you gives chase.
+- **Criminal**: every police car that sees you gives chase. The Scores page on the phone lists what there is to take. Pick the lock of a flat, or rob a counter, get out before the police arrive, and lose them: only then is the money yours.
 - **Police**: two people are always speeding and one is always wanted. Put the siren on behind them, or stay on them if they run, then check their records and decide. Wrong decisions cost money.
 - **City Chase**: the heat goes up a star every 35 seconds, with more and faster police cars. The best time is saved.
 
@@ -144,6 +147,14 @@ native/build/custody.exe uk 0
 
 340 checks in four countries, none wrong.
 
+- `tests/jobs` starts every race and job from its ring and plays it to the result, talks to people, throws a punch, steals a car, robs every kind of place and gets away with it. The seven parts can run at the same time, and a folder at the end gets pictures:
+
+```
+cmake --build native/build --target jobs
+native/build/jobs.exe uk civilian 0
+native/build/jobs.exe uk criminal 6
+```
+
 - `tests/talk` asks the original and the port what they make of the same sentences, police interviews and trials, about 8,000 per country, none wrong:
 
 ```
@@ -166,19 +177,19 @@ Measured on a Ryzen 5 8640HS with Radeon 760M graphics, in a 1440 by 810 window,
 
 ## Progress
 
-96 of 145 files are finished, about 25,300 of 42,000 lines.
+101 of 145 files are finished, about 28,500 of 42,000 lines.
 
-**Finished:** asphalt, billboard, bodywork, cabin, car, cardesk, career, casebook, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, computers, copilot, cops, countryside, courtroom, crowd, damage, detour, directions, districts, docket, effects, engine, environment, eye, fabric, facade, flat, footpath, gears, grass, greenery, hearing, home, houses, intent, interceptor, interior, interview, jail, jeweler, landmarks, lobby, locomotion, menu, microphone, minds, mirrors, mode, motorbike, movement, navigation, network, patrol, patrolcar, pedestrian, people, phone, pub, pullover, quarter, rain, rig, river, rules, showroom, sirens, sites, speech, speedway, station, stock, storm, summons, sunlight, techstore, terrain, traffic, trial, umbrella, venues, voices, wardrobe, water, waterfront, weather, world, wreck
+**Finished:** activities, asphalt, billboard, bodywork, cabin, car, cardesk, career, casebook, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, computers, copilot, cops, countryside, courtroom, crowd, damage, detour, directions, districts, docket, effects, engine, environment, events, eye, fabric, facade, flat, footpath, gears, grass, greenery, hearing, heist, home, houses, intent, interceptor, interior, interview, jail, jeweler, landmarks, lobby, locomotion, menu, microphone, minds, mirrors, mode, motorbike, movement, navigation, network, patrol, patrolcar, pedestrian, people, phone, pub, pullover, quarter, rain, rig, river, rules, showroom, sirens, sites, speech, speedway, station, stock, storm, strangers, street, summons, sunlight, techstore, terrain, traffic, trial, umbrella, venues, voices, wardrobe, water, waterfront, weather, world, wreck
 
 **Partly:** main (everything about driving and walking), life (doors, shifts, shopping, home and custody), beat and duty (everything that happens from inside a car), apps (Ara, maps, jobs, wallet and cars), roast (the billboard). `hud` and `alerts` draw what `hud.css` lays out for a driver.
 
 **Left**
 
 - On the road: streetcars, spotlight, ambulance, rescue
-- People: strangers, gossip
+- People: gossip
 - On foot and indoors: passage, hideout, studio
 - On the water and in the air: voyage, fleet, marine, terminal, travel, hangar, bushplane, flight, flight-sky, flight-materials
-- Lives and events: escape, heist, chains, gunfire, ballistics, activities, events, broadcast, newsroom, street, alley, placards
+- Lives and events: escape, chains, gunfire, ballistics, broadcast, newsroom, alley, placards
 - Screen: computer, minimap, fit, warmup
 
 The television and the computer on your desk are blank, houses cannot be bought, and there is no way to fly to another country yet. `--region` picks the country.

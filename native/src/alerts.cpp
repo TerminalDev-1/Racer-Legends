@@ -151,18 +151,32 @@ void Hud::report(double gap, double side, const Situation& now) {
       text = ruler.measureText(now.alert);
     } while (size > 13.5 && text + 2 * pad > most);
     const double w = std::min(most, text + 2 * pad);
-    alert.w = w;
-    alert.draw(now.alert + (now.pursuit ? "!" : "") + font, [&](Canvas& c) {
-      box(c, 0, 0, w, 43, 13, slabPaint(0, 43), slabLift);
+    // Time that runs out is a bar along the bottom.
+    const bool counting = now.remaining >= 0;
+    const double tall = counting ? 51 : 43;
+    alert.w = w, alert.h = tall;
+    alert.draw(now.alert + (now.pursuit ? "!" : "") + (counting ? std::to_string(int(now.remaining * 400)) : "") + font, [&](Canvas& c) {
+      box(c, 0, 0, w, tall, 13, slabPaint(0, tall), slabLift);
+      if (counting) {
+        c.save();
+        c.beginPath();
+        c.roundRect(0, 0, w, tall, 13);
+        c.clip();
+        c.fillStyle = "#0b121626";
+        c.fillRect(0, tall - 6, w, 6);
+        c.fillStyle = "#e0242b";
+        c.fillRect(0, tall - 6, w * now.remaining, 6);
+        c.restore();
+      }
       if (now.pursuit) {
         c.save();
         c.beginPath();
-        c.roundRect(0, 0, w, 43, 13);
+        c.roundRect(0, 0, w, tall, 13);
         c.clip();
         c.fillStyle = "#e0242b";
-        c.fillRect(0, 0, 8, 43);
+        c.fillRect(0, 0, 8, tall);
         c.fillStyle = "#2163e8";
-        c.fillRect(w - 8, 0, 8, 43);
+        c.fillRect(w - 8, 0, 8, tall);
         c.restore();
       }
       c.font = font;
@@ -171,8 +185,8 @@ void Hud::report(double gap, double side, const Situation& now) {
       c.fillText(now.alert, w / 2, 27.5, w - 2 * pad + 2);
     });
     // In a narrow window it goes under the other messages, off the car.
-    const double top = gap + (now.banner.empty() ? 0 : banner.h + 14) + (shown > 0 && message != now.alert ? 53 : 0);
-    alert.show(left(w), narrow ? top : screen.h - std::max(base, up + 12) - 43);
+    const double top = gap + over(now) + (shown > 0 && message != now.alert ? 53 : 0);
+    alert.show(left(w), narrow ? top : screen.h - std::max(base, up + 12) - tall);
   }
 
   // Who to go after, on top of the map.

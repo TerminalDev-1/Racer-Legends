@@ -187,7 +187,7 @@ struct Passenger {
       if (check(bunk.has_value(), "the bunk can be reached")) {
         g.walker->x = bunk->x, g.walker->z = bunk->z, g.walker->stop();
         wait(0.2);
-        check(!g.hint().empty(), "it says: " + g.hint() + ", " + g.situation().deal + ", " + g.situation().alert);
+        check(!g.chances().hint.empty(), "it says: " + g.chances().hint + ", " + g.situation().deal + ", " + g.situation().alert);
         picture("bunk");
         const int served = g.police->served();
         g.key(Key::F);
@@ -273,7 +273,7 @@ struct Passenger {
     g.walker->x = desk->x, g.walker->z = desk->z;
     wait(0.2);
     picture("clerk");
-    check(!g.hint().empty(), g.hint());
+    check(!g.chances().hint.empty(), g.chances().hint);
     g.key(Key::F);
     check(g.police->stage() == Stage::summons && !g.shop, "gives themselves up");
     check(until(8, [&] { return g.police->stage() == Stage::court; }), "in front of the judge");

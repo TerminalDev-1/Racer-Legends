@@ -62,7 +62,7 @@ void Game::enter(const Door& target) {
     outside.stop();
     shop = target;
     room = &roomFor(target.style);
-    room->enter(target, {});
+    room->enter(target, heist.broken(target));
     walker.emplace(room->start.x, room->start.z, room->start.yaw);
     if (!std::isnan(options.stand[0])) walker->x = options.stand[0], walker->z = options.stand[1];
     look = pitch = 0;
@@ -89,10 +89,14 @@ void Game::enter(const Door& target) {
       hud.say("Home · Apartment 12B");
     });
   step();
-  hud.say(venueName(target.style) + (target.style > HOME ? room->welcome : criminal ? "" : target.style == JEWELER ? " · Mind the glass" : " · Approach the counter"));
+  hud.say(venueName(target.style) + (target.style > HOME       ? room->welcome
+                                     : target.style == JEWELER ? " · X beside a case"
+                                     : criminal                ? std::string(" · F robs the till") + (target.style == BAR ? " or a wallet" : "")
+                                                               : " · Approach the counter"));
 }
 void Game::leave() {
   if (!shop) return;
+  heist.interrupt();
   // Step out facing the street.
   outside.yaw = -shop->side * PI / 2;
   closeCard();
@@ -109,6 +113,7 @@ void Game::leave() {
 // ---- Behind the counter -------------------------------------------------------
 void Game::work() {
   if (!shop || paused) return;
+  if (heist.closed(*shop)) return hud.say("You robbed this place. Nobody here will work with you");
   if (ledger.job != shop->style) {
     if (ledger.job >= 0) return hud.say("Finish or leave your current job first");
     ledger.accept(shop->style);
@@ -188,7 +193,7 @@ void Game::tint(int i) {
 }
 // ---- Home -----------------------------------------------------------------------
 void Game::sleep() {
-  if (!police->units.empty()) return hud.say("Not with the police after you");
+  if (!police->units.empty() || heist.hot()) return hud.say("Not with the police after you");
   lieDown(*room, "Good night", [this] {
     sky.climate.hour = 8;
     beams.reset();
@@ -207,22 +212,31 @@ void Game::lieDown(const Room& where, const std::string& title, std::function<vo
 }
 // ---- The F key ------------------------------------------------------------------
 void Game::interact() {
-  if (paused || fade) return;
+  if (paused || fade || heist.busy()) return;
   if (jailed()) {
     const Room& cell = *shown();
     if (cell.spot(*walker)) lieDown(cell, "Lights out", [this] { police->sleepIn(); });
     return;
   }
-  if (police->custody()) return;
+  if (police->custody() || strangers->open()) return;
+  if (!shop && games->use()) return;
   if (!walker) return act("Exit");
   if (!shop) {
     if (const Door* door = doorNear()) {
       if (door->style != FLATS) return enter(*door);
+      if (criminal) return crime();
       return hud.say(venueName(FLATS) + " · Residents only");
     }
+    const Meet m = met();
+    if (m.person) return talkTo(*m.person);
+    if (m.car) return breakIn(*m.car);
     return board();
   }
   const Chance c = room->spot(*walker);
+  // In a mask, every counter is there to be robbed.
+  if (c.id == "take" ||
+      (criminal && ((c.id == "counter" && !heist.emptied(*shop) && businesses[size_t(shop->style)].till) || (c.id == "case" && !util::has(heist.broken(*shop), c.index)))))
+    return crime();
   if (c.id == "counter" && !criminal) return ordering ? void(ordering = false) : work();
   if (c.id == "tv") return hud.say(room->tv() ? "TV on" : "TV off");
   if (c.id == "wardrobe") {
@@ -245,22 +259,35 @@ const Door* Game::doorNear() const {
   const Door* d = nearestShop(town.shops, walker->at());
   return d && distance({d->x, d->z}, walker->at()) < 5 ? d : nullptr;
 }
-// What F does from here.
-std::string Game::hint() const {
-  if (fade || !walker || arrested()) return "";
-  if (jailed()) return shown()->spot(*walker).hint;
+// What F and X do from here.
+Game::Keys Game::chances() const {
+  if (fade || arrested() || heist.busy() || fleeing || theft) return {};
+  if (!shop && !jailed())
+    if (const std::string ring = games->hint(); !ring.empty()) return {ring, ""};
+  if (!walker) return {};
+  if (jailed()) return {shown()->spot(*walker).hint, "Post bail · " + price(police->bail())};
   if (!shop) {
-    const Door* d = doorNear();
-    if (!d) return "";
-    if (const House* h = houseById(d->house))
-      return util::has(ledger.houses, h->id) ? "Go home · " + h->address : h->forSale ? h->address + " · For sale · " + price(h->price) : h->address;
-    return d->style == FLATS ? "" : "Enter " + doorName(*d);
+    if (const Door* d = doorNear()) {
+      if (const House* h = houseById(d->house))
+        return {util::has(ledger.houses, h->id) ? "Go home · " + h->address : h->forSale ? h->address + " · For sale · " + price(h->price) : h->address, ""};
+      if (d->style != FLATS) return {"Enter " + doorName(*d), ""};
+      if (criminal) return {"Break into " + doorName(*d), ""};
+    }
+    const Meet m = met();
+    return {m.person ? "Talk" : m.car ? "Break into the car" : "", ""};
   }
-  if (card || ordering) return "";
+  if (card || ordering) return {};
   const Chance c = room->spot(*walker);
-  if (shop->style >= HOME) return c.hint;
+  if (c.id == "take") return {c.offer + " · " + price(c.value), ""};
+  if (shop->style >= HOME) return {c.hint, ""};
   const Business& b = businesses[size_t(shop->style)];
-  return c.id == "counter" && !criminal ? "Work · " + b.role + " · " + price(b.pay) : "Leave " + b.name;
+  const bool whole = c.id == "case" && !util::has(heist.broken(*shop), c.index);
+  if (criminal) {
+    if (c.id == "counter" && b.till && !heist.emptied(*shop)) return {"Rob the register · " + price(b.till), ""};
+    return {whole ? "Smash the case · " + price(CASE_VALUE) : "Leave " + b.name, ""};
+  }
+  if (c.id == "counter" && !heist.closed(*shop)) return {"Work · " + b.role + " · " + price(b.pay), b.till ? "Rob the register" : ""};
+  return {"Leave " + b.name, whole ? "Smash the case" : ""};
 }
 // Somebody who walks away from the counter or the car is done with it.
 void Game::indoors(double dt) {
@@ -282,14 +309,16 @@ void Game::enact(const Hud::Hit& hit) {
   else if (hit.kind == 'c')
     tint(hit.index);
   else if (hit.kind == 'X')
-    bail();
+    crime();
   else if (hit.kind == 't')
     travel(COURT);
 }
 void Game::inside(Situation& s) const {
-  s.hint = phone->open ? "" : hint();
-  if (jailed() && !fade && !phone->open) s.deal = "Post bail · " + price(police->bail());
-  s.indoors = shop && !card && !fade && !phone->open;
+  if (!phone->open) {
+    const Keys k = chances();
+    s.hint = k.hint, s.deal = k.offer;
+  }
+  s.indoors = shop && !card && !fade && !phone->open && !heist.busy();
   if (ordering && shop) {
     const Business& b = businesses[size_t(shop->style)];
     s.desk = Situation::Desk{b.role + " · " + std::to_string(progress + 1) + "/3 · " + b.items[size_t(wanted)], "What the customer asked for", "", b.items};
@@ -319,4 +348,89 @@ void Game::inside(Situation& s) const {
     c.button = mine ? "Owned" : needed > 0 ? price(needed) + " short · Earn it in Jobs" : "Buy it · " + price(p.price);
   }
   s.card = std::move(c);
+}
+// ---- Races and jobs -------------------------------------------------------------
+void Game::startGames() {
+  Activities::Hands h;
+  h.say = [this](const std::string& text) { hud.say(text); };
+  h.tone = [this](double frequency, double length) {
+    if (!muted()) sound.tone(frequency, length);
+  };
+  h.thud = [this](double force) {
+    shake = std::max(shake, force);
+    if (!muted()) sound.crash(force);
+    if (force > 0.2) speed *= 0.94;
+  };
+  h.halt = [this] {
+    speed = 0;
+    interrupt();
+    talk.clear();
+  };
+  h.seat = [this] {
+    if (walker) seat(false);
+  };
+  h.view = [this] { look = pitch = 0; };
+  h.repair = [this] {
+    damage.repair();
+    showDamage();
+  };
+  // A stolen car is handed in, and your own is waiting.
+  h.handOver = [this] {
+    ledger.take(ledger.cars[0]);
+    drive(ledger.drives, ledger.color(ledger.drives));
+    damage.repair();
+    showDamage();
+    speed = 0;
+  };
+  h.punch = [this] { punch(); };
+  h.place = [this](P at) { place(at); };
+  h.onFoot = [this](const Walker& w) {
+    if (!walker) seat(true);
+    walker = w;
+    footThird = true;
+    look = pitch = 0;
+  };
+  h.boost = [this](double seconds) { nitro = seconds; };
+  h.me = [this] {
+    Events::Player me;
+    const P at = walker && !shop ? walker->at() : vehicle;
+    me.x = at.x, me.z = at.z, me.yaw = vehicle.yaw;
+    me.v = walker ? 0 : speed / 3.6;
+    me.driving = !walker;
+    if (ledger.drives == "stolen") me.stolen = ledger.stolen;
+    return me;
+  };
+  h.walker = [this]() -> const Walker* { return walker ? &*walker : nullptr; };
+  games = std::make_unique<Activities>(scene, town, ledger, *police, run.get(), std::move(h));
+}
+void Game::place(P at) {
+  if (walker) seat(false);
+  vehicle = at;
+  speed = steer = slew = recovery = impactTimer = look = pitch = 0;
+  motion.reset();
+  nav.reset();
+  task.reset();
+  reverse = false;
+  gears.clear();
+}
+// Whatever is in the way: traffic, police, and the cars in a race.
+std::optional<Sweep> Game::blocked(P from, P to, bool lead) const {
+  const auto a = traffic.contact(from, to, lead), b = games->contact(from, to);
+  return !b || (a && a->fraction <= b->fraction) ? a : b;
+}
+// Racing is a contact sport: paint and some speed, never a spin or a policeman.
+bool Game::rub(Rival* rival, const Touch& touch, double closing) {
+  games->events.bump(rival, closing);
+  const P ahead = velocity(vehicle.yaw, 1);
+  const double square = std::max(0., -(ahead.x * touch.normal.x + ahead.z * touch.normal.z));
+  speed = std::max(0., speed - std::min(speed, closing * 3.6 * square * 0.8));
+  if (closing < 1.5) return false;
+  scars.burst(touch, closing, {ride.paint});
+  if (closing > 5) {
+    damage.hit(vehicle, touch, closing * 0.35);
+    showDamage();
+  }
+  shake = std::max(shake, std::min(0.5, closing / 18));
+  closing > 3 ? sound.crash(std::min(0.6, closing / 18)) : sound.scrape();
+  return false;
 }

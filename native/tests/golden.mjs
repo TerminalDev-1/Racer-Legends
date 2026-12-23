@@ -52,4 +52,56 @@ for (let i = 0; i < 1200; i++) {
   const r = C.rebound(a, o, v, w, t), motion = { ...r.a }, next = C.slide(a, motion, 0.1), acc = C.accident(50, a, o, false, t.normal);
   put("hit", t.normal.x, t.normal.z, t.at.x, t.at.z, r.closing, r.a.vx, r.a.spin, r.b.vz, next.x, next.yaw, motion.vx, acc ? acc.shake : -1);
 }
+// Every event of every life, played the same way on both sides: straight for
+// whatever comes next, and a bump now and then.
+const V = await import("../../events.js");
+for (const mode of ["civilian", "criminal", "police", "anthropic"]) {
+  const car = { x: 0, z: 0, yaw: 0, v: 0, driving: true, stolen: "", chased: false, busted: false };
+  const events = new V.Events({ mode, storage: { getItem: () => null, setItem() {} }, car: () => ({ top: 150, go: 1.1, grip: 1.05, stop: 1 }), emit: (what, data) => put("news", what, what === "count" ? data : 0) });
+  for (const n of events.nodes) put("node", n.name, n.x, n.z, n.list.length);
+  for (const event of events.list)
+    for (let round = 0; round < 2; round++) {
+      const at = V.through({ x: events.nodes[0].x, z: events.nodes[0].z, yaw: 1 }, [{ x: 240, z: 0 }]).at(20 * round);
+      Object.assign(car, { x: at.x, z: at.z, yaw: 1, v: 0 });
+      const run = events.begin(event, { ...car });
+      put("begin", event.id, event.title, event.line, V.reward(event), V.target(event), run.targets?.[0] ?? 0, run.targets?.[1] ?? 0, run.targets?.[2] ?? 0, run.left ?? 0, run.gates.length, run.props.length, run.total ?? 0);
+      if (run.grid) Object.assign(car, run.grid);
+      for (let k = 0; k < 9000 && events.run.stage !== "over"; k++) {
+        const { run } = events, dt = 1 / 30;
+        let to = run.gates[run.gate], pace = 24 - round * 7;
+        if (run.stage === "find") car.stolen = k > 60 ? run.wants : "";
+        if (run.road) { const i = Math.round((run.s + run.origin) / run.road.step); to = run.road.pick(i + 4); pace = run.plan[((i % run.plan.length) + run.plan.length) % run.plan.length] * (0.92 - round * 0.12); }
+        else if (run.event.kind === "smash") to = run.props.find((p) => !p.down) ?? to;
+        else if (to?.stop && Math.hypot(to.x - car.x, to.z - car.z) < 5) pace = 0;
+        if (to && run.stage !== "count") {
+          car.v = pace;
+          car.yaw = Math.atan2(car.x - to.x, car.z - to.z);
+          car.x -= Math.sin(car.yaw) * pace * dt;
+          car.z -= Math.cos(car.yaw) * pace * dt;
+        }
+        events.sense(car);
+        events.update(dt, car);
+        if (events.run.stage === "over") break;
+        if (k % 400 === 399) events.bump(run.rivals[k % 3] ?? null, 6);
+        if (run.stage === "strike" && k % 47 === 46) put("swing", events.swing() ?? -1);
+        if (run.stage === "ride" && k === 300) events.finish(3);
+        if (k % 90 === 0) { put("run", V.headline(run), run.time, V.clock(run.time), run.gate, run.hits, run.place, run.s ?? 0, run.left ?? 0); for (const r of run.rivals) put("rival", r.name, r.x, r.z, r.yaw, r.speed, r.lane); }
+      }
+      const { result } = events.run;
+      put("end", result.medal, result.pay, +result.won, +!!result.record, result.time, result.place ?? 0, result.reason);
+      events.quit();
+    }
+  put("medals", events.medals.gold, events.medals.silver, events.medals.bronze, events.medals.of);
+}
+for (let i = 0; i < 125; i += 7) put("ordinal", V.ordinal(i));
+// Whoever is stopped on the street, and what they say to anything.
+const S = await import("../../street.js");
+const skies = ["Sunny", "Rain", "Storm", "Fog", "Cloudy"], sayings = ["hello there", "Who are you?", "how are you", "What do you do for a living?", "the police are everywhere", "want a lift in my car?", "cheers mate", "it's half past two", "no idea sorry", "yeah go on then", "Why is that?", "yes", "nah", "bye then", "you idiot", "well that is something", "Piss off", "here you go"];
+for (let i = 0; i < 300; i++) {
+  put("chat", S.chat({ id: i * 7, times: i % 5, city: "Kingston", weather: skies[i % 5], hour: i % 24, mode: ["", "criminal", "police", "anthropic", ""][(i >> 2) % 5], wanted: i % 11 === 3, scared: i % 13 === 4 }));
+  const p = S.persona(i * 3, i % 2 === 1), c = { place: i % 4 ? "The Crown" : "", car: i % 3 ? "Vantor" : "", time: "10:20", weather: skies[i % 5], wanted: i % 6 === 5 }, r = S.reason(i * 3, c);
+  put("persona", p.who, r.id, r.why(c), r.open(c), r.chips.join("|"));
+  const said = sayings[i % sayings.length], turn = i % 4, back = S.reply(said, { reason: ["lost", "time", "bus", "tip"][i % 4], name: p.name, turn });
+  put("reply", said, back.say, +back.leave, +S.farewell.test(said), +S.hostile.test(said));
+}
 process.stdout.write(out.join("\n") + "\n");

@@ -114,6 +114,13 @@ std::optional<Unit> Game::sighted(P me, bool foot) {
 void Game::heard(const std::string& what, const News& news) {
   // Caught running means standing still, not climbing into the car.
   if (what == "bust" && walker) interrupt(), talk.clear(), keys.clear(), hud.say("Busted");
+  if (what == "bust") {
+    // The bag goes back, and the police know what was in it.
+    if (police->robbed && heist.loot) police->robbed->amount = heist.loot;
+    heist.settle();
+  }
+  // With the next call already on its way, the bag is not safe yet.
+  if (what == "lost" && heist.response == INF) payoff = heist.settle();
   if (run)
     if (const std::string text = run->hear(what); !text.empty()) {
       police->announce(text);

@@ -91,7 +91,7 @@ struct Passenger {
       const int shifts = g.ledger.shifts;
       stand(spots.at("counter"));
       wait(0.1);
-      check(g.hint().rfind("Work", 0) == 0, name + ": " + g.hint());
+      check(g.chances().hint.rfind("Work", 0) == 0, name + ": " + g.chances().hint);
       g.key(Key::F);
       g.serve((g.wanted + 1) % 3);
       check(g.progress == 0, name + ": the wrong order does not count");

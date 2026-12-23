@@ -42,6 +42,7 @@ struct Crowd {
   // A punch: they go over backwards, away from `from`, then run for it.
   void knock(const Passer& who, P from);
   Meeting* meeting(int id);
+  const Meeting* meeting(int id) const { return const_cast<Crowd*>(this)->meeting(id); }
   // Somebody walks over to `player` and stops `stop` metres away to talk for up to
   // `hold` seconds. Nobody crosses a road for it.
   Meeting* approach(const Passer& who, P player, double stop = 1.3, double hold = 45);

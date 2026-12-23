@@ -25,6 +25,7 @@ struct CityChase {
   std::string update(double dt);
   // The top of the screen: some words, the stars, and some more words.
   std::pair<std::string, std::string> banner() const;
+  void cooler() { chased = std::max(0., chased - 45), heat = std::max(1, heat - 1); }
   bool stars() const { return stage == Stage::chase || stage == Stage::cool; }
 
 private:

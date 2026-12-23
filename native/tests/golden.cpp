@@ -1,6 +1,8 @@
 // Prints the same questions as golden.mjs, answered by the port. With a file as
 // second argument it compares the two and reports every difference.
 #include "../src/collisions.hpp"
+#include "../src/events.hpp"
+#include "../src/street.hpp"
 #include "../src/navigation.hpp"
 #include "../src/terrain.hpp"
 #include "../src/world.hpp"
@@ -20,7 +22,8 @@ static std::string word(const std::string& v) {
   std::replace(s.begin(), s.end(), ' ', '_');
   return s;
 }
-template <class... A> static void put(const char* name, A... a) {
+template <class... A>
+static void put(const char* name, A... a) {
   std::string line = name;
   ((line += " " + word(a)), ...);
   out.push_back(line);
@@ -51,7 +54,8 @@ int main(int argc, char** argv) {
     const double px = k == 0 ? snap(x) + from(-12, 12) : x, pz = k == 1 ? snap(z) + from(-12, 12) : z;
     const Zone at = zone({px, pz, yaw});
     const Hood* hood = hoodBlock(px, pz);
-    put("spot", px, pz, at.name, at.limit, yes(road(px, pz)), yes(inside(px, pz, 1)), yes(stopSigned(snap(px), snap(pz))), yes(parkAt(snap(px) + 60, snap(pz) + 60)), std::string(hood ? hood->name : ""));
+    put("spot", px, pz, at.name, at.limit, yes(road(px, pz)), yes(inside(px, pz, 1)), yes(stopSigned(snap(px), snap(pz))), yes(parkAt(snap(px) + 60, snap(pz) + 60)),
+        std::string(hood ? hood->name : ""));
     const auto slip = slipAt(px, pz);
     put("river", yes(afloat(px, pz)), slip ? slip->along : -99, surface(px, pz, i * 0.1, dice()).y);
     if (i % 8 == 0) put("land", land::clearance(px, pz), land::height(px, pz));
@@ -95,6 +99,112 @@ int main(int argc, char** argv) {
     const auto acc = accident(50, ap, &o, false, &t.normal);
     put("hit", t.normal.x, t.normal.z, t.at.x, t.at.z, b.closing, b.a.vx, b.a.spin, b.b.vz, next.x, next.yaw, m.vx, acc ? acc->shake : -1);
   }
+  static const char* const news[] = {"begin", "count", "go", "prop", "found", "tipoff", "gate", "finish", "clear"};
+  for (const Mode mode : {Mode::civilian, Mode::criminal, Mode::police, Mode::anthropic}) {
+    Events::Player car;
+    local.all.clear();
+    Events events(
+        mode, [] { return Perf{.top = 150, .grip = 1.05, .go = 1.1, .stop = 1}; },
+        [](Events::News what, int n) { put("news", news[int(what)], what == Events::News::count ? n : 0); });
+    for (auto& n : events.nodes) put("node", n.name, n.x, n.z, double(n.list.size()));
+    for (auto& event : events.list)
+      for (int round = 0; round < 2; round++) {
+        const P at = through({events.nodes[0].x, events.nodes[0].z, 1}, {{240, 0}}).at(20 * round);
+        car.x = at.x, car.z = at.z, car.yaw = 1, car.v = 0;
+        events.begin(event, car);
+        {
+          Run& run = *events.run;
+          auto target = [&](size_t i) { return i < run.targets.size() ? run.targets[i] : 0; };
+          put("begin", event.id, event.title, event.line, reward(event), goalOf(event), target(0), target(1), target(2), util::or0(run.left), double(run.gates.size()),
+              double(run.props.size()), run.total);
+          if (run.grid) car.x = run.grid->x, car.z = run.grid->z, car.yaw = run.grid->yaw;
+        }
+        for (int k = 0; k < 9000 && events.run->stage != Run::over; k++) {
+          Run& run = *events.run;
+          const double dt = 1. / 30;
+          std::optional<P> to;
+          if (const Checkpoint* g = run.next()) to = *g;
+          double pace = 24 - round * 7;
+          if (run.stage == Run::find) car.stolen = k > 60 ? run.wants : "";
+          if (run.road) {
+            const int i = int(util::round((run.s + run.origin) / run.road->step)), n = int(run.plan.size());
+            to = run.road->pick(i + 4);
+            pace = run.plan[size_t(((i % n) + n) % n)] * (0.92 - round * 0.12);
+          } else if (event.kind == Event::smash) {
+            for (auto& p : run.props)
+              if (!p.down) {
+                to = P{p.x, p.z};
+                break;
+              }
+          } else if (to && run.next()->stop && std::hypot(to->x - car.x, to->z - car.z) < 5)
+            pace = 0;
+          if (to && run.stage != Run::count) {
+            car.v = pace;
+            car.yaw = std::atan2(car.x - to->x, car.z - to->z);
+            car.x -= std::sin(car.yaw) * pace * dt;
+            car.z -= std::cos(car.yaw) * pace * dt;
+          }
+          events.sense(car);
+          events.update(dt, car);
+          if (run.stage == Run::over) break;
+          if (k % 400 == 399) events.bump(k % 3 < int(run.rivals.size()) ? &run.rivals[size_t(k % 3)] : nullptr, 6);
+          if (run.stage == Run::strike && k % 47 == 46) put("swing", events.swing());
+          if (run.stage == Run::ride && k == 300) events.finish(3);
+          if (k % 90 == 0) {
+            put("run", headline(run), run.time, stopwatch(run.time), run.gate, run.hits, run.place, run.s, util::or0(run.left));
+            for (auto& o : run.rivals) put("rival", o.name, o.x, o.z, o.yaw, o.speed, o.lane);
+          }
+        }
+        const Run::Result& end = events.run->result;
+        put("end", end.medal < 3 ? MEDALS[end.medal] : "", end.pay, yes(end.won), yes(end.record), end.time, end.place, end.reason);
+        events.quit();
+      }
+    const auto m = events.medals();
+    put("medals", m.won[0], m.won[1], m.won[2], m.of);
+  }
+  for (int i = 0; i < 125; i += 7) put("ordinal", ordinal(i));
+  // Whoever is stopped on the street, and what they say to anything.
+  static const char* const skies[] = {"Sunny", "Rain", "Storm", "Fog", "Cloudy"};
+  static const std::vector<std::string> sayings = {"hello there",
+                                                   "Who are you?",
+                                                   "how are you",
+                                                   "What do you do for a living?",
+                                                   "the police are everywhere",
+                                                   "want a lift in my car?",
+                                                   "cheers mate",
+                                                   "it's half past two",
+                                                   "no idea sorry",
+                                                   "yeah go on then",
+                                                   "Why is that?",
+                                                   "yes",
+                                                   "nah",
+                                                   "bye then",
+                                                   "you idiot",
+                                                   "well that is something",
+                                                   "Piss off",
+                                                   "here you go"};
+  for (int i = 0; i < 300; i++) {
+    static const Mode modes[] = {Mode::civilian, Mode::criminal, Mode::police, Mode::anthropic, Mode::civilian};
+    put("chat", chat({.id = i * 7,
+                      .times = i % 5,
+                      .city = "Kingston",
+                      .weather = skies[i % 5],
+                      .hour = double(i % 24),
+                      .mode = modes[(i >> 2) % 5],
+                      .wanted = i % 11 == 3,
+                      .scared = i % 13 == 4}));
+    const Persona p = persona(i * 3, i % 2 == 1);
+    Around c;
+    c.place = i % 4 ? "The Crown" : "", c.car = i % 3 ? "Vantor" : "", c.time = "10:20", c.weather = skies[i % 5], c.wanted = i % 6 == 5;
+    const Reason& r = *reason(i * 3, c);
+    std::string chips;
+    for (auto& s : r.chips) chips += (chips.empty() ? "" : "|") + s;
+    put("persona", p.who, r.id, r.why(c), r.open(c), chips);
+    const std::string& said = sayings[size_t(i) % sayings.size()];
+    static const char* const why[] = {"lost", "time", "bus", "tip"};
+    const Retort back = reply(said, why[i % 4], p.name, i % 4);
+    put("reply", said, back.say, yes(back.leave), yes(farewell(said)), yes(hostile(said)));
+  }
   if (argc < 3) {
     for (auto& l : out) std::puts(l.c_str());
     return 0;
@@ -109,7 +219,8 @@ int main(int argc, char** argv) {
       std::istringstream a(want), b(out[n]);
       std::string u, v;
       while (good && a >> u) {
-        if (!(b >> v)) good = false;
+        if (!(b >> v))
+          good = false;
         else if (u != v) {
           char *eu, *ev;
           const double x = std::strtod(u.c_str(), &eu), y = std::strtod(v.c_str(), &ev);

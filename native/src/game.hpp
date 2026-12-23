@@ -1,6 +1,7 @@
 #pragma once
 // Port of main.js: one life in the city, from the moment it is built until
 // another one is picked.
+#include "activities.hpp"
 #include "ara.hpp"
 #include "asphalt.hpp"
 #include "beat.hpp"
@@ -15,6 +16,7 @@
 #include "crowd.hpp"
 #include "engine.hpp"
 #include "environment.hpp"
+#include "heist.hpp"
 #include "hud.hpp"
 #include "lobby.hpp"
 #include "menu.hpp"
@@ -22,6 +24,7 @@
 #include "room.hpp"
 #include "sirens.hpp"
 #include "storm.hpp"
+#include "strangers.hpp"
 #include "summons.hpp"
 #include "world.hpp"
 #include "wreck.hpp"
@@ -56,8 +59,8 @@ struct Game {
   void type(unsigned letter);
   void wheel(double x, double y, double by);
   void click(double x, double y);
-  bool typing() const { return phone->typing || cops->panel.typing; } // the keyboard is not for driving
-  bool busy() const { return phone->open || card || ordering; }       // Escape closes that first
+  bool typing() const { return phone->typing || cops->panel.typing || strangers->panel.typing; }         // the keyboard is not for driving
+  bool busy() const { return phone->open || card || ordering || games->reading() || strangers->open(); } // Escape closes that first
   void browse(const std::string& page) { phone->show(page); }
   void tell(const std::string& text) { ara->submit(text); }
   void overhear(const std::string& text); // what somebody said to the microphone
@@ -92,6 +95,8 @@ private:
   std::unique_ptr<Summons> summons;
   std::unique_ptr<CityChase> run; // only in City Chase
   std::unique_ptr<Beat> beat;     // only on duty
+  std::unique_ptr<Activities> games;
+  double nitro = 0; // seconds of race fuel left
 
   P vehicle{120 + laneSign * 2.2, 60, 0};
   Model model;
@@ -154,6 +159,39 @@ private:
   void bail();
   void watchArrest(double dt);
   void watchTalk();
+  // On the street and in other people's tills, in crimes.cpp.
+  Heist heist;
+  std::unique_ptr<Strangers> strangers;
+  T::Object3D beacon;
+  bool fleeing = false;              // sprinting for the exit by itself
+  double payoff = 0, frightened = 0; // frightened: until when people nearby keep their distance
+  int plea = 0;
+  double swing = 0; // seconds into a punch, or 0
+  bool landed = false;
+  struct Theft { // a car being broken into
+    Car* car;
+    double t = 0;
+    bool glass = false;
+  };
+  std::optional<Theft> theft;
+  std::map<int, int> stopped; // how often each person has been talked to
+  struct Meet {
+    std::optional<Crowd::Passer> person;
+    Car* car = nullptr;
+  };
+  void startStreet();
+  bool atLarge() const;
+  Meet met() const;
+  void talkTo(const Crowd::Passer& p);
+  bool punch();
+  void blow();
+  void breakIn(Car& c);
+  void hands(double dt);
+  void robbed(Heist::News what, const Door& at);
+  void bolt();
+  void crime();
+  void robbing(double dt);
+  std::vector<Phone::Row> scores();
   // Behind a door, in life.cpp. While the player is in there, `walker` walks
   // about in the room and `outside` is where they came in.
   std::map<std::string, Rooms> rooms;
@@ -193,7 +231,10 @@ private:
   void lieDown(const Room& where, const std::string& title, std::function<void()> then);
   void interact();
   const Door* doorNear() const;
-  std::string hint() const;
+  struct Keys {
+    std::string hint, offer; // for F and for X
+  };
+  Keys chances() const;
   void indoors(double dt);
   void enact(const Hud::Hit& hit);
   void inside(Situation& s) const;
@@ -232,7 +273,11 @@ private:
   void heard(const std::string& what, const News& news); // from the police
   std::optional<Unit> sighted(P me, bool foot);
   bool yieldAtJunction(P from, P to) const;
-  bool impact(Car* other, const Touch& touch);
+  bool impact(Car* other, const Touch& touch, Rival* rival = nullptr);
+  bool rub(Rival* rival, const Touch& touch, double closing);
+  std::optional<Sweep> blocked(P from, P to, bool lead = false) const; // whatever is in the way
+  void startGames();
+  void place(P at);
   bool nudge(Car* other, const Touch& touch, const Rebound& hit, P theirs);
   void skidding(double dt);
   void wearAndTear(double dt);

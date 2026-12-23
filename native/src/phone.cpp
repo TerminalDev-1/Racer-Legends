@@ -209,7 +209,7 @@ void Phone::home(Canvas& c, const View& now) {
     std::vector<const char*> lines;
   };
   std::vector<App> apps{{"maps", "Maps", "#1668c4", "#ffffff", {"M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"}}};
-  if (!criminal && !cityChase) apps.push_back({"jobs", onDuty ? "Duty" : "Jobs", "#ffbf14", INK, {"M4 7H20L22 9V19L20 21H4L2 19V9zM8 7V4h8v3M2 12l10 2 10-2M12 12v4"}});
+  if (!cityChase) apps.push_back({"jobs", onDuty ? "Duty" : criminal ? "Scores" : "Jobs", "#ffbf14", INK, {"M4 7H20L22 9V19L20 21H4L2 19V9zM8 7V4h8v3M2 12l10 2 10-2M12 12v4"}});
   apps.push_back({"wallet", "Wallet", "#0b8259", "#ffffff", {"M4 4H20L22 6V18L20 20H4L2 18V6zM2 9h20M6 15h6"}});
   apps.push_back({"cars", "Cars", "#edf1f3", INK, {"M3 17v-5l2.5-5.5h13L21 12v5zM3 12h18M5 17v2.5M19 17v2.5M6.5 14.6h2M15.5 14.6h2"}});
   const double each = wide / 4, size = 4.2 * em;
@@ -262,6 +262,10 @@ void Phone::jobs(Canvas& c) {
     text(std::to_string(d.arrests) + " arrested · " + std::to_string(d.tickets) + " ticketed · " + std::to_string(d.warnings) + " warned · " + std::to_string(d.escaped) +
          " got away");
     for (auto& r : hands.duty()) y = row(c, y, r);
+  } else if (criminal) {
+    title("Worth a visit");
+    text("Everything in the bag is yours once the police have lost you. Every police car knows the mask.");
+    for (auto& r : hands.scores()) y = row(c, y, r);
   } else {
     title(ledger.job < 0 ? "Open shifts" : "Your shift");
     text("Choose a job to travel there.");
@@ -787,6 +791,8 @@ void Phone::draw(double dt, const View& now) {
   if (page == "nova") key += std::to_string(ara.edits) + (ara.wondering() ? std::to_string(std::fmod(seconds, 0.9) < 0.55) : "");
   if (page == "jobs" && onDuty)
     for (auto& r : hands.duty()) key += r.name + r.detail;
+  if (page == "jobs" && criminal)
+    for (auto& r : hands.scores()) key += r.detail;
   if (page == "wallet") key += ledger.history.empty() ? "" : ledger.history[0].title + std::to_string(ledger.history.size());
   if (page == "nova" && last != ara.edits) last = ara.edits, scroll = 1e9; // new words are at the bottom
   sheet.w = w;
@@ -848,7 +854,7 @@ void Phone::draw(double dt, const View& now) {
   // The status bar, the name of the page and the buttons around it.
   static const std::map<std::string, std::string> titles{{"nova", "Ara"}, {"maps", "Maps"}, {"wallet", "Wallet"}, {"cars", "Cars"}};
   const auto found = titles.find(page);
-  const std::string title = page == "home" ? world->city : page == "jobs" ? onDuty ? "Duty" : "Jobs" : found == titles.end() ? "" : found->second;
+  const std::string title = page == "home" ? world->city : page == "jobs" ? onDuty ? "Duty" : criminal ? "Scores" : "Jobs" : found == titles.end() ? "" : found->second;
   head.w = w, head.h = h * 0.135;
   keys.clear();
   const double kw = 2.36 * em, kh = 2.23 * em, ky = h * 0.064;

@@ -402,7 +402,7 @@ Traffic::Traffic(T::Scene& scene) : cars(fleet()) {
   poles = copies(scene, T::BoxGeometry(1, 1, 1), T::MeshStandardMaterial({.color = 0x344150}), 400, false, true);
   lenses = copies(scene, T::SphereGeometry(1, 8, 6), T::MeshBasicMaterial(), 400, false, false);
 }
-static const char* kindOf(const Car& c) {
+std::string Traffic::kindOf(const Car& c) {
   static const char* const kinds[] = {"suv", "sedan", "hatch", "sedan", "van", "hatch", "suv"};
   return c.police ? "police" : kinds[c.id % 7];
 }
@@ -451,14 +451,25 @@ void Traffic::update(double dt, double time, const Body& player, double day, con
   std::vector<const Body*> occupied(units.begin(), units.end());
   if (!lead) occupied.push_back(&player);
   for (auto& c : cars) {
-    if (std::hypot(c.x - me.x, c.z - me.z) >= 205) {
+    // Streets closed for a race are empty, and fill up again out of sight.
+    const double away = std::hypot(c.x - me.x, c.z - me.z);
+    if (closed)
+      c.cleared = true;
+    else if (away > 110)
+      c.cleared = false;
+    if (away >= 205) {
       // Out of sight it gets towed away and comes back fixed.
-      if (c.dent || c.empty) {
+      if (c.dent || c.empty || c.taken) {
         c.dent.reset(), c.motion.reset(), c.stray.reset();
-        c.halt = c.empty = c.active = false;
+        c.halt = c.empty = c.active = c.taken = false;
+        c.ajar = 0;
         if (!std::isnan(c.lawful)) c.yaw = c.lawful;
         c.stalled = 0;
       }
+      c.previous.reset();
+      continue;
+    }
+    if (c.taken || c.cleared) {
       c.previous.reset();
       continue;
     }
@@ -582,7 +593,8 @@ void Traffic::recover() {
   visible.clear();
   for (auto& c : cars) {
     c.shy.reset(), c.dent.reset(), c.motion.reset(), c.stray.reset(), c.previous.reset();
-    c.halt = c.empty = c.active = c.passing = false;
+    c.halt = c.empty = c.active = c.passing = c.cleared = c.taken = false;
+    c.ajar = 0;
     c.stalled = c.round = 0;
     if (!std::isnan(c.lawful)) c.yaw = c.lawful;
   }

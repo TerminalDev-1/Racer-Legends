@@ -24,6 +24,8 @@ struct Ledger {
   std::string computer;            // the one on the desk
   std::vector<std::string> houses; // they own
   int jacket = 0;
+  std::string stolen; // the kind of car they took off the street last, and its paint
+  int stolenColor = 0;
   struct Duty {
     int tickets = 0, arrests = 0, warnings = 0, complaints = 0, escaped = 0, calls = 0;
   } duty;
@@ -49,6 +51,7 @@ struct Ledger {
   const Model& car() const { return modelOf(drives); }
   int color(const std::string& id) const; // of the paint
   void take(const std::string& id);
+  void steal(const std::string& kind, int color);
   void next();                // the car after this one
   bool buy(const Model& car); // which is not the same as driving it
   void live(const std::string& house);

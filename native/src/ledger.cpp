@@ -60,6 +60,8 @@ Ledger Ledger::of(Mode m) {
   for (std::string id; owned >> id;) l.houses.push_back(id);
   if (l.houses.empty() && !l.home.empty()) l.houses.push_back(l.home);
   l.jacket = int(n.number("jacket"));
+  l.stolen = n.text("stolen");
+  l.stolenColor = int(n.number("stolen-color"));
   for (auto& [name, value] : n.all)
     if (name.rfind("paint-", 0) == 0) l.paints[name.substr(6)] = std::max(0, std::atoi(value.c_str()));
   auto count = [&](const char* name) { return int(n.number(std::string("duty-") + name)); };
@@ -85,6 +87,7 @@ void Ledger::save() const {
   for (auto& id : houses) list += (list.empty() ? "" : " ") + id;
   if (!list.empty()) n.put("houses", list);
   n.put("jacket", jacket);
+  if (!stolen.empty()) n.put("stolen", stolen), n.put("stolen-color", stolenColor);
   for (auto& [id, color] : paints) n.put("paint-" + id, color);
   if (onDuty)
     for (auto [name, value] : {std::pair{"tickets", duty.tickets},
@@ -112,7 +115,11 @@ void Ledger::open() {
       if (!m.price) cars.push_back(m.id);
     drives = "vantor";
   }
-  if (!util::has(cars, drives)) drives = cars[0];
+  // A stolen car is remembered, or forgotten if the save lost track of it.
+  if (drives == "stolen" && !stolen.empty())
+    ::steal(stolen, stolenColor);
+  else if (!util::has(cars, drives))
+    drives = cars[0];
   // Kingston has houses, and everybody starts with a small one.
   if (!STARTER.empty() && houses.empty()) houses = {STARTER}, home = STARTER;
   save();
@@ -162,6 +169,13 @@ int Ledger::color(const std::string& id) const {
 void Ledger::take(const std::string& id) {
   if (!util::has(cars, id)) return;
   drives = id;
+  save();
+}
+// Whatever was just taken off the street becomes the car they drive. Their own
+// cars wait in the garage.
+void Ledger::steal(const std::string& kind, int color) {
+  drives = ::steal(kind, color).id;
+  stolen = kind, stolenColor = color;
   save();
 }
 void Ledger::next() {

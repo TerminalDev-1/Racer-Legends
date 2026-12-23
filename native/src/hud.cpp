@@ -318,7 +318,7 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
   left -= dt;
   shown = util::clamp(shown + (left > 0 ? dt : -dt) * 4, 0, 1);
   // Once is enough: the slab at the bottom may already say it.
-  if (shown > 0 && !message.empty() && message != now.alert && (!now.custody || !now.deal.empty())) {
+  if (shown > 0 && !now.quiet && !message.empty() && message != now.alert && (!now.custody || !now.deal.empty())) {
     double wide = 0;
     Canvas ruler(1, 1);
     ruler.font = "600 15px Barlow";
@@ -330,13 +330,16 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
       c.textAlign = "center";
       c.fillText(message, wide / 2, 24.5, wide - 30);
     });
-    notice.show((screen.w - now.room - wide) / 2, gap + (now.banner.empty() ? 0 : banner.h + 14) - 6 * (1 - shown), shown);
+    notice.show((screen.w - now.room - wide) / 2, gap + over(now) - 6 * (1 - shown), shown);
   }
   orb.spin(dt, now.thinking);
   const bool said = shown > 0 && !message.empty() && message != now.alert;
   // Ara speaks in the middle, or as near to it as the money leaves room for.
   const double free = gap + taken + 14, right = screen.w - now.room - gap;
-  speech(gap + (now.banner.empty() ? 0 : banner.h + 14) + (said ? 53 * shown : 0), free, right, now);
+  if (now.quiet)
+    chancePlace.reset();
+  else
+    speech(gap + over(now) + (said ? 53 * shown : 0), free, right, now);
   if (now.black > 0) {
     black.draw("", [&](Canvas& c) { c.fillStyle = "#05080a", c.fillRect(-1, -1, 4, 4); });
     black.stretch(0, 0, screen.w, screen.h, now.black);

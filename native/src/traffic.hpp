@@ -31,6 +31,8 @@ struct Car : Body {
   bool passing = false;  // going around the player, who is parked in its lane
   double round = 0;      // how far over it is for that, up to 1
   double room = 0;       // and how many metres that is, towards the middle of the street
+  bool cleared = false;  // off the streets for a race
+  bool taken = false;    // somebody drives around in it
   double unbothered = 0; // seconds without being stopped again
   P at() const { return {x, z, yaw}; }
   void move(P p) {
@@ -75,6 +77,7 @@ struct Traffic {
   std::vector<Car> cars;
   std::vector<Car*> visible;
   bool parked = true;    // whether the player lets them drive around
+  bool closed = false;   // the streets, for a race
   bool turning = false;  // or wants them to wait, to turn round
   std::optional<P> kerb; // where the player is about to pull in
   // `units` are the police and whoever else is not part of the traffic.
@@ -85,6 +88,7 @@ struct Traffic {
   std::vector<Car*> nearby() const;
   std::optional<Sweep> contact(P from, P to, bool lead = false) const;
   static int paintOf(const Car& c);
+  static std::string kindOf(const Car& c);
   std::vector<const Body*> solid() const, soft() const;
   void hide(); // behind the menu
   // Everybody that `contact` can find is a car.

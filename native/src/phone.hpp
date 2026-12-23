@@ -18,7 +18,8 @@ struct Phone {
     std::function<void(int style)> travel, accept;
     std::function<bool(const std::string& id)> swap;
     std::function<void(const std::string& id, int color)> paint;
-    std::function<std::vector<Row>()> duty; // for the police: whoever is waiting
+    std::function<std::vector<Row>()> scores; // what there is to take, for a criminal
+    std::function<std::vector<Row>()> duty;   // for the police: whoever is waiting
   };
   struct View {
     P me;

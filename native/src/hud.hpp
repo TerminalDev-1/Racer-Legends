@@ -8,9 +8,12 @@
 struct Situation {
   std::string cash, status; // the number plate with the money, and what comes after it
   RoadRules::Sign ahead = RoadRules::Sign::none;
+  double remaining = -1;     // of the time until something happens, or nothing
   std::string alert;         // what the police are up to
   bool relaxed = false;      // nobody minds the speed limit
   bool pursuit = false;      // sirens: the edges of the screen glow
+  double over = 0;           // what else is at the top in the middle
+  bool quiet = false;        // something is there to be read
   std::string banner, clock; // City Chase, with stars in between
   int heat = 0;              // stars that are lit, 0 for no stars at all
   struct Target {
@@ -100,6 +103,7 @@ private:
   std::optional<Spot> chancePlace;
   std::vector<std::pair<Spot, Hit>> hits;
   Piece prompt{400, 47}, second{400, 47}, date{300, 40}, letter{340, 120}, way{118, 39}, offer{390, 300}, close{36, 36};
+  double over(const Situation& now) const { return now.over > 0 ? now.over : now.banner.empty() ? 0 : banner.h + 14; }
   void counter(double gap, const Situation& now);
   void speech(double top, double left, double right, const Situation& now);
   double taken = 0; // how wide the money slab is

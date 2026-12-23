@@ -399,6 +399,7 @@ Phone::Hands Game::buttons() {
     ledger.save();
     if (id == ledger.drives) drive(id, ledger.color(id));
   };
+  h.scores = [this] { return scores(); };
   h.duty = [this] {
     std::vector<Phone::Row> list;
     for (auto& c : beat->cars)
