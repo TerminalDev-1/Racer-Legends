@@ -21,6 +21,7 @@ Room& Game::roomFor(int style) {
                      : style == DEALER    ? "showroom"
                      : style == BAR       ? "pub"
                      : style == FLATS     ? "flat"
+                     : style == COURT     ? "court"
                                           : "shop";
   auto& made = rooms[kind];
   if (!made) {
@@ -31,6 +32,7 @@ Room& Game::roomFor(int style) {
            : style == DEALER                      ? dealership(ledger)
            : style == BAR                         ? pub()
            : style == FLATS                       ? flat()
+           : style == COURT                       ? courtroom()
                                                   : interior();
     made->settle();
   }
@@ -187,24 +189,31 @@ void Game::tint(int i) {
 // ---- Home -----------------------------------------------------------------------
 void Game::sleep() {
   if (!police->units.empty()) return hud.say("Not with the police after you");
+  lieDown(*room, "Good night", [this] {
+    sky.climate.hour = 8;
+    beams.reset();
+    hud.say("Good morning");
+  });
+}
+void Game::lieDown(const Room& where, const std::string& title, std::function<void()> then) {
+  if (fade) return;
   walker->stop();
   walker->pose = Pose::asleep;
-  walker->bed = room->bed;
-  walker->bedYaw = room->bedYaw;
-  dim(
-      "Good night", "", 2.9,
-      [this] {
-        sky.climate.hour = 8;
-        beams.reset();
-        hud.say("Good morning");
-      },
-      [this] {
-        if (walker) walker->pose = Pose::none;
-      });
+  walker->bed = where.bed;
+  walker->bedYaw = where.bedYaw;
+  dim(title, "", 2.9, std::move(then), [this] {
+    if (walker) walker->pose = Pose::none;
+  });
 }
 // ---- The F key ------------------------------------------------------------------
 void Game::interact() {
-  if (paused || fade || police->custody()) return;
+  if (paused || fade) return;
+  if (jailed()) {
+    const Room& cell = *shown();
+    if (cell.spot(*walker)) lieDown(cell, "Lights out", [this] { police->sleepIn(); });
+    return;
+  }
+  if (police->custody()) return;
   if (!walker) return act("Exit");
   if (!shop) {
     if (const Door* door = doorNear()) {
@@ -223,6 +232,7 @@ void Game::interact() {
     return hud.say(std::string("Jacket · ") + jackets[ledger.jacket].name);
   }
   if (c.id == "bed") return sleep();
+  if (c.id == "surrender") return surrender();
   if (c.id == "car" || c.id == "product") return card ? closeCard() : lookAt(c);
   if (c.id == "computer") {
     if (const Computer* pc = computerById(ledger.computer)) return hud.say(pc->name);
@@ -237,7 +247,8 @@ const Door* Game::doorNear() const {
 }
 // What F does from here.
 std::string Game::hint() const {
-  if (fade || !walker || police->custody()) return "";
+  if (fade || !walker || arrested()) return "";
+  if (jailed()) return shown()->spot(*walker).hint;
   if (!shop) {
     const Door* d = doorNear();
     if (!d) return "";
@@ -270,9 +281,14 @@ void Game::enact(const Hud::Hit& hit) {
     choose();
   else if (hit.kind == 'c')
     tint(hit.index);
+  else if (hit.kind == 'X')
+    bail();
+  else if (hit.kind == 't')
+    travel(COURT);
 }
 void Game::inside(Situation& s) const {
   s.hint = phone->open ? "" : hint();
+  if (jailed() && !fade && !phone->open) s.deal = "Post bail · " + price(police->bail());
   s.indoors = shop && !card && !fade && !phone->open;
   if (ordering && shop) {
     const Business& b = businesses[size_t(shop->style)];

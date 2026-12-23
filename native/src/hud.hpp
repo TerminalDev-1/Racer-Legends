@@ -37,6 +37,7 @@ struct Situation {
   double black = 0;        // how dark it is, and what it says in the dark
   std::string night, subtitle;
   std::string hint;     // what F does here
+  std::string deal;     // and what X does
   std::string place;    // the name of the building they are in
   bool indoors = false; // with a way out
   // A car or a computer that somebody is standing next to.
@@ -48,6 +49,9 @@ struct Situation {
     int chosen = -1;
   };
   std::optional<Card> card;
+  bool custody = false; // the police decide where they go: no map, no dial
+  std::string court;    // the date of a hearing
+  bool urgent = false;  // which is now
 };
 // The sign for the microphone.
 void mike(Canvas& c, double x, double y, double size, const std::string& color);
@@ -66,14 +70,15 @@ struct Hud {
   };
   Hud();
   void say(const std::string& message);
+  void note(const std::string& from, const std::string& text); // a letter
   const std::string& saying() const { return message; }
   bool offered(double x, double y) const; // whether that is on Ara's offer
   void draw(double dt, P me, const Dial& dial, double limit, const std::string& conditions, const Damage& damage, const Route* nav, const std::vector<Mark>& marks,
             const Situation& now);
   // The option of the desk at this point of the screen, or -1.
   int press(double x, double y) const;
-  // Any other button: F, O for the way out, and x, g and c on a card, to close
-  // it, to go ahead, and for a colour.
+  // Any other button: F, X, O for the way out, t to go to court, and x, g and c
+  // on a card, to close it, to go ahead, and for a colour.
   struct Hit {
     char kind;
     int index;
@@ -94,10 +99,13 @@ private:
   std::vector<Spot> spots; // of the desk's options
   std::optional<Spot> chancePlace;
   std::vector<std::pair<Spot, Hit>> hits;
-  Piece prompt{400, 47}, way{118, 39}, offer{390, 300}, close{36, 36};
+  Piece prompt{400, 47}, second{400, 47}, date{300, 40}, letter{340, 120}, way{118, 39}, offer{390, 300}, close{36, 36};
   void counter(double gap, const Situation& now);
   void speech(double top, double left, double right, const Situation& now);
   double taken = 0; // how wide the money slab is
+  std::string sender, words;
+  double reading = 0, arrived = 0;
+  void letters(double dt, double gap, const Situation& now);
   // `side` is where the things next to the dial begin.
   void report(double gap, double side, const Situation& now);
 };

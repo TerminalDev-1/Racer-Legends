@@ -463,6 +463,7 @@ static void fill(Scene& s, const Vector3& eye, const Matrix4& view, const Matrix
     put(f.lampWay[n], l->direction.x, l->direction.y, l->direction.z, l->angle > 0 ? std::cos(l->angle) : 0);
     f.lampEdge[n][0] = float(std::cos(l->angle * (1 - l->penumbra)));
     n++;
+    if (l->shadows) f.env[1] = float(n);
   }
   put(f.eye, eye.x, eye.y, eye.z, n);
   put(f.sunColor, s.sunColor.r * s.sunIntensity, s.sunColor.g * s.sunIntensity, s.sunColor.b * s.sunIntensity);

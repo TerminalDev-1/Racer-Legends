@@ -43,7 +43,8 @@ bool Game::hunted() const { return police->chasing(); }
 void Game::act(const Order& next) {
   static const std::vector<std::string> always{"Pause", "Resume", "Restart", "Quiet", "Sound", "Help", "Close", "First", "Third", "Hide"},
       whilePaused{"Stop", "Clear", "Cancel", "Restart", "Pause", "Resume", "Help", "Close", "Phone", "Hide", "Ara", "Cars", "QueueStatus", "UndoQueue", "ClearQueue"};
-  if (police->custody() && !util::has(always, next.mode)) return hud.say("In custody");
+  static const std::vector<std::string> inCell{"Walk", "Run", "Back", "Steps", "Stop", "Left", "Right", "Around", "Up", "Down", "Center", "Turn"};
+  if (police->custody() && !util::has(always, next.mode) && !(jailed() && util::has(inCell, next.mode))) return hud.say("In custody");
   if (paused && !util::has(whilePaused, next.mode)) return hud.say("Paused · say resume");
   const bool busy = nav || (walker && walker->remaining) || leaving || (task && !task->reported);
   if (next.mode == "Replace" && !paused) interrupt();
@@ -209,7 +210,7 @@ void Game::perform(Order next) {
       return proceed();
     }
     if (motion || recovery > 0) return;
-    if (police->stage != Patrol::Stage::none || !police->units.empty()) return say("Not with the police here");
+    if (police->scene || !police->units.empty()) return say("Not with the police here");
     if (speed > 0.01) {
       leaving = true;
       task = Task{"Stop"};
@@ -351,11 +352,11 @@ void Game::accept(int style, std::optional<P> close) {
 }
 bool Game::swap(const std::string& id) {
   if (id == ledger.drives) return true;
-  const char* no = onDuty                                                          ? "The station only hands out this one"
-                   : police->chasing() || !police->units.empty()                   ? "Not with the police after you"
-                   : shop                                                          ? "Step outside first"
-                   : speed > 0.2 || motion || police->stage != Patrol::Stage::none ? "Stop the car first"
-                                                                                   : nullptr;
+  const char* no = onDuty                                        ? "The station only hands out this one"
+                   : police->chasing() || !police->units.empty() ? "Not with the police after you"
+                   : shop                                        ? "Step outside first"
+                   : speed > 0.2 || motion || police->scene      ? "Stop the car first"
+                                                                 : nullptr;
   if (no) return hud.say(no), false;
   ledger.take(id);
   interrupt();
@@ -372,7 +373,7 @@ Ara::Hands Game::hands() {
     s.at = here();
     s.walking = walker.has_value();
     s.paused = paused;
-    s.calm = police->units.empty() && police->stage == Patrol::Stage::none && !police->custody() && !(beat && (beat->talking() || beat->urgent())) && !motion && !away;
+    s.calm = police->units.empty() && !police->scene && !(beat && (beat->talking() || beat->urgent())) && !motion && !away;
     s.mph = int(util::round(mph()));
     s.hour = sky.climate.hour;
     s.sky = sky.climate.label;
@@ -416,18 +417,19 @@ void Game::chauffeur(double dt) {
   if (std::isnan(nav->facing)) nav->facing = vehicle.yaw;
   if (nav->shop && nav->length - nav->s < 45) traffic.kerb = nav->goal;
   // No room to turn round here: a few metres further on there is.
-  if (creep > 0) {
-    const double by = std::min(creep, 3.5 * dt);
+  // With somebody right in front of the car, a few metres back.
+  if (creep) {
+    const double way = util::sign(creep), by = way * std::min(std::abs(creep), 3.5 * dt);
     const P to{vehicle.x - std::sin(vehicle.yaw) * by, vehicle.z - std::cos(vehicle.yaw) * by, vehicle.yaw};
     speed = 3.5 * 3.6;
-    creep -= by;
-    action = Drive::Drive;
-    doing = "GPS";
+    creep = std::abs(creep) - std::abs(by) < 1e-6 ? 0 : creep - by;
+    action = way > 0 ? Drive::Drive : Drive::Reverse;
+    doing = way > 0 ? "GPS" : "Reverse";
     if (!road(to.x, to.z) || traffic.contact(was, to))
-      creep = 0, speed = 0, backing = 6;
+      creep = way > 0 ? -7 : 0, speed = 0, backing = way > 0 ? 0 : 6;
     else {
       vehicle = to;
-      if (creep <= 0) speed = 0, setTrip(nav->shop ? shopRoute(vehicle, *nav->shop) : route(vehicle, nav->name));
+      if (!creep) speed = 0, setTrip(nav->shop ? shopRoute(vehicle, *nav->shop) : route(vehicle, nav->name));
     }
     return;
   }
@@ -476,7 +478,7 @@ void Game::chauffeur(double dt) {
   }
   if (!police->units.empty()) nav->limit = 0;
   // Red lights and stop signs count for Ara as well, unless you are running.
-  const double room = hunted() ? INF : rules.room(vehicle, mph(), sky.climate.seconds);
+  const double room = hunted() ? INF : rules.foresee(vehicle, mph(), sky.climate.seconds);
   if (room < INF) nav->limit = std::min(std::isnan(nav->limit) ? limitAt(vehicle) * 0.443 : nav->limit, room < 0.3 ? 0 : std::sqrt(8 * room));
   speed = autopilot(vehicle, *nav, speed, dt);
   auto touching = [&] {

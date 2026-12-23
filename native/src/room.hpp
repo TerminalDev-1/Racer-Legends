@@ -28,6 +28,7 @@ struct Mood {
   double bagging = 0; // how full the bag is
   int taking = -1;    // what is being taken, and for how long already
   double t = 0;
+  int served = 0; // nights in jail
 };
 struct Room {
   Room(int background, double sky, double ground, double ambient);
@@ -46,6 +47,11 @@ struct Room {
   std::function<bool()> tv = [] { return false; };
   std::function<void()> refresh = [] {};
   std::function<void(const std::string&, int)> paint = [](auto&, int) {};
+  // For the police and the court. The interrogation room has "slam". A court has
+  // "begin" and "end", "cut" to somebody, "say" and "hush" for who has the word,
+  // and the "gavel".
+  std::function<void(const std::string& what, const std::string& who)> cue = [](auto&, auto&) {};
+  Person* speaker = nullptr; // the officer across the table
 
   std::shared_ptr<T::Lamp> lamp(int color, double power, double x, double y, double z, double reach, double decay = 2);
   // A sun that casts shadows across the whole room.
@@ -100,5 +106,8 @@ Rooms jeweler();
 Rooms flat();
 struct Ledger;
 Rooms dealership(const Ledger& ledger);
+Rooms station();
+Rooms jail();
+Rooms courtroom();
 Rooms techStore(bool apple, const Ledger& ledger);
 Rooms apartment(const Ledger& ledger, bool garden, const T::Mat& television);

@@ -78,7 +78,7 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
     red.stretch(0, 0, screen.w * 0.17, screen.h, glow);
     blue.stretch(screen.w * 0.83, 0, screen.w * 0.17, screen.h, glow);
   }
-  chart.draw(me, seconds, nav, marks, now.place, gap);
+  if (!now.custody) chart.draw(me, seconds, nav, marks, now.place, gap);
   if (!now.ears.empty()) {
     Canvas ruler(1, 1);
     ruler.font = "600 14px Barlow";
@@ -107,8 +107,8 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
   }
 
   // The phone takes the place of the dial.
-  const bool dialled = !now.room;
-  const double x = screen.w - gap - (dialled ? d : now.room), y = screen.h - gap + 4 - d;
+  const bool dialled = !now.room && !now.custody;
+  const double x = screen.w - gap - (now.room ? now.room : d), y = screen.h - gap + 4 - d;
   if (!now.still && dialled) {
     ring.w = ring.h = d;
     ring.draw(std::to_string(d), [&](Canvas& c) { face(c, d); });
@@ -313,11 +313,12 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
   purse.show(gap, gap);
   report(gap, side, now);
   counter(gap, now);
+  letters(dt, gap, now);
 
   left -= dt;
   shown = util::clamp(shown + (left > 0 ? dt : -dt) * 4, 0, 1);
   // Once is enough: the slab at the bottom may already say it.
-  if (shown > 0 && !message.empty() && message != now.alert) {
+  if (shown > 0 && !message.empty() && message != now.alert && (!now.custody || !now.deal.empty())) {
     double wide = 0;
     Canvas ruler(1, 1);
     ruler.font = "600 15px Barlow";

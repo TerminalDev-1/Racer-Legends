@@ -67,6 +67,22 @@ void Room::settle() {
 void Room::light() {
   scene.environment = roomLight();
   scene.environmentIntensity = reflections;
+  // Where a single lamp makes the shadows, there is no sun.
+  for (auto& l : scene.lamps) {
+    if (!l->shadows) continue;
+    if (!(scene.shadows = l->intensity > 0)) return;
+    auto& c = T::renderer.cascades[0];
+    c.projection.makePerspective(2 * l->angle * 180 / PI, 1, 0.2, l->distance);
+    // Straight down there is no telling which way is up.
+    c.view = T::Matrix4()
+                 .lookAt(l->position, l->position + l->direction, std::abs(l->direction.y) > 0.99 ? T::Vector3(0, 0, -1) : T::Vector3(0, 1, 0))
+                 .setPosition(l->position)
+                 .invert();
+    c.normalBias = 0.03, c.bias = -0.002, c.radius = 2;
+    c.needsUpdate = true;
+    for (int i = 1; i < 3; i++) T::renderer.cascades[i].needsUpdate = false;
+    return;
+  }
   if (!scene.shadows) return;
   // One sharp layer with room to spare at its edges, where it would fade into
   // the next.

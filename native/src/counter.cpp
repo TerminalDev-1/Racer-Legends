@@ -14,24 +14,32 @@ std::optional<Hud::Hit> Hud::hit(double x, double y) const {
 void Hud::counter(double gap, const Situation& now) {
   hits.clear();
   Canvas ruler(1, 1);
-  if (!now.hint.empty()) {
+  // What F does here, and what X does above it.
+  const auto press = [&](Piece& piece, const char* cap, const std::string& text, double up) {
     ruler.font = "600 17px Barlow";
-    const double w = prompt.w = 13 + 27 + 10 + ruler.measureText(now.hint) + 20;
-    prompt.draw(now.hint, [&](Canvas& c) {
-      box(c, 0, 0, w, 47, 12, slabPaint(0, 47), slabSmall);
+    const double w = piece.w = 13 + 27 + 10 + ruler.measureText(text) + 20;
+    const bool bold = *cap == 'X';
+    piece.draw(text, [&](Canvas& c) {
+      if (bold)
+        box(c, 0, 0, w, 47, 12, vertical(0, 47, {{0, signs.lit}, {0.65, signs.sign}}), mainLift());
+      else
+        box(c, 0, 0, w, 47, 12, slabPaint(0, 47), slabSmall);
       box(c, 13, 9, 27, 27, 6, key(9, 27), {{false, 0, 3, 3, 0, "#0b121640"}, {false, 0, 2, 0, 0, "#a3afb6"}, {true, 0, 0, 0, 1, "#aeb9bf99"}, {true, 0, 1, 0, 0, "#ffffff"}});
       c.fillStyle = INK;
       c.font = "700 15px Barlow";
       c.textAlign = "center";
-      c.fillText("F", 26.5, 28);
+      c.fillText(cap, 26.5, 28);
       c.textAlign = "start";
       c.font = "600 17px Barlow";
-      c.fillText(now.hint, 50, 29.5);
+      c.fillStyle = bold ? "#ffffff" : INK;
+      c.fillText(text, 50, 29.5);
     });
-    const double x = (screen.w - now.room - w) / 2, y = screen.h - std::max(screen.h * 0.24, gap + 150) - 47;
-    prompt.show(x, y);
-    hits.push_back({{x, y, w, 50}, {'F', 0}});
-  }
+    const double x = (screen.w - now.room - w) / 2, y = screen.h - std::max(screen.h * 0.24, gap + 150) - 47 - up;
+    piece.show(x, y);
+    hits.push_back({{x, y, w, 50}, {*cap, 0}});
+  };
+  if (!now.hint.empty()) press(prompt, "F", now.hint, 0);
+  if (!now.deal.empty()) press(second, "X", now.deal, 62);
   if (now.indoors) {
     way.draw("", [&](Canvas& c) {
       box(c, 0, 0, 118, 39, 11, slabPaint(0, 39), slabSmall);

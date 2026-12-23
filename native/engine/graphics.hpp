@@ -196,6 +196,7 @@ struct Lamp {
   Vector3 position, direction{0, -1, 0};
   Color color;
   double intensity = 0, distance = 0, decay = 2, angle = 0, penumbra = 0;
+  bool shadows = false; // instead of the sun, and only one of them
 };
 struct Scene {
   Object3D root = Group();

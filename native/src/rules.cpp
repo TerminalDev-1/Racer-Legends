@@ -76,6 +76,17 @@ double RoadRules::room(P car, double mph, double time) {
   if (now == Light::amber && left < std::pow(mph * 0.447, 2) / 11) return INF;
   return std::max(0., left);
 }
+// The same for somebody who thinks ahead: a green light that will be red by the
+// time they get there is one to stop at. They may slow down for a bend on the way.
+double RoadRules::foresee(P car, double mph, double time) {
+  const double now = room(car, mph, time), v = mph * 0.447;
+  const auto here = ahead(car);
+  if (now < INF || !here || here->stop) return now;
+  const double left = here->until - LINE - 1.6;
+  if (left < v * v / 9 || left > 70) return now;
+  const double arrives = left / std::max(3., std::min(v, (v + 6) / 2)), phase = util::mod(time + (here->vertical ? 0 : 8), 16);
+  return phase < 6.7 && phase + arrives + 0.5 > 6.7 ? left : now;
+}
 Offence RoadRules::offence(Kind kind, P at) {
   const std::string name = zone(at).name;
   if (kind == sign_) return {"Ran a stop sign", "Ignoring a stop sign on " + name, 30};

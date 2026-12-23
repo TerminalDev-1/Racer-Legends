@@ -2,7 +2,9 @@
 // original: node native/tests/talk.mjs uk > talk.txt, then talk.exe talk.txt
 #include "../src/companion.hpp"
 #include "../src/directions.hpp"
+#include "../src/interview.hpp"
 #include "../src/minds.hpp"
+#include "../src/trial.hpp"
 #include "../src/world.hpp"
 #include <cstdio>
 #include <fstream>
@@ -83,10 +85,140 @@ static std::string company(int scene) {
   return joined(said, " ~ ");
 }
 
+static std::string yes(bool b) { return b ? "1" : "0"; }
+static std::string whole(double n) { return std::to_string(int(util::round(n))); }
+static std::vector<std::string> replies;
+static std::string reply(const std::string& s) {
+  const Reply a = read(s);
+  std::string out;
+  for (const bool b : {a.silent, a.threat, a.rude, a.curse, a.panic, a.mistake, a.unsure, a.truth, a.sorry, a.polite, a.lawyer, a.refuse, a.asks, a.yes, a.no, a.unclear()})
+    out += yes(b);
+  const auto n = spokenNumber(s);
+  out += " " + (n ? std::to_string(*n) : "-") + " " + brief(s) + " | " + brief(s, 2) + " | ";
+  for (const char* m : {"plain", "asks", "panic", "strike1"}) out += yes(fits(s, m, "i was going to the gym")) + yes(fits(s, m, "", true));
+  return out + yes(closes("write_ticket", s)) + yes(closes("let_go", s));
+}
+static Facts factsOf(int i) {
+  Facts f;
+  const auto set = [&](const char* reason, int mph, bool chased, int seconds) { f.reason = reason, f.mph = mph, f.chased = chased, f.seconds = seconds; };
+  const auto crash = [&](bool police, bool car, int impact, bool hurt) { f.reason = "Crash", f.crash = CrashFacts{{}, police, car, hurt, impact, 0}; };
+  const auto robbed = [&](const char* name, double amount) { f.robbed = Crime{name, amount, false, {}}, f.longRun = true; };
+  switch (i) {
+    case 1:
+      set("Speeding", 78, false, 0);
+      break;
+    case 2:
+      set("Speeding", 97, false, 0), f.limit = 80, f.trip = "Marina", f.job = "Teller", f.hour = 8, f.record = "3 stops, 2 tickets";
+      break;
+    case 3:
+      set("Failing to stop", 0, true, 41), f.dodged = {"roadblock"};
+      break;
+    case 4:
+      set("Failing to stop", 0, true, 9), f.trip = "Old Town";
+      break;
+    case 5:
+      set("Long chase", 0, true, 64), f.longRun = f.onFoot = true, f.dodged = {"spike_strip", "roadblock"}, f.record = "2 stops, 1 ticket";
+      break;
+    case 6:
+      set("Long chase", 0, true, 38), f.longRun = true;
+      break;
+    case 7:
+      set("Robbing North Bank", 0, true, 50), robbed("North Bank", 350);
+      break;
+    case 8:
+      set("Robbing Jeweler", 0, true, 50), robbed("Jeweler", 1450), f.water = true;
+      break;
+    case 9:
+      crash(true, true, 34, false);
+      break;
+    case 10:
+      crash(false, false, 12, false), f.hour = 20;
+      break;
+    case 11:
+      crash(false, true, 28, true), f.tone = "gentle";
+      break;
+  }
+  f.places = {"Marina", "Old Town", "North Pier"}, f.roles = {"Teller", "Barista"};
+  return f;
+}
+static std::string stop(int i, bool cell, int way) {
+  Interview talk(factsOf(i), cell ? Interview::Place::cell : Interview::Place::road);
+  std::vector<std::string> log{talk.summary()};
+  log.push_back(talk.open());
+  for (int n = 0; n < 40; n++) {
+    const std::string said = way < 3 ? talk.chips()[size_t(way)] : replies[size_t(way * 31 + n * 17 + i * 5) % replies.size()];
+    const auto b = talk.hear(said, std::array{"", "", "panic", "mistake"}[size_t(way + n) % 4]);
+    log.push_back(
+        joined({said, b.mood, b.line, b.note, b.evidence, b.next, yes(b.lookup), yes(b.again), b.ending, Interview::fallback(b),
+                joined(util::map(std::vector{talk.strikes, talk.lies, talk.refusals, talk.insults, talk.honesty, talk.sincere}, [](int v) { return std::to_string(v); }), ",")},
+               "|"));
+    if (!b.ending.empty()) break;
+  }
+  const auto bill = talk.verdict();
+  log.push_back(joined({joined(talk.options(), ","), yes(talk.forgives()), talk.kindly(), talk.charge(), whole(talk.sentence()), whole(talk.sentence(true)), talk.summons(),
+                        whole(bill.amount), whole(bill.nights), bill.say},
+                       "|"));
+  return joined(log, " ~ ");
+}
+static std::string trial(int i, const std::vector<std::string>& order) {
+  Trial::About about;
+  for (int n = 0; n < 1 + i % 5; n++) {
+    const std::string kind = order[size_t(i * 5 + n * 3) % order.size()];
+    if (util::some(about.charges, [&](auto& c) { return c.kind == kind; })) continue;
+    about.charges.push_back(
+        {kind, 1 + (i + n) % 5, std::array{"", "Station Coffee", "Speeding on High Street", "61 mph in a 40 zone"}[size_t(i + n) % 4], double((i + n) % 3 * 25)});
+  }
+  about.amount = i % 3 * 30, about.nights = 1 + i % 4, about.number = i;
+  Trial t(about);
+  std::vector<std::string> log{yes(t.minor)};
+  do {
+    t.plead((i + int(t.at)) % 4 == 0);
+    auto& c = t.count();
+    log.push_back(c.name), log.push_back(c.evidence), log.push_back(joined(c.options, "; "));
+    if (c.pleaded) continue;
+    t.argue(c.options[(size_t(i) + t.at) % 3]);
+    const auto e = t.exchange();
+    log.push_back(e.defender), log.push_back(e.prosecutor), log.push_back(e.judge);
+  } while (t.next());
+  t.speak(std::array{"sorry", "silent", "insult"}[size_t(i) % 3]);
+  const auto s = t.sentence();
+  for (auto& part : {whole(s.nights), whole(s.amount), yes(s.free), whole(s.refund), t.remark()}) log.push_back(part);
+  return joined(log, " ~ ");
+}
+static std::string record(int which) {
+  local.all.clear();
+  Casebook c;
+  c.open();
+  std::vector<std::string> log;
+  if (!which) {
+    const std::vector<std::string> titles{
+        "Speeding fine",  "Careless driving", "Hitting a police car", "Leaving the scene",   "Failure to stop",          "Criminal damage, railing", "Robbery",
+        "Burglary",       "Evading police",   "Shooting at officers", "Failure to appear",   "Disrespecting an officer", "Lying to an officer",      "Extra ticket",
+        "Something else", "Red light",        "Ran a red light",      "Ignored a stop sign", "Wrong side of the road"};
+    for (int i = 0; i < 40; i++) {
+      if (i % 7 == 6)
+        c.drop("speeding", 10);
+      else
+        c.add(titles[size_t(i * 5) % titles.size()], i % 3 ? "detail " + std::to_string(i) : "", i % 4 * 5);
+      log.push_back(whole(c.weight()) + "|" + whole(c.count()) + "|" + yes(c.enough()) + "|" +
+                    joined(util::map(c.charges(), [](auto& o) { return o.kind + std::to_string(o.times) + o.detail + whole(o.paid); }), ","));
+    }
+    return joined(log, " ~ ");
+  }
+  const std::vector<std::string> t{"spike_strip", "roadblock", "pit_maneuver", "box_in"};
+  for (int i = 0; i < 24; i++) {
+    c.note(t[size_t(i * i) % 4], i % 3 == 0);
+    c.stops = i >> 1, c.busts = i % 3, c.escapes = i % 4, c.crashes = i % 5 == 4 ? 2 : 0;
+    log.push_back(joined(c.sensible(t), ",") + "|" + c.best(t) + "|" + c.results(t) + "|" + c.history(i % 4));
+  }
+  return joined(log, " ~ ");
+}
+
 int main(int argc, char** argv) {
   std::ifstream file(argc > 1 ? argv[1] : "talk.txt", std::ios::binary);
   std::map<std::string, std::pair<int, int>> count;
   std::vector<Block4> blocks;
+  std::vector<std::string> order;
   int wrong = 0, shown = 0;
   auto unescape = [](std::string s) {
     std::string out;
@@ -186,6 +318,22 @@ int main(int argc, char** argv) {
             yes(answers(at[0], at[1], true));
     } else if (kind == "company")
       got = company(std::stoi(in));
+    else if (kind == "reply")
+      replies.push_back(in), got = reply(in);
+    else if (kind == "stop") {
+      int i, cell, way;
+      words >> i >> cell >> way;
+      got = stop(i, cell, way);
+    } else if (kind == "offences")
+      order = cut(in, ",");
+    else if (kind == "trial")
+      got = trial(std::stoi(in), order);
+    else if (kind == "court") {
+      Trial::About about;
+      about.charges = {{"railing", 1, "", 0}};
+      got = closest(in, Trial(about).count().options) + " | " + plea(in) + " | " + mannerOf(in);
+    } else if (kind == "record")
+      got = record(std::stoi(in));
     auto& [right, bad] = count[kind];
     if (got == want) {
       right++;

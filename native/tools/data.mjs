@@ -45,3 +45,10 @@ inline const std::vector<std::string> spots = {${spots.map(q).join(", ")}};
 inline const std::vector<Mind> minds = {
 ${Object.entries(minds).map(([name, m]) => `  {${q(name)},\n${pieces(m.system)},\n${pieces(prefix(m).slice(opening.length + m.system.length))},\n   {${m.tools.map((t) => `{${q(t.name)}, {${Object.entries(t.parameters.properties).map(param).join(", ")}}}`).join(",\n    ")}}}`).join(",\n")}};
 `);
+// What is held against somebody in court, and how it can be argued with.
+const { evidence } = await from("trial.js");
+writeFileSync(new URL("trial-data.hpp", out), `#pragma once
+// Copied from trial.js by tools/data.mjs.
+inline const std::map<std::string, std::vector<Proof>> evidence = {
+${Object.entries(evidence).map(([kind, list]) => `  {${q(kind)}, {\n${list.map((p) => `    {${["says", "gap", "hint", "argument", "rebuttal", "doubt", "standing", "direction"].map((k) => q(p[k])).join(",\n     ")},\n     {${p.weak.map((w) => `{${q(w.option)}, ${q(w.argument)}, ${q(w.counter)}}`).join(",\n      ")}}}`).join(",\n")}}}`).join(",\n")}};
+`);

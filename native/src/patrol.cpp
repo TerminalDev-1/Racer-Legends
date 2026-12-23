@@ -30,28 +30,53 @@ void Patrol::reset() {
       if (!district(p.x, p.z)) continue;
       P at = beside(p, laneSign * 7.65, 0);
       at.yaw = p.yaw;
-      Post post{cruiser(at), at};
+      Post post{cruiser(at), nullptr, at, beside(at, laneSign * 2.15, 3.65)};
+      post.stand.yaw = p.yaw + PI;
       post.unit->id = -200 - int(posts.size());
       post.unit->active = false;
+      post.officer = recruit(post.unit, laneSign, post.stand);
+      post.officer->pose = Pose::radar;
       posts.push_back(post);
     }
   phase = Phase::clear;
-  stage = Stage::none;
-  over = overTotal = slow = far = elapsed = chased = limit = former = easing = travel = mph = backup = messageTime = 0;
+  scene.reset();
+  over = overTotal = slow = far = elapsed = chased = limit = former = easing = travel = mph = backup = messageTime = siege = slowFoot = fighting = 0;
   cooldown = on.wanted ? 12 : 0; // a head start
   trail.clear(), units.clear(), props.clear(), wrecks.clear(), leaving.clear();
-  calls = range = ids = 0;
-  plan.reset(), strip.reset(), wreck.reset(), pending.reset(), boarding.reset(), episode.reset();
-  flat = false;
+  officers.clear(), stranded.clear(), fallen.clear(), dodged.clear();
+  calls = range = ids = waves = 0;
+  plan.reset(), strip.reset(), wreck.reset(), pending.reset(), boarding.reset(), episode.reset(), robbed.reset();
+  flat = site = ran = provoked = ambushed = deciding = false;
+  walker = nullptr;
   message.clear();
+}
+std::vector<UnitRef> Patrol::cruisers() const {
+  auto list = units;
+  util::append(list, props);
+  for (auto& u : wrecks)
+    if (!util::has(units, u)) list.push_back(u);
+  for (auto& l : leaving) list.push_back(l.unit);
+  return list;
 }
 std::vector<Car*> Patrol::streetCars() const {
   std::vector<Car*> list;
-  for (auto* from : {&units, &props, &wrecks})
-    for (auto& u : *from) list.push_back(u.get());
-  for (auto& l : leaving) list.push_back(l.unit.get());
+  for (auto& u : cruisers()) list.push_back(u.get());
   for (auto& p : posts)
     if (!p.away) list.push_back(p.unit.get());
+  return list;
+}
+std::vector<Officer*> Patrol::agents() const {
+  std::vector<Officer*> list;
+  for (auto* from : {&officers, &stranded, &fallen})
+    for (auto& o : *from) list.push_back(o.get());
+  for (auto& l : leaving)
+    if (l.officer) list.push_back(l.officer.get());
+  return list;
+}
+std::vector<Officer*> Patrol::sentries() const {
+  std::vector<Officer*> list;
+  for (auto& p : posts)
+    if (!p.away) list.push_back(p.officer.get());
   return list;
 }
 std::optional<Unit> Patrol::leavePost(const std::function<bool(P)>& sees) {
@@ -67,7 +92,9 @@ std::optional<Unit> Patrol::leavePost(const std::function<bool(P)>& sees) {
 // Cruisers follow the actual path taken around corners. Distance along the
 // trail is independent of the frame rate and the player's speed.
 void Patrol::record() {
-  const P me{car.x, car.z, car.yaw};
+  // Cruisers at a robbery follow the street to the shop, not the car.
+  if (site) return;
+  const P me = this->me();
   // Backing up rolls the trail back in, so cruisers stay behind the car.
   while (trail.size() > 1 && relative(me, trail.back()).ahead > 0.4 && distance(me, trail.back()) < 3) {
     trail.pop_back();
@@ -104,15 +131,20 @@ static P behind(const P& p, double by) {
   q.yaw = p.yaw;
   return q;
 }
+// Assume the road behind the oldest point is straight.
+void Patrol::extend(double by) {
+  const Point first = trail.front();
+  const P p = behind(first, by);
+  trail.push_front({p.x, p.z, p.yaw, first.s - by});
+}
 void Patrol::add(double gap, double lane) {
-  auto extend = [&](double by) {
-    const Point first = trail.front();
-    const P p = behind(first, by);
-    trail.push_front({p.x, p.z, p.yaw, first.s - by});
-  };
-  // With no road behind the player yet, assume it is straight.
   if (travel - trail.front().s < gap) extend(gap);
+  // With `bikes`, every other unit after the first car is a motorcycle, unless
+  // officers are waiting for a lift: a bike cannot take them.
+  const bool waiting = util::some(stranded, [](auto& o) { return o->stage != Officer::Stranded::run; }),
+             bike = on.bikes && !waiting && units.size() % 2 == 1 && util::some(units, [](auto& u) { return !u->bike; });
   auto u = cruiser({});
+  if (bike) u->bike = true, u->halfWidth = 0.5, u->halfLength = 1.15;
   u->offset = lane;
   u->along = std::max(trail.front().s, travel - gap);
   u->speed = 13;
@@ -168,7 +200,7 @@ void Patrol::motor(Unit& u, P goal, double dt) {
   // Never into the back of the car it is chasing.
   const Seen them = relative(u.at(), {car.x, car.z});
   if (std::abs(them.right) < 2 && them.ahead > 0 && them.ahead < 25) target = std::min(target, std::max(0., mph * MPH + (them.ahead - 5.4) * 2));
-  u.v = was + util::clamp(target - was, -24 * dt, 13 * dt);
+  u.v = was + util::clamp(target - was, -24 * dt, (u.bike ? 16 : 13) * dt);
   const P to = beside(u.at(), 0, -u.v * dt);
   if (road(to.x, to.z) || !road(u.x, u.z))
     u.move(to);
@@ -181,22 +213,26 @@ void Patrol::motor(Unit& u, P goal, double dt) {
     u.speed = std::min(u.speed, u.v + 6);
   }
 }
-// The trail point nearest a cruiser that went its own way, or nothing.
-const Patrol::Point* Patrol::rejoin(const Unit& u) const {
+// The trail point nearest somebody who went their own way, or nothing.
+const Patrol::Point* Patrol::rejoin(P at) const {
   const Point* best = nullptr;
   double d = 45;
   for (auto& p : trail)
-    if (const double e = distance(p, u.at()); e < d) d = e, best = &p;
+    if (const double e = distance(p, at); e < d) d = e, best = &p;
   return best;
 }
 
 // ---- Starting ------------------------------------------------------------------------
-void Patrol::start(const std::string& why, const std::string& what, double gap, UnitRef parked) {
+// `before` is the ticket count before this stop, which is what a record shows.
+void Patrol::start(const std::string& why, const std::string& what, double gap, UnitRef parked, int before) {
   if (trail.empty()) record();
+  prior = before < 0 ? ledger.tickets : before;
   phase = Phase::stop;
   reason = why;
   detail = what;
   elapsed = slow = far = chased = 0;
+  ran = false;
+  dodged.clear();
   cases.stops++;
   cases.save();
   if (parked) {
@@ -207,35 +243,38 @@ void Patrol::start(const std::string& why, const std::string& what, double gap, 
     units.push_back(parked);
   } else
     add(gap, -3.1);
-  on.emit("siren");
+  tell("siren");
   // Nobody asks somebody in a mask to pull over.
-  if (on.wanted) pursue();
+  if (on.wanted || why == "Wanted") pursue(true);
 }
-void Patrol::pursue() {
+void Patrol::pursue(bool recognised) {
   if (on.wanted && phase == Phase::chase) return;
   phase = Phase::chase;
   slow = far = 0;
   next = 5;
-  if (units.size() == 1) add(48, 3);
-  if (on.wanted && units.size() == 2) add(84, -3.1);
-  on.emit("chase");
+  if (units.size() == 1) add(ambushed ? 134 : robbed && !recognised ? 130 : 48, 3);
+  if (on.wanted && units.size() == 2) add(ambushed ? 150 : 84, -3.1);
+  tell("chase");
 }
 // The mask went past a police car, which gives chase from right where it is.
-std::string Patrol::recognise(Unit seen) {
+std::string Patrol::recognise(const Unit& seen) {
   auto u = cruiser(seen.at());
   u->speed = std::max(8., seen.speed);
-  const double gap = std::max(5.5, -relative({car.x, car.z, car.yaw}, u->at()).ahead);
-  if (travel - trail.front().s < gap) {
-    const Point first = trail.front();
-    const double more = gap + 1 - (travel - first.s);
-    const P p = behind(first, more);
-    trail.push_front({p.x, p.z, p.yaw, first.s - more});
-  }
+  double gap;
+  if (walker) {
+    // Along its own street until it is next to them.
+    gap = std::max(7., relative(u->at(), walker->at()).ahead);
+    site = true;
+    const P to = beside(u->at(), 0, -gap);
+    trail = {{u->x, u->z, u->yaw, travel - gap}, {to.x, to.z, u->yaw, travel}};
+  } else
+    gap = std::max(5.5, -relative(me(), u->at()).ahead);
+  if (travel - trail.front().s < gap) extend(gap + 1 - (travel - trail.front().s));
   start("Wanted", "Wanted by the police", gap, u);
   return "Recognised by a police car · Run";
 }
 std::string Patrol::checkSpeed(double dt, double allowed) {
-  const P me{car.x, car.z, car.yaw};
+  const P me = this->me();
   const int now = int(util::round(mph));
   for (size_t i = 0; i < posts.size(); i++) {
     Post& post = posts[i];
@@ -243,44 +282,67 @@ std::string Patrol::checkSpeed(double dt, double allowed) {
       if (units.empty() && leaving.empty() && distance(me, post.home) > 230) {
         post.unit = cruiser(post.home);
         post.unit->active = post.away = false;
+        post.officer = recruit(post.unit, laneSign, post.stand);
+        post.officer->pose = Pose::radar;
       }
       continue;
     }
+    Officer& officer = *post.officer;
     const Seen seen = relative(post.unit->at(), me);
     const bool approaching = std::abs(seen.right + laneSign * 5) < 4.1 && std::abs(angle(post.unit->yaw - car.yaw)) < 0.55;
-    if (!boarding && units.empty() && approaching && seen.ahead >= -4 && seen.ahead < 18 && now > allowed && !(episode && episode->responded)) {
-      boarding = Boarding{i, now, limit, travel - seen.ahead, 0, known()};
+    if (!boarding && !walker && units.empty() && approaching && seen.ahead >= -4 && seen.ahead < 18 && now > allowed && !(episode && episode->responded)) {
+      boarding = Boarding{i, now, limit, travel - seen.ahead, known()};
       episode = Episode{known(), true, false};
+      officer.pose = Pose::none;
       post.unit->active = true;
       announce("Radar · " + std::to_string(now) + " mph · Officer responding");
     }
-    if (!boarding || boarding->post != i) continue;
+    const auto back = [&] {
+      officer.x = post.stand.x, officer.z = post.stand.z, officer.yaw = post.stand.yaw;
+      officer.remaining = 0;
+      officer.pose = Pose::radar;
+    };
+    if (!boarding || boarding->post != i) {
+      // Back to the radar once there is time for it again.
+      if (officer.pose == Pose::none && walk(officer, post.stand, dt, 1.6)) back();
+      continue;
+    }
     if (!units.empty()) {
+      back();
       post.unit->active = false;
       boarding.reset();
       continue;
     }
-    if ((boarding->t += dt) < 0.8) continue;
+    if (!walk(officer, beside(post.unit->at(), laneSign * 1.38, -0.25), dt, 5.4)) continue;
     const Boarding b = *boarding;
     boarding.reset();
+    tell("door", {officer.at()});
     post.away = true;
-    const std::string where = inZone(b.limit);
-    charge(b.reading > b.limit + 30 ? 60 : 25, "Speeding fine");
+    const int before = ledger.tickets;
+    const std::string where = std::to_string(b.reading) + " mph in " + inZone(b.limit);
+    charge(b.reading > b.limit + 30 ? 60 : 25, "Speeding fine", where);
     if (episode) episode->fined = true;
     over = 0;
-    start("Speeding", "Radar, " + std::to_string(b.reading) + " mph in " + where, std::max(0., travel - b.at), post.unit);
-    if (b.repeat) pursue();
+    start("Speeding", "Radar, " + where, std::max(0., travel - b.at), post.unit, before);
+    if (b.repeat || walker) pursue();
     return "Radar · " + std::to_string(b.reading) + " mph · " + (phase == Phase::chase ? "Police in pursuit" : "Pull over");
   }
   return "";
 }
-// Whoever was being stopped for speeding is let go.
-std::string Patrol::waive() {
+// Whoever was being stopped for speeding is let go, and an officer on the way to
+// a car goes back to their post.
+std::string Patrol::waive(double dt) {
   over = overTotal = 0;
   episode.reset();
   if (boarding) posts[boarding->post].unit->active = false;
   boarding.reset();
-  if (units.empty() || reason != "Speeding" || wreck) return "";
+  for (auto& post : posts) {
+    if (post.away) continue;
+    Officer& o = *post.officer;
+    o.pose = Pose::none;
+    if (distance(o.at(), post.stand) > 0.05 && walk(o, post.stand, dt, 3.6)) o.x = post.stand.x, o.z = post.stand.z, o.yaw = post.stand.yaw;
+  }
+  if (units.empty() || reason != "Speeding" || robbed || wreck) return "";
   settle(false, true);
   finish();
   return "Police have let you go";
@@ -288,22 +350,23 @@ std::string Patrol::waive() {
 // A red light, a stop sign or the wrong side of the road, from rules.cpp. Like
 // speeding it always costs a fine, and a patrol always comes for it.
 std::string Patrol::violation(const Offence& o) {
-  if (stage != Stage::none || on.wanted || lenient) return "";
+  if (scene || on.wanted || lenient || afloat) return "";
   if (!units.empty()) {
     // One more for the list. The people behind have other things to do.
-    cases.add(o.title + " " + o.detail);
+    cases.add(o.title, o.detail);
     announce(o.title + " · The police saw it");
     return message;
   }
-  const std::string event = o.title + charge(o.fine, o.detail);
-  if (!cooldown) start(o.title, o.detail);
+  const int before = ledger.tickets;
+  const std::string event = o.title + charge(o.fine, o.title, o.detail);
+  if (!cooldown) start(o.title, o.detail, 34, nullptr, before);
   announce(event + (units.empty() ? "" : " · Pull over"));
   return message;
 }
 // A crash the player caused, reported by whoever saw it. It always costs a fine
 // and a patrol always comes. Nothing happens for being hit.
 std::string Patrol::collision(const Car* other, double speed, double closing, P at) {
-  if (stage != Stage::none || (truce && units.empty())) return "";
+  if (scene || (truce && units.empty())) return "";
   const bool police = other && other->police;
   const int impact = std::max(1, int(util::round(closing / MPH)));
   // A second bump in the same crash is the same crash.
@@ -311,9 +374,10 @@ std::string Patrol::collision(const Car* other, double speed, double closing, P 
     wreck->impact = std::max(wreck->impact, impact);
     return "";
   }
+  const int before = ledger.tickets;
   cases.crashes++;
   cases.save();
-  wreck = Wreck{at, police, !!other, impact};
+  wreck = CrashFacts{at, police, !!other, other && closing >= HURT, impact, int(util::round(speed))};
   const std::string name = police  ? "Hit a police car"
                            : other ? "Collision"
                                    : "Crash",
@@ -322,32 +386,35 @@ std::string Patrol::collision(const Car* other, double speed, double closing, P 
                                        : other ? "Collision with another car"
                                                : "Crashing off the road") +
                            ", impact at " + std::to_string(impact);
-  (void)speed;
   if (!units.empty()) {
     // They saw it happen. On a normal stop that is one more thing to explain.
-    if (phase == Phase::stop) reason = name, detail = what;
+    if (phase == Phase::stop) reason = detail = what;
   } else if (police || !on.crashDelay || on.nearby(at))
-    start(name, what, 95);
+    start(name, what, 95, nullptr, before);
   else
-    pending = Pending{on.crashDelay, name, what};
+    pending = Pending{on.crashDelay, name, what, before};
+  tell("collision", {at, "", 0, police});
   announce(event + (phase == Phase::stop || pending ? " · Stay at the scene" : ""));
   return message;
 }
-std::string Patrol::charge(double amount, const std::string& title) {
-  cases.add(title);
+std::string Patrol::charge(double amount, const std::string& title, const std::string& what) {
   // Nobody sends a fine to a mask. The court collects later.
-  if (on.wanted) return "";
+  if (on.wanted && title != "Court fine") {
+    cases.add(title, what);
+    return "";
+  }
   const double paid = ledger.ticket(amount, title);
+  if (title != "Court fine") cases.add(title, what, paid);
   return paid ? " · −" + money(paid) : " · Wallet empty";
 }
 
 // ---- Driving --------------------------------------------------------------------------
-void Patrol::follow(double dt) {
+void Patrol::follow(double dt, double mph) {
   const bool chase = phase == Phase::chase;
   // `catchUp` (City Chase) lets them keep up with that share of the player's
   // speed, so a fast car pulls away slowly instead of vanishing.
   const double most = chase ? std::max(top, catchUp * mph * MPH) : 34;
-  const P me{car.x, car.z, car.yaw};
+  const P me = this->me();
   const auto list = units;
   for (size_t index = 0; index < list.size(); index++) {
     Unit& u = *list[index];
@@ -368,7 +435,7 @@ void Patrol::follow(double dt) {
       u.loose += dt;
       // In a chase it brakes first: a car cannot turn round at speed.
       if (chase ? u.speed < 3 && u.loose > 0.8 : seen.ahead < -5) {
-        const Point* back = chase ? rejoin(u) : nullptr;
+        const Point* back = chase ? rejoin(u.at()) : nullptr;
         if (back || !chase) {
           u.free = false;
           u.loose = 0;
@@ -379,7 +446,7 @@ void Patrol::follow(double dt) {
           // Lost: it goes home, and another car is called in.
           units = util::filter(units, [&](auto& v) { return v.get() != &u; });
           u.active = false;
-          leaving.push_back({list[index], 2});
+          leaving.push_back({list[index], nullptr, 2});
           call(1, 6);
           continue;
         }
@@ -388,6 +455,13 @@ void Patrol::follow(double dt) {
       continue;
     }
     u.driven = chase;
+    // Stopped to pick up officers whose own car is wrecked.
+    if (u.lift) {
+      u.speed = std::max(0., u.speed - 16 * dt);
+      place(u, dt);
+      board(u, dt);
+      continue;
+    }
     if (u.stun > 0) {
       u.stun -= dt;
       u.speed = 0;
@@ -411,27 +485,37 @@ void Patrol::follow(double dt) {
     }
     if (u.dodge > 0) u.dodge -= dt;
     const double lane = u.dodge > 0 ? u.swap : util::orElse(u.want, chase ? flank : u.detour ? u.detour : laneSign * 0.3), gap = travel - u.along;
-    const double desired = std::min(most, std::max(0., mph * MPH + (gap - keep) * 0.92));
+    // Bikes are a little quicker than the cars.
+    const double desired = std::min(u.bike ? most * 1.12 + 2 : most, std::max(0., mph * MPH + (gap - keep) * 0.92));
     u.speed = std::max(u.speed - 14 * dt, std::min(desired, u.speed + dt * 11));
     u.along += std::min(std::max(0., gap - keep + 1), u.speed * dt);
     // A player backing up pushes the cruiser behind them back as well.
     if (!chase && travel - u.along < 6.6) u.along = travel - 6.6;
     u.offset += (lane - u.offset) * std::min(1., dt * 1.5) * std::max(u.detour || u.dodge > 0 ? 0.5 : 0, std::min(1., u.speed / 4));
     place(u, dt);
+    if (chase && !u.bike) spotCrew(u);
   }
   if (units.empty()) return;
   const Unit& first = *units[0];
   range = int(first.free ? util::round(distance(first.at(), me)) : std::max(0., util::round(travel - first.along)));
 }
+double Patrol::closest(P p) const {
+  double best = INF;
+  for (auto* from : {&units, &props})
+    for (auto& u : *from) best = std::min(best, distance(u->at(), p));
+  return best;
+}
 // The player hit a cruiser. A knock stuns it for a moment; a hard one, or enough
-// knocks, wrecks it.
+// knocks, wrecks it. A wreck stays where it is, and its officers get out and
+// come after the player on foot.
 bool Patrol::rammed(Car* c, double closing) {
   for (auto& u : units) {
     if (u.get() != c || u->wrecked) continue;
-    u->health -= closing / 15;
+    // A bike goes down from a much smaller knock than a car.
+    u->health -= closing / (u->bike ? 6 : 15);
     u->stun = std::min(2.4, 0.5 + closing * 0.11);
     u->speed = u->v = 0;
-    if (closing < 12 && u->health > 0) return false;
+    if (closing < (u->bike ? 5 : 12) && u->health > 0) return false;
     disable(UnitRef(u));
     return true;
   }
@@ -445,65 +529,111 @@ void Patrol::disable(const UnitRef& u) {
   u->active = u->free = u->driven = false;
   u->speed = u->v = 0;
   u->hold = u->want = UNSET;
+  u->lift.reset();
   wrecks.push_back(u);
-  on.emit("wrecked");
+  // A car has two officers. A bike has its rider, who lands beside it. The bike
+  // falls to its left, so its rider lands on the right.
+  for (const int side : u->bike ? std::vector{1} : std::vector{-int(laneSign), int(laneSign)}) {
+    auto o = recruit(u, side, beside(u->at(), side * (u->bike ? 1.25 : 1.5), u->bike ? 0.5 : -0.2));
+    o->yaw = u->yaw;
+    stranded.push_back(o);
+    tell("door", {o->at()});
+  }
+  tell("wrecked", {u->at()});
   // Every car taken out of a chase is replaced, a little later.
   if (phase == Phase::chase) call(1, units.empty() ? 4 : 7);
-  announce("Cruiser wrecked");
+  announce(u->bike ? "Bike down · Rider on foot" : "Cruiser wrecked · Officers on foot");
 }
 // Ask for `count` more cars, the first in `delay` seconds.
 void Patrol::call(int count, double delay) {
   calls += count;
   backup = backup > 0 ? std::min(backup, delay) : delay;
 }
-// Cars that were called in arrive from behind, along the player's path.
+// Cars that were called in arrive from behind, along the player's path, and pass
+// the stranded officers on the way so they can pick them up.
 void Patrol::reinforce(double dt) {
-  if (!calls || phase != Phase::chase) return;
+  if (!calls || phase != Phase::chase || walker) return;
   if ((backup -= dt) > 0) return;
-  add(util::clamp(std::min(travel - trail.front().s - 4, 90.), 70, 90), units.size() % 2 ? 3 : -3.1);
+  double past = 0;
+  for (auto& o : stranded)
+    if (o->stage != Officer::Stranded::run)
+      if (const Point* p = rejoin(o->at())) past = std::max(past, travel - p->s + 35);
+  const double gap = std::max(70., std::min(travel - trail.front().s - 4, past ? past : 90.));
+  add(gap, units.size() % 2 ? 3 : -3.1);
   calls--;
   backup = 6;
+  tell("backup");
 }
-// Wrecks are left behind once nobody can see them.
-void Patrol::tidy() {
-  wrecks = util::filter(wrecks, [&](auto& u) { return distance(u->at(), {car.x, car.z}) < 160; });
+// Wrecks and stranded officers are left behind once nobody can see them.
+void Patrol::tidy(P player) {
+  const auto near = [&](P p) { return distance(p, player) < 160; };
+  stranded = util::filter(stranded, [&](auto& o) { return near(o->at()) || util::some(units, [&](auto& u) { return u->lift && util::has(u->lift->crew, o); }); });
+  wrecks = util::filter(wrecks, [&](auto& u) { return near(u->at()) || util::some(stranded, [&](auto& o) { return o->unit == u; }) || util::has(units, u); });
+  if (phase != Phase::chase)
+    for (auto& o : stranded)
+      if (o->stage == Officer::Stranded::run) o->stage = Officer::Stranded::wait, o->t = 0;
 }
 
 // ---- The end of it ----------------------------------------------------------------------
+// Officers walk back, get in and drive off in their own time while the player is
+// free to go.
 void Patrol::finish() {
   wreck.reset(), pending.reset();
+  collect();
+  waves = 0, fighting = 0;
+  ambushed = provoked = false;
   for (auto& p : posts) p.unit->active = false;
   for (auto& u : units) {
     u->active = false;
-    leaving.push_back({u, 0});
+    const auto* o = util::find(officers, [&](auto& o) { return o->unit == u; });
+    leaving.push_back({u, o ? *o : nullptr, 0});
   }
+  wrecks = util::filter(wrecks, [&](auto& u) { return !util::some(leaving, [&](auto& l) { return l.unit == u; }); });
   units.clear();
   calls = 0;
   backup = 0;
   release(4);
-  stage = Stage::none;
-  plan.reset(), strip.reset();
-  flat = false;
+  officers.clear();
+  scene.reset(), plan.reset(), strip.reset(), robbed.reset();
+  flat = site = false;
+  siege = 0;
   phase = Phase::clear;
   cooldown = 20;
-  on.emit("clear");
+  tell("clear");
 }
 // Parked cruisers leave one after another, nearest to the left first.
 void Patrol::release(double delay) {
   double i = 0;
   for (auto it = props.rbegin(); it != props.rend(); ++it) {
     (*it)->active = false;
-    leaving.push_back({*it, -delay - i++ * 2.5});
+    leaving.push_back({*it, nullptr, -delay - i++ * 2.5});
   }
   props.clear();
 }
-void Patrol::depart(double dt) {
-  const P me{car.x, car.z, car.yaw};
-  leaving = util::filter(leaving, [&](const Leaving& gone) {
-    Leaving& l = const_cast<Leaving&>(gone);
+void Patrol::depart(double dt, P me) {
+  for (auto& o : fallen) o->t += dt;
+  fallen = util::filter(fallen, [&](auto& o) { return o->t < 45 && distance(o->at(), me) < 140; });
+  std::vector<Leaving> kept;
+  // Walking to a car looks at the others, so the list stays whole until the end.
+  for (size_t i = 0; i < leaving.size(); i++) {
+    Leaving& l = leaving[i];
     Unit& u = *l.unit;
     l.t += dt;
-    if (l.t > 22) return false;
+    if (l.officer) {
+      if (walk(*l.officer, beside(u.at(), l.officer->side * 1.5, -0.2), dt, 1.9) || l.t > 14) {
+        tell("door", {l.officer->at()});
+        l.officer.reset();
+        l.t = 0;
+      }
+      kept.push_back(l);
+      continue;
+    }
+    // Nobody drives a wreck away.
+    if (u.wrecked && l.t > 1.2) {
+      if (l.t < 90 && distance(u.at(), me) < 160) kept.push_back(l);
+      continue;
+    }
+    if (l.t > 22) continue;
     if (l.t > 1.2) {
       // Pull out past the player, then away down the street.
       u.speed = std::min(u.turn ? 5. : 17., u.speed + 4 * dt);
@@ -517,91 +647,26 @@ void Patrol::depart(double dt) {
       const Seen seen = relative(u.at(), me);
       const bool around = !u.turn && seen.ahead > -4 && seen.ahead < 22 && std::abs(seen.right) < 2.9;
       const P to = beside(u.at(), around ? (seen.right > 0 ? -1 : 1) * 3.2 * dt : 0, around && seen.ahead > 0 && seen.ahead < 6 ? 0 : -u.speed * dt);
-      if (!road(to.x, to.z)) return distance(u.at(), me) < 45;
+      if (!road(to.x, to.z)) {
+        if (distance(u.at(), me) < 45) kept.push_back(l);
+        continue;
+      }
       u.move(to);
     }
-    return distance(u.at(), me) < 95;
-  });
-}
-std::string Patrol::bust() {
-  settle(true);
-  cases.busts++;
-  cases.save();
-  if (on.arcade) {
-    // City Chase says how long the run lasted instead.
-    on.emit("bust");
-    finish();
-    return "";
+    if (distance(u.at(), me) < 95) kept.push_back(l);
   }
-  const std::string event = "Busted" + charge(45, "Failure to stop");
-  stage = Stage::out;
-  sceneTime = 0;
-  sceneChased = true;
-  scene = {car.x, car.z, car.yaw};
-  for (auto& u : units) u->speed = 0;
-  on.emit("bust");
-  return event;
+  leaving = std::move(kept);
 }
 std::string Patrol::escape() {
+  const bool waited = ambushed;
   settle(false);
   cases.escapes++;
-  cases.add("Evading police");
+  cases.save();
+  cases.add("Evading police", std::to_string(std::max(5, int(util::round(chased)))) + " seconds");
   finish();
-  on.emit("lost");
+  tell("lost", {std::nullopt, "", 0, waited});
   return "Police lost you";
 }
-// The officer looks you up. What happens next depends on your record, and on
-// whether they had to chase you.
-std::string Patrol::talk(double dt) {
-  sceneTime += dt;
-  if (stage == Stage::out) {
-    if (sceneTime > 1.6) stage = Stage::talk, sceneTime = 0;
-    return "";
-  }
-  if (sceneTime < 3.4) return "";
-  if (on.wanted || sceneChased || cases.weight() >= 8) {
-    stage = Stage::ride;
-    sceneTime = 0;
-    nights = cases.nights();
-    on.emit("arrest");
-    return "Under arrest";
-  }
-  std::string event = "Check complete · Free to go";
-  // The first time, a few miles an hour over the limit are forgiven.
-  int fast = 0, zone = 0;
-  const size_t at = detail.find(", ");
-  if (at != std::string::npos) fast = std::atoi(detail.c_str() + at + 2);
-  if (const size_t in = detail.rfind(" in a"); in != std::string::npos) zone = std::atoi(detail.c_str() + detail.find_first_of("0123456789", in));
-  if (reason == "Speeding" && cases.stops <= 1 && zone && fast <= zone + 15) {
-    event = "Warning given · Free to go";
-    if (ledger.forgive("Speeding fine")) cases.drop("speeding"), event = "Warning given · Fine cancelled";
-  } else if (wreck)
-    event = "Details taken · Free to go";
-  finish();
-  return event;
-}
-// Dark, a night in a cell and a morning in court. Then back to the car.
-std::string Patrol::detain(double dt) {
-  sceneTime += dt;
-  if (stage == Stage::ride) {
-    if (sceneTime < 3.6) return "";
-    stage = Stage::free;
-    sceneTime = 0;
-    on.emit("free");
-    return "";
-  }
-  if (sceneTime < 0.9) return "";
-  const double paid = ledger.ticket(cases.fines(), "Court fine");
-  cases.docket.clear();
-  cases.trials++;
-  finish();
-  // They are long gone by the time the player is back on the street.
-  leaving.clear();
-  cooldown = 45;
-  cases.save();
-  return nightsIn(nights) + " in a cell" + (paid ? " · Court fine −" + money(paid) : " · Nothing left to pay with");
-}
-
 // ---- Tactics ------------------------------------------------------------------------------
 // A clear stretch of road ahead in the direction of travel, mid-block.
 std::optional<Patrol::Ahead> Patrol::ahead(double from, double to) const {
@@ -662,31 +727,50 @@ void Patrol::launch(const std::string& name) {
     // Two cruisers nose to tail. The far lane stays open for a good driver.
     for (double side : Each{5.1, 0.2}) park(beside(p->at, laneSign * side, 0), p->at.yaw + PI / 2)->turn = p->at;
   }
-  on.emit(name);
+  tell("tactic", {std::nullopt, name});
 }
 // Record how it went, so dispatch knows better next time.
 void Patrol::settle(bool worked, bool cancelled) {
   if (!plan) return;
-  if (!cancelled) cases.note(plan->name, worked);
+  const std::string name = plan->name;
+  if (!cancelled) {
+    cases.note(name, worked);
+    if (!util::has(dodged, name)) dodged.push_back(name);
+  }
   for (auto& u : units) u->hold = u->want = UNSET;
   plan.reset();
   strip.reset();
   if (!worked) release(0);
   next = worked ? 9 : 5;
+  if (!worked && !cancelled) tell("failed", {std::nullopt, name});
 }
 void Patrol::tactics(double dt) {
   if (!plan) {
-    if ((next -= dt) > 0) return;
+    if ((next -= dt) > 0 || deciding) return;
     const auto ready = options();
     if (ready.empty()) {
       next = 1;
       return;
     }
-    launch(cases.best(cases.sensible(ready)));
-    if (!plan) next = 1;
+    const auto sensible = cases.sensible(ready);
+    const auto go = [this](std::string name) {
+      deciding = false;
+      if (phase != Phase::chase || plan || scene || units.empty()) return;
+      // Things move on while dispatch thinks, so check again.
+      const auto now = options();
+      if (!util::has(now, name)) name = now.empty() ? "" : cases.best(cases.sensible(now));
+      if (!name.empty()) launch(name);
+      if (!plan) next = 1;
+    };
+    if (!on.choose || sensible.size() == 1) return go(cases.best(sensible));
+    deciding = true;
+    const int mine = ++asked;
+    on.choose({int(util::round(mph)), range, sensible, cases.results(sensible)}, [this, go, sensible, mine](const std::string& name) {
+      if (deciding && mine == asked) go(util::has(sensible, name) ? name : cases.best(sensible));
+    });
     return;
   }
-  const P me{car.x, car.z, car.yaw};
+  const P me = this->me();
   plan->t += dt;
   Unit& u = *units[0];
   if (plan->name == "spike_strip") {
@@ -695,7 +779,7 @@ void Patrol::tactics(double dt) {
       const bool hit = std::abs(seen.right) < strip->half + 0.85 && seen.ahead < 30;
       if (hit) {
         flat = true;
-        on.emit("flat");
+        tell("flat");
         announce("Tyres blown · Spike strip");
       }
       settle(hit);
@@ -714,7 +798,7 @@ void Patrol::tactics(double dt) {
       if (travel - u.along < 4.8 && clearance(u, car) < 0.2 && plan->t > 1.3) {
         plan->stage = 1;
         plan->t = 0;
-        on.emit("pit");
+        tell("pit");
       } else if (plan->t > 7)
         settle(false);
     } else if (mph < 14)
@@ -741,29 +825,24 @@ void Patrol::tactics(double dt) {
 }
 
 // ---- Every frame ---------------------------------------------------------------------------
-std::string Patrol::update(double dt, const Body& player, double speed) {
+std::string Patrol::update(double dt, const Body& player, double speed, Walker* somebody, Indoors indoors) {
   struct Old {
     P at;
     double along, offset;
   };
   std::map<const Unit*, Old> previous;
-  auto all = [&] {
-    std::vector<UnitRef> list;
-    for (auto* from : {&units, &props, &wrecks}) util::append(list, *from);
-    for (auto& l : leaving) list.push_back(l.unit);
-    return list;
-  };
-  for (auto& u : all()) previous[u.get()] = {u->at(), u->along, u->offset};
+  for (auto& u : cruisers()) previous[u.get()] = {u->at(), u->along, u->offset};
   car = player;
   mph = speed;
-  const std::string event = advance(dt);
+  walker = somebody;
+  const std::string event = advance(dt, indoors);
   // Each moving car reserves its old position until its turn. This also protects
   // the player when braking, reversing or cutting across a bend.
   std::vector<const Body*> settled{&car};
   for (Car* c : on.traffic()) settled.push_back(c);
   for (auto& p : posts)
     if (!p.away) settled.push_back(p.unit.get());
-  const auto cars = all();
+  const auto cars = cruisers();
   std::vector<Body> old(cars.size());
   std::vector<char> done(cars.size());
   for (size_t i = 0; i < cars.size(); i++) {
@@ -801,7 +880,7 @@ std::string Patrol::update(double dt, const Body& player, double speed) {
   }
   return event;
 }
-std::string Patrol::advance(double dt) {
+std::string Patrol::advance(double dt, Indoors indoors) {
   if (custody()) {
     messageTime = 0;
     const std::string event = detain(dt);
@@ -809,21 +888,33 @@ std::string Patrol::advance(double dt) {
     return event;
   }
   messageTime -= dt;
+  const P me = this->me(), player = walker ? walker->at() : me;
+  // On the water there are no speed limits and no cruisers.
+  if (afloat) {
+    trail.clear();
+    over = overTotal = limit = 0;
+    episode.reset();
+    depart(dt, me);
+    return "";
+  }
   cooldown = std::max(0., cooldown - dt);
   record();
-  depart(dt);
-  tidy();
+  depart(dt, player);
+  tidy(player);
+  if (const std::string caught = strand(dt); !caught.empty()) {
+    announce(caught);
+    return caught;
+  }
   reinforce(dt);
-  if (pending && units.empty() && stage == Stage::none && (pending->t -= dt) <= 0) {
+  if (pending && units.empty() && !scene && (pending->t -= dt) <= 0) {
     const Pending p = *pending;
     pending.reset();
-    start(p.name, p.detail, 115);
+    start(p.name, p.detail, 115, nullptr, p.prior);
   }
   std::string event;
   auto take = [&](const std::string& s) {
     if (!s.empty()) event = s;
   };
-  const P me{car.x, car.z, car.yaw};
   const double posted = limitAt(me);
   if (posted < limit) {
     former = easing > 0 ? std::max(former, limit) : limit;
@@ -834,25 +925,28 @@ std::string Patrol::advance(double dt) {
   // Judged by the number on the dashboard, so exactly at the limit is fine.
   const double allowed = easing > 0 ? std::max(former, limit) : limit;
   const int now = int(util::round(mph));
+  // No tickets for somebody without a face. Every police car is enough.
+  const bool open = units.empty() && !scene && !cooldown && indoors == Indoors::no && !lenient;
   if (on.wanted) {
-    // No tickets for somebody without a face. Every police car is enough.
-    if (units.empty() && stage == Stage::none && !cooldown && !lenient && !truce)
-      if (const auto seen = on.sighted(me)) take(recognise(*seen));
+    if (open && !truce)
+      if (const auto seen = on.sighted(player, !!walker)) take(recognise(*seen));
+  } else if (warrant() && open && !boarding) {
+    if (const auto seen = on.sighted(player, !!walker)) take(recognise(*seen));
   } else if (lenient)
-    take(waive());
+    take(waive(dt));
   else if (on.speedChecks)
     take(checkSpeed(dt, allowed));
-  if (on.wanted || lenient || now <= allowed || !on.speedChecks) {
+  if (on.wanted || lenient || now <= allowed || walker || !on.speedChecks) {
     over = overTotal = 0;
     episode.reset();
   } else {
     // Snapshot the record before issuing a fine. Escaping while still over the
     // limit cannot cause another dispatch for the same continuous run.
     if (!episode) episode = Episode{known(), !units.empty(), false};
-    const std::string reading = std::to_string(now) + " mph";
+    const std::string reading = std::to_string(now) + " mph", where = reading + " in " + inZone(limit);
     if (episode->repeat && !episode->responded && units.empty() && on.nearby(me)) {
       episode->responded = true;
-      start("Speeding", "Speeding, " + reading + " in " + inZone(limit));
+      start("Speeding", "Speeding, " + where);
       pursue();
       event = "Recognised by a patrol · Police in pursuit";
     }
@@ -861,50 +955,85 @@ std::string Patrol::advance(double dt) {
     over += dt;
     if (!boarding && (first && !episode->fined ? overTotal >= PATIENCE : over >= REPEAT)) {
       over = 0;
-      event = "Speeding · " + reading + charge(mph > limit + 30 ? 60 : 25, "Speeding fine");
+      const int before = ledger.tickets;
+      event = "Speeding · " + reading + charge(mph > limit + 30 ? 60 : 25, "Speeding fine", where);
       if (!episode->repeat && !episode->responded && units.empty() && !cooldown) {
         episode->responded = true;
-        start("Speeding", "Speeding, " + reading + " in " + inZone(limit));
+        start("Speeding", "Speeding, " + where, 34, nullptr, before);
       }
     }
   }
-  if (!units.empty()) take(enforce(dt));
+  if (!units.empty()) take(enforce(dt, indoors));
   // Every cruiser wrecked and nobody else on the way: they lost you.
-  else if (phase == Phase::chase && !calls && stage == Stage::none)
+  else if (phase == Phase::chase && !calls && !scene)
     event = escape();
   if (!event.empty()) announce(event);
   return event;
 }
-std::string Patrol::enforce(double dt) {
-  const P me{car.x, car.z, car.yaw};
-  if (stage != Stage::none) {
-    // Driving off, or there is a police car right behind.
-    if ((distance(scene, me) <= 7 || mph <= 5) && relative({scene.x, scene.z, car.yaw}, me).ahead >= -2.6) return talk(dt);
-    stage = Stage::none;
+std::string Patrol::enforce(double dt, Indoors indoors) {
+  const P me = this->me();
+  std::string event;
+  if (scene) {
+    const bool gone = walker ? distance(scene->at, walker->at()) > 12
+                             : (distance(scene->at, me) > 7 && mph > 5) ||
+                                   // There is a police car right behind.
+                                   relative({scene->at.x, scene->at.z, car.yaw}, me).ahead < -2.6;
+    if (!gone) return talk(dt), "";
+    scene.reset();
     detail = "Driving off during a stop";
+    tell("flee");
     pursue();
     return "Fleeing the stop · Police in pursuit";
   }
+  if (fighting && !walker) {
+    // The gun stays in the car, and whoever is still on their feet runs back to
+    // theirs.
+    collect();
+    fighting = waves = 0;
+    if (units.empty()) return routed();
+    for (auto& u : units) u->hold = UNSET, u->left = false, u->out = 0;
+  }
+  // Officers from a wrecked car have no car to go back to.
+  if (!walker && util::some(officers, [](auto& o) { return o->unit->wrecked; })) {
+    for (auto& o : officers)
+      if (o->unit->wrecked) o->stage = Officer::Stranded::run, o->t = 0, o->aim.reset(), stranded.push_back(o);
+    officers = util::filter(officers, [](auto& o) { return !o->unit->wrecked; });
+    units = util::filter(units, [](auto& u) { return !u->wrecked; });
+    if (units.empty()) return "";
+  }
+  if (!officers.empty() && !walker) {
+    const auto crew = officers;
+    officers.clear();
+    for (auto& o : crew) {
+      if (walk(*o, beside(o->unit->at(), o->side * 1.5, -0.2), dt, 3.6))
+        tell("door", {o->at()});
+      else
+        officers.push_back(o);
+    }
+    range = int(util::round(distance(units[0]->at(), me)));
+    if (!officers.empty()) return "";
+    // The chase resumes from where the cruisers stand.
+    if (site) regroup();
+    for (auto& u : units)
+      if (!u->free) u->along = std::max(trail.front().s, travel - distance(u->at(), me));
+  }
+  if (site && !walker) regroup();
   if (phase == Phase::chase) chased += dt;
-  follow(dt);
+  if (phase == Phase::chase && walker) return onFoot(dt, indoors, event), event;
+  follow(dt, mph);
   if (units.empty()) return "";
   elapsed += dt;
   if (phase == Phase::chase) tactics(dt);
-  double closest = INF;
-  for (auto* from : {&units, &props})
-    for (auto& u : *from) closest = std::min(closest, distance(u->at(), me));
-  slow = mph < 2 && closest < (wreck && elapsed > 18 ? 75 : 24) ? slow + dt : 0;
+  // With a queue behind the crash, the officer walks the rest.
+  const P player = walker ? walker->at() : me;
+  slow = mph < 2 && closest(player) < (wreck && elapsed > 18 ? 75 : 24) ? slow + dt : 0;
   if (phase == Phase::stop) {
-    if (slow > 1) {
-      stage = Stage::out;
-      sceneTime = 0;
-      sceneChased = false;
-      scene = me;
-      slow = 0;
-      for (auto& u : units) u->speed = 0;
-    } else if (wreck && distance(me, wreck->at) > 60) {
+    if (slow > 1)
+      approach(detail);
+    else if (wreck && distance(player, wreck->at) > 60) {
       detail = "Leaving the scene of a crash";
       const std::string fine = charge(60, "Leaving the scene");
+      tell("leaving");
       pursue();
       return "Left the scene of a crash" + fine + " · Police in pursuit";
     } else if (!wreck && elapsed >= 9 && mph > 8) {
@@ -920,16 +1049,18 @@ std::string Patrol::enforce(double dt) {
   return "";
 }
 std::string Patrol::instruction() const {
-  if (custody()) return "";
   if (units.empty() && pending) return pending->name + " · Police on the way · " + std::to_string(int(std::ceil(pending->t))) + "s";
   if (units.empty()) return messageTime > 0 ? message : "";
-  if (stage == Stage::talk) return "The officer is checking your record";
+  if (custody() || stage() == Stage::talk) return "";
   if (messageTime > 2 && util::some(Words{"Radar", "Recognised", "Busted", "Tyres", "Hit a", "Collision", "Crash", "Left"}, [&](auto* w) { return message.rfind(w, 0) == 0; }))
     return message;
-  if (stage == Stage::out) return "Stay put · Officer approaching";
+  if (scene) return "Stay put · Officer approaching";
   // Steps of five keep the readout calm while the gap closes.
   const std::string gap = std::to_string(range > 10 ? int(util::round(range / 5.)) * 5 : range) + " m";
   if (phase == Phase::stop) return reason + (wreck ? " · Stay at the scene · " : " · Pull over · ") + gap;
+  if (siege) return "Police at the door · " + std::to_string(int(std::ceil(6 - siege))) + "s";
+  if (walker && ambushed && officers.empty()) return "Get in the car · Police " + gap;
+  if (walker) return (officers.empty() ? "Police arriving · " : "Foot chase · ") + gap;
   if (slow > 0) return "Hold still · " + std::to_string(int(std::ceil(3 - slow))) + "s";
   const std::string now = plan ? plan->name : "";
   return (now == "spike_strip"    ? "Spikes ahead · Change lanes"

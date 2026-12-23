@@ -24,6 +24,7 @@ struct Passenger {
   Game g;
   double time = 0;
   std::string tracing; // the same for a place
+  int offences = 0;
   int trace = -1;      // a job to follow closely
   void step(double dt = 1 / 30.) {
     time += dt;
@@ -35,6 +36,11 @@ struct Passenger {
     g.company(dt);
     g.streets(dt);
     g.wearAndTear(dt);
+    // A chauffeur does not get tickets. When there is one, say where.
+    if (const int n = g.police->cases.count(); n != offences) {
+      if (n > offences) std::printf("    offence %d: %s%s\n", n, g.police->cases.docket.back().kind.c_str(), where().c_str());
+      offences = n;
+    }
   }
   void wait(double seconds) {
     for (double t = 0; t < seconds; t += 1 / 30.) step();
@@ -77,9 +83,11 @@ struct Passenger {
     return s;
   }
   void say(const std::string& text) { g.ara->submit(text); }
+  // The rides are about driving, so a ticket does not grow into a trial.
+  void forget() { g.police->cases = Casebook(), g.police->units.clear(), offences = 0; }
   void fresh(double x = 120 + laneSign * 2.2, double z = 60, double yaw = 0) {
     g.restart();
-    g.police->units.clear();
+    forget();
     g.damage = Damage();
     g.vehicle = {x, z, yaw};
     g.sky.climate.set("Sunny");
@@ -100,7 +108,7 @@ struct Passenger {
         if (g.damage.condition() < whole)
           std::printf("    crash: %d%%, %.1f s after leaving, blocked %.1f, wait %.1f", g.damage.condition(), time - from, g.held, g.patience), trip();
         whole = g.damage.condition();
-        if (tracing == p.name && int((time - from) * 30) % 10 == 0) std::printf("%5.1f s", time - from), trip();
+        if (tracing == p.name && int((time - from) * 30) % 10 == 0) std::printf("%5.1f s light %d room %.1f", time - from, int(signal(g.sky.climate.seconds, true)), g.rules.room(g.vehicle, g.mph(), g.sky.climate.seconds)), trip();
         still = distance(was, g.here()) > 0.01 ? 0 : still + 1 / 30.;
         was = g.here();
         if (still > 150) return true; // nothing on the road takes that long

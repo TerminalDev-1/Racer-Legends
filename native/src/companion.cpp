@@ -111,7 +111,9 @@ bool Companion::tick(double dt, bool free, const std::vector<Ledger::Entry>& his
     before = history;
     if (fresh && history[0].amount > 0)
       news = history[0].title == "Robbery" ? "You got away from the police with " + cashOf(history[0].amount) + " from a robbery."
-                                           : "You just finished a " + history[0].title + " shift and earned " + cashOf(history[0].amount) + ".";
+             : util::every(businesses, [&](auto& b) { return b.role != history[0].title; })
+                 ? cashOf(history[0].amount) + " just came in: " + history[0].title + "."
+                 : "You just finished a " + history[0].title + " shift and earned " + cashOf(history[0].amount) + ".";
   }
   if (!free) return false;
   quiet += dt;

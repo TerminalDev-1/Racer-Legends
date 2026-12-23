@@ -25,6 +25,9 @@ struct Car : Body {
   std::optional<P> previous, shy;
   bool waved = false, halt = false, away = false, empty = false, suspect = false;
   double pull = 0, pitch = 0, before = UNSET, spin = 0, tilt = 0, side = 0;
+  bool bike = false;     // drawn by motorbike.cpp
+  double door = 0;       // how far the rear door on the pavement side is open
+  double ajar = 0;       // and the driver's
   bool passing = false;  // going around the player, who is parked in its lane
   double round = 0;      // how far over it is for that, up to 1
   double room = 0;       // and how many metres that is, towards the middle of the street
@@ -92,6 +95,9 @@ private:
   struct Look {
     const CarSpec* spec;
     T::Object3D body, glass, dark;
+    // One door, cut out of the very bodywork it hangs on: what is left of the
+    // car behind it, and its outside, inside and window.
+    T::Object3D hole, leaf, lining, pane;
   };
   std::map<std::string, Look> looks;
   T::Object3D metal, policeHubs, shadow, tires, hubs, bulbs, poles, lenses;

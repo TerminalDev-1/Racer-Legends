@@ -11,6 +11,7 @@
 #include "citychase.hpp"
 #include "clouds.hpp"
 #include "commands.hpp"
+#include "cops.hpp"
 #include "crowd.hpp"
 #include "engine.hpp"
 #include "environment.hpp"
@@ -21,6 +22,7 @@
 #include "room.hpp"
 #include "sirens.hpp"
 #include "storm.hpp"
+#include "summons.hpp"
 #include "world.hpp"
 #include "wreck.hpp"
 
@@ -54,8 +56,8 @@ struct Game {
   void type(unsigned letter);
   void wheel(double x, double y, double by);
   void click(double x, double y);
-  bool typing() const { return phone->typing; }                 // the keyboard is not for driving
-  bool busy() const { return phone->open || card || ordering; } // Escape closes that first
+  bool typing() const { return phone->typing || cops->panel.typing; } // the keyboard is not for driving
+  bool busy() const { return phone->open || card || ordering; }       // Escape closes that first
   void browse(const std::string& page) { phone->show(page); }
   void tell(const std::string& text) { ara->submit(text); }
   void overhear(const std::string& text); // what somebody said to the microphone
@@ -86,6 +88,8 @@ private:
   Traffic traffic{scene};
   RoadRules rules;
   std::unique_ptr<Patrol> police;
+  std::unique_ptr<Cops> cops;
+  std::unique_ptr<Summons> summons;
   std::unique_ptr<CityChase> run; // only in City Chase
   std::unique_ptr<Beat> beat;     // only on duty
 
@@ -116,26 +120,40 @@ private:
   std::optional<Task> task;
   Conversation talk;
   double held = 0, backing = 0, patience = 0; // seconds that something is in the way, to make room for it, and to look before pulling out
-  double creep = 0;                           // metres to drive on before turning round
+  double creep = 0;                           // metres to drive on before turning round, or to go back
   bool leaving = false;                       // out of the car as soon as it stands still
   std::optional<bool> beams;                  // when somebody has switched the headlights
   std::optional<P> gaze;                      // where the driver's eyes are drawn, as look and pitch
   std::unique_ptr<Ara> ara;
   std::unique_ptr<Phone> phone;
   void company(double dt); // the two of them, also while the game is paused
-  double onAir = 0;        // seconds until the radio goes quiet again
   int lampsLeft = 2;
   std::map<const T::Node*, T::Vector3> homes; // of the indicators
   std::optional<Motion> motion;               // sliding after a crash, out of control
   double recovery = 0, impactTimer = 0, shake = 0, slew = 0, smoking = 0, seconds = 0, black = 0, helping = 16;
-  std::string night;
+  std::string night, lastTrip; // lastTrip: where they were going until a moment ago
+  double tripAge = 0, lastHour = 0;
+  std::optional<T::Vector3> watching; // where an arrest is seen from
+  bool walking = false, attending = false;
   std::vector<std::pair<std::unique_ptr<Pedestrian>, Person>> lineup; // for pictures
 
   double mph() const { return speed / KM; }
   Body body() const;
   // On duty with the siren on: the road belongs to the police car.
   bool pursuing() const { return beat && beat->urgent(); }
-  P here() const { return shop ? outside.at() : walker ? walker->at() : vehicle; }
+  P here() const { return shop ? outside.at() : walker && !shown() ? walker->at() : vehicle; }
+  // The police, in custody.cpp.
+  void startPolice();
+  Room* shown() const; // the room the player is in: a shop, a cell or the court
+  bool jailed() const;
+  bool arrested() const; // and not free to walk
+  void attend();
+  void courtDates();
+  std::string courtCard() const;
+  void surrender();
+  void bail();
+  void watchArrest(double dt);
+  void watchTalk();
   // Behind a door, in life.cpp. While the player is in there, `walker` walks
   // about in the room and `outside` is where they came in.
   std::map<std::string, Rooms> rooms;
@@ -172,6 +190,7 @@ private:
   void choose();
   void tint(int i);
   void sleep();
+  void lieDown(const Room& where, const std::string& title, std::function<void()> then);
   void interact();
   const Door* doorNear() const;
   std::string hint() const;
@@ -208,11 +227,10 @@ private:
   void restart();
   void advance(double dt);
   void showDamage();
-  void listen(double dt, bool quiet); // to all of it
-  void transmit();
-  void streets(double dt);             // everybody else
-  void heard(const std::string& what); // from the police
-  std::optional<Unit> sighted(P me);
+  void listen(double dt, bool quiet);                    // to all of it
+  void streets(double dt);                               // everybody else
+  void heard(const std::string& what, const News& news); // from the police
+  std::optional<Unit> sighted(P me, bool foot);
   bool yieldAtJunction(P from, P to) const;
   bool impact(Car* other, const Touch& touch);
   bool nudge(Car* other, const Touch& touch, const Rebound& hit, P theirs);

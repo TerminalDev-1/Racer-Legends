@@ -64,6 +64,9 @@ target_link_options(pronounce PRIVATE -static)
 add_executable(doors EXCLUDE_FROM_ALL tests/doors.cpp platform/win32.cpp)
 target_link_libraries(doors PRIVATE game opengl32 gdi32 user32 ole32 shell32 uuid winmm)
 target_link_options(doors PRIVATE -static)
+add_executable(custody EXCLUDE_FROM_ALL tests/custody.cpp platform/win32.cpp)
+target_link_libraries(custody PRIVATE game opengl32 gdi32 user32 ole32 shell32 uuid winmm)
+target_link_options(custody PRIVATE -static)
 
 # Gives Ara orders and checks that the car and the player do them.
 add_executable(orders EXCLUDE_FROM_ALL tests/orders.cpp platform/win32.cpp)

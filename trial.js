@@ -4,7 +4,7 @@ import { offences } from "./docket.js";
 // exactly one thing wrong with it. Whoever listens and argues that point is
 // acquitted on that count, and any other argument is not enough. Nothing in
 // here is left to luck.
-const any = {
+export const evidence = {
   light: [
     {
       says: "The camera at {detail} took its picture four tenths of a second after the light changed. The amber there is one second shorter than the rules ask for.",
@@ -344,7 +344,7 @@ export class Trial {
     const shown = charges.length ? charges : [{ kind: "fleeing", times: 1, detail: "" }];
     // Four counts are argued. Anything smaller is dropped by the prosecution.
     this.counts = shown.slice(0, 4).map(({ kind, times, detail, paid = 0 }, i) => {
-      const cases = any[kind],
+      const cases = evidence[kind],
         proof = cases[(number + i) % cases.length];
       const { name } = offences[kind];
       const options = [proof.gap, ...proof.weak.map((answer) => answer.option)];

@@ -336,6 +336,8 @@ T::Object3D Traffic::copies(T::Scene& scene, const T::Geometry& g, const T::Mat&
   meshes.push_back(mesh);
   return mesh;
 }
+// Where the doors are cut out, from the hinge to the back.
+constexpr double DOOR[2] = {-0.74, 0.34}, REAR[2] = {0.37, 1.1};
 Traffic::Traffic(T::Scene& scene) : cars(fleet()) {
   // Every model shares four materials, so a busy street stays at a couple of
   // dozen draws however many cars are on it.
@@ -364,8 +366,30 @@ Traffic::Traffic(T::Scene& scene) : cars(fleet()) {
       dark.push_back(boxAt(0.2, 0.12, 0.09, s * (spec.w + 0.06), spec.mirror, spec.cabin[0][0] + 0.52));
     }
     if (police) util::append(dark, kit.dark);
-    looks[name] = {&spec, copies(scene, merge({lower(spec), cabin.panels}), police ? livery : paint, 90, true, true), copies(scene, cabin.glass, glass, 90, true, true),
-                   copies(scene, merge(dark), skirt, 90, true, false)};
+    looks[name] = {&spec,
+                   copies(scene, merge({lower(spec), cabin.panels}), police ? livery : paint, 90, true, true),
+                   copies(scene, cabin.glass, glass, 90, true, true),
+                   copies(scene, merge(dark), skirt, 90, true, false),
+                   {},
+                   {},
+                   {},
+                   {}};
+    // The driver's door, or the rear one of a police car, on the pavement side.
+    const double side = police ? laneSign : -laneSign, from = police ? REAR[0] : DOOR[0], to = police ? REAR[1] : DOOR[1];
+    double sill = 9;
+    for (auto& row : spec.cabin) sill = std::min(sill, row[1] - 0.01);
+    const auto shift = [&](const T::Geometry& g, double x) { return g.clone().translate(side * x, 0, 0); };
+    const T::Geometry panel = cutDoor(lower(spec), side, police ? 0.24 : 0.31, from, to), pane = cutDoor(cabin.glass, side, sill, from, to);
+    // The inside of the door faces the other way.
+    T::Geometry lining = shift(panel, -0.035);
+    for (size_t i = 0; i + 8 < lining->position.size(); i += 9)
+      for (size_t k = 0; k < 3; k++) std::swap(lining->position[i + k], lining->position[i + 3 + k]), std::swap(lining->normal[i + k], lining->normal[i + 3 + k]);
+    for (auto& n : lining->normal) n = -n;
+    Look& look = looks[name];
+    look.hole = copies(scene, merge({shift(panel, 0.006), shift(pane, 0.017)}), skirt, 12, true, false);
+    look.leaf = copies(scene, merge({shift(panel, 0.012), cutDoor(cabin.panels, side, sill, from, to)}), police ? livery : paint, 12, true, true);
+    look.lining = copies(scene, lining, skirt, 12, true, false);
+    look.pane = copies(scene, pane, glass, 12, true, false);
   }
   metal = copies(scene, kit.chrome, alloy, 90, false, false);
   policeHubs = copies(scene, kit.rim, alloy, 360, false, false);
@@ -460,6 +484,7 @@ void Traffic::update(double dt, double time, const Body& player, double day, con
   lights(me, time);
   for (Car* car : visible) {
     Car& c = *car;
+    if (c.bike) continue;
     const Look& look = looks.at(kindOf(c));
     const CarSpec& spec = *look.spec;
     const double back = spec.rows.back()[0];
@@ -469,7 +494,7 @@ void Traffic::update(double dt, double time, const Body& player, double day, con
     T::Euler turn;
     turn.yawFirst = true;
     turn.set(-c.pitch, c.yaw, 0);
-    const T::Matrix4 root = T::Matrix4().compose({c.x, 0, c.z}, T::Quaternion().setFromEuler(turn), {1, 1, 1});
+    T::Matrix4 root = T::Matrix4().compose({c.x, 0, c.z}, T::Quaternion().setFromEuler(turn), {1, 1, 1});
     auto stamp = [&](const T::Object3D& mesh, const T::Color& color = {1, 1, 1}) {
       T::Node& m = *mesh;
       if (size_t(m.count + 1) * 15 > m.instances.size()) return;
@@ -488,6 +513,19 @@ void Traffic::update(double dt, double time, const Body& player, double day, con
     stamp(look.glass);
     stamp(look.dark);
     if (c.police) stamp(metal), stamp(shadow);
+    if (const double open = c.police ? c.door : c.ajar; open > 0.002) {
+      stamp(look.hole);
+      // Swing it about its front edge.
+      const double side = c.police ? laneSign : -laneSign, x = side * (spec.w - 0.02), z = c.police ? REAR[0] : DOOR[0];
+      const T::Matrix4 straight = root;
+      T::Euler swing;
+      swing.set(0, side * 1.13 * open, 0);
+      root = root * T::Matrix4().compose({x, 0, z}, T::Quaternion().setFromEuler(swing), {1, 1, 1}) * T::Matrix4().compose({-x, 0, -z}, {}, {1, 1, 1});
+      stamp(look.leaf, c.police ? T::Color(1, 1, 1) : T::Color(paintOf(c)));
+      stamp(look.lining);
+      stamp(look.pane);
+      root = straight;
+    }
     c.spin = util::mod(c.spin - c.speed * dt / 0.33, PI * 2);
     const bool stopping = c.speed < 3 || c.pitch > 0.004;
     // Lamps behind a hard hit are gone.

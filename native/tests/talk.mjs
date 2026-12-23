@@ -91,4 +91,64 @@ for (let scene = 0; scene < 6; scene++) {
   }
   put("company", scene, said.join(" ~ "));
 }
+// Police stops and interrogations: what an answer means, what the officer makes
+// of it, and what it costs in the end. Then what the court makes of the same.
+const V = await from("interview.js"), { Trial, closest, plea, manner } = await from("trial.js"), { offences, docket } = await from("docket.js"), { casebook } = await from("casebook.js");
+const replies = new Set(["(says nothing)", "fuck you", "I want a lawyer", "no comment", "I panicked, I'm sorry", "I'm not scared of you", "you're scared", "Sorry you’re a pig", "i lied, sorry", "why did you stop me", "are the other people okay?", "can i go", "what's your badge number", "damn", "shit happens", "holy shit i just floored it", "uh", "seventy eight", "a hundred and twenty two", "two hundred", "about 60 i guess", "yes", "no", "never", "to the Marina", "old town", "i'm a barista", "officer, i wasn't looking at the speed", "I'll kill you", "it was an accident", "i have a gun in here", "a friend's", "she pulled out", "no i didn't", "maybe twice", "sorry, my bad", "i was not thinking", "350", "What bag?", "They jumped in front of me", "thank you officer", "unscared and panic"]);
+for (const m of readFileSync(new URL("interview.test.js", root), "utf8").matchAll(/"((?:[^"\\\n]|\\.){2,120})"/g)) if (!/[\\{}<>]|^\.\//.test(m[1])) replies.add(m[1]);
+for (const s of replies) {
+  const a = V.read(s);
+  put("reply", s, ["silent", "threat", "rude", "curse", "panic", "mistake", "unsure", "truth", "sorry", "polite", "lawyer", "refuse", "asks", "yes", "no"].map((k) => +a[k]).join("") + +V.unclear(a) + " " + (V.spokenNumber(s) ?? "-") + " " + V.brief(s) + " | " + V.brief(s, 2) + " | " + ["plain", "asks", "panic", "strike1"].map((m) => +V.fits(s, m, "i was going to the gym", {}) + "" + +V.fits(s, m, "", { chased: true })).join("") + ["write_ticket", "let_go"].map((k) => +V.closes(k, s)).join(""));
+}
+const police = { police: true, car: true, impact: 34 }, wall = { car: false, impact: 12 }, other = { car: true, impact: 28, hurt: true };
+const cases = [{ reason: "Random check" }, { reason: "Speeding", mph: 78 }, { reason: "Speeding", mph: 97, limit: 80, trip: "Marina", job: "Teller", hour: 8, record: "3 stops, 2 tickets" }, { reason: "Failing to stop", chased: true, seconds: 41, dodged: ["roadblock"] }, { reason: "Failing to stop", chased: true, seconds: 9, trip: "Old Town" }, { reason: "Long chase", chased: true, long: true, seconds: 64, dodged: ["spike_strip", "roadblock"], onFoot: true, record: "2 stops, 1 ticket" }, { reason: "Long chase", chased: true, long: true, seconds: 38 }, { reason: "Robbing North Bank", chased: true, long: true, seconds: 50, robbed: { name: "North Bank", amount: 350 } }, { reason: "Robbing Jeweler", chased: true, long: true, seconds: 50, robbed: { name: "Jeweler", amount: 1450 }, water: true }, { reason: "Crash", crash: police }, { reason: "Crash", crash: wall, hour: 20 }, { reason: "Crash", crash: other, tone: "gentle" }];
+const answers = [...replies];
+for (const [i, c] of cases.entries()) for (const cell of [false, true]) for (let way = 0; way < 14; way++) {
+  const talk = new V.Interview({ places: ["Marina", "Old Town", "North Pier"], roles: ["Teller", "Barista"], ...c }, cell ? "cell" : "road"), log = [talk.summary, talk.open()];
+  for (let n = 0; n < 40; n++) {
+    const said = way < 3 ? talk.chips()[way] : answers[(way * 31 + n * 17 + i * 5) % answers.length], tone = ["", "", "panic", "mistake"][(way + n) % 4], b = talk.hear(said, tone);
+    log.push([said, b.mood, b.line, b.note, b.evidence ?? "", b.next ?? "", +b.lookup, +b.again, b.ending, V.Interview.prototype.fallback.call(talk, b), [talk.strikes, talk.lies, talk.refusals, talk.insults, talk.honesty, talk.sincere].join()].join("|"));
+    if (b.ending) break;
+  }
+  const bill = talk.verdict();
+  log.push([talk.options().join(), +talk.forgives, talk.kindly, talk.charge, talk.sentence(), talk.sentence(true), talk.summons, bill.amount, bill.nights, bill.say].join("|"));
+  put("stop", [i, +cell, way].join(" "), log.join(" ~ "));
+}
+const kinds = Object.keys(offences);
+put("offences", kinds.join(), "");
+for (let i = 0; i < 160; i++) {
+  const charges = [0, 1, 2, 3, 4].slice(0, 1 + (i % 5)).map((n) => ({ kind: kinds[(i * 5 + n * 3) % kinds.length], times: 1 + ((i + n) % 5), detail: ["", "Station Coffee", "Speeding on High Street", "61 mph in a 40 zone"][(i + n) % 4], paid: ((i + n) % 3) * 25 })).filter((c, n, l) => l.findIndex((o) => o.kind === c.kind) === n);
+  const t = new Trial({ charges, extra: { amount: (i % 3) * 30, nights: 1 + (i % 4) }, number: i }), log = [+t.minor];
+  do {
+    t.plead((i + t.at) % 4 === 0);
+    const c = t.count;
+    log.push(c.name, c.evidence, c.options.join("; "));
+    if (c.plea === "guilty") continue;
+    t.argue(c.options[(i + t.at) % 3]);
+    log.push(...Object.values(t.exchange));
+  } while (t.next());
+  t.speak(["sorry", "silent", "insult"][i % 3]);
+  const s = t.sentence();
+  log.push(s.nights, s.amount, +s.free, s.refund ?? 0, t.remark);
+  put("trial", i, log.join(" ~ "));
+}
+const offered = new Trial({ charges: [{ kind: "railing", times: 1 }] }).count.options;
+for (const s of [...replies, "the council knew it was rusted", "banana", "I'm not guilty, your honour", "yeah guilty", "nice wig, clown", "i'm really sorry"]) put("court", s, [closest(s, offered) ?? "", plea(s) ?? "", manner(s)].join(" | "));
+// The record they keep.
+const titles = ["Speeding fine", "Careless driving", "Hitting a police car", "Leaving the scene", "Failure to stop", "Criminal damage, railing", "Robbery", "Burglary", "Evading police", "Shooting at officers", "Failure to appear", "Disrespecting an officer", "Lying to an officer", "Extra ticket", "Something else", "Red light", "Ran a red light", "Ignored a stop sign", "Wrong side of the road"];
+{
+  const book = {}, d = docket(book, () => {}), log = [];
+  for (let i = 0; i < 40; i++) {
+    i % 7 === 6 ? d.drop("speeding", 10) : d.add(titles[(i * 5) % titles.length], i % 3 ? "detail " + i : "", (i % 4) * 5);
+    log.push([d.weight, d.count, +d.enough, d.charges.map((c) => c.kind + c.times + (c.detail ?? "") + (c.paid ?? 0)).join()].join("|"));
+  }
+  put("record", 0, log.join(" ~ "));
+  const c = casebook({ getItem: () => null, setItem() {} }), t = ["spike_strip", "roadblock", "pit_maneuver", "box_in"], steps = [];
+  for (let i = 0; i < 24; i++) {
+    c.note(t[(i * i) % 4], i % 3 === 0);
+    c.book.stops = i >> 1, c.book.busts = i % 3, c.book.escapes = i % 4, c.book.crashes = i % 5 === 4 ? 2 : 0;
+    steps.push([c.sensible(t).join(), c.best(t), c.results(t), c.history(i % 4)].join("|"));
+  }
+  put("record", 1, steps.join(" ~ "));
+}
 console.log(out.join("\n"));

@@ -36,6 +36,8 @@ native/build/racer.exe
 | T, Y | Time of day, weather |
 | Q, Z | On duty: siren, next target |
 | 1 to 5, or click | On duty: what to do with whoever you pulled over |
+| 1 to 4, Enter | Talking to the police or the judge: pick an answer, or write your own. Out loud works too. Space skips to the next line in court |
+| F, X | In a cell: sleep until morning, post bail |
 | P, R, H | Pause, start again, show the keys |
 | M | Sound on or off |
 | F11 | Full screen |
@@ -48,7 +50,7 @@ She stops at red lights, looks before pulling out and turns round only when ther
 
 ## Lives
 
-- **Civilian** and **Anthropic**: limits, red lights, stop signs, the right side of the road, radar and crashes all count. A police car asks you to pull over. Drive on and it becomes a chase, with spike strips, roadblocks, ramming and boxing in. Getting caught means a night in a cell and a fine in court.
+- **Civilian** and **Anthropic**: limits, red lights, stop signs, the right side of the road, radar and crashes all count. A police car asks you to pull over. Drive on and it becomes a chase, with spike strips, roadblocks, ramming and boxing in. The officer walks to your window and asks questions, and what you say decides between a warning, a ticket and handcuffs. An arrest goes all the way: the cruiser, the interrogation room, a trial and nights in a cell. A ticket gets you a date in court, and not turning up a warrant.
 - **Criminal**: every police car that sees you gives chase.
 - **Police**: two people are always speeding and one is always wanted. Put the siren on behind them, or stay on them if they run, then check their records and decide. Wrong decisions cost money.
 - **City Chase**: the heat goes up a star every 35 seconds, with more and faster police cars. The best time is saved.
@@ -103,7 +105,7 @@ cmake --build native/build --target lives
 native/build/lives.exe
 ```
 
-274 checks in four countries, none wrong.
+276 checks in four countries, none wrong.
 
 - `tests/sounds` plays every sound into a file and checks that it can be heard:
 
@@ -133,7 +135,16 @@ native/build/doors.exe uk
 
 393 checks in four countries, none wrong.
 
-- `tests/talk` asks the original and the port what they make of the same sentences, about 7,000 per country, none wrong:
+- `tests/custody` gets stopped, runs, is arrested, questioned, tried and locked up, and comes out again, with three kinds of answers. It also goes to a hearing, misses one, and starts over in the middle of everything. The six parts can run at the same time, and a folder at the end gets pictures:
+
+```
+cmake --build native/build --target custody
+native/build/custody.exe uk 0
+```
+
+340 checks in four countries, none wrong.
+
+- `tests/talk` asks the original and the port what they make of the same sentences, police interviews and trials, about 8,000 per country, none wrong:
 
 ```
 node native/tests/talk.mjs uk > talk.txt
@@ -155,19 +166,19 @@ Measured on a Ryzen 5 8640HS with Radeon 760M graphics, in a 1440 by 810 window,
 
 ## Progress
 
-84 of 145 files are finished, about 21,300 of 42,000 lines.
+96 of 145 files are finished, about 25,300 of 42,000 lines.
 
-**Finished:** asphalt, billboard, bodywork, cabin, car, cardesk, career, casebook, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, computers, copilot, countryside, crowd, damage, directions, districts, docket, effects, engine, environment, eye, fabric, facade, flat, footpath, gears, grass, greenery, home, houses, intent, interceptor, interior, jeweler, landmarks, lobby, locomotion, menu, microphone, minds, mirrors, mode, movement, navigation, network, patrolcar, pedestrian, people, phone, pub, quarter, rain, rig, river, rules, showroom, sirens, sites, speech, speedway, stock, storm, sunlight, techstore, terrain, traffic, umbrella, venues, voices, wardrobe, water, waterfront, weather, world, wreck
+**Finished:** asphalt, billboard, bodywork, cabin, car, cardesk, career, casebook, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, computers, copilot, cops, countryside, courtroom, crowd, damage, detour, directions, districts, docket, effects, engine, environment, eye, fabric, facade, flat, footpath, gears, grass, greenery, hearing, home, houses, intent, interceptor, interior, interview, jail, jeweler, landmarks, lobby, locomotion, menu, microphone, minds, mirrors, mode, motorbike, movement, navigation, network, patrol, patrolcar, pedestrian, people, phone, pub, pullover, quarter, rain, rig, river, rules, showroom, sirens, sites, speech, speedway, station, stock, storm, summons, sunlight, techstore, terrain, traffic, trial, umbrella, venues, voices, wardrobe, water, waterfront, weather, world, wreck
 
-**Partly:** main (everything about driving and walking), life (doors, shifts, shopping and home), patrol, beat and duty (everything that happens from inside a car: officers do not get out, and arrests happen behind a black screen), apps (Ara, maps, jobs, wallet and cars), roast (the billboard). `hud` and `alerts` draw what `hud.css` lays out for a driver.
+**Partly:** main (everything about driving and walking), life (doors, shifts, shopping, home and custody), beat and duty (everything that happens from inside a car), apps (Ara, maps, jobs, wallet and cars), roast (the billboard). `hud` and `alerts` draw what `hud.css` lays out for a driver.
 
 **Left**
 
-- On the road: streetcars, spotlight, cops, detour, motorbike, ambulance, rescue
+- On the road: streetcars, spotlight, ambulance, rescue
 - People: strangers, gossip
-- On foot and indoors: passage, station, hideout, jail, courtroom, studio
+- On foot and indoors: passage, hideout, studio
 - On the water and in the air: voyage, fleet, marine, terminal, travel, hangar, bushplane, flight, flight-sky, flight-materials
-- Lives and events: pullover, interview, summons, hearing, trial, escape, heist, chains, gunfire, ballistics, activities, events, broadcast, newsroom, street, alley, placards
+- Lives and events: escape, heist, chains, gunfire, ballistics, activities, events, broadcast, newsroom, street, alley, placards
 - Screen: computer, minimap, fit, warmup
 
 The television and the computer on your desk are blank, houses cannot be bought, and there is no way to fly to another country yet. `--region` picks the country.

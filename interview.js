@@ -157,7 +157,7 @@ export const bank = {
     judge: (a, f) =>
       /what crash|no crash|didn't (?:hit|crash)|never (?:hit|crashed)|wasn't me|didn't do anything/i.test(a.said)
         ? lie("There's glass all over the road, and half of it is yours.")
-        : /(?:they|he|she|other (?:car|driver)|someone|somebody|it) (?:just )?(?:hit|came|pulled|cut|swerved|crashed|ran|jumped|drove)|their fault|his fault|her fault/i.test(a.said) && !a.sorry
+        : /\b(?:they|he|she|other (?:car|driver)|someone|somebody|it) (?:just )?(?:hit|came|pulled|cut|swerved|crashed|ran|jumped|drove)|their fault|his fault|her fault/i.test(a.said) && !a.sorry
           ? lie("The damage says you drove into " + (f.crash.car ? "them" : "it") + ", at about " + f.crash.impact + ".")
           : a.sorry || a.mistake || a.panic || a.yes || /phone|fast|brake|looking|steer|late|lost (?:it|control)/i.test(a.said) ? admit : plain,
   },

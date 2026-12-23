@@ -7,6 +7,7 @@
 #include "../src/career.hpp"
 #include "../src/crowd.hpp"
 #include <cstdio>
+#include <utility>
 #include <cstring>
 
 static int wrong = 0, checks = 0;
@@ -25,6 +26,10 @@ struct Shift {
   RoadRules rules;
   P me{120 + laneSign * 2.2, 60, 0};
   Route plan;
+  std::optional<Walker> walker;
+  std::string next;
+  int nights = 0;
+  double pause = 0;
   double kmh = 0, want = 0, time = 0, deepest = INF; // m/s for `want`
   int broken = 0, offRoad = 0, most = 0;
   std::vector<std::string> events, said;
@@ -41,7 +46,7 @@ struct Shift {
     s.crashDelay = 60;
     s.traffic = [this] { return traffic.nearby(); };
     s.nearby = [this](P p) { return util::some(traffic.cars, [&](auto& c) { return c.police && distance(c.at(), p) < 58; }); };
-    s.sighted = [this](P p) -> std::optional<Unit> {
+    s.sighted = [this](P p, bool) -> std::optional<Unit> {
       auto near = [&](P c) { return distance(c, p) < 34 && relative(p, c).ahead < 1.5; };
       if (auto post = police->leavePost(near)) return post;
       for (auto& c : traffic.cars)
@@ -54,9 +59,14 @@ struct Shift {
         }
       return std::nullopt;
     };
-    s.emit = [this](const std::string& what) {
+    s.bikes = cityChase;
+    s.walkable = [](double, double) { return true; };
+    s.emit = [this](const std::string& what, const News&) {
       events.push_back(what);
       if (run) run->hear(what);
+      // Whatever the police wait for happens at once. The talk, the cell and the
+      // trial have a test of their own.
+      if (what == "talk" || what == "arrest" || what == "cell" || what == "court" || what == "jail") next = what;
     };
     police = std::make_unique<Patrol>(ledger, s);
     police->lenient = onDuty;
@@ -85,14 +95,24 @@ struct Shift {
     auto hear = [&](const std::string& s) {
       if (!s.empty()) said.push_back(s);
     };
-    if (!onDuty && !criminal && !cityChase && !police->custody() && police->stage == Patrol::Stage::none)
+    if (!onDuty && !criminal && !cityChase && !police->scene)
       for (auto& o : rules.update(dt, me, mph(), time)) hear(police->violation(o));
     if (run) hear(run->update(dt));
     // This driver goes through a roadblock like a ghost. What counts is that no
     // police car drives into the player.
     std::map<Car*, double> before;
     for (Car* c : police->streetCars()) before[c] = clearance(*c, body());
-    hear(police->update(dt, body(), mph()));
+    hear(police->update(dt, body(), mph(), walker ? &*walker : nullptr));
+    // The talk takes a moment, so that whoever is watching sees it.
+    if (next == "talk" && (pause += dt) < 1) return;
+    pause = 0;
+    const std::string now = std::exchange(next, "");
+    if (now == "talk") police->facts().chased ? police->arrest("record") : void(hear(police->decide(police->crashSite() ? "let_go" : "write_ticket", "Speeding")));
+    if (now == "arrest" && !walker) walker.emplace(me.x - laneSign * 1.9, me.z, me.yaw);
+    if (now == "cell") police->discharge(60, 2);
+    if (now == "court") police->sentenced({2, 60});
+    if (now == "jail") nights = police->scene->nights, police->sleepIn();
+    if (!police->custody() && walker) walker.reset();
     if (beat) beat->update(dt, body(), mph(), time);
     auto units = police->streetCars();
     if (beat)
@@ -156,7 +176,7 @@ static void civilian() {
     const std::string why = s.police->instruction();
     check(why.find("Pull over") != std::string::npos || why.find("Radar") != std::string::npos, "which says so: " + why);
     s.want = 0;
-    check(s.until(40, [&] { return s.police->stage == Stage::talk; }), "the officer comes when the car stands still");
+    check(s.until(40, [&] { return s.police->stage() == Stage::talk; }), "the officer comes when the car stands still");
     check(s.until(10, [&] { return s.police->units.empty(); }), "and lets the driver go");
     check(s.ledger.cash <= 120 && s.ledger.cash >= 0, "money left: " + std::to_string(int(s.ledger.cash)));
     s.story();
@@ -174,7 +194,7 @@ static void civilian() {
     s.want = 0;
     check(s.until(40, [&] { return s.saw("bust"); }), "standing still ends it");
     check(s.until(20, [&] { return s.police->custody(); }), "with an arrest");
-    check(s.until(12, [&] { return s.police->phase == Phase::clear; }), "and a morning in court");
+    check(s.until(90, [&] { return !s.police->custody() && !s.police->scene; }), "a cell, a morning in court and " + std::to_string(s.nights) + " nights later they are out");
     check(s.police->cases.docket.empty() && s.police->cases.trials == 1, "after which the list is empty");
     s.story();
     s.sane();
@@ -194,7 +214,7 @@ static void civilian() {
     check(event.find("Collision at 20 mph") == 0, "a crash is reported: " + event);
     c.want = 0;
     check(c.until(75, [&] { return !c.police->units.empty(); }), "somebody comes for it");
-    check(c.until(60, [&] { return c.heard("Details taken"); }), "and takes the details");
+    check(c.until(60, [&] { return c.heard("Free to go"); }), "and lets them go");
     c.story();
     c.sane();
   }

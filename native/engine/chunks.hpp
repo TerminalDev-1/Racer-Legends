@@ -155,6 +155,7 @@ float tap(sampler2DShadow m,vec4 at,vec4 look){
 }
 float reach(int i){vec2 d=abs(vShadowCoord[i].xy-.5);return max(d.x,d.y)*2.;}
 float sunShade(){
+ if(envLook.y>0.)return vShadowCoord[0].w<=0.?1.:mix(1.,tap(shadowMap0,vec4(vShadowCoord[0].xyz/vShadowCoord[0].w,1.),shadowLook[0]),receives);
  float street=smoothstep(.8,.97,reach(0)),wide=smoothstep(.8,.97,reach(1)),shade=1.;
  if(street<1.)shade=tap(shadowMap0,vShadowCoord[0],shadowLook[0]);
  if(street>0.){
@@ -249,7 +250,7 @@ void main(){
  pc_shade=sunShade();
  for(int i=-1;i<int(eyeAt.w);i++){
   vec3 way,light;
-  if(i<0){way=sunView.xyz;light=sunColor.rgb*pc_shade;}
+  if(i<0){way=sunView.xyz;light=sunColor.rgb*(envLook.y>0.?1.:pc_shade);}
   else{
    vec3 at=(viewMatrix*vec4(lampAt[i].xyz,1.)).xyz+vViewPosition;
    float far=length(at);way=at/far;
@@ -257,6 +258,7 @@ void main(){
    if(lampAt[i].w>0.){float k=far/lampAt[i].w;k=saturate(1.-k*k*k*k);fall*=k*k;}
    if(lampWay[i].w>0.)fall*=smoothstep(lampWay[i].w,lampEdge[i].x,dot(way,-(viewMatrix*vec4(lampWay[i].xyz,0.)).xyz));
    light=lampColor[i].rgb*fall;
+   if(i+1==int(envLook.y))light*=pc_shade;
   }
   vec3 irradiance=saturate(dot(normal,way))*light;
   reflectedLight.directDiffuse+=irradiance*lambert;

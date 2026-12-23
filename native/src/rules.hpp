@@ -26,6 +26,7 @@ struct RoadRules {
   // How many metres a careful driver still has before waiting at a line, or
   // INF when the way is free.
   double room(P car, double mph, double time);
+  double foresee(P car, double mph, double time); // and for a careful driver
 
 private:
   enum Kind { sign_, light, wrong };
