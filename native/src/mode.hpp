@@ -33,4 +33,6 @@ namespace save {
 std::optional<std::string> get(const std::string& key);
 void set(const std::string& key, const std::string& value);
 void remove(const std::string& key);
+// The same entry in the save of another life.
+std::optional<std::string> peek(Mode m, const std::string& key);
 }

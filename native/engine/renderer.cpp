@@ -312,7 +312,15 @@ static void feed(const GeometryData& g, int slot, GLuint buffer, int size, bool 
   if (instanced) glVertexAttribDivisor(GLuint(slot), 1);
 }
 static void upload(GeometryData& g) {
-  if (!g.dirty) return;
+  if (!g.dirty) {
+    for (auto& a : g.extra)
+      if (a.dirty) {
+        a.dirty = false;
+        glBindBuffer(GL_ARRAY_BUFFER, a.buffer);
+        glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(a.data.size() * sizeof a.data[0]), a.data.data(), GL_DYNAMIC_DRAW);
+      }
+    return;
+  }
   g.dirty = false;
   if (!g.buffers[0]) glGenBuffers(5, g.buffers);
   glBindVertexArray(0);

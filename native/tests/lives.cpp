@@ -1,0 +1,314 @@
+// Plays every life without a window: a driver that knows the streets speeds,
+// stops, runs and gets caught, and the police have to do the right thing each
+// time. Run it with nothing, or with the key of a country.
+#include "../src/beat.hpp"
+#include "../src/citychase.hpp"
+#include "../src/world.hpp"
+#include "../src/career.hpp"
+#include <cstdio>
+#include <cstring>
+
+static int wrong = 0, checks = 0;
+static void check(bool good, const std::string& what) {
+  checks++;
+  if (!good) wrong++;
+  std::printf("  %s %s\n", good ? "ok   " : "WRONG", what.c_str());
+}
+struct Shift {
+  T::Scene scene;
+  Ledger ledger;
+  Traffic traffic{scene};
+  std::unique_ptr<Patrol> police;
+  std::unique_ptr<CityChase> run;
+  std::unique_ptr<Beat> beat;
+  RoadRules rules;
+  P me{120 + laneSign * 2.2, 60, 0};
+  Route plan;
+  double kmh = 0, want = 0, time = 0, deepest = INF; // m/s for `want`
+  int broken = 0, offRoad = 0, most = 0;
+  std::vector<std::string> events, said;
+  explicit Shift(Mode m) {
+    local.all.clear();
+    local.set(MODE, nameOf(m));
+    startMode();
+    ledger = Ledger();
+    ledger.open();
+    Patrol::Setup s;
+    s.speedChecks = s.court = !onDuty && !cityChase;
+    s.wanted = criminal || cityChase;
+    s.arcade = cityChase;
+    s.crashDelay = 60;
+    s.traffic = [this] { return traffic.nearby(); };
+    s.nearby = [this](P p) { return util::some(traffic.cars, [&](auto& c) { return c.police && distance(c.at(), p) < 58; }); };
+    s.sighted = [this](P p) -> std::optional<Unit> {
+      auto near = [&](P c) { return distance(c, p) < 34 && relative(p, c).ahead < 1.5; };
+      if (auto post = police->leavePost(near)) return post;
+      for (auto& c : traffic.cars)
+        if (c.police && near(c.at())) {
+          Unit u;
+          u.move(c.at());
+          u.speed = c.speed;
+          c.s = c.lo + util::mod(c.s - c.lo + (c.hi - c.lo) / 2, c.hi - c.lo);
+          return u;
+        }
+      return std::nullopt;
+    };
+    s.emit = [this](const std::string& what) {
+      events.push_back(what);
+      if (run) run->hear(what);
+    };
+    police = std::make_unique<Patrol>(ledger, s);
+    police->lenient = onDuty;
+    if (cityChase) run = std::make_unique<CityChase>(*police);
+    if (onDuty) beat = std::make_unique<Beat>(ledger, [this] { return traffic.nearby(); });
+    loop();
+  }
+  // Round and round the blocks in the middle of town.
+  void loop() {
+    const double k = laneSign * 2.2;
+    plan = followRoad("Lap", {{me.x, me.z}, {120 + k, -720 + k}, {600 - k, -720 + k}, {600 - k, 240 - k}, {120 + k, 240 - k}, {120 + k, 80}});
+    plan.through = true;
+  }
+  double mph() const { return kmh / 1.609344; }
+  Body body() const { return {me.x, me.z, me.yaw, 1.1, 2.43, kmh / 3.6}; }
+  void step(double dt, bool drives = true) {
+    time += dt;
+    if (drives && !police->custody()) {
+      if (plan.length - plan.s < 60) loop();
+      plan.limit = want;
+      // This driver has better brakes than a taxi, and does not mind using them.
+      kmh = autopilot(me, plan, kmh, dt);
+      if (want < 0.1) kmh = std::max(0., kmh - 40 * dt);
+      if (want > 5 && kmh / 3.6 < want) kmh += 14 * dt;
+    }
+    auto hear = [&](const std::string& s) {
+      if (!s.empty()) said.push_back(s);
+    };
+    if (!onDuty && !criminal && !cityChase && !police->custody() && police->stage == Patrol::Stage::none)
+      for (auto& o : rules.update(dt, me, mph(), time)) hear(police->violation(o));
+    if (run) hear(run->update(dt));
+    // This driver goes through a roadblock like a ghost. What counts is that no
+    // police car drives into the player.
+    std::map<Car*, double> before;
+    for (Car* c : police->streetCars()) before[c] = clearance(*c, body());
+    hear(police->update(dt, body(), mph()));
+    if (beat) beat->update(dt, body(), mph(), time);
+    auto units = police->streetCars();
+    if (beat)
+      for (auto& c : beat->cars) units.push_back(c.get());
+    const Lead lead{me, kmh / 3.6, 0};
+    traffic.update(dt, time, body(), 1, units, beat && beat->urgent() ? &lead : nullptr, nullptr);
+    most = std::max(most, int(police->units.size()));
+    for (Car* c : units) {
+      if (std::isnan(c->x + c->z + c->yaw + c->speed)) broken++;
+      const double gap = clearance(*c, body());
+      if (!onDuty && before.count(c) && gap < before[c] - 1e-6) deepest = std::min(deepest, gap);
+      if (!road(c->x, c->z)) offRoad++;
+    }
+    for (auto& c : traffic.cars)
+      if (std::isnan(c.x + c.z + c.yaw + c.speed)) broken++;
+  }
+  bool until(double seconds, const std::function<bool()>& done, bool drives = true) {
+    for (double t = 0; t < seconds; t += 1 / 30.) {
+      if (done()) return true;
+      step(1 / 30., drives);
+    }
+    return done();
+  }
+  bool heard(const char* what) const {
+    return util::some(said, [&](auto& s) { return s.find(what) != std::string::npos; });
+  }
+  bool saw(const char* what) const { return util::has(events, std::string(what)); }
+  void sane() {
+    check(!broken, "every number stays a number");
+    check(deepest > -0.35, "nobody drives into the player, closest " + std::to_string(deepest) + " m");
+    check(offRoad < 30, "police cars stay on the road, " + std::to_string(offRoad) + " times off it");
+  }
+  void story() const {
+    for (auto& s : said) std::printf("        \"%s\"\n", s.c_str());
+  }
+};
+using Phase = Patrol::Phase;
+using Stage = Patrol::Stage;
+
+static void civilian() {
+  std::puts("Civilian, nothing wrong");
+  {
+    Shift s(Mode::civilian);
+    s.want = limitAt(s.me) * 0.42;
+    // The lights are not this driver's strong point, so they are left out.
+    for (int i = 0; i < 30 * 60; i++) s.want = std::min(limitAt(s.me) * 0.42, std::sqrt(8 * std::min(1e6, s.rules.room(s.me, s.mph(), s.time)))), s.step(1 / 30.);
+    check(!s.ledger.tickets && s.ledger.cash == 120, "a careful minute costs nothing");
+    check(s.police->units.empty(), "and nobody follows");
+    s.story();
+    s.sane();
+  }
+  std::puts("Civilian, a little too fast, and stops");
+  {
+    Shift s(Mode::civilian);
+    check(s.until(40,
+                  [&] {
+                    s.want = (limitAt(s.me) + 9) * 0.447;
+                    return s.police->phase == Phase::stop;
+                  }),
+          "speeding gets a police car");
+    const std::string why = s.police->instruction();
+    check(why.find("Pull over") != std::string::npos || why.find("Radar") != std::string::npos, "which says so: " + why);
+    s.want = 0;
+    check(s.until(40, [&] { return s.police->stage == Stage::talk; }), "the officer comes when the car stands still");
+    check(s.until(10, [&] { return s.police->units.empty(); }), "and lets the driver go");
+    check(s.ledger.cash <= 120 && s.ledger.cash >= 0, "money left: " + std::to_string(int(s.ledger.cash)));
+    s.story();
+    s.sane();
+  }
+  std::puts("Civilian, does not stop, and is caught");
+  {
+    Shift s(Mode::civilian);
+    s.until(40, [&] {
+      s.want = 30;
+      return s.police->phase == Phase::stop;
+    });
+    check(s.until(30, [&] { return s.police->phase == Phase::chase; }), "driving on starts a chase");
+    s.until(6, [&] { return false; });
+    s.want = 0;
+    check(s.until(40, [&] { return s.saw("bust"); }), "standing still ends it");
+    check(s.until(20, [&] { return s.police->custody(); }), "with an arrest");
+    check(s.until(12, [&] { return s.police->phase == Phase::clear; }), "and a morning in court");
+    check(s.police->cases.docket.empty() && s.police->cases.trials == 1, "after which the list is empty");
+    s.story();
+    s.sane();
+  }
+  std::puts("Civilian, lights and crashes");
+  {
+    Shift s(Mode::civilian);
+    s.want = 13;
+    check(s.until(90, [&] { return s.heard("Ran a red light") || s.heard("Ran a stop sign"); }), "ignoring every light gets noticed");
+    s.story();
+    Shift c(Mode::civilian);
+    c.want = 12;
+    c.until(4, [] { return false; });
+    Car other;
+    other.id = 5;
+    const std::string event = c.police->collision(&other, 30, 9, {c.me.x, c.me.z});
+    check(event.find("Collision at 20 mph") == 0, "a crash is reported: " + event);
+    c.want = 0;
+    check(c.until(75, [&] { return !c.police->units.empty(); }), "somebody comes for it");
+    check(c.until(60, [&] { return c.heard("Details taken"); }), "and takes the details");
+    c.story();
+    c.sane();
+  }
+}
+static void crook() {
+  std::puts("Criminal");
+  Shift s(Mode::criminal);
+  s.want = 14;
+  check(s.until(150, [&] { return s.police->phase == Phase::chase; }), "a police car recognises the mask");
+  s.until(3, [&] { return false; });
+  check(s.police->units.size() >= 2, "and calls for help, cars: " + std::to_string(s.police->units.size()));
+  s.want = 95;
+  check(s.until(80,
+                [&] {
+                  s.kmh = std::max(s.kmh, 300.);
+                  return s.saw("lost");
+                }),
+        "a very fast car gets away");
+  check(s.police->cases.escapes == 1, "which they remember");
+  s.story();
+  s.sane();
+}
+static void chase() {
+  std::puts("City Chase");
+  Shift s(Mode::chase);
+  s.want = 33;
+  check(s.until(12, [&] { return s.run->stage == CityChase::Stage::chase; }), "it starts after the head start");
+  s.until(130, [&] { return s.run->heat >= 4 || s.run->stage == CityChase::Stage::over; });
+  check(s.run->heat >= 3 || s.run->stage == CityChase::Stage::over, "the heat goes up: " + std::to_string(s.run->heat) + " after " + clockText(s.run->time));
+  check(s.most >= 3, "more cars join in, at most " + std::to_string(s.most));
+  std::string tricks;
+  for (auto& [name, t] : s.police->cases.tactics) tricks += name + " " + std::to_string(t.worked) + "/" + std::to_string(t.used) + "  ";
+  check(!tricks.empty(), "they try things: " + tricks);
+  const int before = int(s.police->units.size());
+  if (before) {
+    UnitRef u = s.police->units[0];
+    check(s.police->rammed(u.get(), 20) && u->wrecked && s.run->wrecks == 1, "a hard hit wrecks a cruiser");
+  }
+  s.want = 0;
+  check(s.until(60, [&] { return s.run->stage == CityChase::Stage::over; }), "standing still is the end");
+  check(Record::of(Mode::chase).runs == 1 && Record::of(Mode::chase).best > 10, "the record is saved: " + clockText(Record::of(Mode::chase).best));
+  check(s.until(10, [&] { return s.run->stage == CityChase::Stage::ready; }) && s.police->units.empty(), "and the next run starts on clear streets");
+  s.story();
+  s.sane();
+}
+static void duty() {
+  std::puts("Police");
+  Shift s(Mode::police);
+  s.until(3, [] { return false; }, false);
+  auto count = [&](const char* kind) { return std::count_if(s.beat->cars.begin(), s.beat->cars.end(), [&](auto& c) { return c->kind == kind && !c->done; }); };
+  check(count("speeding") == 2 && count("wanted") == 1, "two people speed and one is wanted");
+  auto tail = [&](const SuspectRef& c, double seconds, const std::function<bool()>& done) {
+    return s.until(
+        seconds,
+        [&] {
+          if (done()) return true;
+          // Right behind them, wherever they go.
+          const P p = beside(c->at(), -c->offset * 0, 11);
+          s.me = {p.x, p.z, c->yaw};
+          s.kmh = c->kmh;
+          return false;
+        },
+        false);
+  };
+  int seen[3] = {};
+  double before = s.ledger.cash;
+  for (int i = 0; i < 9; i++) {
+    s.until(1, [] { return false; }, false);
+    if (!s.beat->target()) s.beat->next();
+    SuspectRef c;
+    for (auto& o : s.beat->cars)
+      if (!o->done && (i % 3 == 1 ? o->kind == "wanted" : o->kind == "speeding")) c = o;
+    if (!c) {
+      check(false, "somebody is there to pull over");
+      s.until(12, [] { return false; }, false);
+      continue;
+    }
+    s.beat->siren = true;
+    const bool stopped = tail(c, 60, [&] { return c->state == Suspect::State::stopped; });
+    s.kmh = 0;
+    s.beat->siren = false;
+    s.step(1 / 30., false);
+    const bool talks = s.beat->talking() == c.get();
+    const std::string label = Beat::label(*c), facts = talks ? s.beat->check() : "";
+    // The right decision for everybody.
+    const char* pick = c->kind == "wanted" || c->fled ? "arrest" : c->over >= 20 ? "court" : "ticket";
+    const Verdict v = Beat::judge(*c, pick);
+    if (talks) s.beat->decide(pick);
+    check(stopped && talks && v.right && v.pay > 0, label + (c->fled ? ", ran" : ", stopped") + ", " + facts + " > " + pick + ", " + s.beat->instruction());
+    seen[c->fled ? 0 : 1]++;
+    // Off to somewhere else, so that new calls come in.
+    s.me = {s.me.x > 400 ? 120 + laneSign * 2.2 : 600 + laneSign * 2.2, -300. + i % 3 * 240, 0};
+    s.until(12, [] { return false; }, false);
+  }
+  check(seen[0] && seen[1], "some run and some do not");
+  check(s.ledger.cash > before && s.ledger.duty.arrests > 0 && s.ledger.duty.tickets > 0, "the work pays: " + std::to_string(int(s.ledger.cash - before)));
+  // Somebody who only drove past.
+  before = s.ledger.cash;
+  Suspect innocent;
+  innocent.kind = "check";
+  check(!Beat::judge(innocent, "arrest").right && !Beat::judge(innocent, "ticket").right && Beat::judge(innocent, "warn").right, "innocent people cannot be punished");
+  s.sane();
+}
+int main(int argc, char** argv) {
+  for (int i = 0; i < 4; i++) {
+    if (argc > 1 && std::strcmp(argv[1], worlds[i].key)) continue;
+    std::printf("== %s\n", worlds[i].city);
+    startWorld(Region(i));
+    startCareer();
+    startModels();
+    civilian();
+    crook();
+    chase();
+    duty();
+  }
+  std::printf("%d checks, %d wrong\n", checks, wrong);
+  return wrong ? 1 : 0;
+}

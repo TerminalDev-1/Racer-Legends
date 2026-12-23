@@ -1,0 +1,46 @@
+#pragma once
+// Port of the money in career.js and the garage in models.js: what a life owns.
+#include "mode.hpp"
+#include "models.hpp"
+#include <vector>
+
+// A saved list of names with something behind each, one per line.
+struct Notes {
+  std::map<std::string, std::string> all;
+  void read(const std::string& text);
+  std::string write() const;
+  double number(const std::string& name, double other = 0) const;
+  std::string text(const std::string& name, const std::string& other = "") const;
+  void put(const std::string& name, double value);
+  void put(const std::string& name, const std::string& value) { all[name] = value; }
+};
+struct Ledger {
+  double cash = 120;
+  int tickets = 0;
+  std::string region = "uk", drives;
+  std::vector<std::string> cars;
+  std::map<std::string, int> paints;
+  struct Duty {
+    int tickets = 0, arrests = 0, warnings = 0, complaints = 0, escaped = 0, calls = 0;
+  } duty;
+  struct Entry {
+    std::string title;
+    double amount;
+  };
+  std::vector<Entry> history;
+  bool fresh = true; // nothing saved yet
+
+  // The save of a life, not only of the one being played.
+  static Ledger of(Mode m);
+  // The save of this life, with the cars it starts with.
+  void open();
+  void save() const;
+  void earn(const std::string& title, double amount);
+  bool pay(const std::string& title, double amount);
+  double ticket(double amount, const std::string& title); // what was really paid
+  bool forgive(const std::string& title);
+  const Model& car() const { return modelOf(drives); }
+  int color(const std::string& id) const; // of the paint
+  void take(const std::string& id);
+  void next(); // the car after this one
+};

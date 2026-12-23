@@ -35,8 +35,11 @@ Pavement asphalt() {
   Pavement p;
   p.material = T::MeshStandardMaterial({.roughness = 0.82});
   const auto stoneMap = T::ref(stones()), wearMap = T::ref(wear()), swellMap = T::ref(swell());
+  // The material must not hold on to itself, or it would never be freed.
+  Pavement here = p;
+  here.material.reset();
   p.material->onBeforeCompile = [=](T::Shader& s) {
-    s.uniforms = {{"stoneMap", stoneMap}, {"wearMap", wearMap}, {"swellMap", swellMap}, {"tailLight", p.vehicle}, {"beacon", p.beacon}, {"mirrorMap", p.reflection}, {"mirrorProjection", p.project}, {"rainAmount", p.rain}, {"sunRay", p.sun}, {"roadTint", p.tint}};
+    s.uniforms = {{"stoneMap", stoneMap}, {"wearMap", wearMap}, {"swellMap", swellMap}, {"tailLight", here.vehicle}, {"beacon", here.beacon}, {"mirrorMap", here.reflection}, {"mirrorProjection", here.project}, {"rainAmount", here.rain}, {"sunRay", here.sun}, {"roadTint", here.tint}};
     T::patch(s.vertexShader, "#include <project_vertex>", "highwayOffset=uv.x*roadWidth; streetPos=(modelMatrix*vec4(transformed,1.)).xyz;\n#include <project_vertex>");
     // The width in metres is part of the coordinates here, see countryside.cpp.
     s.vertexShader = "const float roadWidth=1.; varying float highwayOffset; varying vec3 streetPos;\n" + s.vertexShader;

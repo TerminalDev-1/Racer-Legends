@@ -315,7 +315,7 @@ Flicker between close surfaces (the clock faces, house paths and drives) is avoi
 
 ## The desktop version
 
-`native/` holds a translation of the game into C++ without any libraries. It is unfinished: you can drive every car through the whole city in all four countries, but there is no traffic, nobody on the street, no menu and no sound yet. [native/README.md](native/README.md) says how to build it, how fast it is and what is left.
+`native/` holds a translation of the game into C++ without any libraries. It is unfinished: the menu, all five lives, traffic, the police and City Chase work, but only from inside a car. There is nobody on the street and no sound yet. [native/README.md](native/README.md) says how to build it, how fast it is and what is left.
 
 ## License
 

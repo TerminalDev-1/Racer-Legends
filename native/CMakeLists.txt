@@ -27,3 +27,7 @@ target_link_options(racer PRIVATE -static)
 add_executable(golden EXCLUDE_FROM_ALL tests/golden.cpp)
 target_link_libraries(golden PRIVATE game)
 target_link_options(golden PRIVATE -static)
+# Plays every life without a window and checks that the police do their job.
+add_executable(lives EXCLUDE_FROM_ALL tests/lives.cpp)
+target_link_libraries(lives PRIVATE game)
+target_link_options(lives PRIVATE -static)

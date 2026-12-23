@@ -76,8 +76,9 @@ void wipe() {
   }
 }
 namespace save {
-static std::string own(const std::string& key) { return mode == Mode::civilian ? key : std::string(nameOf(mode)) + "-" + key; }
+static std::string own(const std::string& key, Mode m = mode) { return m == Mode::civilian ? key : std::string(nameOf(m)) + "-" + key; }
 std::optional<std::string> get(const std::string& key) { return local.get(own(key)); }
+std::optional<std::string> peek(Mode m, const std::string& key) { return local.get(own(key, m)); }
 void set(const std::string& key, const std::string& value) { local.set(own(key), value); }
 void remove(const std::string& key) { local.remove(own(key)); }
 }

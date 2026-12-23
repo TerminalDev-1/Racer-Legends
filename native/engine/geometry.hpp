@@ -14,6 +14,7 @@ struct GeometryData {
     std::vector<float> data;
     bool instanced = false;
     unsigned buffer = 0;
+    bool dirty = false; // new numbers, while the shape stays the same
   };
   std::vector<Attribute> extra;
   std::vector<unsigned> index;

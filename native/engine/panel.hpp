@@ -11,7 +11,19 @@ struct BoxShadow {
 };
 // One CSS box: a background with round corners, shadows around and inside it.
 void box(Canvas& c, double x, double y, double w, double h, double r, const Paint& background, const std::vector<BoxShadow>& shadows = {});
-extern const std::vector<BoxShadow> slabLift, slabSmall, keyLift, keyDown, wellSink;
+extern const std::vector<BoxShadow> slabLift, slabSmall, keyLift, keyDown, wellSink, alarmLift;
+// The colours of the road signs in this country, and of its number plates.
+struct SignColors {
+  const char *sign, *lit, *deep, *plate, *plateLight, *plateDeep;
+};
+extern SignColors signs;
+Paint platePaint(double y, double h);
+std::vector<BoxShadow> plateLift();
+std::vector<BoxShadow> mainLift();
+// The cap of a key, with its name on it. Returns how wide it is.
+double keycap(Canvas& c, double x, double y, const std::string& name, bool colored = false);
+// Breaks a text into lines that fit.
+std::vector<std::string> wrapText(Canvas& c, const std::string& text, double width);
 Paint vertical(double y, double h, const std::vector<std::pair<double, const char*>>& stops);
 Paint slabPaint(double y, double h);
 
@@ -25,8 +37,11 @@ struct Piece {
   void draw(const std::string& key, const std::function<void(Canvas&)>& paint);
   // Puts it on the screen. `turn` goes around the point (px, py) of the piece.
   void show(double x, double y, double alpha = 1, double turn = 0, double px = 0, double py = 0) const;
+  // The same picture over a box of any size.
+  void stretch(double x, double y, double w, double h, double alpha = 1) const;
 
 private:
+  void put(double x, double y, double w, double h, double alpha, double turn, double px, double py) const;
   T::Tex picture;
   std::string shown;
   double drawn = 0;

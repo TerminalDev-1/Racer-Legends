@@ -57,9 +57,27 @@ static void face(Canvas& c, double d) {
   for (double s = 0; s < 100; s += 9.955) arc(s, std::min(100., s + 0.9), 14, INK);
   c.restore();
 }
-void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::string& conditions, const Damage& damage, const Route* nav, const std::vector<Mark>& marks) {
+void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::string& conditions, const Damage& damage, const Route* nav, const std::vector<Mark>& marks,
+               const Situation& now) {
   seconds += dt;
   const double gap = util::clamp(screen.w * 0.019, 14, 30), d = util::clamp(screen.w * 0.134, 156, 204);
+  // Sirens light up the edges of the screen, red on one side and blue on the other.
+  if (now.pursuit) {
+    const double glow = 0.525 - 0.275 * std::cos(seconds * PI / 1.1);
+    auto edge = [&](Piece& piece, const char* from, const char* to) {
+      piece.draw("", [&](Canvas& c) {
+        Paint p = Canvas::createLinearGradient(0, 0, 64, 0);
+        p.addColorStop(0, from);
+        p.addColorStop(1, to);
+        c.fillStyle = p;
+        c.fillRect(0, 0, 64, 1);
+      });
+    };
+    edge(red, "#ff1c3a88", "#ff1c3a00");
+    edge(blue, "#1f62ff00", "#1f62ff88");
+    red.stretch(0, 0, screen.w * 0.17, screen.h, glow);
+    blue.stretch(screen.w * 0.83, 0, screen.w * 0.17, screen.h, glow);
+  }
   chart.draw(me, seconds, nav, marks, "", gap);
 
   const double x = screen.w - gap - d, y = screen.h - gap + 4 - d;
@@ -104,7 +122,7 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
   cap.show(x + d * 0.2, y + d * 0.2);
 
   if (limit > 0 && limit <= 100) {
-    const bool over = dial.number > limit, round = region != Region::us;
+    const bool over = !now.relaxed && dial.number > limit, round = region != Region::us;
     sign.draw(std::to_string(int(limit)) + (over ? "!" : ""), [&](Canvas& c) {
       const Paint back = over ? Paint("#ffd21c") : vertical(0, 64, {{0, "#ffffff"}, {1, "#eceff1"}});
       if (round)
@@ -120,6 +138,55 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
       c.fillText(std::to_string(int(limit)), 32, round ? 43 : 48);
     });
     sign.show(x - 13 - 64, screen.h - gap + 4 - 9 - 64);
+  }
+  double side = x - 13 - (limit > 0 && limit <= 100 ? 77 : 0);
+  // What the next junction wants.
+  if (now.ahead != RoadRules::Sign::none) {
+    const bool stop = now.ahead == RoadRules::Sign::stop;
+    lights.w = stop ? 64 : 31, lights.h = stop ? 64 : 70;
+    lights.draw(std::to_string(int(now.ahead)), [&](Canvas& c) {
+      if (stop) {
+        auto plate = [&](double at, double w, const Paint& color) {
+          const double cut = w * 0.29;
+          c.beginPath();
+          c.moveTo(at + cut, at), c.lineTo(at + w - cut, at), c.lineTo(at + w, at + cut), c.lineTo(at + w, at + w - cut);
+          c.lineTo(at + w - cut, at + w), c.lineTo(at + cut, at + w), c.lineTo(at, at + w - cut), c.lineTo(at, at + cut);
+          c.closePath();
+          c.fillStyle = color;
+          c.fill();
+        };
+        c.save();
+        c.s.shadow = "#0b121680", c.s.shadowBlur = 5, c.s.shadowY = 5;
+        c.translate(0, 3);
+        plate(0, 64, "#8a969d");
+        c.restore();
+        plate(0, 64, "#ffffff");
+        plate(3, 58, vertical(3, 58, {{0, "#dc3a32"}, {1, "#b81d16"}}));
+        c.font = "800 19px \"Barlow Condensed\"";
+        c.fillStyle = "#ffffff";
+        c.textAlign = "center";
+        return c.fillText("STOP", 32, 38.5);
+      }
+      Paint body = Canvas::createLinearGradient(0, 0, 31, 0);
+      body.addColorStop(0, "#333d42");
+      body.addColorStop(0.6, "#161c1f");
+      box(c, 0, 0, 31, 70, 9, body, {{false, 0, 8, 11, 0, "#0b121666"}, {false, 0, 3, 0, 0, "#0a0e10"}, {true, 0, 0, 0, 1.5, "#ffffff52"}});
+      static const char* const tones[][2] = {{"#ffc2b8", "#ff3527"}, {"#fff0cc", "#ffb020"}, {"#d5ffe9", "#1fd57f"}};
+      const int on = now.ahead == RoadRules::Sign::red ? 0 : now.ahead == RoadRules::Sign::amber ? 1 : 2;
+      for (int i = 0; i < 3; i++) {
+        const double y = 7 + 20 * i;
+        if (i != on) {
+          box(c, 7.5, y, 16, 16, 8, "#0a0d0f", {{false, 0, 1, 0, 0, "#ffffff26"}, {true, 0, 2, 3, 0, "#000000"}});
+          continue;
+        }
+        Paint glow = Canvas::createRadialGradient(13.9, y + 5.1, 0, 13.9, y + 5.1, 14);
+        glow.addColorStop(0, tones[i][0]);
+        glow.addColorStop(0.48, tones[i][1]);
+        box(c, 7.5, y, 16, 16, 8, glow, {{false, 0, 0, 7, 0, tones[i][1]}});
+      }
+    });
+    lights.show(side - lights.w, screen.h - gap + 4 - (stop ? 9 : 7) - lights.h);
+    side -= lights.w + 13;
   }
 
   if (damage.condition() < 100) {
@@ -173,27 +240,43 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
       c.textAlign = "center";
       c.fillText(std::to_string(damage.condition()) + "%", 26, 79);
     });
-    wear.show(x - 13 - (limit > 0 && limit <= 100 ? 77 : 0) - 52, screen.h - gap + 4 - 8 - 89);
+    wear.show(side - 52, screen.h - gap + 4 - 8 - 89);
+    side -= 65;
   }
 
-  // The time and the weather, top left.
+  // The money, the time and the weather, top left.
   std::vector<std::string> lines;
   std::istringstream in(conditions);
   for (std::string s; std::getline(in, s);) lines.push_back(s);
-  purse.draw(conditions, [&](Canvas& c) {
+  purse.w = 340, purse.h = 80 + 19 * double(lines.size());
+  purse.draw(conditions + "|" + now.cash + "|" + now.status, [&](Canvas& c) {
     c.font = "600 14.5px Barlow";
     double w = 0;
     for (auto& s : lines) w = std::max(w, c.measureText(s));
-    const double h = 21 + 19 * double(lines.size());
+    const double top = now.cash.empty() ? 0 : 38, status = c.measureText(now.status);
+    c.font = "800 21px \"Barlow Condensed\"";
+    const double plate = c.measureText(now.cash) + 20;
+    if (top) w = std::max(w, plate + (now.status.empty() ? 0 : 11 + status) - 3);
+    const double h = 21 + top + 19 * double(lines.size());
     box(c, 0, 0, w + 29, h, 16, slabPaint(0, h), slabLift);
+    if (top) {
+      box(c, 11, 11, plate, 30, 5, platePaint(11, 30), plateLift());
+      c.fillStyle = INK;
+      c.fillText(now.cash, 21, 33.5);
+      c.font = "600 14.5px Barlow";
+      c.fillText(now.status, 22 + plate, 31.5);
+    }
+    c.font = "600 14.5px Barlow";
     c.fillStyle = INK2;
-    for (size_t i = 0; i < lines.size(); i++) c.fillText(lines[i], 14, 24.5 + 19 * double(i));
+    for (size_t i = 0; i < lines.size(); i++) c.fillText(lines[i], 14, top + 24.5 + 19 * double(i));
   });
   purse.show(gap, gap);
+  report(gap, side, now);
 
   left -= dt;
   shown = util::clamp(shown + (left > 0 ? dt : -dt) * 4, 0, 1);
-  if (shown > 0 && !message.empty()) {
+  // Once is enough: the slab at the bottom may already say it.
+  if (shown > 0 && !message.empty() && message != now.alert) {
     double wide = 0;
     Canvas ruler(1, 1);
     ruler.font = "600 15px Barlow";
@@ -205,6 +288,19 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
       c.textAlign = "center";
       c.fillText(message, wide / 2, 24.5, wide - 30);
     });
-    notice.show((screen.w - wide) / 2, gap - 6 * (1 - shown), shown);
+    notice.show((screen.w - wide) / 2, gap + (now.banner.empty() ? 0 : banner.h + 14) - 6 * (1 - shown), shown);
+  }
+  if (now.black > 0) {
+    black.draw("", [&](Canvas& c) { c.fillStyle = "#05080a", c.fillRect(-1, -1, 4, 4); });
+    black.stretch(0, 0, screen.w, screen.h, now.black);
+    if (now.black > 0.9 && !now.night.empty()) {
+      night.draw(now.night, [&](Canvas& c) {
+        c.font = "700 34px \"Barlow Condensed\"";
+        c.fillStyle = "#ffffff";
+        c.textAlign = "center";
+        c.fillText(now.night, 300, 42, 590);
+      });
+      night.show(screen.w / 2 - 300, screen.h / 2 - 30, util::clamp((now.black - 0.9) * 10, 0, 1));
+    }
   }
 }

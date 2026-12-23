@@ -201,7 +201,8 @@ struct Cascade {
   bool needsUpdate = true;
 };
 struct Renderer {
-  int draws = 0, triangles = 0, programs = 0;
+  int draws = 0, programs = 0;
+  long long triangles = 0;
   double exposure = 1.12;
   Cascade cascades[3];
   void start();

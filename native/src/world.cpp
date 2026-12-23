@@ -2,7 +2,7 @@
 #include "terminal-floor.hpp"
 #include "../engine/util.hpp"
 #include "districts.hpp"
-#include "mode.hpp"
+#include "ledger.hpp"
 #include "navigation.hpp"
 #include "network.hpp"
 #include "river.hpp"
@@ -22,12 +22,7 @@ const World* world = &worlds[0];
 int laneSign = -1;
 
 Region currentWorld() {
-  // The career is saved as JSON. Only its top-level "region" matters here.
-  std::string key = session.get("racer-world").value_or("");
-  if (auto saved = save::get("pacific-career-v1")) {
-    size_t at = saved->find("\"region\":\"");
-    if (at != std::string::npos) key = saved->substr(at + 10, saved->find('"', at + 10) - at - 10);
-  }
+  const std::string key = Ledger::of(mode).region;
   for (int i = 0; i < 4; i++)
     if (key == worlds[i].key) return Region(i);
   return Region::uk;
