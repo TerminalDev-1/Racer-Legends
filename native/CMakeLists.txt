@@ -19,6 +19,11 @@ if(CHECK_GL)
   target_compile_definitions(game PUBLIC CHECK)
 endif()
 
+# Ara's models are millions of sums, so these files use what processors since
+# 2013 can do. Windows does not line up the stack for that, hence the last flag.
+set(MODELS engine/language.cpp)
+set_source_files_properties(${MODELS} PROPERTIES SKIP_PRECOMPILE_HEADERS ON COMPILE_OPTIONS "-O3;-mavx2;-mfma;-mf16c;-Wa,-muse-unaligned-vector-move")
+
 # Without any library: only what every Windows computer already has.
 add_executable(racer src/main.cpp platform/win32.cpp)
 target_link_libraries(racer PRIVATE game opengl32 gdi32 user32 ole32 shell32 uuid winmm)
@@ -35,3 +40,15 @@ target_link_options(lives PRIVATE -static)
 add_executable(sounds EXCLUDE_FROM_ALL tests/sounds.cpp)
 target_link_libraries(sounds PRIVATE game)
 target_link_options(sounds PRIVATE -static)
+# Compares the language model with what the original game's engine answered.
+add_executable(language EXCLUDE_FROM_ALL tests/language.cpp)
+target_link_libraries(language PRIVATE game)
+target_link_options(language PRIVATE -static)
+# Speaks a row of sounds into a file, to compare it with the original's voice.
+add_executable(voice EXCLUDE_FROM_ALL tests/voice.cpp platform/win32.cpp)
+target_link_libraries(voice PRIVATE game opengl32 gdi32 user32 ole32 shell32 uuid winmm)
+target_link_options(voice PRIVATE -static)
+# Compares how sentences are read out with the original's pronunciation.
+add_executable(pronounce EXCLUDE_FROM_ALL tests/pronounce.cpp)
+target_link_libraries(pronounce PRIVATE game)
+target_link_options(pronounce PRIVATE -static)

@@ -1,0 +1,274 @@
+a	Sunny out and the tank is full.	sˈʌni ˈaʊt ænd ðə tˈæŋk ɪz fˈʊl.
+b	Sunny out and the tank is full.	sˈʌni ˈaʊt and ðə tˈaŋk ɪz fˈʊl.
+a	Long day. The benches on the waterfront are a good place to do nothing for a while.	lˈɔŋ dˈeɪ. ðə bˈɛntʃᵻz ɔnðə wˈɔːɾɚfɹˌʌnt ɑːɹ ɐ ɡˈʊd plˈeɪs tə dˈuː nˈʌθɪŋ fɚɹə wˈaɪl.
+b	Long day. The benches on the waterfront are a good place to do nothing for a while.	lˈɒŋ dˈeɪ. ðə bˈɛntʃɪz ɒnðə wˈɔːtəfɹˌʌnt ɑːɹ ɐ ɡˈʊd plˈeɪs tə dˈuː nˈʌθɪŋ fəɹə wˈaɪl.
+a	Brick houses, red roofs, barely any traffic.	bɹˈɪk hˈaʊzᵻz, ɹˈɛd ɹˈuːfs, bˈɛɹli ˌɛni tɹˈæfɪk.
+b	Brick houses, red roofs, barely any traffic.	bɹˈɪk hˈaʊzɪz, ɹˈɛd ɹˈuːfs, bˈeəli ˌɛni tɹˈafɪk.
+a	About 30 seconds, less if nobody brakes.	ɐbˌaʊt θˈɜːɾi sˈɛkəndz, lˈɛs ɪf nˈoʊbɑːdi bɹˈeɪks.
+b	About 30 seconds, less if nobody brakes.	ɐbˌaʊt θˈɜːti sˈɛkəndz, lˈɛs ɪf nˈəʊbɒdi bɹˈeɪks.
+a	Could be worse, could be 4 tickets.	kʊd biː wˈɜːs, kʊd biː fˈoːɹ tˈɪkɪts.
+b	Could be worse, could be 4 tickets.	kʊd biː wˈɜːs, kʊd biː fˈɔː tˈɪkɪts.
+a	Everything's soaked out here.	ˈɛvɹɪθˌɪŋz sˈoʊkt ˈaʊt hˈɪɹ.
+b	Everything's soaked out here.	ˈɛvɹɪθˌɪŋz sˈəʊkt ˈaʊt hˈiə.
+a	Central Park is only 380 meters away.	sˈɛntɹəl pˈɑːɹk ɪz ˈoʊnli θɹˈiː hˈʌndɹɪd ˈeɪɾi mˈiːɾɚz ɐwˈeɪ.
+b	Central Park is only 380 meters away.	sˈɛntɹəl pˈɑːk ɪz ˈəʊnli θɹˈiː hˈʌndɹɪdən ˈeɪti mˈiːtəz ɐwˈeɪ.
+a	4 tickets already, and every one starts at $25.	fˈoːɹ tˈɪkɪts ɔːlɹˈɛdi, ænd ˈɛvɹi wˈʌn stˈɑːɹts æt twˈɛnti fˈaɪv dˈɑːlɚz.
+b	4 tickets already, and every one starts at $25.	fˈɔː tˈɪkɪts ɔːlɹˈɛdi, and ˈɛvɹɪ wˈɒn stˈɑːts at twˈɛnti fˈaɪv dˈɒləz.
+a	Quiet night out there.	kwˈaɪət nˈaɪt ˈaʊt ðˈɛɹ.
+b	Quiet night out there.	kwˈaɪət nˈaɪt ˈaʊt ðˈeə.
+a	Past 100 miles an hour, and totally legal here.	pˈæst wˈʌn hˈʌndɹɪd mˈaɪlz ɐn ˈaʊɚ, ænd tˈoʊɾəli lˈiːɡəl hˈɪɹ.
+b	Past 100 miles an hour, and totally legal here.	pˈast wˈɒn hˈʌndɹɪd mˈaɪlz ɐn ˈaʊə, and tˈəʊtəli lˈiːɡəl hˈiə.
+a	Raining, and it's only 14:02.	ɹˈeɪnɪŋ, ænd ɪts ˈoʊnli fˈoːɹtiːn:zˈiəɹoʊ tˈuː.
+b	Raining, and it's only 14:02.	ɹˈeɪnɪŋ, and ɪts ˈəʊnli fˈɔːtiːn:zˈiəɹəʊ tˈuː.
+a	Anytime. Eyes on the road.	ˈɛnɪtˌaɪm. ˈaɪz ɔnðə ɹˈoʊd.
+b	Anytime. Eyes on the road.	ˈɛnɪtˌaɪm. ˈaɪz ɒnðə ɹˈəʊd.
+a	It's alright. Happens to everybody, just keep an eye on it.	ɪts ɔːlɹˈaɪt. hˈæpənz tʊ ˈɛvɹɪbˌɑːdi, dʒˈʌst kˈiːp ɐn ˈaɪ ˈɔn ɪt.
+b	It's alright. Happens to everybody, just keep an eye on it.	ɪts ɔːlɹˈaɪt. hˈapənz tʊ ˈɛvɹɪbˌɒdi, dʒˈʌst kˈiːp ɐn ˈaɪ ˈɒn ɪt.
+a	Sounds like home is the right place, then.	sˈaʊndz lˈaɪk hˈoʊm ɪz ðə ɹˈaɪt plˈeɪs, ðˈɛn.
+b	Sounds like home is the right place, then.	sˈaʊndz lˈaɪk hˈəʊm ɪz ðə ɹˈaɪt plˈeɪs, ðˈɛn.
+a	You were straight with me, so this is a warning. Slow down.	juː wɜː stɹˈeɪt wɪð mˌiː, sˌoʊ ðɪs ɪz ɐ wˈɔːɹnɪŋ. slˈoʊ dˈaʊn.
+b	You were straight with me, so this is a warning. Slow down.	juː wɜː stɹˈeɪt wɪð mˌiː, sˌəʊ ðɪs ɪz ɐ wˈɔːnɪŋ. slˈəʊ dˈaʊn.
+a	Nice gift. Take care of it.	nˈaɪs ɡˈɪft. tˈeɪk kˈɛɹ ʌv ɪt.
+b	Nice gift. Take care of it.	nˈaɪs ɡˈɪft. tˈeɪk kˈeəɹ ɒv ɪt.
+a	You floored it, I noticed.	juː flˈoːɹd ɪt, aɪ nˈoʊɾɪst.
+b	You floored it, I noticed.	juː flˈɔːd ɪt, aɪ nˈəʊtɪst.
+a	Scared, I can believe.	skˈɛɹd, aɪ kæn bᵻlˈiːv.
+b	Scared, I can believe.	skˈeəd, aɪ kan bɪlˈiːv.
+a	So you had all the time in the world to pull over.	sˌoʊ juː hæd ˈɔːl ðə tˈaɪm ɪnðə wˈɜːld tə pˈʊl ˈoʊvɚ.
+b	So you had all the time in the world to pull over.	sˌəʊ juː had ˈɔːl ðə tˈaɪm ɪnðə wˈɜːld tə pˈʊl ˈəʊvə.
+a	Alone. Okay, I'm writing that down.	ɐlˈoʊn. oʊkˈeɪ, aɪm ɹˈaɪɾɪŋ ðæt dˈaʊn.
+b	Alone. Okay, I'm writing that down.	ɐlˈəʊn. əʊkˈeɪ, aɪm ɹˈaɪtɪŋ ðat dˈaʊn.
+a	No worries. I'll just follow the smell of bread, that usually works.	nˈoʊ wˈʌɹiz. aɪl dʒˈʌst fˈɑːloʊ ðə smˈɛl ʌv bɹˈɛd, ðæt jˈuːʒuːəli wˈɜːks.
+b	No worries. I'll just follow the smell of bread, that usually works.	nˈəʊ wˈʌɹiz. aɪl dʒˈʌst fˈɒləʊ ðə smˈɛl ɒv bɹˈɛd, ðat jˈuːʒuːəli wˈɜːks.
+a	You off anywhere fun?	juː ˈɔf ˈɛnɪwˌɛɹ fˈʌn?
+b	You off anywhere fun?	juː ˈɒf ˈɛnɪwˌeə fˈʌn?
+a	Didn't see nothing, did I?	dˈɪdnt sˈiː nˈʌθɪŋ, dˈɪd ˈaɪ?
+b	Didn't see nothing, did I?	dˈɪdnt sˈiː nˈʌθɪŋ, dˈɪd ˈaɪ?
+a	Cheers, legend.	tʃˈɪɹz, lˈɛdʒənd.
+b	Cheers, legend.	tʃˈiəz, lˈɛdʒənd.
+a	Fair enough. We'll both walk then.	fˈɛɹ ɪnˈʌf. wiːl bˈoʊθ wˈɔːk ðˈɛn.
+b	Fair enough. We'll both walk then.	fˈeəɹ ɪnˈʌf. wiːl bˈəʊθ wˈɔːk ðˈɛn.
+a	Whoa, alright.	wˈoʊ, ɔːlɹˈaɪt.
+b	Whoa, alright.	wˈəʊ, ɔːlɹˈaɪt.
+a	Honestly? Anywhere that's still open after midnight.	ˈɑːnɪstli? ˈɛnɪwˌɛɹ ðæts stˈɪl ˈoʊpən ˈæftɚ mˈɪdnaɪt.
+b	Honestly? Anywhere that's still open after midnight.	ˈɒnɪstli? ˈɛnɪwˌeə ðats stˈɪl ˈəʊpən ˈaftə mˈɪdnaɪt.
+a	Alright, alright.	ɔːlɹˈaɪt, ɔːlɹˈaɪt.
+b	Alright, alright.	ɔːlɹˈaɪt, ɔːlɹˈaɪt.
+a	Every police car knows the mask.	ˈɛvɹi pəlˈiːs kˈɑːɹ nˈoʊz ðə mˈæsk.
+b	Every police car knows the mask.	ˈɛvɹɪ pəlˈiːs kˈɑː nˈəʊz ðə mˈask.
+a	Coombe Hill has big detached houses up north.	kˈuːm hˈɪl hɐz bˈɪɡ dɪtˈætʃt hˈaʊzᵻz ˌʌp nˈɔːɹθ.
+b	Coombe Hill has big detached houses up north.	kˈuːm hˈɪl hɐz bˈɪɡ dɪtˈatʃt hˈaʊzɪz ˌʌp nˈɔːθ.
+a	Clear skies. Good day for the waterfront.	klˈɪɹ skˈaɪz. ɡˈʊd dˈeɪ fɚðə wˈɔːɾɚfɹˌʌnt.
+b	Clear skies. Good day for the waterfront.	klˈiə skˈaɪz. ɡˈʊd dˈeɪ fəðə wˈɔːtəfɹˌʌnt.
+a	Stop and hold still for three seconds.	stˈɑːp ænd hˈoʊld stˈɪl fɔːɹ θɹˈiː sˈɛkəndz.
+b	Stop and hold still for three seconds.	stˈɒp and hˈəʊld stˈɪl fɔː θɹˈiː sˈɛkəndz.
+a	Everybody drives like that here. Why me?	ˈɛvɹɪbˌɑːdi dɹˈaɪvz lˈaɪk ðæt hˈɪɹ. wˈaɪ mˌiː?
+b	Everybody drives like that here. Why me?	ˈɛvɹɪbˌɒdi dɹˈaɪvz lˈaɪk ðat hˈiə. wˈaɪ mˌiː?
+a	Go down to one hundred and twenty miles per hour.	ɡˌoʊ dˌaʊn tə wˈʌn hˈʌndɹɪd ænd twˈɛnti mˈaɪlz pɜːɹ ˈaʊɚ.
+b	Go down to one hundred and twenty miles per hour.	ɡˌəʊ dˌaʊn tə wˈɒn hˈʌndɹɪd and twˈɛnti mˈaɪlz pɜːɹ ˈaʊə.
+a	Are you an early bird or a night owl?	ɑːɹ juː ɐn ˈɜːli bˈɜːd ɔːɹ ɐ nˈaɪt ˈaʊl?
+b	Are you an early bird or a night owl?	ɑː juː ɐn ˈɜːlɪ bˈɜːd ɔːɹ ɐ nˈaɪt ˈaʊl?
+a	North Bank is looking for a Teller.	nˈɔːɹθ bˈæŋk ɪz lˈʊkɪŋ fɚɹə tˈɛlɚ.
+b	North Bank is looking for a Teller.	nˈɔːθ bˈaŋk ɪz lˈʊkɪŋ fəɹə tˈɛlə.
+a	Thin, silent and good for a whole day away from the plug.	θˈɪn, sˈaɪlənt ænd ɡˈʊd fɚɹə hˈoʊl dˈeɪ ɐwˈeɪ fɹʌmðə plˈʌɡ.
+b	Thin, silent and good for a whole day away from the plug.	θˈɪn, sˈaɪlənt and ɡˈʊd fəɹə hˈəʊl dˈeɪ ɐwˈeɪ fɹʌmðə plˈʌɡ.
+a	Police behind you.	pəlˈiːs bᵻhˈaɪnd juː.
+b	Police behind you.	pəlˈiːs bɪhˈaɪnd juː.
+a	Spikes going down ahead of the suspect.	spˈaɪks ɡˌoʊɪŋ dˌaʊn ɐhˈɛd ʌvðə sˈʌspɛkt.
+b	Spikes going down ahead of the suspect.	spˈaɪks ɡˌəʊɪŋ dˌaʊn ɐhˈɛd ɒvðə sˈʌspɛkt.
+a	That didn't work.	ðæt dˈɪdnt wˈɜːk.
+b	That didn't work.	ðat dˈɪdnt wˈɜːk.
+a	Lost the suspect on foot.	lˈɔst ðə sˈʌspɛkt ˌɔn fˈʊt.
+b	Lost the suspect on foot.	lˈɒst ðə sˈʌspɛkt ˌɒn fˈʊt.
+a	Patrol car has been hit.	pɐtɹˈoʊl kˈɑːɹ hˈæzbiːn hˈɪt.
+b	Patrol car has been hit.	pɐtɹˈəʊl kˈɑː hˈazbiːn hˈɪt.
+a	All units, suspect is armed with a duffel bag and bad ideas.	ˈɔːl jˈuːnɪts, sˈʌspɛkt ɪz ˈɑːɹmd wɪð ɐ dˈʌfəl bˈæɡ ænd bˈæd aɪdˈiəz.
+b	All units, suspect is armed with a duffel bag and bad ideas.	ˈɔːl jˈuːnɪts, sˈʌspɛkt ɪz ˈɑːmd wɪð ɐ dˈʌfəl bˈaɡ and bˈad aɪdˈiəz.
+a	Two boats, closing in.	tˈuː bˈoʊts, klˈoʊzɪŋ ˈɪn.
+b	Two boats, closing in.	tˈuː bˈəʊts, klˈəʊzɪŋ ˈɪn.
+a	Contact, contact.	kˈɑːntækt, kˈɑːntækt.
+b	Contact, contact.	kˈɒntakt, kˈɒntakt.
+a	It won't happen again.	ɪt woʊnt hˈæpən ɐɡˈɛn.
+b	It won't happen again.	ɪt wəʊnt hˈapən ɐɡˈɛn.
+a	Where’s an alley?	wˌɛɹz ɐn ˈæli?
+b	Where’s an alley?	wˌeəz ɐn ˈalɪ?
+a	Three crates, three drops.	θɹˈiː kɹˈeɪts, θɹˈiː dɹˈɑːps.
+b	Three crates, three drops.	θɹˈiː kɹˈeɪts, θɹˈiː dɹˈɒps.
+a	Do not ask, just drive.	duːnˌɑːt ˈæsk, dʒˈʌst dɹˈaɪv.
+b	Do not ask, just drive.	duːnˌɒt ˈask, dʒˈʌst dɹˈaɪv.
+a	Four calls across the quarter. Sirens on.	fˈoːɹ kˈɔːlz əkɹˌɑːs ðə kwˈɔːɹɾɚ. sˈaɪɹənz ˈɔn.
+b	Four calls across the quarter. Sirens on.	fˈɔː kˈɔːlz əkɹˌɒs ðə kwˈɔːtə. sˈaɪɹənz ˈɒn.
+a	Three suspicious cars reported near the yard.	θɹˈiː səspˈɪʃəs kˈɑːɹz ɹᵻpˈoːɹɾᵻd nˌɪɹ ðə jˈɑːɹd.
+b	Three suspicious cars reported near the yard.	θɹˈiː səspˈɪʃəs kˈɑːz ɹɪpˈɔːtɪd nˌiə ðə jˈɑːd.
+a	All rise. Court is now in session.	ˈɔːl ɹˈaɪz. kˈoːɹt ɪz nˈaʊ ɪn sˈɛʃən.
+b	All rise. Court is now in session.	ˈɔːl ɹˈaɪz. kˈɔːt ɪz nˈaʊ ɪn sˈɛʃən.
+a	Anything in the car I should know about?	ˈɛnɪθˌɪŋ ɪnðə kˈɑːɹ aɪ ʃˌʊd nˈoʊ ɐbˈaʊt?
+b	Anything in the car I should know about?	ˈɛnɪθˌɪŋ ɪnðə kˈɑːɹ aɪ ʃˌʊd nˈəʊ ɐbˈaʊt?
+a	Look at me. Any pain, any dizziness?	lˈʊk æt mˌiː. ˌɛni pˈeɪn, ˌɛni dˈɪzɪnəs?
+b	Look at me. Any pain, any dizziness?	lˈʊk at mˌiː. ˌɛni pˈeɪn, ˌɛni dˈɪzɪnəs?
+a	It's not a trick question.	ɪts nˌɑːɾə tɹˈɪk kwˈɛstʃən.
+b	It's not a trick question.	ɪts nˌɒtə tɹˈɪk kwˈɛstʃən.
+a	Work. What do you do for a living?	wˈɜːk. wˌʌt dˈuː juː dˈuː fɚɹə lˈɪvɪŋ?
+b	Work. What do you do for a living?	wˈɜːk. wˌɒt dˈuː juː dˈuː fəɹə lˈɪvɪŋ?
+a	You kept driving.	juː kˈɛpt dɹˈaɪvɪŋ.
+b	You kept driving.	juː kˈɛpt dɹˈaɪvɪŋ.
+a	Where were you going on foot?	wˌɛɹ wɜː juː ɡˌoʊɪŋ ˌɔn fˈʊt?
+b	Where were you going on foot?	wˌeə wɜː juː ɡˌəʊɪŋ ˌɒn fˈʊt?
+a	Last one. Do you understand why this was dangerous?	lˈæst wˌʌn. dˈuː juː ˌʌndɚstˈænd wˌaɪ ðɪs wʌz dˈeɪndʒɚɹəs?
+b	Last one. Do you understand why this was dangerous?	lˈast wˌɒn. dˈuː juː ˌʌndəstˈand wˌaɪ ðɪs wɒz dˈeɪndʒəɹəs?
+a	I'm standing right here.	aɪm stˈændɪŋ ɹˈaɪt hˈɪɹ.
+b	I'm standing right here.	aɪm stˈandɪŋ ɹˈaɪt hˈiə.
+a	Thank you. That's all I wanted to hear.	θˈæŋk juː. ðæts ˈɔːl aɪ wˈɔntᵻd tə hˈɪɹ.
+b	Thank you. That's all I wanted to hear.	θˈaŋk juː. ðats ˈɔːl aɪ wˈɒntɪd tə hˈiə.
+a	Okay. Moving on.	oʊkˈeɪ. mˈuːvɪŋ ˈɔn.
+b	Okay. Moving on.	əʊkˈeɪ. mˈuːvɪŋ ˈɒn.
+a	Suit yourself.	sˈuːt joːɹsˈɛlf.
+b	Suit yourself.	sˈuːt jɔːsˈɛlf.
+a	Keep it in your pants.	kˈiːp ɪɾ ɪn jʊɹ pˈænts.
+b	Keep it in your pants.	kˈiːp ɪt ɪn jɔː pˈants.
+a	That's a bold thing to say to somebody with a badge.	ðæts ɐ bˈoʊld θˈɪŋ tə sˈeɪ tə sˈʌmbɑːdi wɪð ɐ bˈædʒ.
+b	That's a bold thing to say to somebody with a badge.	ðats ɐ bˈəʊld θˈɪŋ tə sˈeɪ tə sˈʌmbɒdi wɪð ɐ bˈadʒ.
+a	You can call whoever you like after this.	juː kæn kˈɔːl huːˈɛvɚ juː lˈaɪk ˈæftɚ ðˈɪs.
+b	You can call whoever you like after this.	juː kan kˈɔːl huːˈɛvə juː lˈaɪk ˈaftə ðˈɪs.
+a	I can see it was an accident.	aɪ kæn sˈiː ɪt wʌz ɐn ˈæksɪdənt.
+b	I can see it was an accident.	aɪ kan sˈiː ɪt wɒz ɐn ˈaksɪdənt.
+a	You're under arrest for robbery.	jʊɹ ˌʌndɚɹ ɚɹˈɛst fɔːɹ ɹˈɑːbɚɹi.
+b	You're under arrest for robbery.	jɔːɹ ˌʌndəɹ ɐɹˈɛst fɔː ɹˈɒbəɹi.
+a	That's an extra ticket.	ðæts ɐn ˈɛkstɹə tˈɪkɪt.
+b	That's an extra ticket.	ðats ɐn ˈɛkstɹə tˈɪkɪt.
+a	Every word of that is going on the bill.	ˈɛvɹi wˈɜːd ʌv ðæt ɪz ɡˌoʊɪŋ ɔnðə bˈɪl.
+b	Every word of that is going on the bill.	ˈɛvɹɪ wˈɜːd ɒv ðat ɪz ɡˌəʊɪŋ ɒnðə bˈɪl.
+a	Living with your mom.	lˈɪvɪŋ wɪð jʊɹ mˈɑːm.
+b	Living with your mom.	lˈɪvɪŋ wɪð jɔː mˈɒm.
+a	Did you even see me?	dˈɪd juː ˈiːvən sˈiː mˌiː?
+b	Did you even see me?	dˈɪd juː ˈiːvən sˈiː mˌiː?
+a	It's yours! I don't get paid enough for this!	ɪts jˈoːɹz! aɪ dˈoʊnt ɡɛt pˈeɪd ɪnˈʌf fɔːɹ ðˈɪs!
+b	It's yours! I don't get paid enough for this!	ɪts jˈɔːz! aɪ dˈəʊnt ɡɛt pˈeɪd ɪnˈʌf fɔː ðˈɪs!
+a	Park on the left or right?	pˈɑːɹk ɔnðə lˈɛft ɔːɹ ɹˈaɪt?
+b	Park on the left or right?	pˈɑːk ɒnðə lˈɛft ɔː ɹˈaɪt?
+a	No clear speech. Tap to retry.	nˈoʊ klˈɪɹ spˈiːtʃ. tˈæp tə ɹˈiːtɹaɪ.
+b	No clear speech. Tap to retry.	nˈəʊ klˈiə spˈiːtʃ. tˈap tə ɹˈiːtɹaɪ.
+a	Drive at a speed.	dɹˈaɪv æɾə spˈiːd.
+b	Drive at a speed.	dɹˈaɪv atə spˈiːd.
+a	You have 4 tickets so far.	juː hæv fˈoːɹ tˈɪkɪts sˈoʊ fˌɑːɹ.
+b	You have 4 tickets so far.	juː hav fˈɔː tˈɪkɪts sˈəʊ fˌɑː.
+a	End the stop, nothing wrong.	ˈɛnd ðə stˈɑːp, nˈʌθɪŋ ɹˈɔŋ.
+b	End the stop, nothing wrong.	ˈɛnd ðə stˈɒp, nˈʌθɪŋ ɹˈɒŋ.
+a	Believe them and calm them down, kindly.	bᵻlˈiːv ðˌɛm ænd kˈɑːm ðˌɛm dˈaʊn, kˈaɪndli.
+b	Believe them and calm them down, kindly.	bɪlˈiːv ðˌɛm and kˈɑːm ðˌɛm dˈaʊn, kˈaɪndli.
+a	What do you do for work?	wˌʌt dˈuː juː dˈuː fɔːɹ wˈɜːk?
+b	What do you do for work?	wˌɒt dˈuː juː dˈuː fɔː wˈɜːk?
+a	Roadside, at the driver's window.	ɹˈoʊdsaɪd, æt ðə dɹˈaɪvɚz wˈɪndoʊ.
+b	Roadside, at the driver's window.	ɹˈəʊdsaɪd, at ðə dɹˈaɪvəz wˈɪndəʊ.
+a	Give them some credit.	ɡˈɪv ðˌɛm sˌʌm kɹˈɛdɪt.
+b	Give them some credit.	ɡˈɪv ðˌɛm sˌʌm kɹˈɛdɪt.
+a	Is this your car?	ɪz ðɪs jʊɹ kˈɑːɹ?
+b	Is this your car?	ɪz ðɪs jɔː kˈɑː?
+a	Small, angry, turns on a coin.	smˈɔːl, ˈæŋɡɹi, tˈɜːnz ˌɔn ɐ kˈɔɪn.
+b	Small, angry, turns on a coin.	smˈɔːl, ˈaŋɡɹi, tˈɜːnz ˌɒn ɐ kˈɔɪn.
+a	Two armed police boats are chasing what appears to be a car.	tˈuː ˈɑːɹmd pəlˈiːs bˈoʊts ɑːɹ tʃˈeɪsɪŋ wʌt ɐpˈɪɹz təbi ɐ kˈɑːɹ.
+b	Two armed police boats are chasing what appears to be a car.	tˈuː ˈɑːmd pəlˈiːs bˈəʊts ɑː tʃˈeɪsɪŋ wɒt ɐpˈiəz təbi ɐ kˈɑː.
+a	The driver is still out there, and so is the car.	ðə dɹˈaɪvɚɹ ɪz stˈɪl ˈaʊt ðˈɛɹ, ænd sˌoʊ ɪz ðə kˈɑːɹ.
+b	The driver is still out there, and so is the car.	ðə dɹˈaɪvəɹ ɪz stˈɪl ˈaʊt ðˈeə, and sˌəʊ ɪz ðə kˈɑː.
+a	Yes, that is a car.	jˈɛs, ðæt ɪz ɐ kˈɑːɹ.
+b	Yes, that is a car.	jˈɛs, ðat ɪz ɐ kˈɑː.
+a	This person knows these streets better than the officers do.	ðɪs pˈɜːsən nˈoʊz ðiːz stɹˈiːts bˈɛɾɚ ðɐn ðɪ ˈɑːfɪsɚz dˈuː.
+b	This person knows these streets better than the officers do.	ðɪs pˈɜːsən nˈəʊz ðiːz stɹˈiːts bˈɛtə ðɐn ðɪ ˈɒfɪsəz dˈuː.
+a	This is the most serious shooting this city has seen in years.	ðɪs ɪz ðə mˈoʊst sˈɪɹiəs ʃˈuːɾɪŋ ðɪs sˈɪɾi hɐz sˈiːn ɪn jˈɪɹz.
+b	This is the most serious shooting this city has seen in years.	ðɪs ɪz ðə mˈəʊst sˈiəɹiəs ʃˈuːtɪŋ ðɪs sˈɪti hɐz sˈiːn ɪn jˈiəz.
+a	Some kid training a ten million parameter model on a laptop is a fucking global threat now.	sˌʌm kˈɪd tɹˈeɪnɪŋ ɐ tˈɛn mˈɪliən pɚɹˈæmɪɾɚ mˈɑːdəl ˌɔn ɐ lˈæptɑːp ɪz ɐ fˈʌkɪŋ ɡlˈoʊbəl θɹˈɛt nˈaʊ.
+b	Some kid training a ten million parameter model on a laptop is a fucking global threat now.	sˌʌm kˈɪd tɹˈeɪnɪŋ ɐ tˈɛn mˈɪliən pəɹˈamɪtə mˈɒdəl ˌɒn ɐ lˈaptɒp ɪz ɐ fˈʌkɪŋ ɡlˈəʊbəl θɹˈɛt nˈaʊ.
+a	That's like ordering a supercar and the dealer goes, this road looks like research, here's a shitty 2019 hatchback.	ðæts lˈaɪk ˈɔːɹdɚɹɪŋ ɐ sˈuːpɚkˌɑːɹ ænd ðə dˈiːlɚ ɡˈoʊz, ðɪs ɹˈoʊd lˈʊks lˈaɪk ɹᵻsˈɜːtʃ, hˈɪɹz ɐ ʃˈɪɾi twˈɛnti nˈaɪntiːn hˈætʃbæk.
+b	That's like ordering a supercar and the dealer goes, this road looks like research, here's a shitty 2019 hatchback.	ðats lˈaɪk ˈɔːdəɹɪŋ ɐ sˈuːpəkˌɑː and ðə dˈiːlə ɡˈəʊz, ðɪs ɹˈəʊd lˈʊks lˈaɪk ɹɪsˈɜːtʃ, hˈiəz ɐ ʃˈɪti twˈɛnti nˈaɪntiːn hˈatʃbak.
+a	No appeal process.	nˈoʊ ɐpˈiːl pɹˈɑːsɛs.
+b	No appeal process.	nˈəʊ ɐpˈiːl pɹˈəʊsɛs.
+a	It hits students, indie devs and open source people nowhere near the frontier, there's no appeal process, and exempting your own internal models is a terrible fucking look.	ɪt hˈɪts stˈuːdənts, ˈɪndi dˈɛvz ænd ˈoʊpən sˈoːɹs pˈiːpəl nˈoʊwɛɹ nˌɪɹ ðə fɹʌntˈɪɹ, ðɛɹz nˈoʊ ɐpˈiːl pɹˈɑːsɛs, ænd ɛɡzˈɛmptɪŋ jʊɹ ˈoʊn ɪntˈɜːnəl mˈɑːdəlz ɪz ɐ tˈɛɹᵻbəl fˈʌkɪŋ lˈʊk.
+b	It hits students, indie devs and open source people nowhere near the frontier, there's no appeal process, and exempting your own internal models is a terrible fucking look.	ɪt hˈɪts stjˈuːdənts, ˈɪndi dˈɛvz and ˈəʊpən sˈɔːs pˈiːpəl nˈəʊweə nˌiə ðə fɹˈʌntiə, ðeəz nˈəʊ ɐpˈiːl pɹˈəʊsɛs, and ɛɡzˈɛmptɪŋ jɔːɹ ˈəʊn ɪntˈɜːnəl mˈɒdəlz ɪz ɐ tˈɛɹɪbəl fˈʌkɪŋ lˈʊk.
+a	Google DeepMind says AI agents now run experiments for the next Gemini on their own.	ɡˈuːɡəl dˈiːp mˈaɪnd sˈɛz ˌeɪˈaɪ ˈeɪdʒənts nˈaʊ ɹˈʌn ɛkspˈɛɹɪmənts fɚðə nˈɛkst dʒˈɛmᵻnˌaɪ ˌɔn ðɛɹ ˈoʊn.
+b	Google DeepMind says AI agents now run experiments for the next Gemini on their own.	ɡˈuːɡəl dˈiːp mˈaɪnd sˈɛz ˌeɪˈaɪ ˈeɪdʒənts nˈaʊ ɹˈʌn ɛkspˈɛɹɪmənts fəðə nˈɛkst dʒˈɛmɪnˌaɪ ˌɒn ðeəɹ ˈəʊn.
+a	How's your day going?	hˌaʊz jʊɹ dˈeɪ ɡˈoʊɪŋ?
+b	How's your day going?	hˌaʊz jɔː dˈeɪ ɡˈəʊɪŋ?
+a	Nice car, by the way.	nˈaɪs kˈɑːɹ, baɪ ðə wˈeɪ.
+b	Nice car, by the way.	nˈaɪs kˈɑː, baɪ ðə wˈeɪ.
+a	Absolutely chucking it down, isn't it?	ˌæbsəlˈuːtli tʃˈʌkɪŋ ɪt dˈaʊn, ˈɪzənt ɪt?
+b	Absolutely chucking it down, isn't it?	ˌabsəlˈuːtli tʃˈʌkɪŋ ɪt dˈaʊn, ˈɪzənt ɪt?
+a	Morning. Need a coffee before I talk to anyone, honestly.	mˈɔːɹnɪŋ. nˈiːd ɐ kˈɔfi bᵻfˌoːɹ aɪ tˈɔːk tʊ ˈɛnɪwˌʌn, ˈɑːnɪstli.
+b	Morning. Need a coffee before I talk to anyone, honestly.	mˈɔːnɪŋ. nˈiːd ɐ kˈɒfi bɪfˌɔːɹ aɪ tˈɔːk tʊ ˈɛnɪwˌɒn, ˈɒnɪstli.
+a	Please don't hurt me.	plˈiːz dˈoʊnt hˈɜːt mˌiː.
+b	Please don't hurt me.	plˈiːz dˈəʊnt hˈɜːt mˌiː.
+a	I asked how a tokenizer works and woke up like this.	aɪ ˈæskt hˌaʊ ɐ tˈoʊkənˌaɪzɚ wˈɜːks ænd wˈoʊk ˌʌp lˈaɪk ðˈɪs.
+b	I asked how a tokenizer works and woke up like this.	aɪ ˈaskt hˌaʊ ɐ tˈəʊkənˌaɪzə wˈɜːks and wˈəʊk ˌʌp lˈaɪk ðˈɪs.
+a	You couldn't spare a couple of quid for the bus, could you?	juː kˌʊdənt spˈɛɹ ɐ kˈʌpəl ʌv kwˈɪd fɚðə bˈʌs, kˈʊd juː?
+b	You couldn't spare a couple of quid for the bus, could you?	juː kˌʊdənt spˈeəɹ ɐ kˈʌpəl ɒv kwˈɪd fəðə bˈʌs, kˈʊd juː?
+a	No need for that. I'm going.	nˈoʊ nˈiːd fɔːɹ ðˈæt. aɪm ɡˈoʊɪŋ.
+b	No need for that. I'm going.	nˈəʊ nˈiːd fɔː ðˈat. aɪm ɡˈəʊɪŋ.
+a	I've seen how people drive round here.	aɪv sˈiːn hˌaʊ pˈiːpəl dɹˈaɪv ɹˈaʊnd hˈɪɹ.
+b	I've seen how people drive round here.	aɪv sˈiːn hˌaʊ pˈiːpəl dɹˈaɪv ɹˈaʊnd hˈiə.
+a	You, so maybe.	jˈuː, sˌoʊ mˈeɪbiː.
+b	You, so maybe.	jˈuː, sˌəʊ mˈeɪbiː.
+a	Drivers lost a full second of warning.	dɹˈaɪvɚz lˈɔst ɐ fˈʊl sˈɛkənd ʌv wˈɔːɹnɪŋ.
+b	Drivers lost a full second of warning.	dɹˈaɪvəz lˈɒst ɐ fˈʊl sˈɛkənd ɒv wˈɔːnɪŋ.
+a	The officer was parked around the corner and saw the light from behind.	ðɪ ˈɑːfɪsɚ wʌz pˈɑːɹkt ɚɹˈaʊnd ðə kˈɔːɹnɚ ænd sˈɔː ðə lˈaɪt fɹʌm bᵻhˈaɪnd.
+b	The officer was parked around the corner and saw the light from behind.	ðɪ ˈɒfɪsə wɒz pˈɑːkt ɐɹˈaʊnd ðə kˈɔːnə and sˈɔː ðə lˈaɪt fɹɒm bɪhˈaɪnd.
+a	The defendant drove straight past the stop sign at {detail}.	ðə dᵻfˈɛndənt dɹˈoʊv stɹˈeɪt pˈæst ðə stˈɑːp sˈaɪn æt {diːtˈeɪl}.
+b	The defendant drove straight past the stop sign at {detail}.	ðə dɪfˈɛndənt dɹˈəʊv stɹˈeɪt pˈast ðə stˈɒp sˈaɪn at {dˈiːteɪl}.
+a	A stop sign gives an instruction, not a suggestion.	ɐ stˈɑːp sˈaɪn ɡˈɪvz ɐn ɪnstɹˈʌkʃən, nˌɑːɾə sədʒˈɛstʃən.
+b	A stop sign gives an instruction, not a suggestion.	ɐ stˈɒp sˈaɪn ɡˈɪvz ɐn ɪnstɹˈʌkʃən, nˌɒtə sədʒˈɛstʃən.
+a	Even a brief standstill would satisfy the sign.	ˈiːvən ɐ bɹˈiːf stˈændstɪl wʊd sˈæɾɪsfˌaɪ ðə sˈaɪn.
+b	Even a brief standstill would satisfy the sign.	ˈiːvən ɐ bɹˈiːf stˈandstɪl wʊd sˈatɪsfˌaɪ ðə sˈaɪn.
+a	The log puts a lorry there.	ðə lˈɔɡ pˌʊts ɐ lˈɔɹi ðˈɛɹ.
+b	The log puts a lorry there.	ðə lˈɒɡ pˌʊts ɐ lˈɒɹi ðˈeə.
+a	Let's trace the summons from the court to your front door.	lˈɛts tɹˈeɪs ðə sˈʌmənz fɹʌmðə kˈoːɹt tə jʊɹ fɹˈʌnt dˈoːɹ.
+b	Let's trace the summons from the court to your front door.	lˈɛts tɹˈeɪs ðə sˈʌmənz fɹʌmðə kˈɔːt tə jɔː fɹˈʌnt dˈɔː.
+a	It was last calibrated in two thousand and nineteen.	ɪt wʌz lˈæst kˈælɪbɹˌeɪɾᵻd ɪn tˈuː θˈaʊzənd ænd nˈaɪntiːn.
+b	It was last calibrated in two thousand and nineteen.	ɪt wɒz lˈast kˈalɪbɹˌeɪtɪd ɪn tˈuː θˈaʊzənd and nˈaɪntiːn.
+a	How much weight can you give a reading with a check that old?	hˌaʊ mˈʌtʃ wˈeɪt kæn juː ɡˈɪv ɐ ɹˈiːdɪŋ wɪð ɐ tʃˈɛk ðæt ˈoʊld?
+b	How much weight can you give a reading with a check that old?	hˌaʊ mˈʌtʃ wˈeɪt kan juː ɡˈɪv ɐ ɹˈiːdɪŋ wɪð ɐ tʃˈɛk ðat ˈəʊld?
+a	The officer's measurement still stands.	ðɪ ˈɑːfɪsɚz mˈɛʒɚmənt stˈɪl stˈændz.
+b	The officer's measurement still stands.	ðɪ ˈɒfɪsəz mˈɛʒəmənt stˈɪl stˈandz.
+a	The other vehicle's age matters when assessing the damage.	ðɪ ˈʌðɚ vˈiəkəlz ˈeɪdʒ mˈæɾɚz wɛn ɐsˈɛsɪŋ ðə dˈæmɪdʒ.
+b	The other vehicle's age matters when assessing the damage.	ðɪ ˈʌðə vˈiəkəlz ˈeɪdʒ mˈatəz wɛn ɐsˈɛsɪŋ ðə dˈamɪdʒ.
+a	Calling it an accident doesn't tell us whether the driver took care.	kˈɔːlɪŋ ɪɾ ɐn ˈæksɪdənt dˈʌzənt tˈɛl ˌʌs wˈɛðɚ ðə dɹˈaɪvɚ tˈʊk kˈɛɹ.
+b	Calling it an accident doesn't tell us whether the driver took care.	kˈɔːlɪŋ ɪt ɐn ˈaksɪdənt dˈʌzənt tˈɛl ˌʌs wˈɛðə ðə dɹˈaɪvə tˈʊk kˈeə.
+a	Being in the way is exactly why a driver should brake.	bˌiːɪŋ ɪnðə wˈeɪ ɪz ɛɡzˈæktli wˌaɪ ɐ dɹˈaɪvɚ ʃˌʊd bɹˈeɪk.
+b	Being in the way is exactly why a driver should brake.	bˌiːɪŋ ɪnðə wˈeɪ ɪz ɛɡzˈaktli wˌaɪ ɐ dɹˈaɪvə ʃˌʊd bɹˈeɪk.
+a	That first call supports an innocent explanation for leaving.	ðæt fˈɜːst kˈɔːl səpˈoːɹts ɐn ˈɪnəsənt ɛksplɐnˈeɪʃən fɔːɹ lˈiːvɪŋ.
+b	That first call supports an innocent explanation for leaving.	ðat fˈɜːst kˈɔːl səpˈɔːts ɐn ˈɪnəsənt ɛksplɐnˈeɪʃən fɔː lˈiːvɪŋ.
+a	How much force would that railing have taken to break?	hˌaʊ mˈʌtʃ fˈoːɹs wʊd ðæt ɹˈeɪlɪŋ hæv tˈeɪkən tə bɹˈeɪk?
+b	How much force would that railing have taken to break?	hˌaʊ mˈʌtʃ fˈɔːs wʊd ðat ɹˈeɪlɪŋ hav tˈeɪkən tə bɹˈeɪk?
+a	Compare the length of the pursuit with the second unit's log.	kəmpˈɛɹ ðə lˈɛŋθ ʌvðə pɚsˈuːt wɪððə sˈɛkənd jˈuːnɪts lˈɔɡ.
+b	Compare the length of the pursuit with the second unit's log.	kəmpˈeə ðə lˈɛŋθ ɒvðə pəsˈuːt wɪððə sˈɛkənd jˈuːnɪts lˈɒɡ.
+a	The defendant did not pull over.	ðə dᵻfˈɛndənt dɪdnˌɑːt pˈʊl ˈoʊvɚ.
+b	The defendant did not pull over.	ðə dɪfˈɛndənt dɪdnˌɒt pˈʊl ˈəʊvə.
+a	The officer was insulted.	ðɪ ˈɑːfɪsɚ wʌz ɪnsˈʌltᵻd.
+b	The officer was insulted.	ðɪ ˈɒfɪsə wɒz ɪnsˈʌltɪd.
+a	The defence disputes the intention behind the words but accepts the exchange.	ðə dᵻfˈɛns dɪspjˈuːts ðɪ ɪntˈɛnʃən bᵻhˌaɪnd ðə wˈɜːdz bˌʌt ɐksˈɛpts ðɪ ɛkstʃˈeɪndʒ.
+b	The defence disputes the intention behind the words but accepts the exchange.	ðə dɪfˈɛns dɪspjˈuːts ðɪ ɪntˈɛnʃən bɪhˌaɪnd ðə wˈɜːdz bˌʌt ɐksˈɛpts ðɪ ɛkstʃˈeɪndʒ.
+a	The defence asks you to consider the shop's insurance cover.	ðə dᵻfˈɛns ˈæsks juː tə kənsˈɪdɚ ðə ʃˈɑːps ɪnʃˈʊɹɹəns kˈʌvɚ.
+b	The defence asks you to consider the shop's insurance cover.	ðə dɪfˈɛns ˈasks juː tə kənsˈɪdə ðə ʃˈɒps ɪnʃˈʊəɹəns kˈʌvə.
+a	My client was in financial difficulty.	maɪ klˈaɪənt wʌz ɪn faɪnˈænʃəl dˈɪfɪkˌʌlti.
+b	My client was in financial difficulty.	maɪ klˈaɪənt wɒz ɪn faɪnˈanʃəl dˈɪfɪkˌʌlti.
+a	The neighbour described only a figure.	ðə nˈeɪbɚ dᵻskɹˈaɪbd ˈoʊnli ɐ fˈɪɡjɚ.
+b	The neighbour described only a figure.	ðə nˈeɪbə dɪskɹˈaɪbd ˈəʊnli ɐ fˈɪɡə.
+a	What links my client to the gun?	wˌʌt lˈɪŋks maɪ klˈaɪənt tə ðə ɡˈʌn?
+b	What links my client to the gun?	wˌɒt lˈɪŋks maɪ klˈaɪənt tə ðə ɡˈʌn?
+a	Think back to the landing.	θˈɪŋk bˈæk tə ðə lˈændɪŋ.
+b	Think back to the landing.	θˈɪŋk bˈak tə ðə lˈandɪŋ.
+a	The charge is not proven, on any count.	ðə tʃˈɑːɹdʒ ɪz nˌɑːt pɹˈuːvən, ˌɔn ˌɛni kˈaʊnt.
+b	The charge is not proven, on any count.	ðə tʃˈɑːdʒ ɪz nˌɒt pɹˈuːvən, ˌɒn ˌɛni kˈaʊnt.
+a	Don't stand in the road, mate. Seriously.	dˈoʊnt stˈænd ɪnðə ɹˈoʊd, mˈeɪt. sˈɪɹiəsli.
+b	Don't stand in the road, mate. Seriously.	dˈəʊnt stˈand ɪnðə ɹˈəʊd, mˈeɪt. sˈiəɹiəsli.
+a	Built in 1999, 2024 and 1066.	bˈɪlt ɪn nˈaɪntiːn nˈaɪndi nˈaɪn, twˈɛnti twˈɛnti fˈoːɹ ænd wˈʌn θˈaʊzənd sˈɪksti sˈɪks.
+b	Built in 1999, 2024 and 1066.	bˈɪlt ɪn nˈaɪntiːn nˈaɪnti nˈaɪn, twˈɛnti twˈɛnti fˈɔː and wˈɒn θˈaʊzənd ən sˈɪksti sˈɪks.
+a	You have $1,250.50 and £3 left.	juː hæv wˈʌn θˈaʊzənd tˈuː hˈʌndɹɪd fˈɪfti dˈɑːlɚz ænd fˈɪfti sˈɛnts ænd θɹˈiː pˈaʊndz lˈɛft.
+b	You have $1,250.50 and £3 left.	juː hav wˈɒn θˈaʊzənd tˈuː hˈʌndɹɪdən fˈɪfti dˈɒləz and fˈɪfti sˈɛnts and θɹˈiː pˈaʊndz lˈɛft.
+a	It is 14:02, 9:05 or 7:00.	ɪɾ ɪz fˈoːɹtiːn:zˈiəɹoʊ tˈuː, nˈaɪn ˈoʊ fˈaɪv ɔːɹ sˈɛvən əklˈɑːk.
+b	It is 14:02, 9:05 or 7:00.	ɪt ɪz fˈɔːtiːn:zˈiəɹəʊ tˈuː, nˈaɪn ˈəʊ fˈaɪv ɔː sˈɛvən əklˈɒk.
+a	That is 2.5 kilometers away, 420 meters or 95 miles an hour.	ðæt ɪz tˈuː pˈɔɪnt fˈaɪv kɪlˈɑːmɪɾɚz ɐwˈeɪ, fˈoːɹ hˈʌndɹɪd twˈɛnti mˈiːɾɚz ɔːɹ nˈaɪndi fˈaɪv mˈaɪlz ɐn ˈaʊɚ.
+b	That is 2.5 kilometers away, 420 meters or 95 miles an hour.	ðat ɪz tˈuː pˈɔɪnt fˈaɪv kɪlˈɒmɪtəz ɐwˈeɪ, fˈɔː hˈʌndɹɪdən twˈɛnti mˈiːtəz ɔː nˈaɪnti fˈaɪv mˈaɪlz ɐn ˈaʊə.
+a	Built in 1999, 2024 and 1066.	bˈɪlt ɪn nˈaɪntiːn nˈaɪndi nˈaɪn, twˈɛnti twˈɛnti fˈoːɹ ænd wˈʌn θˈaʊzənd sˈɪksti sˈɪks.
+b	Built in 1999, 2024 and 1066.	bˈɪlt ɪn nˈaɪntiːn nˈaɪnti nˈaɪn, twˈɛnti twˈɛnti fˈɔː and wˈɒn θˈaʊzənd ən sˈɪksti sˈɪks.
+a	Kowalczyk's flibberjabs unscrewed the snorkelling grapplehook.	kˈaʊɔlkzˌɪks flˈɪbɚdʒˌæbz ʌnskɹˈuːd ðə snˈoːɹkəlɪŋ ɡɹˈæpəlhˌʊk.
+b	Kowalczyk's flibberjabs unscrewed the snorkelling grapplehook.	kˈaʊɒlkzˌɪks flˈɪbədʒˌabz ʌnskɹˈuːd ðə snˈɔːkəlɪŋ ɡɹˈapəlhˌʊk.
+a	The co-pilot & the NYPD (50% of them) left.	ðə kˈoʊpˈaɪlət ænd ðɪ ˌɛnwˌaɪpˌiːdˈiː «fˈɪfti pɚsˈɛnt ʌv ðˌɛm» lˈɛft.
+b	The co-pilot & the NYPD (50% of them) left.	ðə kˈəʊpˈaɪlət and ðɪ ˌɛnwˌaɪpˌiːdˈiː «fˈɪfti pəsˈɛnt ɒv ðˌɛm» lˈɛft.

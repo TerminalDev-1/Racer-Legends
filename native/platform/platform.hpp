@@ -9,7 +9,7 @@
 namespace platform {
 struct Events {
   std::function<void(Key, bool down, bool again)> key;
-  std::function<void(unsigned)> character; // typed text, as Unicode
+  std::function<void(unsigned)> character;                            // typed text, as Unicode
   std::function<void(double x, double y, double dx, double dy)> move; // of the mouse, in pixels
   std::function<void(int button, bool down, double x, double y)> button;
   std::function<void(double)> wheel;
@@ -33,4 +33,7 @@ void message(const std::string& title, const std::string& text);
 // Asks for sound: pairs of left and right at 48 kHz, from a thread of its own.
 bool startAudio(std::function<void(float* out, int frames)> mix);
 void stopAudio();
+// A function out of a program library, which is opened the first time. Nothing
+// when there is no such library or function.
+void* function(const std::string& library, const char* name);
 }

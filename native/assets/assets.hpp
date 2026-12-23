@@ -11,6 +11,7 @@ ASSET(barlow_condensed_600)
 ASSET(barlow_condensed_700)
 ASSET(barlow_condensed_800)
 ASSET(people)
+ASSET(words)
 #undef ASSET
 using Asset = std::span<const unsigned char>;
 #define asset(name) Asset(name, size_t(name##_end - name))

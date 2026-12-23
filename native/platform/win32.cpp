@@ -59,27 +59,45 @@ static Key keyOf(LPARAM l) {
   if (code >= 0x02 && code <= 0x0a) return Key(int(Key::D1) + code - 2);
   if (code >= 0x3b && code <= 0x44) return Key(int(Key::F1) + code - 0x3b);
   switch (code) {
-    case 0x48: return Key::Up;
-    case 0x50: return Key::Down;
-    case 0x4b: return Key::Left;
-    case 0x4d: return Key::Right;
-    case 0x39: return Key::Space;
-    case 0x1c: return Key::Enter;
-    case 0x01: return Key::Escape;
-    case 0x0e: return Key::Backspace;
-    case 0x0f: return Key::Tab;
-    case 0x53: return extended ? Key::Delete : Key::none;
-    case 0x2a: case 0x36: return Key::Shift;
-    case 0x1d: return Key::Ctrl;
-    case 0x38: return Key::Alt;
-    case 0x57: return Key::F11;
-    case 0x58: return Key::F12;
+    case 0x48:
+      return Key::Up;
+    case 0x50:
+      return Key::Down;
+    case 0x4b:
+      return Key::Left;
+    case 0x4d:
+      return Key::Right;
+    case 0x39:
+      return Key::Space;
+    case 0x1c:
+      return Key::Enter;
+    case 0x01:
+      return Key::Escape;
+    case 0x0e:
+      return Key::Backspace;
+    case 0x0f:
+      return Key::Tab;
+    case 0x53:
+      return extended ? Key::Delete : Key::none;
+    case 0x2a:
+    case 0x36:
+      return Key::Shift;
+    case 0x1d:
+      return Key::Ctrl;
+    case 0x38:
+      return Key::Alt;
+    case 0x57:
+      return Key::F11;
+    case 0x58:
+      return Key::F12;
   }
   return Key::none;
 }
 static LRESULT CALLBACK handle(HWND w, UINT m, WPARAM p, LPARAM l) {
   switch (m) {
-    case WM_CLOSE: running = false; return 0;
+    case WM_CLOSE:
+      running = false;
+      return 0;
     case WM_SIZE:
       if (LOWORD(l) && HIWORD(l)) {
         width = LOWORD(l), height = HIWORD(l);
@@ -92,8 +110,13 @@ static LRESULT CALLBACK handle(HWND w, UINT m, WPARAM p, LPARAM l) {
       SetWindowPos(w, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER | SWP_NOACTIVATE);
       return 0;
     }
-    case WM_GETMINMAXINFO: reinterpret_cast<MINMAXINFO*>(l)->ptMinTrackSize = {640, 400}; return 0;
-    case WM_KEYDOWN: case WM_KEYUP: case WM_SYSKEYDOWN: case WM_SYSKEYUP: {
+    case WM_GETMINMAXINFO:
+      reinterpret_cast<MINMAXINFO*>(l)->ptMinTrackSize = {640, 400};
+      return 0;
+    case WM_KEYDOWN:
+    case WM_KEYUP:
+    case WM_SYSKEYDOWN:
+    case WM_SYSKEYUP: {
       const bool down = m == WM_KEYDOWN || m == WM_SYSKEYDOWN;
       const Key k = keyOf(l);
       if (k != Key::none && events.key) events.key(k, down, down && (l >> 30 & 1));
@@ -119,11 +142,15 @@ static LRESULT CALLBACK handle(HWND w, UINT m, WPARAM p, LPARAM l) {
     case WM_INPUT: {
       RAWINPUT raw;
       UINT size = sizeof raw;
-      if (held && GetRawInputData(reinterpret_cast<HRAWINPUT>(l), RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER)) != UINT(-1) && raw.header.dwType == RIM_TYPEMOUSE && !(raw.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE) && events.move)
+      if (held && GetRawInputData(reinterpret_cast<HRAWINPUT>(l), RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER)) != UINT(-1) && raw.header.dwType == RIM_TYPEMOUSE &&
+          !(raw.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE) && events.move)
         events.move(lastX, lastY, raw.data.mouse.lLastX, raw.data.mouse.lLastY);
       break;
     }
-    case WM_LBUTTONDOWN: case WM_LBUTTONUP: case WM_RBUTTONDOWN: case WM_RBUTTONUP: {
+    case WM_LBUTTONDOWN:
+    case WM_LBUTTONUP:
+    case WM_RBUTTONDOWN:
+    case WM_RBUTTONUP: {
       const bool down = m == WM_LBUTTONDOWN || m == WM_RBUTTONDOWN;
       down ? void(SetCapture(w)) : void(ReleaseCapture());
       if (events.button) events.button(m == WM_RBUTTONDOWN || m == WM_RBUTTONUP, down, GET_X_LPARAM(l), GET_Y_LPARAM(l));
@@ -132,11 +159,13 @@ static LRESULT CALLBACK handle(HWND w, UINT m, WPARAM p, LPARAM l) {
     case WM_MOUSEWHEEL:
       if (events.wheel) events.wheel(GET_WHEEL_DELTA_WPARAM(p) / 120.0);
       return 0;
-    case WM_SETFOCUS: case WM_KILLFOCUS:
+    case WM_SETFOCUS:
+    case WM_KILLFOCUS:
       if (m == WM_KILLFOCUS) capture(false);
       if (events.focus) events.focus(m == WM_SETFOCUS);
       return 0;
-    case WM_ERASEBKGND: return 1;
+    case WM_ERASEBKGND:
+      return 1;
   }
   return DefWindowProcW(w, m, p, l);
 }
@@ -163,7 +192,8 @@ bool open(const char* title, int w, int h, bool visible) {
   RECT work;
   SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
   const int ow = std::min(r.right - r.left, work.right - work.left), oh = std::min(r.bottom - r.top, work.bottom - work.top);
-  window = CreateWindowExW(0, kind.lpszClassName, wide(title).c_str(), WS_OVERLAPPEDWINDOW, work.left + (work.right - work.left - ow) / 2, work.top + (work.bottom - work.top - oh) / 2, ow, oh, nullptr, nullptr, self, nullptr);
+  window = CreateWindowExW(0, kind.lpszClassName, wide(title).c_str(), WS_OVERLAPPEDWINDOW, work.left + (work.right - work.left - ow) / 2,
+                           work.top + (work.bottom - work.top - oh) / 2, ow, oh, nullptr, nullptr, self, nullptr);
   if (!window) return false;
   screen = GetDC(window);
   PIXELFORMATDESCRIPTOR f = {};
@@ -259,6 +289,15 @@ void capture(bool on) {
   MapWindowPoints(window, nullptr, reinterpret_cast<POINT*>(&r), 2);
   ClipCursor(on ? &r : nullptr);
 }
+void* function(const std::string& library, const char* name) {
+  // The whole path, so Windows does not take an older one of its own.
+  std::wstring path(library.size(), 0);
+  path.resize(MultiByteToWideChar(CP_UTF8, 0, library.data(), int(library.size()), path.data(), int(path.size())));
+  for (auto& c : path)
+    if (c == L'/') c = L'\\';
+  const HMODULE opened = LoadLibraryExW(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+  return opened ? (void*)GetProcAddress(opened, name) : nullptr;
+}
 std::string saves() {
   PWSTR folder = nullptr;
   std::wstring path = L".";
@@ -274,8 +313,10 @@ static std::thread speaker;
 static std::atomic<bool> playing{false};
 static void play(std::function<void(float*, int)> mix) {
   CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-  const GUID clsid = {0xbcde0395, 0xe52f, 0x467c, {0x8e, 0x3d, 0xc4, 0x57, 0x92, 0x91, 0x69, 0x2e}}, iid = {0xa95664d2, 0x9614, 0x4f35, {0xa7, 0x46, 0xde, 0x8d, 0xb6, 0x36, 0x17, 0xe6}},
-             clientId = {0x1cb9ad4c, 0xdbfa, 0x4c32, {0xb1, 0x78, 0xc2, 0xf5, 0x68, 0xa7, 0x03, 0xb2}}, renderId = {0xf294acfc, 0x3146, 0x4483, {0xa7, 0xbf, 0xad, 0xdc, 0xa7, 0xc2, 0x60, 0xe2}};
+  const GUID clsid = {0xbcde0395, 0xe52f, 0x467c, {0x8e, 0x3d, 0xc4, 0x57, 0x92, 0x91, 0x69, 0x2e}},
+             iid = {0xa95664d2, 0x9614, 0x4f35, {0xa7, 0x46, 0xde, 0x8d, 0xb6, 0x36, 0x17, 0xe6}},
+             clientId = {0x1cb9ad4c, 0xdbfa, 0x4c32, {0xb1, 0x78, 0xc2, 0xf5, 0x68, 0xa7, 0x03, 0xb2}},
+             renderId = {0xf294acfc, 0x3146, 0x4483, {0xa7, 0xbf, 0xad, 0xdc, 0xa7, 0xc2, 0x60, 0xe2}};
   // Headphones come and go: whenever the device is lost, look for the new one.
   while (playing) {
     IMMDeviceEnumerator* all = nullptr;
@@ -287,8 +328,9 @@ static void play(std::function<void(float*, int)> mix) {
     UINT32 size = 0;
     const DWORD flags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
     if (SUCCEEDED(CoCreateInstance(clsid, nullptr, CLSCTX_ALL, iid, reinterpret_cast<void**>(&all))) && SUCCEEDED(all->GetDefaultAudioEndpoint(eRender, eConsole, &device)) &&
-        SUCCEEDED(device->Activate(clientId, CLSCTX_ALL, nullptr, reinterpret_cast<void**>(&client))) && SUCCEEDED(client->Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 300000, 0, &f, nullptr)) &&
-        SUCCEEDED(client->SetEventHandle(ready)) && SUCCEEDED(client->GetBufferSize(&size)) && SUCCEEDED(client->GetService(renderId, reinterpret_cast<void**>(&out))) && SUCCEEDED(client->Start())) {
+        SUCCEEDED(device->Activate(clientId, CLSCTX_ALL, nullptr, reinterpret_cast<void**>(&client))) &&
+        SUCCEEDED(client->Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 300000, 0, &f, nullptr)) && SUCCEEDED(client->SetEventHandle(ready)) &&
+        SUCCEEDED(client->GetBufferSize(&size)) && SUCCEEDED(client->GetService(renderId, reinterpret_cast<void**>(&out))) && SUCCEEDED(client->Start())) {
       while (playing) {
         WaitForSingleObject(ready, 200);
         UINT32 waiting = 0;
