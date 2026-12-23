@@ -9,6 +9,7 @@
 #include "city.hpp"
 #include "citychase.hpp"
 #include "clouds.hpp"
+#include "commands.hpp"
 #include "crowd.hpp"
 #include "engine.hpp"
 #include "environment.hpp"
@@ -20,7 +21,6 @@
 #include "world.hpp"
 #include "wreck.hpp"
 
-constexpr double KM = 1.609344;
 // What the command line can ask for, for tests and pictures.
 struct Options {
   std::string shot, region, sky, time, car, life, saves;

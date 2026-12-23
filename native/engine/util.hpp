@@ -67,6 +67,11 @@ inline std::string upper(std::string s) {
     if (c >= 'a' && c <= 'z') c = char(c - 32);
   return s;
 }
+inline std::string lower(std::string s) {
+  for (char& c : s)
+    if (c >= 'A' && c <= 'Z') c = char(c + 32);
+  return s;
+}
 std::string thousands(double n);
 double random(); // anything from 0 up to 1
 }

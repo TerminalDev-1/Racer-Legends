@@ -48,6 +48,14 @@ target_link_options(language PRIVATE -static)
 add_executable(voice EXCLUDE_FROM_ALL tests/voice.cpp platform/win32.cpp)
 target_link_libraries(voice PRIVATE game opengl32 gdi32 user32 ole32 shell32 uuid winmm)
 target_link_options(voice PRIVATE -static)
+# Talks to every character, with the real model and the real voice.
+add_executable(thinking EXCLUDE_FROM_ALL tests/thinking.cpp platform/win32.cpp)
+target_link_libraries(thinking PRIVATE game opengl32 gdi32 user32 ole32 shell32 uuid winmm)
+target_link_options(thinking PRIVATE -static)
+# Compares what the game makes of a sentence with what the original does.
+add_executable(talk EXCLUDE_FROM_ALL tests/talk.cpp)
+target_link_libraries(talk PRIVATE game)
+target_link_options(talk PRIVATE -static)
 # Compares how sentences are read out with the original's pronunciation.
 add_executable(pronounce EXCLUDE_FROM_ALL tests/pronounce.cpp)
 target_link_libraries(pronounce PRIVATE game)

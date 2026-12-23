@@ -46,7 +46,10 @@ struct Route {
   std::vector<P> nodes;
   std::vector<Point> path, bends;
   double length = 0, s = 0, limit = UNSET;
-  bool through = false;
+  bool through = false;             // a turn: drive on at the end of it
+  bool foot = false, board = false; // for somebody walking, and back to their car
+  std::optional<Door> door, shop;   // to go in through, or to park near
+  size_t index = 1;                 // of the point that comes next, on foot
   P at(double s) const;
 };
 std::vector<P> streetNodes(P start, P goal);

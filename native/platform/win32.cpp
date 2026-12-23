@@ -298,6 +298,19 @@ void* function(const std::string& library, const char* name) {
   const HMODULE opened = LoadLibraryExW(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
   return opened ? (void*)GetProcAddress(opened, name) : nullptr;
 }
+std::string installed(const std::string& path) {
+  wchar_t program[MAX_PATH];
+  const DWORD n = GetModuleFileNameW(nullptr, program, MAX_PATH);
+  std::string folder = narrow(std::wstring(program, n).c_str());
+  for (size_t at; (at = folder.find_last_of("\\/")) != std::string::npos;) {
+    folder.resize(at);
+    std::string found = folder + "/" + path;
+    for (char& c : found)
+      if (c == '\\') c = '/';
+    if (GetFileAttributesW(wide(found).c_str()) != INVALID_FILE_ATTRIBUTES) return found;
+  }
+  return "";
+}
 std::string saves() {
   PWSTR folder = nullptr;
   std::wstring path = L".";

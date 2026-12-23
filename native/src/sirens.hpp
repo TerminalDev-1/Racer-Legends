@@ -7,7 +7,7 @@
 #include <functional>
 #include <optional>
 
-struct Voice { // something with a siren and an engine that can be heard
+struct Siren { // something with a siren and an engine that can be heard
   P at;
   double speed = 0; // km/h
   bool active = true, siren = false, own = false;
@@ -17,7 +17,7 @@ struct Sirens {
   ~Sirens();
   enum class Tune { none, stop, chase };
   // Follows each cruiser: loudness, direction and pitch come from where it is.
-  void update(P listener, const std::vector<Voice>& units, double dt, Tune siren, bool quiet, bool duck = false);
+  void update(P listener, const std::vector<Siren>& units, double dt, Tune siren, bool quiet, bool duck = false);
 
   void door(std::optional<P> at = {});
   void step(P at);

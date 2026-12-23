@@ -59,8 +59,3 @@ using Solid4 = std::function<void(double x, double z, double w, double l)>;
 struct Block4 {
   double x, z, w, l;
 };
-struct Door {
-  double avenue = 0, x = 0, z = 0, side = 0;
-  int style = 0;
-  std::string house = "";
-};

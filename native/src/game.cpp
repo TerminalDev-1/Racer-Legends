@@ -234,7 +234,7 @@ void Game::listen(double dt, bool quiet) {
   quiet |= away || muted();
   if (onAir > 0 && (onAir -= dt) <= 0) sound.endCarrier(), sound.radio(true);
   motor.update(speed, action == Drive::Drive || action == Drive::Boost, quiet, walker ? distance(walker->at(), vehicle) : 0, model.pitch, model.electric);
-  std::vector<Voice> units;
+  std::vector<Siren> units;
   if (beat && beat->siren) units.push_back({vehicle, speed, true, true, true});
   for (auto& u : police->units) units.push_back({u->at(), u->speed * 3.6, u->active});
   const auto tune = police->units.empty() || police->stage != Patrol::Stage::none ? Sirens::Tune::none

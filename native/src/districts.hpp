@@ -26,6 +26,11 @@ const Quarter& blockOf(const std::string& kind);
 // The kind of block with its middle there, or nothing.
 std::string quarterAt(double x, double z);
 extern std::vector<P> lakes;
+struct Door {
+  double avenue = 0, x = 0, z = 0, side = 0;
+  int style = 0;
+  std::string house = "";
+};
 struct Place {
   std::string name;
   P at;

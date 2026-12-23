@@ -29,6 +29,9 @@ void fullscreen(bool on);
 bool isFullscreen();
 void capture(bool on); // hides the mouse and keeps it in the window
 std::string saves();   // the folder for saved games, made if needed
+// Something that was installed with the game: next to the program or in one of
+// the folders above it. Empty when it is not there.
+std::string installed(const std::string& path);
 void message(const std::string& title, const std::string& text);
 // Asks for sound: pairs of left and right at 48 kHz, from a thread of its own.
 bool startAudio(std::function<void(float* out, int frames)> mix);

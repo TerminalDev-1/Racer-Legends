@@ -51,7 +51,7 @@ static double wail(double t) { return 680 + 880 * sweep(t / 4.2, 0.46); }
 static double yelp(double t) { return 700 + 860 * sweep(t * 3.1, 0.5); }
 static double phaser(double t) { return 760 + 760 * sweep(t * 11, 0.75); }
 
-void Sirens::update(P listener, const std::vector<Voice>& units, double dt, Tune siren, bool quiet, bool duck) {
+void Sirens::update(P listener, const std::vector<Siren>& units, double dt, Tune siren, bool quiet, bool duck) {
   std::unique_lock hold(mixer.lock);
   ear = listener;
   const double t = mixer.now();
@@ -67,7 +67,7 @@ void Sirens::update(P listener, const std::vector<Voice>& units, double dt, Tune
       s.away = UNSET;
       continue;
     }
-    const Voice& u = units[i];
+    const Siren& u = units[i];
     const bool on = u.active && (siren != Tune::none || u.siren) && loud++ < 3;
     const auto [right, ahead] = relative(listener, u.at);
     const double away = std::hypot(right, ahead), closing = std::isnan(s.away) || !dt ? 0 : (s.away - away) / dt;
