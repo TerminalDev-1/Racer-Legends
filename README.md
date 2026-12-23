@@ -313,6 +313,10 @@ Flicker between close surfaces (the clock faces, house paths and drives) is avoi
 
 `npm test` runs the test suite. The people are sculpted in code: `npm run people` builds `public/people.bin` from the shapes in `tools/sculpt`. `tests/speech/speech-check.html` on the dev server plays synthetic voice samples through the real audio pipeline. In development, `tests/helpers.js` starts any event from the console and drives it.
 
+## The desktop version
+
+`native/` holds a translation of the game into C++ without any libraries. It is unfinished: you can drive every car through the whole city in all four countries, but there is no traffic, nobody on the street, no menu and no sound yet. [native/README.md](native/README.md) says how to build it, how fast it is and what is left.
+
 ## License
 
 Copyright © 2026 Talmeez Ahmad. All rights reserved. This is proprietary software, published for viewing only. You may not use, run, copy, modify or distribute it without written permission. The full terms are in [LICENSE](LICENSE). Components by others keep their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
