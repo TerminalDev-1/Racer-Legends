@@ -3,11 +3,13 @@
 // another one is picked.
 #include "asphalt.hpp"
 #include "beat.hpp"
+#include "cabin.hpp"
 #include "car.hpp"
 #include "cinema.hpp"
 #include "city.hpp"
 #include "citychase.hpp"
 #include "clouds.hpp"
+#include "crowd.hpp"
 #include "engine.hpp"
 #include "environment.hpp"
 #include "hud.hpp"
@@ -28,6 +30,8 @@ struct Options {
   std::vector<std::pair<int, Key>> presses;                                                // which key goes down in which frame
   bool forward = false, plain = false;                                                     // without the dashboard
   double turn = 0;
+  std::vector<std::string> cast;                          // people to stand in a row, by name or number in the wardrobe
+  int pose = 0;                                           // what they are doing
   bool testing() const { return !shot.empty() || bench; } // leaves the saves alone
 };
 extern Options options;
@@ -56,9 +60,9 @@ private:
   Pavement pavement = asphalt();
   City town = city(scene, pavement.material, sky.uniforms.phase, sky.uniforms.sunDir, sky.uniforms.time);
   Ocean water{scene};
-  T::Object3D cabin = T::Group();
+  Cabin cabin{scene.root};
   std::shared_ptr<T::Lamp> lamp = std::make_shared<T::Lamp>();
-  Cinema cinema{scene, cam, town.street, pavement, ride.car, cabin, sky, water};
+  Cinema cinema{scene, cam, town.street, pavement, ride.car, cabin.root, sky, water};
   Lobby lobby{scene, sky, lamp, pavement.beacon};
   Ledger ledger;
   Traffic traffic{scene};
@@ -72,6 +76,10 @@ private:
   Gears gears;
   double speed = 0, steer = 0, look = 0, pitch = 0, chase = 0; // km/h
   bool reverse = false, dragged = false;
+  bool third = true, footThird = true; // whether the camera is behind the car, and behind somebody on foot
+  std::optional<Walker> walker;        // the player, when out of the car
+  Pedestrian avatar{scene.root};
+  Crowd crowd{scene.root};
   Drive action = Drive::none;
   std::string doing = "Parked"; // what the dial says
   Damage damage;
@@ -86,11 +94,21 @@ private:
   std::optional<Motion> motion;               // sliding after a crash, out of control
   double recovery = 0, impactTimer = 0, shake = 0, slew = 0, smoking = 0, seconds = 0, black = 0, helping = 16;
   std::string night;
+  std::vector<std::pair<std::unique_ptr<Pedestrian>, Person>> lineup; // for pictures
 
   double mph() const { return speed / KM; }
   Body body() const;
   // On duty with the siren on: the road belongs to the police car.
   bool pursuing() const { return beat && beat->urgent(); }
+  P here() const { return walker ? walker->at() : vehicle; }
+  // Out of the car, or back into it.
+  void seat(bool out);
+  void board();
+  void walk(double dt);
+  void setOff(bool back);
+  bool allowed(double x, double z) const; // for somebody on foot
+  bool hurried() const;
+  void follow(double dt); // with the camera, on foot
   void drive(const std::string& id, int color);
   void restart();
   void advance(double dt);

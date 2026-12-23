@@ -315,7 +315,7 @@ Flicker between close surfaces (the clock faces, house paths and drives) is avoi
 
 ## The desktop version
 
-`native/` holds a translation of the game into C++ without any libraries. It is unfinished: the menu, all five lives, traffic, the police and City Chase work, but only from inside a car. There is nobody on the street yet. [native/README.md](native/README.md) says how to build it, how fast it is and what is left.
+`native/` holds a translation of the game into C++ without any libraries. It is unfinished: the menu, all five lives, traffic, the police and City Chase work, there are people on the pavements, and you can get out and walk around. There is nothing to do on foot yet. [native/README.md](native/README.md) says how to build it, how fast it is and what is left.
 
 ## License
 

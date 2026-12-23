@@ -6,8 +6,8 @@
 
 struct Mark {
   double x, z;
-  enum Kind { event, home, police, goal } kind;
-  bool keep = false; // waits at the edge instead of leaving the map
+  enum Kind { event, home, police, goal, car } kind; // car: where the player left theirs
+  bool keep = false;                                 // waits at the edge instead of leaving the map
 };
 struct Chart {
   explicit Chart(const char* tint) : tint(tint) {}

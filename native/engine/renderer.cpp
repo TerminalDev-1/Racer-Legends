@@ -23,12 +23,20 @@ struct Pixels {
 };
 static Pixels pixelsOf(Texture::Format f) {
   switch (f) {
-    case Texture::srgb: return {GL_SRGB8_ALPHA8, GL_RGBA, GL_UNSIGNED_BYTE};
-    case Texture::red: return {GL_R8, GL_RED, GL_UNSIGNED_BYTE};
-    case Texture::half: return {GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT};
-    case Texture::half3: return {GL_R11F_G11F_B10F, GL_RGB, GL_HALF_FLOAT};
-    case Texture::depth: return {GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT};
-    default: return {GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE};
+    case Texture::srgb:
+      return {GL_SRGB8_ALPHA8, GL_RGBA, GL_UNSIGNED_BYTE};
+    case Texture::red:
+      return {GL_R8, GL_RED, GL_UNSIGNED_BYTE};
+    case Texture::half:
+      return {GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT};
+    case Texture::floats:
+      return {GL_RGBA32F, GL_RGBA, GL_FLOAT};
+    case Texture::half3:
+      return {GL_R11F_G11F_B10F, GL_RGB, GL_HALF_FLOAT};
+    case Texture::depth:
+      return {GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT};
+    default:
+      return {GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE};
   }
 }
 void Texture::use(int unit) {
@@ -46,9 +54,12 @@ void Texture::use(int unit) {
     while ((std::max(width, height) >> levels) > 0) levels++;
   if (cube) {
     for (int level = 0; level < levels; level++)
-      for (GLenum f = 0; f < 6; f++) glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + f, level, p.inside, std::max(1, width >> level), std::max(1, height >> level), 0, p.layout, p.type, nullptr);
-  } else if (volume) glTexImage3D(kind, 0, p.inside, width, height, layers, 0, p.layout, p.type, data);
-  else glTexImage2D(kind, 0, p.inside, width, height, 0, p.layout, p.type, data);
+      for (GLenum f = 0; f < 6; f++)
+        glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + f, level, p.inside, std::max(1, width >> level), std::max(1, height >> level), 0, p.layout, p.type, nullptr);
+  } else if (volume)
+    glTexImage3D(kind, 0, p.inside, width, height, layers, 0, p.layout, p.type, data);
+  else
+    glTexImage2D(kind, 0, p.inside, width, height, 0, p.layout, p.type, data);
   if (mipmaps && data) glGenerateMipmap(kind);
   glTexParameteri(kind, GL_TEXTURE_MAX_LEVEL, mipmaps ? levels - 1 : 0);
   glTexParameteri(kind, GL_TEXTURE_MAG_FILTER, nearest ? GL_NEAREST : GL_LINEAR);
@@ -62,19 +73,22 @@ void Texture::use(int unit) {
     glTexParameteri(kind, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
   }
   // It lives in the graphics card now.
-  std::vector<uint8_t>().swap(pixels);
+  if (!changing) std::vector<uint8_t>().swap(pixels);
 }
 Texture::~Texture() {
   if (id) glDeleteTextures(1, &id);
 }
 
 Target::Target(int w, int h, Texture::Format f, bool withDepth, int s, bool read) : width(w), height(h), samples(s), depth(withDepth), format(f), readDepth(read) { build(); }
-Target::Target(const Tex& whole, int part, int level, bool withDepth) : width(std::max(1, whole->width >> level)), height(std::max(1, whole->height >> level)), texture(whole), depth(withDepth), format(whole->format), readDepth(false) {
+Target::Target(const Tex& whole, int part, int level, bool withDepth)
+    : width(std::max(1, whole->width >> level)), height(std::max(1, whole->height >> level)), texture(whole), depth(withDepth), format(whole->format), readDepth(false) {
   whole->use(0);
   glGenFramebuffers(1, &fbo);
   glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-  if (whole->cube) glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GLenum(GL_TEXTURE_CUBE_MAP_POSITIVE_X + part), whole->id, level);
-  else glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, whole->id, level, part);
+  if (whole->cube)
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GLenum(GL_TEXTURE_CUBE_MAP_POSITIVE_X + part), whole->id, level);
+  else
+    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, whole->id, level, part);
   if (!withDepth) return;
   glGenRenderbuffers(1, &softDepth);
   glBindRenderbuffer(GL_RENDERBUFFER, softDepth);
@@ -103,12 +117,14 @@ void Target::build() {
   };
   if (format != Texture::depth) fresh(texture, format);
   if (format == Texture::depth || readDepth) {
-    if (!depthTexture) depthTexture = std::make_shared<Texture>(), depthTexture->mipmaps = false, depthTexture->nearest = format != Texture::depth, depthTexture->compare = format == Texture::depth;
+    if (!depthTexture)
+      depthTexture = std::make_shared<Texture>(), depthTexture->mipmaps = false, depthTexture->nearest = format != Texture::depth, depthTexture->compare = format == Texture::depth;
     fresh(depthTexture, Texture::depth);
   }
   glGenFramebuffers(1, &fbo);
   glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-  if (texture) glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture->id, 0);
+  if (texture)
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture->id, 0);
   else {
     const GLenum none = GL_NONE;
     glDrawBuffers(1, &none);
@@ -126,7 +142,8 @@ void Target::build() {
     glBindFramebuffer(GL_FRAMEBUFFER, soft);
     store(softColor, GLenum(pixelsOf(format).inside), GL_COLOR_ATTACHMENT0);
     if (depth) store(softDepth, GL_DEPTH_COMPONENT24, GL_DEPTH_ATTACHMENT);
-  } else if (depth && !depthTexture) store(softDepth, GL_DEPTH_COMPONENT24, GL_DEPTH_ATTACHMENT);
+  } else if (depth && !depthTexture)
+    store(softDepth, GL_DEPTH_COMPONENT24, GL_DEPTH_ATTACHMENT);
   if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) std::fprintf(stderr, "A picture of %d x %d cannot be drawn into\n", width, height);
 }
 void Target::resolve() const {
@@ -139,13 +156,40 @@ void Target::resolve() const {
 
 // ---- Shaders -----------------------------------------------------------------
 static std::map<std::string, int>& slots() {
-  static std::map<std::string, int> s = {{"position", 0}, {"normal", 1}, {"uv", 2}, {"color", 3}, {"turnX", 4}, {"turnY", 5}, {"turnZ", 6}, {"instanceColor", 7}};
+  static std::map<std::string, int> s = {{"position", 0},
+                                         {"normal", 1},
+                                         {"uv", 2},
+                                         {"color", 3},
+                                         {"turnX", 4},
+                                         {"turnY", 5},
+                                         {"turnZ", 6},
+                                         {"instanceColor", 7},
+                                         // There are only sixteen, so shapes that are never the same one share them.
+                                         {"row", 8},
+                                         {"seed", 8},
+                                         {"at", 8},
+                                         {"look", 9},
+                                         {"tip", 8},
+                                         {"edge", 8},
+                                         {"ink", 8},
+                                         {"ownAt", 8},
+                                         {"harmAt", 9},
+                                         {"dent", 10},
+                                         {"shade", 8},
+                                         {"marks", 9},
+                                         {"skinIndex", 10},
+                                         {"skinWeight", 11},
+                                         {"bone", 10},
+                                         {"weight", 11},
+                                         {"slot", 12}};
   return s;
 }
 static int slotOf(const std::string& name) {
   auto& s = slots();
   auto it = s.find(name);
-  return it != s.end() ? it->second : s[name] = int(s.size());
+  if (it != s.end()) return it->second;
+  std::fprintf(stderr, "No place for %s\n", name.c_str());
+  return s[name] = 13;
 }
 struct Program {
   GLuint id = 0;
@@ -155,7 +199,8 @@ struct Program {
     Uniform value;
   };
   std::vector<Slot> own;
-  GLint model = -1, transform = -1, diffuse = -1, emissive = -1, opacity = -1, roughness = -1, metalness = -1, clearcoat = -1, clearcoatRoughness = -1, alphaTest = -1, receives = -1, map = -1;
+  GLint model = -1, transform = -1, diffuse = -1, emissive = -1, opacity = -1, roughness = -1, metalness = -1, clearcoat = -1, clearcoatRoughness = -1, alphaTest = -1,
+        receives = -1, map = -1, bones = -1;
 };
 static std::map<std::string, GLuint> compiled;
 static GLuint build(const std::string& vertex, const std::string& fragment) {
@@ -204,17 +249,23 @@ static GLuint build(const std::string& vertex, const std::string& fragment) {
 static void replaceAll(std::string& s, const std::string& a, const std::string& b) {
   for (size_t at = 0; (at = s.find(a, at)) != std::string::npos; at += b.size()) s.replace(at, a.size(), b);
 }
-static std::shared_ptr<Program> compile(const Material& m, bool instanced, bool depthOnly) {
+// In how many ways a material can be used: as it is, in many copies, or on a skeleton.
+enum Use { plain, instanced, skinned };
+static int useOf(const Node& o) { return o.skeleton ? skinned : o.instanced ? instanced : plain; }
+static std::shared_ptr<Program> compile(const Material& m, int use, bool depthOnly) {
   std::string define = "#version 330 core\nprecision highp float;\n";
   auto say = [&](bool on, const char* what) {
     if (on) define += std::string("#define ") + what + "\n";
   };
   const bool lit = m.kind <= Material::lambert, solid = m.kind <= Material::basic;
-  say(instanced, "USE_INSTANCING");
+  say(use == instanced, "USE_INSTANCING");
+  say(use == skinned, "USE_SKINNING");
   say(m.alphaTest > 0, "USE_ALPHATEST");
   Shader s;
-  if (depthOnly) s = {chunks::depthVertex, chunks::depthFragment, {}};
-  else if (solid) {
+  if (depthOnly) {
+    s = {chunks::depthVertex, chunks::depthFragment, {}};
+    if (m.onBeforeShadow) m.onBeforeShadow(s);
+  } else if (solid) {
     s = {chunks::vertex, chunks::fragment, m.uniforms};
     say(m.kind <= Material::physical, "STANDARD");
     say(m.kind == Material::basic, "BASIC");
@@ -225,10 +276,12 @@ static std::shared_ptr<Program> compile(const Material& m, bool instanced, bool 
     say(m.flat, "FLAT_SHADED");
     say(lit, "RECEIVES");
     if (m.onBeforeCompile) m.onBeforeCompile(s);
-  } else if (m.kind == Material::sprite) s = {chunks::spriteVertex, chunks::spriteFragment, {}};
-  else s = {m.vertexShader, m.fragmentShader, m.uniforms};
+  } else if (m.kind == Material::sprite)
+    s = {chunks::spriteVertex, chunks::spriteFragment, {}};
+  else
+    s = {m.vertexShader, m.fragmentShader, m.uniforms};
   say(m.fog, "USE_FOG");
-  if (m.kind == Material::shader && instanced) {
+  if (m.kind == Material::shader && use == instanced) {
     const size_t at = s.vertexShader.find("void main(){");
     if (at != std::string::npos) s.vertexShader.insert(at + 12, "instanceMatrix=transpose(mat4(turnX,turnY,turnZ,vec4(0.,0.,0.,1.)));");
   }
@@ -250,8 +303,10 @@ static std::shared_ptr<Program> compile(const Material& m, bool instanced, bool 
   replaceAll(s.fragmentShader, "flat varying", "flat in");
   p->id = build(define + chunks::frame + chunks::vertexHead + s.vertexShader, define + chunks::frame + chunks::fragmentHead + s.fragmentShader);
   auto at = [&](const char* name) { return glGetUniformLocation(p->id, name); };
-  p->model = at("modelMatrix"), p->transform = at("mapTransform"), p->diffuse = at("diffuse"), p->emissive = at("emissive"), p->opacity = at("opacity"), p->roughness = at("roughness"), p->metalness = at("metalness");
-  p->clearcoat = at("clearcoat"), p->clearcoatRoughness = at("clearcoatRoughness"), p->alphaTest = at("alphaTest"), p->receives = at("receives"), p->map = at("map");
+  p->model = at("modelMatrix"), p->transform = at("mapTransform"), p->diffuse = at("diffuse"), p->emissive = at("emissive"), p->opacity = at("opacity"),
+  p->roughness = at("roughness"), p->metalness = at("metalness");
+  p->clearcoat = at("clearcoat"), p->clearcoatRoughness = at("clearcoatRoughness"), p->alphaTest = at("alphaTest"), p->receives = at("receives"), p->map = at("map"),
+  p->bones = at("bones");
   glUseProgram(p->id);
   glUniform1i(p->map, 0);
   const char* const fixed[] = {"shadowMap0", "shadowMap1", "shadowMap2", "envMap"};
@@ -269,11 +324,11 @@ static std::shared_ptr<Program> compile(const Material& m, bool instanced, bool 
 
 // ---- The current state, so nothing is set twice --------------------------------
 static GLuint nowProgram = 0, nowArray = 0;
-static int nowSide = -1, nowBlend = -1, nowWrite = -1, nowTest = -1;
+static int nowSide = -1, nowBlend = -1, nowWrite = -1, nowTest = -1, nowMirrored = -1;
 static void toggle(GLenum what, bool on) { on ? glEnable(what) : glDisable(what); }
 static void forget() {
   nowProgram = nowArray = 0;
-  nowSide = nowBlend = nowWrite = nowTest = -1;
+  nowSide = nowBlend = nowWrite = nowTest = nowMirrored = -1;
 }
 static void setState(int side, int blend, bool write, bool test) {
   if (side != nowSide) {
@@ -283,8 +338,10 @@ static void setState(int side, int blend, bool write, bool test) {
   }
   if (blend != nowBlend) {
     toggle(GL_BLEND, blend >= 0);
-    if (blend == NormalBlending) glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-    else if (blend == AdditiveBlending) glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ONE, GL_ONE);
+    if (blend == NormalBlending)
+      glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    else if (blend == AdditiveBlending)
+      glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ONE, GL_ONE);
     nowBlend = blend;
   }
   if (int(write) != nowWrite) glDepthMask(write), nowWrite = write;
@@ -381,7 +438,8 @@ static void bind(Node& o) {
 
 // ---- Drawing ---------------------------------------------------------------------
 struct FrameData {
-  float projection[16], view[16], shadow[3][16], look[3][4], eye[4], sunColor[4], sunView[4], sky[4], ground[4], fog[4], lampAt[8][4], lampColor[8][4], lampWay[8][4], lampEdge[8][4], env[4];
+  float projection[16], view[16], shadow[3][16], look[3][4], eye[4], sunColor[4], sunView[4], sky[4], ground[4], fog[4], lampAt[8][4], lampColor[8][4], lampWay[8][4],
+      lampEdge[8][4], env[4];
 };
 static GLuint frameBuffer = 0;
 static void put(float* to, const Matrix4& m) {
@@ -421,11 +479,16 @@ static void fill(Scene& s, const Vector3& eye, const Matrix4& view, const Matrix
   glBindBufferBase(GL_UNIFORM_BUFFER, 0, frameBuffer);
 }
 static void setUniform(const Program::Slot& s) {
-  if (auto p = std::get_if<Ref<double>>(&s.value)) glUniform1f(s.at, float((*p)->value));
-  else if (auto q = std::get_if<Ref<Vector2>>(&s.value)) glUniform2f(s.at, float((*q)->value.x), float((*q)->value.y));
-  else if (auto v = std::get_if<Ref<Vector3>>(&s.value)) glUniform3f(s.at, float((*v)->value.x), float((*v)->value.y), float((*v)->value.z));
-  else if (auto w = std::get_if<Ref<Vector4>>(&s.value)) glUniform4f(s.at, float((*w)->value.x), float((*w)->value.y), float((*w)->value.z), float((*w)->value.w));
-  else if (auto c = std::get_if<Ref<Color>>(&s.value)) glUniform3f(s.at, float((*c)->value.r), float((*c)->value.g), float((*c)->value.b));
+  if (auto p = std::get_if<Ref<double>>(&s.value))
+    glUniform1f(s.at, float((*p)->value));
+  else if (auto q = std::get_if<Ref<Vector2>>(&s.value))
+    glUniform2f(s.at, float((*q)->value.x), float((*q)->value.y));
+  else if (auto v = std::get_if<Ref<Vector3>>(&s.value))
+    glUniform3f(s.at, float((*v)->value.x), float((*v)->value.y), float((*v)->value.z));
+  else if (auto w = std::get_if<Ref<Vector4>>(&s.value))
+    glUniform4f(s.at, float((*w)->value.x), float((*w)->value.y), float((*w)->value.z), float((*w)->value.w));
+  else if (auto c = std::get_if<Ref<Color>>(&s.value))
+    glUniform3f(s.at, float((*c)->value.r), float((*c)->value.g), float((*c)->value.b));
   else if (auto m = std::get_if<Ref<Matrix4>>(&s.value)) {
     float f[16];
     put(f, (*m)->value);
@@ -433,16 +496,20 @@ static void setUniform(const Program::Slot& s) {
   } else if (auto t = std::get_if<Ref<Tex>>(&s.value))
     if ((*t)->value) (*t)->value->use(s.unit);
 }
-static const Program& useProgram(Material& m, bool instanced, bool depthOnly) {
-  auto& p = m.programs[depthOnly][instanced];
-  if (!p) p = compile(m, instanced, depthOnly), nowProgram = 0;
+static const Program& useProgram(Material& m, int use, bool depthOnly) {
+  auto& p = m.programs[depthOnly][use];
+  if (!p) p = compile(m, use, depthOnly), nowProgram = 0;
   if (nowProgram != p->id) glUseProgram(nowProgram = p->id);
   if (m.map && p->map >= 0) {
     m.map->use(0);
     glUniform4f(p->transform, float(m.map->repeat.x), float(m.map->repeat.y), float(m.map->offset.x), float(m.map->offset.y));
-  } else glUniform4f(p->transform, 1, 1, 0, 0);
+  } else
+    glUniform4f(p->transform, 1, 1, 0, 0);
   if (p->alphaTest >= 0) glUniform1f(p->alphaTest, float(m.alphaTest));
-  if (depthOnly) return *p;
+  if (depthOnly) {
+    for (auto& s : p->own) setUniform(s);
+    return *p;
+  }
   glUniform3f(p->diffuse, float(m.color.r), float(m.color.g), float(m.color.b));
   if (p->emissive >= 0) {
     const double k = m.emissiveIntensity;
@@ -465,18 +532,38 @@ static void drawItem(const Item& i, const Program& p) {
   check("state");
   Node& o = *i.node;
   float f[16];
-  put(f, o.matrixWorld);
+  put(f, o.skeleton ? Matrix4() : o.matrixWorld);
   glUniformMatrix4fv(p.model, 1, GL_FALSE, f);
+  if (o.skeleton) {
+    Skeleton& s = *o.skeleton;
+    if (s.seen != renderer.frame) {
+      s.seen = renderer.frame;
+      for (size_t b = 0; b < s.bones.size(); b++) {
+        const Matrix4 m = s.bones[b]->matrixWorld * s.inverses[b];
+        for (size_t r = 0; r < 3; r++)
+          for (size_t c = 0; c < 4; c++) s.rows[b * 3 + r][c] = float(m.e[c * 4 + r]);
+      }
+    }
+    glUniform4fv(p.bones, GLsizei(s.bones.size() * 3), s.rows[0]);
+  }
+  // A mirrored part shows its corners the other way round.
+  const double* e = o.matrixWorld.e;
+  const bool mirrored = !o.skeleton && e[0] * (e[5] * e[10] - e[9] * e[6]) - e[4] * (e[1] * e[10] - e[9] * e[2]) + e[8] * (e[1] * e[6] - e[5] * e[2]) < 0;
+  if (int(mirrored) != nowMirrored) glFrontFace(mirrored ? GL_CW : GL_CCW), nowMirrored = mirrored;
   bind(o);
   const GeometryData& g = *o.geometry.data;
   const void* from = reinterpret_cast<const void*>(size_t(i.start) * 4);
-  if (o.instanced) g.index.empty() ? glDrawArraysInstanced(GL_TRIANGLES, i.start, i.count, o.count) : glDrawElementsInstanced(GL_TRIANGLES, i.count, GL_UNSIGNED_INT, from, o.count);
-  else g.index.empty() && o.only.empty() ? glDrawArrays(GL_TRIANGLES, i.start, i.count) : glDrawElements(GL_TRIANGLES, i.count, GL_UNSIGNED_INT, from);
+  const int many = o.instanced ? o.count : o.copies;
+  if (many)
+    g.index.empty() ? glDrawArraysInstanced(GL_TRIANGLES, i.start, i.count, many) : glDrawElementsInstanced(GL_TRIANGLES, i.count, GL_UNSIGNED_INT, from, many);
+  else
+    g.index.empty() && o.only.empty() ? glDrawArrays(GL_TRIANGLES, i.start, i.count) : glDrawElements(GL_TRIANGLES, i.count, GL_UNSIGNED_INT, from);
   check("draw", o.name);
   renderer.draws++;
-  renderer.triangles += i.count / 3 * (o.instanced ? o.count : 1);
+  renderer.triangles += i.count / 3 * std::max(1, many);
 }
-template <class Use> static void walk(Node& o, const Use& use) {
+template <class Use>
+static void walk(Node& o, const Use& use) {
   if (!o.visible) return;
   if (o.geometry && !o.materials.empty() && (!o.instanced || o.count)) use(o);
   for (auto& c : o.children) walk(*c, use);
@@ -484,10 +571,12 @@ template <class Use> static void walk(Node& o, const Use& use) {
 static void split(Node& o, double far, std::vector<Item>& items) {
   const GeometryData& g = *o.geometry.data;
   const int all = !o.only.empty() ? int(o.only.size()) : g.index.empty() ? o.geometry.count() : int(g.index.size());
-  if (o.materials.size() == 1) items.push_back({&o, o.materials[0].get(), 0, all, far});
+  if (o.materials.size() == 1)
+    items.push_back({&o, o.materials[0].get(), 0, all, far});
   else
     for (auto& part : g.groups)
-      if (size_t(part.material) < o.materials.size() && o.materials[size_t(part.material)]) items.push_back({&o, o.materials[size_t(part.material)].get(), part.start, part.count, far});
+      if (size_t(part.material) < o.materials.size() && o.materials[size_t(part.material)])
+        items.push_back({&o, o.materials[size_t(part.material)].get(), part.start, part.count, far});
 }
 void Renderer::start() {
   float most = 0;
@@ -499,6 +588,7 @@ void Renderer::start() {
 void Renderer::prepare(Scene& scene, const Camera& camera) {
   forget();
   scene.root->updateMatrixWorld();
+  frame++;
   if (!scene.shadows) return;
   static std::vector<Item> items;
   for (auto& c : cascades) {
@@ -527,10 +617,10 @@ void Renderer::prepare(Scene& scene, const Camera& camera) {
     for (auto& i : items) {
       const Material& m = *i.material;
       if (m.transparent) continue;
-      if (&m != was || kind != int(i.node->instanced)) {
-        p = &useProgram(*i.material, i.node->instanced, true);
+      if (&m != was || kind != useOf(*i.node)) {
+        p = &useProgram(*i.material, useOf(*i.node), true);
         setState(m.side == FrontSide ? BackSide : m.side == BackSide ? FrontSide : DoubleSide, -1, true, true);
-        was = &m, kind = i.node->instanced;
+        was = &m, kind = useOf(*i.node);
       }
       drawItem(i, *p);
     }
@@ -564,7 +654,8 @@ void Renderer::render(Scene& scene, const Camera& camera, const Target* target, 
     if (a.material != b.material) return a.material->order < b.material->order;
     return a.far < b.far;
   });
-  std::sort(clear.begin(), clear.end(), [](const Item& a, const Item& b) { return a.node->renderOrder != b.node->renderOrder ? a.node->renderOrder < b.node->renderOrder : a.far > b.far; });
+  std::sort(clear.begin(), clear.end(),
+            [](const Item& a, const Item& b) { return a.node->renderOrder != b.node->renderOrder ? a.node->renderOrder < b.node->renderOrder : a.far > b.far; });
   if (target) {
     glBindFramebuffer(GL_FRAMEBUFFER, target->soft ? target->soft : target->fbo);
     glViewport(0, 0, target->width, target->height);
@@ -584,12 +675,14 @@ void Renderer::render(Scene& scene, const Camera& camera, const Target* target, 
     int kind = -1;
     for (auto& i : *list) {
       const Material& m = *i.material;
-      if (&m != was || kind != int(i.node->instanced)) {
-        p = &useProgram(*i.material, i.node->instanced, false);
+      if (&m != was || kind != useOf(*i.node)) {
+        p = &useProgram(*i.material, useOf(*i.node), false);
         setState(m.side, m.transparent ? int(m.blending) : -1, m.depthWrite, m.depthTest);
-        if (m.polygonOffset) glEnable(GL_POLYGON_OFFSET_FILL), glPolygonOffset(float(m.polygonOffset), float(m.polygonOffset * 4));
-        else glDisable(GL_POLYGON_OFFSET_FILL);
-        was = &m, kind = i.node->instanced;
+        if (m.polygonOffset)
+          glEnable(GL_POLYGON_OFFSET_FILL), glPolygonOffset(float(m.polygonOffset), float(m.polygonOffset * 4));
+        else
+          glDisable(GL_POLYGON_OFFSET_FILL);
+        was = &m, kind = useOf(*i.node);
       }
       if (p->receives >= 0) glUniform1f(p->receives, i.node->receiveShadow && scene.shadows);
       drawItem(i, *p);
@@ -605,7 +698,7 @@ void Renderer::pass(const Mat& m, const Target* target, const int* box) {
   glViewport(0, 0, target ? target->width : width, target ? target->height : height);
   setState(DoubleSide, m->transparent ? int(m->blending) : -1, false, false);
   if (box) glEnable(GL_SCISSOR_TEST), glScissor(box[0], box[1], box[2], box[3]);
-  drawItem({triangle.get(), m.get(), 0, 3, 0}, useProgram(*m, false, false));
+  drawItem({triangle.get(), m.get(), 0, 3, 0}, useProgram(*m, plain, false));
   if (box) glDisable(GL_SCISSOR_TEST);
 }
 void Renderer::quad(const Mat& m) {
@@ -613,6 +706,6 @@ void Renderer::quad(const Mat& m) {
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
   glViewport(0, 0, width, height);
   setState(DoubleSide, int(m->blending), false, false);
-  drawItem({square.get(), m.get(), 0, 6, 0}, useProgram(*m, false, false));
+  drawItem({square.get(), m.get(), 0, 6, 0}, useProgram(*m, plain, false));
 }
 }

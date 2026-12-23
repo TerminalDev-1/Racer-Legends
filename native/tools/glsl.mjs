@@ -17,6 +17,7 @@ const files = {
   rain: ["dropVertex", "dropFragment", "splashVertex", "splashFragment"],
   water: ["seaVertex", "seaFragment"],
   wreck: ["crumple", "bendHere", "tornGlass", "tornMetal", "creases", "puffVertex", "puffFragment"],
+  fabric: ["personTools", "personVertexHead", "personVertex", "-", "-", "skinColor", "eyeColor", "hairColor", "hairBump", "clothHead", "clothColor"],
   cinema: ["passVertex", "shrink", "grow", "ray", "settle", "contact", "grade", "gradeVertex", "present"],
 };
 function blocks(text) {

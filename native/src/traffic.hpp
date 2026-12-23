@@ -51,7 +51,8 @@ struct Lead {
   P at;
   double speed, curve;
 };
-void advanceTraffic(std::vector<Car>& cars, double dt, double time, const Body& player, const std::optional<P>& van);
+// `people` are those in the road, the player on foot among them.
+void advanceTraffic(std::vector<Car>& cars, double dt, double time, const Body& player, const std::optional<P>& van, const std::vector<P>& people = {});
 void settle(std::vector<Car>& cars);
 void clearway(std::vector<Car>& cars, const Lead* lead, double dt);
 // The co-driver with a hand on the wheel: the same steering if the road is
@@ -67,8 +68,10 @@ struct Traffic {
   std::vector<Car> cars;
   std::vector<Car*> visible;
   // `units` are the police and whoever else is not part of the traffic.
-  // `hit` is called for somebody who drives into the player.
-  void update(double dt, double time, const Body& player, double day, const std::vector<Car*>& units, const Lead* lead, const std::function<void(Car&)>& hit);
+  // `hit` is called for somebody who drives into the player. The first of the
+  // `people` is the player when they are on foot, and the streets fill up around them.
+  void update(double dt, double time, const Body& player, double day, const std::vector<Car*>& units, const Lead* lead, const std::function<void(Car&)>& hit,
+              const std::vector<P>& people = {}, bool onFoot = false);
   std::vector<Car*> nearby() const;
   std::optional<Sweep> contact(P from, P to, bool lead = false) const;
   static int paintOf(const Car& c);

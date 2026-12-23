@@ -24,6 +24,19 @@ mat4 instanceMatrix;
 uniform mat4 modelMatrix;
 uniform vec4 mapTransform;
 #define modelViewMatrix (viewMatrix*modelMatrix)
+#ifdef USE_SKINNING
+in vec4 skinIndex,skinWeight;
+uniform vec4 bones[36];
+mat4 boneAt(float b){int i=int(b)*3;return transpose(mat4(bones[i],bones[i+1],bones[i+2],vec4(0.,0.,0.,1.)));}
+// Each corner follows up to four joints.
+mat4 carried(){
+ mat4 m=boneAt(skinIndex.x)*skinWeight.x;
+ if(skinWeight.y>0.)m+=boneAt(skinIndex.y)*skinWeight.y;
+ if(skinWeight.z>0.)m+=boneAt(skinIndex.z)*skinWeight.z;
+ if(skinWeight.w>0.)m+=boneAt(skinIndex.w)*skinWeight.w;
+ return m;
+}
+#endif
 )";
 inline constexpr const char* fragmentHead = R"(
 #define varying in
@@ -53,6 +66,10 @@ void main(){
  #include <uv_vertex>
  vec3 objectNormal=normal;
  #include <beginnormal_vertex>
+ #ifdef USE_SKINNING
+ mat4 carry=carried();
+ objectNormal=mat3(carry)*objectNormal;
+ #endif
  vec3 worldNormal=objectNormal;
  #ifdef USE_INSTANCING
  mat3 im=mat3(instanceMatrix);
@@ -65,6 +82,9 @@ void main(){
  vNormal=normalize(mat3(viewMatrix)*worldNormal);
  vec3 transformed=position;
  #include <begin_vertex>
+ #ifdef USE_SKINNING
+ transformed=(carry*vec4(transformed,1.)).xyz;
+ #endif
  vec4 mvPosition=vec4(transformed,1.);
  #include <project_vertex>
  #ifdef USE_INSTANCING
@@ -88,6 +108,10 @@ void main(){
  #endif
  vMapUv=uv*mapTransform.xy+mapTransform.zw;
  vec3 transformed=position;
+ #include <begin_vertex>
+ #ifdef USE_SKINNING
+ transformed=(carried()*vec4(transformed,1.)).xyz;
+ #endif
  vec4 at=vec4(transformed,1.);
  #ifdef USE_INSTANCING
  at=instanceMatrix*at;
@@ -242,6 +266,7 @@ void main(){
   coatDirect+=saturate(dot(coatNormal,way))*light*BRDF_GGX(way,toEye,coatNormal,vec3(.04),material.clearcoatRoughness);
   #endif
   #endif
+  #include <lights_direct>
  }
  vec3 around=mix(groundColor.rgb,skyColor.rgb,.5+.5*normalize((vec4(normal,0.)*viewMatrix).xyz).y);
  #include <lights_fragment_begin>

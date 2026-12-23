@@ -42,12 +42,17 @@ static void read(int argc, char** argv) {
       options.forward = true;
     else if (a == "--turn")
       options.turn = std::atof(next());
+    else if (a == "--cast")
+      while (i + 1 < argc && std::strncmp(argv[i + 1], "--", 2)) options.cast.push_back(next());
+    else if (a == "--pose")
+      options.pose = std::atoi(next());
     else if (a == "--plain")
       options.plain = true;
     else if (a == "--press") { // like 30Q: that key, in that frame
       char* key = nullptr;
       const int frame = int(std::strtol(next(), &key, 10));
       if (*key >= 'A' && *key <= 'Z') options.presses.push_back({frame, Key(int(Key::A) + *key - 'A')});
+      if (*key == '_') options.presses.push_back({frame, Key::Space});
       if (*key == '#') options.presses.push_back({frame, Key(int(Key::D0) + key[1] - '0')});
     } else if (a == "--at")
       for (double& v : options.at) v = std::atof(next());
@@ -89,6 +94,7 @@ static void build() {
     loadingScreen(std::string("Building ") + world->city);
     platform::swap(false);
   }
+  startWardrobe();
   startCareer();
   startHouses();
   startModels();

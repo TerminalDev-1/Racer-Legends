@@ -75,7 +75,7 @@ static void rejoin(Car& c, double dt) {
   c.z += c.stray->z * t;
   c.yaw += c.stray->yaw * t;
 }
-void advanceTraffic(std::vector<Car>& cars, double dt, double time, const Body& player, const std::optional<P>& van) {
+void advanceTraffic(std::vector<Car>& cars, double dt, double time, const Body& player, const std::optional<P>& van, const std::vector<P>& people) {
   static std::map<double, std::vector<Car*>> lanes;
   for (auto& [key, list] : lanes) list.clear();
   for (auto& c : cars) lanes[c.vertical ? c.lane : c.lane + 5000].push_back(&c);
@@ -109,7 +109,11 @@ void advanceTraffic(std::vector<Car>& cars, double dt, double time, const Body& 
       c.yaw = std::atan2(-dir, edge.at(s) - edge.at(s + dir));
       rejoin(c, dt);
       double gap = 100;
-      if ((player.x - s) * dir > 0 && std::abs(player.z - edge.at(player.x) - lane) < 2.3) gap = std::min(gap, (player.x - s) * dir - 6);
+      auto behind = [&](double x, double z) {
+        if ((x - s) * dir > 0 && std::abs(z - edge.at(x) - lane) < 2.3) gap = std::min(gap, (x - s) * dir - 6);
+      };
+      behind(player.x, player.z);
+      for (const P& p : people) behind(p.x, p.z);
       for (const Car* other : ahead) {
         if (other->edge != &edge || other->dir != dir) continue;
         const double far = (other->s - s) * dir;
@@ -150,8 +154,12 @@ void advanceTraffic(std::vector<Car>& cars, double dt, double time, const Body& 
     const bool red = reserved || giveWay || (sign && !c.waved) || (!c.waved && light == Light::red);
     double gap = red && until > 10 && until < 55 ? until - 11.5 : 99;
     if (sign && !reserved && !giveWay && until < 13 && until > 10 && c.speed < 0.6 && light == Light::green) c.waved = true;
-    const double me = ((vertical ? player.z : player.x) - s) * dir;
-    if (me > 0 && std::abs((vertical ? player.x : player.z) - lane) < 2.2) gap = std::min(gap, me - 5.1);
+    auto behind = [&](double x, double z, double room) {
+      const double far = ((vertical ? z : x) - s) * dir;
+      if (far > 0 && std::abs((vertical ? x : z) - lane) < 2.2) gap = std::min(gap, far - room);
+    };
+    behind(player.x, player.z, 5.1);
+    for (const P& p : people) behind(p.x, p.z, 3.2);
     for (const Car* other : ahead) {
       if (other == &c || other->vertical != vertical || other->lane != lane || other->edge) continue;
       const double far = (other->s - s) * dir;
@@ -376,9 +384,11 @@ void Traffic::lights(P pos, double time) {
         }
       }
 }
-void Traffic::update(double dt, double time, const Body& player, double day, const std::vector<Car*>& units, const Lead* lead, const std::function<void(Car&)>& hit) {
+void Traffic::update(double dt, double time, const Body& player, double day, const std::vector<Car*>& units, const Lead* lead, const std::function<void(Car&)>& hit,
+                     const std::vector<P>& people, bool onFoot) {
   settle(cars);
-  advanceTraffic(cars, dt, time, player, lead ? std::optional(lead->at) : std::nullopt);
+  advanceTraffic(cars, dt, time, player, lead ? std::optional(lead->at) : std::nullopt, people);
+  const P me = onFoot ? people[0] : P{player.x, player.z, player.yaw};
   // Nobody is in the way of a police car in pursuit.
   clearway(cars, lead, dt);
   visible.clear();
@@ -386,7 +396,7 @@ void Traffic::update(double dt, double time, const Body& player, double day, con
   std::vector<const Body*> occupied(units.begin(), units.end());
   if (!lead) occupied.push_back(&player);
   for (auto& c : cars) {
-    if (std::hypot(c.x - player.x, c.z - player.z) >= 205) {
+    if (std::hypot(c.x - me.x, c.z - me.z) >= 205) {
       // Out of sight it gets towed away and comes back fixed.
       if (c.dent || c.empty) {
         c.dent.reset(), c.motion.reset(), c.stray.reset();
@@ -413,10 +423,10 @@ void Traffic::update(double dt, double time, const Body& player, double day, con
     visible.push_back(&c);
   }
   for (Car* c : units)
-    if (std::hypot(c->x - player.x, c->z - player.z) < 220) visible.push_back(c);
+    if (std::hypot(c->x - me.x, c->z - me.z) < 220) visible.push_back(c);
 
   for (auto& m : meshes) m->count = 0;
-  lights({player.x, player.z}, time);
+  lights(me, time);
   for (Car* car : visible) {
     Car& c = *car;
     const Look& look = looks.at(kindOf(c));

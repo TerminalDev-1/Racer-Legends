@@ -10,14 +10,19 @@
 
 namespace T {
 // A number, colour or picture that shaders and game code share.
-template <class X> struct Value {
+template <class X>
+struct Value {
   X value;
 };
-template <class X> using Ref = std::shared_ptr<Value<X>>;
-template <class X> Ref<X> ref(X v) { return std::make_shared<Value<X>>(Value<X>{std::move(v)}); }
+template <class X>
+using Ref = std::shared_ptr<Value<X>>;
+template <class X>
+Ref<X> ref(X v) {
+  return std::make_shared<Value<X>>(Value<X>{std::move(v)});
+}
 
 struct Texture {
-  enum Format { rgba, srgb, red, half, half3, depth };
+  enum Format { rgba, srgb, red, half, half3, floats, depth };
   int width = 0, height = 0, layers = 1;
   Format format = rgba;
   std::vector<uint8_t> pixels; // bytes, or half floats
@@ -25,8 +30,8 @@ struct Texture {
   double anisotropy = 1;
   Vector2 repeat{1, 1}, offset;
   unsigned id = 0;
-  bool dirty = true;
-  void use(int unit); // uploads first, when it has to
+  bool dirty = true, changing = false; // changing: written again and again, so the data stays
+  void use(int unit);                  // uploads first, when it has to
   ~Texture();
 };
 using Tex = std::shared_ptr<Texture>;
@@ -97,8 +102,8 @@ struct Material {
   std::string vertexShader, fragmentShader; // of a shader material
   Uniforms uniforms;
   std::function<void(Shader&)> onBeforeCompile;
-  // The leaves that sway also have to sway in the shadow map.
-  std::shared_ptr<Program> programs[2][2];
+  std::function<void(Shader&)> onBeforeShadow; // the same for the shadow maps
+  std::shared_ptr<Program> programs[2][3];
   int order = 0; // keeps equal materials together
 };
 using Mat = std::shared_ptr<Material>;
@@ -111,6 +116,14 @@ Mat ShaderMaterial(const std::string& vertex, const std::string& fragment, Unifo
 
 struct Node;
 using Object3D = std::shared_ptr<Node>;
+// The joints that a soft shape hangs on, twelve at most.
+struct Skeleton {
+  std::vector<Node*> bones;
+  std::vector<Matrix4> inverses; // of where they were while the shape was made
+  Sphere reach;                  // around the whole body, seen from the shape
+  float rows[36][4];
+  int seen = -1;
+};
 struct Node : std::enable_shared_from_this<Node> {
   std::string name;
   Vector3 position, scale{1, 1, 1};
@@ -147,6 +160,14 @@ struct Node : std::enable_shared_from_this<Node> {
   const Mat& material() const { return materials[0]; }
   // The sphere around everything it draws, in the world.
   Sphere around();
+  std::shared_ptr<Skeleton> skeleton;
+  int copies = 0; // drawn this many times, each placed by the shader itself
+  // Works out where this is now, and first whatever it is fixed to.
+  Matrix4& updateWorldMatrix();
+  Vector3 localToWorld(const Vector3& p) const { return p.clone().applyMatrix4(matrixWorld); }
+  Vector3 worldToLocal(const Vector3& p) const { return p.clone().applyMatrix4(Matrix4(matrixWorld).invert()); }
+  Quaternion facing() const { return turned ? quaternion : Quaternion().setFromEuler(rotation); }
+  void face(const Quaternion& q) { quaternion = q, turned = true; }
   unsigned buffer = 0, array = 0;
   ~Node();
 
@@ -181,7 +202,7 @@ struct Scene {
   Color fogColor{0, 0, 0};
   double fogDensity = 0;
   bool foggy = false; // fills the picture with fog where there is nothing, instead of black
-  Color sky, ground; // light from above and from below
+  Color sky, ground;  // light from above and from below
   double ambient = 1;
   Color sunColor;
   double sunIntensity = 0;
@@ -201,7 +222,7 @@ struct Cascade {
   bool needsUpdate = true;
 };
 struct Renderer {
-  int draws = 0, programs = 0;
+  int draws = 0, programs = 0, frame = 0;
   long long triangles = 0;
   double exposure = 1.12;
   Cascade cascades[3];

@@ -5,6 +5,7 @@
 #include "../src/citychase.hpp"
 #include "../src/world.hpp"
 #include "../src/career.hpp"
+#include "../src/crowd.hpp"
 #include <cstdio>
 #include <cstring>
 
@@ -297,13 +298,59 @@ static void duty() {
   check(!Beat::judge(innocent, "arrest").right && !Beat::judge(innocent, "ticket").right && Beat::judge(innocent, "warn").right, "innocent people cannot be punished");
   s.sane();
 }
+// Somebody on foot, and everybody they meet.
+static void people() {
+  const auto anywhere = [](double, double) { return true; };
+  Walker w(0, 0, 0);
+  w.start({.count = 10});
+  Walker::Event event{};
+  for (int i = 0; i < 600 && event == Walker::Event::none; i++) event = w.update(1 / 60., anywhere);
+  check(event == Walker::Event::standing && std::abs(w.z + 7.4) < 0.05 && std::abs(w.x) < 1e-9, "ten steps are 7.4 m: " + std::to_string(-w.z));
+  check(w.jump() && !w.jump(), "nobody jumps in the air");
+  double top = 0, t = 0;
+  while (!w.fallen(1 / 120.) && t < 3) top = std::max(top, w.air), t += 1 / 120.;
+  check(top > 0.5 && top < 0.6 && t > 0.5 && t < 0.7, "a jump is " + std::to_string(int(top * 100)) + " cm high");
+  w = Walker(0, 0, 0);
+  w.start({});
+  for (int i = 0; i < 300; i++) event = w.update(1 / 60., [](double, double z) { return z > -3; });
+  check(w.z > -3 && !w.remaining, "a wall stops them");
+  int missing = 0, parts = 0;
+  for (auto& who : passers)
+    for (int level = 0; level < 4; level++) parts++, missing += shape("head-" + who.face, level).count() == 0 || shape("hair-" + who.face + "-" + who.hair, level).count() == 0;
+  check(!missing && passers.size() > 20, std::to_string(passers.size()) + " passers-by have a head, " + std::to_string(missing) + " of " + std::to_string(parts) + " missing");
+  // A minute of a busy street.
+  T::Scene scene;
+  Crowd crowd(scene.root);
+  Person me;
+  me.x = 105, me.z = 52;
+  const T::Vector3 eye{105, 2, 55};
+  size_t full = 0, met = 0;
+  double fastest = 0;
+  std::map<int, P> before;
+  for (double s = 0; s < 60; s += 1 / 15.) {
+    crowd.update(eye, s, &me, 1);
+    std::map<int, P> after;
+    for (auto& [id, actor] : crowd.cast) {
+      const P at = actor->walker.at();
+      after[id] = at;
+      if (auto it = before.find(id); it != before.end()) fastest = std::max(fastest, std::hypot(at.x - it->second.x, at.z - it->second.z) * 15);
+    }
+    before = after;
+    full = std::max(full, crowd.cast.size());
+    if (const auto p = crowd.nearest(me.x, me.z, 2.5); p && !met) met = 1, crowd.talk(*p, me.at(), 5);
+  }
+  check(full > 0 && full <= 14, "at most 14 people in full detail: " + std::to_string(full));
+  check(fastest < 12, "nobody jumps from place to place, at most " + std::to_string(fastest) + " m/s");
+}
 int main(int argc, char** argv) {
   for (int i = 0; i < 4; i++) {
     if (argc > 1 && std::strcmp(argv[1], worlds[i].key)) continue;
     std::printf("== %s\n", worlds[i].city);
     startWorld(Region(i));
+    startWardrobe();
     startCareer();
     startModels();
+    people();
     civilian();
     crook();
     chase();

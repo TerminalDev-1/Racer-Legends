@@ -26,7 +26,8 @@ struct Situation {
   std::optional<Desk> desk;                              // somebody has been pulled over
   std::vector<std::pair<std::string, std::string>> keys; // help: a key and what it does
   bool paused = false;
-  double black = 0; // how dark it is, and what it says in the dark
+  bool walking = false, still = false; // on foot, and not going anywhere
+  double black = 0;                    // how dark it is, and what it says in the dark
   std::string night;
 };
 struct Hud {

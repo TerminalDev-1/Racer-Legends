@@ -56,6 +56,8 @@ struct Patrol {
   bool rammed(Car* c, double closing);
   bool custody() const { return stage == Stage::ride || stage == Stage::free; }
   bool chasing() const { return phase == Phase::chase && !units.empty(); }
+  // Where cars hit each other, while anybody still cares.
+  std::optional<P> crashSite() const { return wreck ? std::optional(wreck->at) : std::nullopt; }
   std::vector<Car*> streetCars() const;
   std::string instruction() const;
   // The first parked radar car that sees the player leaves its post.

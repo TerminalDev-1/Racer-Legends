@@ -81,46 +81,47 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
   chart.draw(me, seconds, nav, marks, "", gap);
 
   const double x = screen.w - gap - d, y = screen.h - gap + 4 - d;
-  ring.w = ring.h = d;
-  ring.draw(std::to_string(d), [&](Canvas& c) { face(c, d); });
-  ring.show(x, y);
-  needle.w = d * 0.028, needle.h = d * 0.425;
-  needle.draw(std::to_string(d), [&](Canvas& c) {
-    const double w = needle.w, h = needle.h;
-    c.s.shadow = "#0b121659";
-    c.s.shadowBlur = 3;
-    c.s.shadowX = 2, c.s.shadowY = 3;
-    Paint red = Canvas::createLinearGradient(0, 0, w, 0);
-    for (auto [at, color] : {std::pair{0., "#ff5b4d"}, {0.5, "#ff5b4d"}, {0.5, "#b9170d"}, {1., "#b9170d"}}) red.addColorStop(at, color);
-    c.fillStyle = red;
-    c.beginPath();
-    c.moveTo(0, h);
-    c.lineTo(0, h * 0.12);
-    c.quadraticCurveTo(0, 0, w / 2, 0);
-    c.quadraticCurveTo(w, 0, w, h * 0.12);
-    c.lineTo(w, h);
-    c.closePath();
-    c.fill();
-  });
-  needle.show(x + d * 0.486, y + d * 0.075, 1, (-135 + dial.level * 270) * PI / 180, needle.w / 2, needle.h);
-  cap.w = cap.h = d * 0.6;
-  cap.draw(std::to_string(d) + dial.action + "|" + std::to_string(dial.number) + dial.unit, [&](Canvas& c) {
-    const double w = cap.w, u = d / 100;
-    box(c, 0, 0, w, w, w / 2, vertical(0, w, {{0, "#ffffff"}, {0.55, "#eff3f4"}, {1, "#d9e0e3"}}),
-        {{false, 0, 5, 8, 0, "#0b121666"}, {false, 0, 2, 0, 0, "#aab5bb"}, {true, 0, 0, 0, 1, "#ffffff"}, {true, 0, 2, 0, 0, "#ffffff"}});
-    auto text = [&](const std::string& s, const std::string& font, double at, const char* color) {
-      c.font = font;
-      c.fillStyle = color;
-      c.textAlign = "center";
-      c.fillText(s, w / 2, (at - 20) * u);
-    };
-    const auto size = [&](double n) { return T::fixed(n * u) + "px "; };
-    text(dial.action, "600 " + size(8.4) + "Barlow", 34.6, INK2);
-    text(std::to_string(dial.number), "800 " + size(33) + "\"Barlow Condensed\"", 63.8, INK);
-    text(dial.unit, "700 " + size(8.4) + "Barlow", 72.7, INK);
-  });
-  cap.show(x + d * 0.2, y + d * 0.2);
-
+  if (!now.still) {
+    ring.w = ring.h = d;
+    ring.draw(std::to_string(d), [&](Canvas& c) { face(c, d); });
+    ring.show(x, y);
+    needle.w = d * 0.028, needle.h = d * 0.425;
+    needle.draw(std::to_string(d), [&](Canvas& c) {
+      const double w = needle.w, h = needle.h;
+      c.s.shadow = "#0b121659";
+      c.s.shadowBlur = 3;
+      c.s.shadowX = 2, c.s.shadowY = 3;
+      Paint red = Canvas::createLinearGradient(0, 0, w, 0);
+      for (auto [at, color] : {std::pair{0., "#ff5b4d"}, {0.5, "#ff5b4d"}, {0.5, "#b9170d"}, {1., "#b9170d"}}) red.addColorStop(at, color);
+      c.fillStyle = red;
+      c.beginPath();
+      c.moveTo(0, h);
+      c.lineTo(0, h * 0.12);
+      c.quadraticCurveTo(0, 0, w / 2, 0);
+      c.quadraticCurveTo(w, 0, w, h * 0.12);
+      c.lineTo(w, h);
+      c.closePath();
+      c.fill();
+    });
+    needle.show(x + d * 0.486, y + d * 0.075, 1, (-135 + dial.level * 270) * PI / 180, needle.w / 2, needle.h);
+    cap.w = cap.h = d * 0.6;
+    cap.draw(std::to_string(d) + dial.action + "|" + std::to_string(dial.number) + dial.unit, [&](Canvas& c) {
+      const double w = cap.w, u = d / 100;
+      box(c, 0, 0, w, w, w / 2, vertical(0, w, {{0, "#ffffff"}, {0.55, "#eff3f4"}, {1, "#d9e0e3"}}),
+          {{false, 0, 5, 8, 0, "#0b121666"}, {false, 0, 2, 0, 0, "#aab5bb"}, {true, 0, 0, 0, 1, "#ffffff"}, {true, 0, 2, 0, 0, "#ffffff"}});
+      auto text = [&](const std::string& s, const std::string& font, double at, const char* color) {
+        c.font = font;
+        c.fillStyle = color;
+        c.textAlign = "center";
+        c.fillText(s, w / 2, (at - 20) * u);
+      };
+      const auto size = [&](double n) { return T::fixed(n * u) + "px "; };
+      text(dial.action, "600 " + size(8.4) + "Barlow", 34.6, INK2);
+      text(std::to_string(dial.number), "800 " + size(33) + "\"Barlow Condensed\"", 63.8, INK);
+      text(dial.unit, "700 " + size(8.4) + "Barlow", 72.7, INK);
+    });
+    cap.show(x + d * 0.2, y + d * 0.2);
+  }
   if (limit > 0 && limit <= 100) {
     const bool over = !now.relaxed && dial.number > limit, round = region != Region::us;
     sign.draw(std::to_string(int(limit)) + (over ? "!" : ""), [&](Canvas& c) {
@@ -139,7 +140,7 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
     });
     sign.show(x - 13 - 64, screen.h - gap + 4 - 9 - 64);
   }
-  double side = x - 13 - (limit > 0 && limit <= 100 ? 77 : 0);
+  double side = (now.still ? x + d : x - 13) - (limit > 0 && limit <= 100 ? 77 : 0);
   // What the next junction wants.
   if (now.ahead != RoadRules::Sign::none) {
     const bool stop = now.ahead == RoadRules::Sign::stop;
@@ -189,7 +190,7 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
     side -= lights.w + 13;
   }
 
-  if (damage.condition() < 100) {
+  if (damage.condition() < 100 && !now.walking) {
     const auto zones = damage.zones();
     std::string key;
     for (auto& [name, bad] : zones) key += std::to_string(int(bad * 100)) + " ";

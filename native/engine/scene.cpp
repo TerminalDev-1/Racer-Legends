@@ -59,7 +59,8 @@ static Mat make(Material::Kind kind, const Material::Look& l) {
   auto m = std::make_shared<Material>();
   m->kind = kind;
   m->color = l.color, m->map = l.map, m->metalness = l.metalness, m->roughness = l.roughness, m->clearcoat = l.clearcoat, m->clearcoatRoughness = l.clearcoatRoughness;
-  m->emissive = l.emissive, m->emissiveIntensity = l.emissiveIntensity, m->envMapIntensity = l.envMapIntensity, m->opacity = l.opacity, m->alphaTest = l.alphaTest, m->side = l.side, m->transparent = l.transparent, m->depthWrite = l.depthWrite, m->depthTest = l.depthTest;
+  m->emissive = l.emissive, m->emissiveIntensity = l.emissiveIntensity, m->envMapIntensity = l.envMapIntensity, m->opacity = l.opacity, m->alphaTest = l.alphaTest,
+  m->side = l.side, m->transparent = l.transparent, m->depthWrite = l.depthWrite, m->depthTest = l.depthTest;
   m->fog = l.fog, m->vertexColors = l.vertexColors, m->flat = l.flat, m->blending = l.blending, m->polygonOffset = l.polygonOffset;
   m->order = made++;
   return m;
@@ -133,12 +134,13 @@ void Node::updateMatrixWorld() {
   for (auto& c : children)
     if (c->visible || !c->placed) c->updateMatrixWorld();
 }
+Matrix4& Node::updateWorldMatrix() { return matrixWorld = parent ? parent->updateWorldMatrix() * local() : local(); }
 void Node::traverse(const std::function<void(Node&)>& each) {
   each(*this);
   for (auto& c : children) c->traverse(each);
 }
 Sphere Node::around() {
-  Sphere s = geometry.bounds();
+  Sphere s = skeleton ? skeleton->reach : geometry.bounds();
   if (instanced) {
     if (instancesDirty || spread.radius == 0) {
       Vector3 lo{INF, INF, INF}, hi{-INF, -INF, -INF};
