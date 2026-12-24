@@ -366,8 +366,10 @@ Traffic::Traffic(T::Scene& scene) : cars(fleet()) {
       dark.push_back(boxAt(0.2, 0.12, 0.09, s * (spec.w + 0.06), spec.mirror, spec.cabin[0][0] + 0.52));
     }
     if (police) util::append(dark, kit.dark);
+    const T::Geometry shell = merge({lower(spec), cabin.panels});
     looks[name] = {&spec,
-                   copies(scene, merge({lower(spec), cabin.panels}), police ? livery : paint, 90, true, true),
+                   shell,
+                   copies(scene, shell.clone(), police ? livery : paint, 90, true, true),
                    copies(scene, cabin.glass, glass, 90, true, true),
                    copies(scene, merge(dark), skirt, 90, true, false),
                    {},

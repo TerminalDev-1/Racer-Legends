@@ -12,7 +12,8 @@ struct Mark {
 struct Chart {
   explicit Chart(const char* tint) : tint(tint) {}
   // Draws the panel in the bottom left corner, `gap` away from both sides.
-  void draw(P me, double now, const Route* nav, const std::vector<Mark>& marks, const std::string& room, double gap);
+  void draw(P me, double now, const Route* nav, const std::vector<Mark>& marks, const std::string& room, double gap, bool map = true);
+  std::pair<double, double> size() const { return {panel.w, panel.h}; }
 
 private:
   const char* tint;

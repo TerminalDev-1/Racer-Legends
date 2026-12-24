@@ -38,7 +38,7 @@ void Game::read() {
 // Where the helicopter looks, and what it sees.
 void Game::chased() {
   const std::string car = std::string("Police chase through ") + world->city;
-  if (beat && beat->pursuit()) return news.follow(car, "car");
+  if (duty && duty->beat.pursuit(200)) return news.follow(car, "car");
   if (shop || police->custody() || shown() || police->units.empty() || police->phase != Patrol::Phase::chase) return news.follow("");
   walker ? news.follow(std::string("Suspect on the run in ") + world->city, "foot") : news.follow(car, "car");
 }

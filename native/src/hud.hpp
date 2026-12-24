@@ -2,6 +2,7 @@
 // Everything on the screen while you play, as hud.css lays it out.
 #include "chart.hpp"
 #include "damage.hpp"
+#include "movement.hpp"
 #include "rules.hpp"
 
 // What the life being played wants to show, apart from the driving itself.
@@ -16,17 +17,16 @@ struct Situation {
   bool quiet = false;        // something is there to be read
   std::string banner, clock; // City Chase, with stars in between
   int heat = 0;              // stars that are lit, 0 for no stars at all
-  struct Target {
-    std::string what, where;
-    double turn = 0, push = 0; // where to look for them, and how close they are to giving up
-    bool red = false, siren = false;
-  };
-  std::optional<Target> target; // for the police
+  struct {
+    bool ara = false, texts = false, live = false, muted = false; // what the buttons at the top right have to say
+  } bar;
+  bool mapless = false; // the police have a bigger map elsewhere
+  double aside = 0;     // and this is how wide it is
   struct Desk {
     std::string name, says, facts;
     std::vector<std::string> options;
   };
-  std::optional<Desk> desk;                              // somebody has been pulled over
+  std::optional<Desk> desk;                              // somebody wants something
   std::vector<std::pair<std::string, std::string>> keys; // help: a key and what it does
   bool paused = false;
   bool walking = false, still = false; // on foot, and not going anywhere
@@ -90,11 +90,17 @@ struct Hud {
   int press(double x, double y) const;
   // Any other button: F, X, O for the way out, t to go to court, and x, g and c
   // on a card, to close it, to go ahead, and for a colour.
+  // The buttons at the top right are of kind b, with the key that does the same.
   struct Hit {
     char kind;
     int index;
   };
   std::optional<Hit> hit(double x, double y) const;
+  double under() const { return pushed ? lane.top + pushed : 0; } // what the police say at the top ends here
+  // What is taken by the money, the dial with the signs, and the street.
+  struct Rest {
+    double left = 0, top = 0, right = 0, bottom = 0;
+  } money, meter, street;
 
 private:
   Chart chart;
@@ -103,7 +109,7 @@ private:
   Piece bar{1, 1, 0}, skip{90, 24, 4}, pain{240, 135, 0};
   Piece caption{400, 80}, ears{212, 70}, loud{212, 10, 0};
   Piece ring{200, 200}, needle{8, 90, 8}, cap{140, 140, 14}, sign{64, 64, 24}, lights{64, 70, 24}, wear{52, 89, 30}, purse{200, 60}, notice{400, 40, 30};
-  Piece banner{400, 50}, alert{400, 44}, target{250, 150}, desk{520, 200}, help{600, 40, 20}, red{64, 1, 0}, blue{64, 1, 0}, black{1, 1, 0}, night{600, 84, 10}, pause{300, 90};
+  Piece banner{400, 50}, alert{400, 44}, desk{520, 200}, help{600, 40, 20}, red{64, 1, 0}, blue{64, 1, 0}, black{1, 1, 0}, night{600, 84, 10}, pause{300, 90};
   std::string message, last;
   double left = 0, shown = 0, seconds = 0;
   struct Spot {
@@ -115,7 +121,16 @@ private:
   Piece prompt{400, 47}, second{400, 47}, date{300, 40}, letter{340, 120}, way{118, 39}, offer{390, 300}, close{36, 36};
   double over(const Situation& now) const { return now.over > 0 ? now.over : now.banner.empty() ? 0 : banner.h + 14; }
   void counter(double gap, const Situation& now);
-  void speech(double top, double left, double right, const Situation& now);
+  void speech(double top, const Situation& now);
+  Piece tools{300, 57};
+  double toolbar(double gap, const Situation& now); // how wide it is
+  double pushed = 0;                                // what stands in the way of a text
+  // Where messages at the top go: between the money and the buttons, or under
+  // them in a window that is too narrow for that.
+  struct Lane {
+    double left = 0, right = 0, top = 0, middle = 0;
+    double at(double w) const { return std::max(left, std::min(right - w, middle - w / 2)); }
+  } lane;
   double taken = 0; // how wide the money slab is
   std::string sender, words;
   double reading = 0, arrived = 0;

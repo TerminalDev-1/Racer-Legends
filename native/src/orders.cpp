@@ -373,7 +373,7 @@ Ara::Hands Game::hands() {
     s.at = here();
     s.walking = walker.has_value();
     s.paused = paused || cab || (shop && shop->style >= HIDEOUT); // no job offers on the run
-    s.calm = police->units.empty() && !police->scene && !(beat && (beat->talking() || beat->urgent())) && !motion && !away;
+    s.calm = police->units.empty() && !police->scene && !(duty && (duty->dealing() || duty->beat.urgent())) && !motion && !away;
     s.mph = int(util::round(mph()));
     s.hour = sky.climate.hour;
     s.sky = sky.climate.label;
@@ -402,9 +402,9 @@ Phone::Hands Game::buttons() {
   h.scores = [this] { return scores(); };
   h.duty = [this] {
     std::vector<Phone::Row> list;
-    for (auto& c : beat->cars)
-      if (!c->done)
-        list.push_back({Beat::label(*c), std::to_string(int(util::round(c->range / 10)) * 10) + " m", "Go", [this, c] { beat->pick(c), phone->hide(); }, c == beat->target()});
+    for (auto& c : duty->beat.suspects())
+      list.push_back(
+          {Beat::label(*c), std::to_string(int(util::round(c->range / 10)) * 10) + " m", "Go", [this, c] { duty->beat.pick(c), phone->hide(); }, c == duty->beat.target()});
     return list;
   };
   return h;

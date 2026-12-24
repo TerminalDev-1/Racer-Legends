@@ -27,6 +27,7 @@ struct Shift {
   P me{120 + laneSign * 2.2, 60, 0};
   Route plan;
   std::optional<Walker> walker;
+  std::optional<Person> officer; // the player, out of the police car
   std::string next;
   int nights = 0;
   double pause = 0;
@@ -71,7 +72,13 @@ struct Shift {
     police = std::make_unique<Patrol>(ledger, s);
     police->lenient = onDuty;
     if (cityChase) run = std::make_unique<CityChase>(*police);
-    if (onDuty) beat = std::make_unique<Beat>(ledger, [this] { return traffic.nearby(); });
+    if (onDuty) {
+      Beat::Setup b;
+      b.walk = [this](Person& who, std::optional<Way>& way, P to, double dt, double pace) { return police->walk(who, way, to, dt, pace); };
+      b.traffic = [this] { return traffic.nearby(); };
+      b.emit = [this](const std::string& what, const SuspectRef&) { events.push_back(what); };
+      beat = std::make_unique<Beat>(ledger, b);
+    }
     loop();
   }
   // Round and round the blocks in the middle of town.
@@ -113,7 +120,7 @@ struct Shift {
     if (now == "court") police->sentenced({2, 60});
     if (now == "jail") nights = police->scene->nights, police->sleepIn();
     if (!police->custody() && walker) walker.reset();
-    if (beat) beat->update(dt, body(), mph(), time);
+    if (beat) beat->update(dt, body(), mph(), time, officer ? &*officer : nullptr);
     auto units = police->streetCars();
     if (beat)
       for (auto& c : beat->cars) units.push_back(c.get());
@@ -272,12 +279,49 @@ static void duty() {
         [&] {
           if (done()) return true;
           // Right behind them, wherever they go.
-          const P p = beside(c->at(), -c->offset * 0, 11);
+          const P p = beside(c->at(), 0, 11);
           s.me = {p.x, p.z, c->yaw};
           s.kmh = c->kmh;
           return false;
         },
         false);
+  };
+  // Straight to the goal, which is enough for somebody who sees it.
+  auto go = [&](P to, double pace) {
+    const double left = distance(s.officer->at(), to), step = std::min(left, pace / 30);
+    if (left < 0.22) return;
+    s.officer->yaw = std::atan2(s.officer->x - to.x, s.officer->z - to.z);
+    s.officer->x += (to.x - s.officer->x) / left * step, s.officer->z += (to.z - s.officer->z) / left * step;
+  };
+  // Runs after whoever ran away, and brings them back to the car.
+  auto run = [&] {
+    double took = 0;
+    s.until(
+        40,
+        [&] {
+          if (!s.beat->runner || s.beat->canCuff(&*s.officer)) return true;
+          go(s.beat->runner->at(), 5.96);
+          took += 1 / 30.;
+          return false;
+        },
+        false);
+    if (!s.beat->runner) return check(false, "nobody gets away on foot from somebody who sprints");
+    const double far = distance(s.beat->runner->at(), s.me);
+    check(took < 30 && s.beat->cuff(&*s.officer), "a sprint of " + T::fixed(took, 1) + " s ends in handcuffs, " + std::to_string(int(far)) + " m from the car");
+  };
+  auto bring = [&] {
+    const double cash = s.ledger.cash;
+    const int arrests = s.ledger.duty.arrests;
+    const P door = beside(s.me, -laneSign * 2.4, 0);
+    const bool there = s.until(
+        120,
+        [&] {
+          if (s.beat->canLoad(&*s.officer)) return true;
+          go(door, 3);
+          return false;
+        },
+        false);
+    check(there && s.beat->load() && s.ledger.cash == cash + 150 && s.ledger.duty.arrests == arrests + 1 && !s.beat->runner, "the prisoner goes in the back of the car, for 150");
   };
   int seen[3] = {};
   double before = s.ledger.cash;
@@ -296,26 +340,89 @@ static void duty() {
     const bool stopped = tail(c, 60, [&] { return c->state == Suspect::State::stopped; });
     s.kmh = 0;
     s.beat->siren = false;
-    s.step(1 / 30., false);
-    const bool talks = s.beat->talking() == c.get();
-    const std::string label = Beat::label(*c), facts = talks ? s.beat->check() : "";
-    // The right decision for everybody.
-    const char* pick = c->kind == "wanted" || c->fled ? "arrest" : c->over >= 20 ? "court" : "ticket";
-    const Verdict v = Beat::judge(*c, pick);
-    if (talks) s.beat->decide(pick);
-    check(stopped && talks && v.right && v.pay > 0, label + (c->fled ? ", ran" : ", stopped") + ", " + facts + " > " + pick + ", " + s.beat->instruction());
-    seen[c->fled ? 0 : 1]++;
+    const P out = beside(s.me, -laneSign * 2, 0);
+    s.officer.emplace();
+    s.officer->x = out.x, s.officer->z = out.z, s.officer->yaw = out.yaw;
+    const std::string label = Beat::label(*c) + (c->fled ? ", ran" : ", stopped");
+    if (c->kind == "wanted") {
+      check(stopped && s.beat->runner && !s.beat->runner->cuffed && c->empty, label + ", and got out to run");
+      if (s.beat->runner) run(), bring();
+      seen[2]++;
+    } else {
+      const P at = Beat::window(*c);
+      s.officer->x = at.x, s.officer->z = at.z;
+      check(stopped && !s.beat->canTalk(&*s.officer), label + ". The driver has to get out first");
+      s.until(1, [] { return false; }, false);
+      const bool talks = s.beat->canTalk(&*s.officer);
+      const std::string facts = talks ? s.beat->check() : "";
+      // The right decision for everybody.
+      const char* pick = c->fled ? "arrest" : c->over >= 20 ? "court" : "ticket";
+      const auto v = talks ? s.beat->decide(pick) : std::nullopt;
+      check(v && v->right && v->pay > 0, facts + " > " + pick + ", " + s.beat->instruction(&*s.officer));
+      if (c->fled) {
+        check(s.beat->runner && s.beat->runner->cuffed && c->empty && !c->driver, "straight from the window into handcuffs");
+        if (s.beat->runner) bring();
+      }
+      seen[c->fled ? 0 : 1]++;
+    }
+    s.officer.reset();
     // Off to somewhere else, so that new calls come in.
     s.me = {s.me.x > 400 ? 120 + laneSign * 2.2 : 600 + laneSign * 2.2, -300. + i % 3 * 240, 0};
     s.until(12, [] { return false; }, false);
   }
-  check(seen[0] && seen[1], "some run and some do not");
+  check(seen[0] && seen[1] && seen[2], "some run, some do not, and some get out and run");
   check(s.ledger.cash > before && s.ledger.duty.arrests > 0 && s.ledger.duty.tickets > 0, "the work pays: " + std::to_string(int(s.ledger.cash - before)));
-  // Somebody who only drove past.
-  before = s.ledger.cash;
-  Suspect innocent;
-  innocent.kind = "check";
-  check(!Beat::judge(innocent, "arrest").right && !Beat::judge(innocent, "ticket").right && Beat::judge(innocent, "warn").right, "innocent people cannot be punished");
+  for (const char* what : {"call", "target", "flee", "yield", "stopped", "door", "check", "decided", "bail", "cuffed", "arrested", "release"})
+    check(s.saw(what), std::string("everybody hears about: ") + what);
+  // Left alone, they get away.
+  {
+    const SuspectRef c = s.beat->spawn("wanted", s.me);
+    if (c) s.beat->bolt(c);
+    s.kmh = 0;
+    check(c && s.until(120, [&] { return s.saw("escaped"); }, false), "left alone, they get away");
+  }
+  // Decisions are judged on the facts, and what the computer knows only counts
+  // after asking it.
+  struct Case {
+    int over;
+    bool uninsured, checked;
+    const char *hidden, *pick;
+    bool right;
+  };
+  for (const Case& k : {Case{0, 0, 0, "", "ticket", false},
+                        {0, 0, 0, "", "warn", true},
+                        {0, 0, 0, "", "arrest", false},
+                        {14, 0, 0, "", "warn", true},
+                        {31, 0, 0, "", "warn", false},
+                        {31, 0, 0, "", "court", true},
+                        {14, 0, 0, "", "arrest", false},
+                        {0, 1, 0, "", "ticket", false},
+                        {0, 1, 1, "", "ticket", true},
+                        {0, 0, 1, "fraud", "arrest", true},
+                        {0, 0, 1, "fraud", "warn", false}}) {
+    Suspect c;
+    c.kind = "check";
+    c.over = k.over, c.uninsured = k.uninsured, c.checked = k.checked, c.hidden = k.hidden;
+    const Verdict v = Beat::judge(c, k.pick);
+    check(v.right == k.right && (k.right || v.pay <= 0), std::to_string(k.over) + " over" + (k.uninsured ? ", uninsured" : "") + (*k.hidden ? ", wanted" : "") +
+                                                             (k.checked ? ", checked" : "") + ": " + k.pick + " is " + (k.right ? "right" : "wrong"));
+  }
+  // A drive through town stays on the road, in its own lane.
+  bool stays = true, side = true;
+  for (int n = 0; n < 12; n++) {
+    const Route plan = wander({600 + laneSign * 2.2, -900, 0}, n);
+    stays &= plan.length > 400;
+    for (double at = 0; at < plan.length; at += 3) {
+      const P p = plan.at(at), q = plan.at(std::min(plan.length, at + 1));
+      stays &= road(p.x, p.z) && district(p.x, p.z) != nullptr;
+      const double yaw = std::atan2(p.x - q.x, p.z - q.z);
+      const auto mid = [](double v) { return v - util::round(v / 120) * 120; };
+      if (std::abs(mid(p.z)) > 20 && std::abs(mid(p.x)) < 8) side &= mid(p.x) * std::cos(yaw) * laneSign > 0;
+      if (std::abs(mid(p.x)) > 20 && std::abs(mid(p.z)) < 8) side &= -mid(p.z) * std::sin(yaw) * laneSign > 0;
+    }
+  }
+  check(stays, "a drive through town never leaves the road");
+  check(side, "and keeps to its own side of it");
   s.sane();
 }
 // Somebody on foot, and everybody they meet.

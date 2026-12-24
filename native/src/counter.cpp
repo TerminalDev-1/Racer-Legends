@@ -12,7 +12,6 @@ std::optional<Hud::Hit> Hud::hit(double x, double y) const {
   return std::nullopt;
 }
 void Hud::counter(double gap, const Situation& now) {
-  hits.clear();
   Canvas ruler(1, 1);
   // What F does here, and what X does above it.
   const auto press = [&](Piece& piece, const char* cap, const std::string& text, double up) {
@@ -49,8 +48,8 @@ void Hud::counter(double gap, const Situation& now) {
       c.fillText("Exit building", 59, 24.5);
     });
     const double x = screen.w - gap - 118;
-    way.show(x, gap);
-    hits.push_back({{x, gap, 118, 42}, {'O', 0}});
+    way.show(x, gap + 82);
+    hits.push_back({{x, gap + 82, 118, 42}, {'O', 0}});
   }
   if (!now.card) return;
   const auto& d = *now.card;

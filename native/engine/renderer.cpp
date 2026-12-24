@@ -473,7 +473,7 @@ static void fill(Scene& s, const Vector3& eye, const Matrix4& view, const Matrix
   put(f.sky, s.sky.r * s.ambient, s.sky.g * s.ambient, s.sky.b * s.ambient);
   put(f.ground, s.ground.r * s.ambient, s.ground.g * s.ambient, s.ground.b * s.ambient);
   put(f.fog, s.fogColor.r, s.fogColor.g, s.fogColor.b, s.fogDensity);
-  f.env[0] = float(s.environmentIntensity);
+  f.env[0] = s.environment ? float(s.environmentIntensity) : 0; // or the sky of the last scene would shine in this one
   if (!frameBuffer) glGenBuffers(1, &frameBuffer);
   glBindBuffer(GL_UNIFORM_BUFFER, frameBuffer);
   glBufferData(GL_UNIFORM_BUFFER, sizeof f, &f, GL_DYNAMIC_DRAW);

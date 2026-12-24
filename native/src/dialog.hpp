@@ -16,6 +16,8 @@ struct Dialog {
   bool busy = false; // they are talking, so an answer has to wait
   bool field = true; // with room for an answer in your own words
   std::string name, place, heard, line, typed;
+  std::string facts;           // what is on paper about them, under what they say
+  int barred = -1, alarm = -1; // the answer that cannot be picked, and the one in red
   std::vector<std::string> chips;
   std::function<void(const std::string&)> answer;
   bool typing = false; // the keyboard belongs to the field

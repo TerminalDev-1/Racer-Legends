@@ -23,7 +23,8 @@ void eraseLetter(std::string& text) {
 void Dialog::close() {
   open = busy = typing = false;
   field = true;
-  typed.clear(), heard.clear(), line.clear(), place.clear();
+  typed.clear(), heard.clear(), line.clear(), place.clear(), facts.clear();
+  barred = alarm = -1;
   chips.clear(), spots.clear();
   shown = 0;
   answer = nullptr;
@@ -51,6 +52,9 @@ void Dialog::draw(double dt, double bottom, double room) {
   double y = 15 + 32;
   const double heardAt = y + 10, lineAt = heardAt + (said.empty() ? 1 : 20 * double(said.size()) + 11);
   y = lineAt + 26.6 * double(std::max<size_t>(1, lines.size())) + 14;
+  const auto known = facts.empty() ? std::vector<std::string>() : wrapText(ruler, facts, wide - 24);
+  const double factsAt = y - 4;
+  if (!known.empty()) y += 18 + 20 * double(known.size()) + 10;
   const auto wideOf = [&](size_t i) { return std::min(wide, ruler.measureText(chips[i]) + 26 + 27); };
   for (size_t i = 0; i < chips.size();) {
     size_t n = i;
@@ -63,12 +67,13 @@ void Dialog::draw(double dt, double bottom, double room) {
     }
     y += 52;
   }
-  if (chips.empty()) y += 40;
+  if (chips.empty() && field) y += 40;
   const double fieldAt = y + (chips.empty() ? 0 : 3);
-  const double h = field ? fieldAt + 44 + 20 : fieldAt + 10;
+  const double h = field ? fieldAt + 44 + 20 : fieldAt + (chips.empty() ? 6 : 10);
   slab.w = w, slab.h = h;
   std::string key = name + "|" + place + "|" + heard + "|" + line + (busy ? "b" : "") + (field ? "f" : "") + std::to_string(int(w));
   for (auto& c : chips) key += "|" + c;
+  key += "|" + facts + std::to_string(barred);
   slab.draw(key, [&](Canvas& c) {
     box(c, 0, 0, w, h, 16, slabPaint(0, h), slabLift);
     c.font = "700 21px \"Barlow Condensed\"";
@@ -84,13 +89,23 @@ void Dialog::draw(double dt, double bottom, double room) {
     c.fillStyle = INK;
     c.font = "600 19px Barlow";
     for (size_t i = 0; i < lines.size(); i++) c.fillText(lines[i], in + 2, lineAt + 20 + 26.6 * double(i));
-    c.globalAlpha = busy ? 0.45 : 1;
+    if (!known.empty()) {
+      box(c, in, factsAt, wide, 18 + 20 * double(known.size()), 9, "#dce3e7", wellSink);
+      c.font = "600 15px Barlow";
+      c.fillStyle = facts.find("WANTED") != std::string::npos ? "#b0150c" : INK;
+      for (size_t i = 0; i < known.size(); i++) c.fillText(known[i], in + 12, factsAt + 24 + 20 * double(i));
+    }
     for (size_t i = 0; i < chips.size(); i++) {
       const auto& s = at[i];
-      box(c, s.x, s.y, s.w, s.h, 9, vertical(s.y, s.h, {{0, "#ffffff"}, {0.7, "#edf1f3"}, {1, "#e1e7ea"}}), keyLift);
-      const double k = keycap(c, s.x + 8, s.y + 9, std::to_string(i + 1));
+      const bool red = int(i) == alarm;
+      c.globalAlpha = busy || int(i) == barred ? 0.45 : 1;
+      if (red)
+        box(c, s.x, s.y, s.w, s.h, 9, vertical(s.y, s.h, {{0, "#ef4a3d"}, {0.65, "#d8281e"}}), alarmLift);
+      else
+        box(c, s.x, s.y, s.w, s.h, 9, vertical(s.y, s.h, {{0, "#ffffff"}, {0.7, "#edf1f3"}, {1, "#e1e7ea"}}), keyLift);
+      const double k = keycap(c, s.x + 8, s.y + 9, std::to_string(i + 1), red);
       c.font = "600 15px Barlow";
-      c.fillStyle = INK;
+      c.fillStyle = red ? "#ffffff" : INK;
       c.fillText(chips[i], s.x + 8 + k + 8, s.y + 26.5, s.w - k - 24);
     }
     c.globalAlpha = 1;

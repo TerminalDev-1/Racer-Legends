@@ -5,7 +5,6 @@
 #include "ambulance.hpp"
 #include "ara.hpp"
 #include "asphalt.hpp"
-#include "beat.hpp"
 #include "broadcast.hpp"
 #include "cabin.hpp"
 #include "car.hpp"
@@ -18,6 +17,7 @@
 #include "crowd.hpp"
 #include "engine.hpp"
 #include "escape.hpp"
+#include "duty.hpp"
 #include "environment.hpp"
 #include "flight.hpp"
 #include "gunfire.hpp"
@@ -108,7 +108,7 @@ private:
   std::unique_ptr<Paramedics> medics;
   size_t rant = 0;
   std::unique_ptr<CityChase> run; // only in City Chase
-  std::unique_ptr<Beat> beat;     // only on duty
+  std::unique_ptr<Duty> duty;     // only for the police
   std::unique_ptr<Activities> games;
   double nitro = 0; // seconds of race fuel left
 
@@ -160,7 +160,10 @@ private:
   double mph() const { return speed / KM; }
   Body body() const;
   // On duty with the siren on: the road belongs to the police car.
-  bool pursuing() const { return beat && beat->urgent(); }
+  bool pursuing() const { return duty && !walker && duty->beat.urgent(); }
+  bool blaring() const { return duty && duty->beat.siren; }
+  bool dashing() const { return duty && !shown() && duty->beat.onFoot(); } // after somebody who runs away
+  void startDuty();
   P here() const { return shop ? outside.at() : walker && !shown() ? walker->at() : vehicle; }
   // The police, in custody.cpp.
   void startPolice();

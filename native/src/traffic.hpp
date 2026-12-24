@@ -92,6 +92,8 @@ struct Traffic {
   std::optional<Sweep> contact(P from, P to, bool lead = false) const;
   static int paintOf(const Car& c);
   static std::string kindOf(const Car& c);
+  // The bodywork of such a car, to draw something around it.
+  T::Geometry shellOf(const Car& c) const { return looks.at(kindOf(c)).shell; }
   std::vector<const Body*> solid() const, soft() const;
   void hide(); // behind the menu
   // Everybody that `contact` can find is a car.
@@ -101,6 +103,7 @@ struct Traffic {
 private:
   struct Look {
     const CarSpec* spec;
+    T::Geometry shell;
     T::Object3D body, glass, dark;
     // One door, cut out of the very bodywork it hangs on: what is left of the
     // car behind it, and its outside, inside and window.

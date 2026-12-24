@@ -97,6 +97,19 @@ void Game::startPolice() {
   };
   cops = std::make_unique<Cops>(scene, *police, sound, h);
 }
+// ---- On duty ---------------------------------------------------------------------
+void Game::startDuty() {
+  Beat::Setup setup;
+  setup.walk = [this](Person& who, std::optional<Way>& way, P target, double dt, double pace) { return police->walk(who, way, target, dt, pace); };
+  setup.walkable = town.walkable;
+  setup.traffic = [this] { return traffic.nearby(); };
+  Duty::Hands h;
+  h.car = [this] { return vehicle; };
+  h.walker = [this]() -> Walker* { return walker && !shop && !shown() ? &*walker : nullptr; };
+  h.board = [this] { board(); };
+  h.say = [this](const std::string& text) { hud.say(text); };
+  duty = std::make_unique<Duty>(scene, town, traffic, ledger, sound, setup, h);
+}
 // Whoever is hurt in a crash, and the ambulance that comes for them.
 void Game::startRescue() {
   Rescue::Setup on;

@@ -78,7 +78,7 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
     red.stretch(0, 0, screen.w * 0.17, screen.h, glow);
     blue.stretch(screen.w * 0.83, 0, screen.w * 0.17, screen.h, glow);
   }
-  if (!now.custody) chart.draw(me, seconds, nav, marks, now.place, gap);
+  if (!now.custody) chart.draw(me, seconds, nav, marks, now.place, gap, !now.mapless);
   if (!now.ears.empty()) {
     Canvas ruler(1, 1);
     ruler.font = "600 14px Barlow";
@@ -311,6 +311,14 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
     c.fillText(now.queue, 21, h - 20.5, w - 13);
   });
   purse.show(gap, gap);
+  money = {gap, gap, gap + taken, gap + 21 + (now.cash.empty() ? 0 : 38) + 19 * double(lines.size()) + (now.queue.empty() ? 0 : 37)};
+  meter = {side, y, screen.w - gap, screen.h - gap + 4};
+  const auto [cw, ch] = chart.size();
+  street = now.custody ? Rest() : Rest{gap, screen.h - gap - ch, gap + cw, screen.h - gap};
+  hits.clear();
+  lane = {money.right + 14, std::min(screen.w - now.room - gap, screen.w - gap - toolbar(gap, now) - 14), gap, (screen.w - now.room) / 2};
+  if (lane.right - lane.left < 240)
+    lane = {gap, screen.w - gap - std::max(now.room, now.aside ? now.aside + 14 : 0), std::max(money.bottom + (now.court.empty() ? 0 : date.h + 14), gap + 57) + 14, lane.middle};
   report(gap, side, now);
   counter(gap, now);
   letters(dt, gap, now);
@@ -323,9 +331,7 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
     double wide = 0;
     Canvas ruler(1, 1);
     ruler.font = "600 15px Barlow";
-    // Next to the money, never over it.
-    const double from = gap + taken + 14, to = screen.w - now.room - gap;
-    notice.w = wide = std::min({560., ruler.measureText(message) + 34, to - from});
+    notice.w = wide = std::min({560., ruler.measureText(message) + 34, lane.right - lane.left});
     notice.draw(message, [&](Canvas& c) {
       box(c, 0, 0, wide, 39, 11, slabPaint(0, 39), slabSmall);
       c.font = "600 15px Barlow";
@@ -333,7 +339,7 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
       c.textAlign = "center";
       c.fillText(message, wide / 2, 24.5, wide - 30);
     });
-    notice.show(std::max(from, (screen.w - now.room - wide) / 2), gap + over(now) - 6 * (1 - shown), shown);
+    notice.show(lane.at(wide), lane.top + over(now) - 6 * (1 - shown), shown);
   }
   if (now.hurt > 0) {
     pain.draw("", [](Canvas& c) {
@@ -349,13 +355,11 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
   film(dt, false);
   orb.spin(dt, now.thinking);
   const bool said = !texting && shown > 0 && !message.empty() && message != now.alert;
-  // Ara speaks in the middle, or as near to it as the money leaves room for.
-  const double free = gap + taken + 14, right = screen.w - now.room - gap;
   if (now.quiet)
     chancePlace.reset();
   else
-    speech(gap + over(now) + (said ? 53 * shown : 0), free, right, now);
-  slipIn(gap + over(now) + (now.quiet || now.said.empty() ? 0 : caption.h + 14), dt, now);
+    speech(lane.top + over(now) + (said ? 53 * shown : 0), now);
+  slipIn(lane.top + over(now) + (now.quiet || now.said.empty() ? 0 : caption.h + 14) + pushed, dt, now);
   if (now.black > 0) {
     black.draw("", [&](Canvas& c) { c.fillStyle = "#05080a", c.fillRect(-1, -1, 4, 4); });
     black.stretch(0, 0, screen.w, screen.h, now.black);
@@ -391,10 +395,10 @@ void mike(Canvas& c, double x, double y, double size, const std::string& color) 
 }
 
 // What Ara says, for whoever does not have her chat open.
-void Hud::speech(double top, double left, double right, const Situation& now) {
+void Hud::speech(double top, const Situation& now) {
   chancePlace.reset();
   if (now.said.empty()) return;
-  const double most = std::min(560., right - left);
+  const double most = std::min(560., lane.right - lane.left);
   Canvas ruler(1, 1);
   ruler.font = "600 15px Barlow";
   const double tag = now.offer.empty() ? 0 : ruler.measureText(now.offer) + 30, side = 60;
@@ -418,7 +422,7 @@ void Hud::speech(double top, double left, double right, const Situation& now) {
     c.textAlign = "center";
     c.fillText(now.offer, x + tag / 2, y + 24);
   });
-  const double x = std::max(left, (screen.w - now.room - caption.w) / 2), y = top - 14 * (1 - now.fade) * (1 - now.fade);
+  const double x = lane.at(caption.w), y = top - 14 * (1 - now.fade) * (1 - now.fade);
   caption.show(x, y, now.fade);
   orb.draw(x + 12, y + (h - 36) / 2, 36, now.fade);
   if (tag) chancePlace = Spot{x + caption.w - tag - 14, y + (h - 38) / 2 - 1, tag, 41};
@@ -431,7 +435,7 @@ void Hud::toast(const std::string& name, const std::string& text, const char* co
 void Hud::slipIn(double top, double dt, const Situation& now) {
   if ((texted.left -= dt) <= 0 || now.quiet || now.black > 0.5) return;
   texted.shown = std::min(1., texted.shown + dt / 0.3);
-  const double left = now.said.empty() || now.quiet ? taken + 32 : 14, right = screen.w - now.room - 14, wide = slip.w = std::min(420., right - left), in = 12 + 38 + 12;
+  const double wide = slip.w = std::min(420., lane.right - lane.left), in = 12 + 38 + 12;
   Canvas ruler(1, 1);
   ruler.font = "600 15px Barlow";
   auto lines = wrapText(ruler, texted.text, wide - in - 15);
@@ -452,7 +456,7 @@ void Hud::slipIn(double top, double dt, const Situation& now) {
     c.fillStyle = INK;
     for (size_t i = 0; i < lines.size(); i++) c.fillText(lines[i], in, 47.5 + 20.3 * double(i));
   });
-  const double x = std::max(left, (screen.w - now.room - wide) / 2), y = top - 16 * std::pow(1 - texted.shown, 2);
+  const double x = lane.at(wide), y = top - 16 * std::pow(1 - texted.shown, 2);
   slip.show(x, y, texted.shown);
   hits.push_back({{x, y, wide, slip.h}, {'T', 0}});
 }

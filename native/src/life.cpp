@@ -223,6 +223,7 @@ void Game::interact() {
     return;
   }
   if (police->custody() || strangers->open()) return;
+  if (!shop && duty && duty->act()) return;
   if (!shop && games->use()) return;
   if (!shop && carNear()) return seat(false), hud.say("In car");
   if (!shop && boardCab()) return;
@@ -271,6 +272,8 @@ const Door* Game::doorNear() const {
 // What F and X do from here.
 Game::Keys Game::chances() const {
   if (fade || arrested() || heist.busy() || fleeing || theft || cab || tickets.open) return {};
+  if (!shop && !jailed() && duty)
+    if (const std::string next = duty->hint(); !next.empty()) return {next, ""};
   if (!shop && !jailed())
     if (const std::string ring = games->hint(); !ring.empty()) return {ring, ""};
   if (!jailed()) {
@@ -313,7 +316,9 @@ void Game::indoors(double dt) {
   if (c.id != "counter") ordering = false;
 }
 void Game::enact(const Hud::Hit& hit) {
-  if (hit.kind == 'F')
+  if (hit.kind == 'b')
+    key(Key(hit.index));
+  else if (hit.kind == 'F')
     interact();
   else if (hit.kind == 'O')
     leave();

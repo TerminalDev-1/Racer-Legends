@@ -128,7 +128,7 @@ void Phone::hide() {
 }
 double Phone::width() const {
   const double gap = util::clamp(screen.w * 0.019, 14, 30);
-  return std::min({346., screen.w * 0.93, (screen.h - 2 * gap - 24) * 0.52});
+  return std::min({346., screen.w * 0.93, (screen.h - 2 * gap - 76) * 0.52});
 }
 std::string Phone::font(int weight, double size, bool narrow) const {
   return std::to_string(weight) + " " + T::fixed(size * em) + "px " + (narrow ? "\"Barlow Condensed\"" : "Barlow");

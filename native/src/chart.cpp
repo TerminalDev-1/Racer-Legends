@@ -3,10 +3,10 @@
 constexpr double REACH = 210, // metres from the middle to the top of the map
     EVERY = 0.06,             // seconds between two drawings
     W = 460, H = 340, K = H * 0.62 / REACH;
-void Chart::draw(P me, double now, const Route* nav, const std::vector<Mark>& marks, const std::string& room, double gap) {
+void Chart::draw(P me, double now, const Route* nav, const std::vector<Mark>& marks, const std::string& room, double gap, bool whole) {
   const double w = util::clamp(screen.w * 0.18, 212, 284), high = (w - 16) * H / W;
-  if (panel.w != w) {
-    panel.w = w, panel.h = high + 49;
+  if (panel.w != w || panel.h != (whole ? high + 49 : 45)) {
+    panel.w = w, panel.h = whole ? high + 49 : 45;
     view.w = rim.w = w - 16, view.h = rim.h = high;
     last = -1;
   }
@@ -16,20 +16,21 @@ void Chart::draw(P me, double now, const Route* nav, const std::vector<Mark>& ma
     if (!name.empty()) name[0] = char(std::toupper(name[0]));
     const double off = util::wrap(me.yaw - turn);
     turn = std::isnan(turn) || std::abs(off) > 2.6 ? me.yaw : turn + off * 0.22;
-    view.draw(std::to_string(++beat), [&](Canvas& c) { map(c, view.w, me, now, nav, marks); });
+    if (whole) view.draw(std::to_string(++beat), [&](Canvas& c) { map(c, view.w, me, now, nav, marks); });
   }
   const double x = gap, y = screen.h - gap - panel.h;
   // Only the map itself is drawn many times a second.
-  panel.draw(name + std::to_string(w), [&](Canvas& c) {
+  panel.draw(name + std::to_string(w) + (whole ? "" : "-"), [&](Canvas& c) {
     box(c, 0, 0, panel.w, panel.h, 16, slabPaint(0, panel.h), slabLift);
     c.fillStyle = "#14191c";
     c.font = "700 21px \"Barlow Condensed\"";
     c.textAlign = "center";
-    c.fillText(name, w / 2, high + 34, w - 28);
+    c.fillText(name, w / 2, whole ? high + 34 : 30, w - 28);
   });
+  panel.show(x, y);
+  if (!whole) return;
   // The edge of the hole the map lies in, and the slab around its corners.
   rim.draw(std::to_string(w), [&](Canvas& c) { box(c, 0, 0, rim.w, rim.h, 9, "#0000", {{true, 0, 0, 0, 1, "#0b121633"}, {true, 0, 3, 7, 0, "#0b121673"}}); });
-  panel.show(x, y);
   view.show(x + 8, y + 8);
   rim.show(x + 8, y + 8);
 }

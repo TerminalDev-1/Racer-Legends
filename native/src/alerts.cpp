@@ -1,6 +1,6 @@
 // The part of the screen that belongs to the police, on either side of the
-// chase: what they are doing, City Chase's clock and stars, who to go after,
-// and the talk at the roadside.
+// chase: what they are doing, City Chase's clock and stars, and what somebody
+// at a counter has asked for.
 #include "hud.hpp"
 
 static const char* const INK = "#14191c";
@@ -22,7 +22,7 @@ int Hud::press(double x, double y) const {
 }
 void Hud::report(double gap, double side, const Situation& now) {
   Canvas ruler(1, 1);
-  const double middle = (screen.w - now.room) / 2, chartW = util::clamp(screen.w * 0.18, 212, 284), chartH = (chartW - 16) * 340 / 460 + 49;
+  const double middle = (screen.w - now.room) / 2, chartW = util::clamp(screen.w * 0.18, 212, 284);
   // Slabs at the bottom stand between the map and the dial. In a narrow window
   // there is no room for that, and they stand on the dial, next to the map.
   const double from = gap + chartW + 14;
@@ -61,7 +61,7 @@ void Hud::report(double gap, double side, const Situation& now) {
           star(c, 20 + a + 13 + r + i * (2 * r + 3), 12 + size * 0.53, r);
         }
     });
-    banner.show(middle - banner.w / 2, gap);
+    banner.show(lane.at(banner.w), lane.top);
   }
 
   double base = 0; // how far up the middle is taken
@@ -141,8 +141,9 @@ void Hud::report(double gap, double side, const Situation& now) {
     base = under + h + 14;
   }
 
+  pushed = 0;
   if (!now.alert.empty()) {
-    const double pad = now.pursuit ? 25 : 19;
+    const double pad = now.pursuit ? 25 : 19, most = narrow ? lane.right - lane.left : to - from;
     double size = 17.5, text;
     std::string font;
     do {
@@ -185,50 +186,12 @@ void Hud::report(double gap, double side, const Situation& now) {
       c.fillText(now.alert, w / 2, 27.5, w - 2 * pad + 2);
     });
     // In a narrow window it goes under the other messages, off the car.
-    const double top = gap + over(now) + (shown > 0 && message != now.alert ? 53 : 0);
-    alert.show(left(w), narrow ? top : screen.h - std::max(base, up + 12) - tall);
-  }
-
-  // Who to go after, on top of the map.
-  if (now.target && !(now.room && narrow)) {
-    const auto& t = *now.target;
-    target.w = chartW, target.h = 118;
-    const int way = int(util::round(util::wrap(t.turn) / (PI / 24))), push = int(t.push * 50);
-    const char* tone = t.red ? "#e5232f" : "#ffa51f";
-    target.draw(t.what + t.where + std::to_string(way) + "," + std::to_string(push) + (t.siren ? "s" : "") + (t.red ? "r" : "") + std::to_string(chartW), [&](Canvas& c) {
-      box(c, 0, 0, chartW, 118, 16, slabPaint(0, 118), slabLift);
-      c.save();
-      c.translate(29, 32);
-      c.rotate(-way * PI / 24);
-      c.beginPath();
-      c.moveTo(0, -14), c.lineTo(12, 12), c.lineTo(0, 5.4), c.lineTo(-12, 12);
-      c.closePath();
-      c.fillStyle = tone;
-      c.fill();
-      c.strokeStyle = "#0b121659";
-      c.lineWidth = 1.2;
-      c.stroke();
-      c.restore();
-      c.fillStyle = INK;
-      c.font = "700 23px \"Barlow Condensed\"";
-      c.fillText(t.what, 54, 30, chartW - 66);
-      c.fillStyle = INK2;
-      c.font = "600 14px Barlow";
-      c.fillText(t.where, 54, 49, chartW - 66);
-      box(c, 12, 60, chartW - 24, 7, 3.5, "#0b121626");
-      if (push > 0) box(c, 12, 60, std::max(7., (chartW - 24) * push / 50.), 7, 3.5, tone);
-      const double half = (chartW - 32) / 2;
-      auto button = [&](double x, const char* k, const char* what, bool lit) {
-        box(c, x, 77, half, 31, 8, lit ? alarm(77, 31) : vertical(77, 31, {{0, "#ffffff"}, {0.7, "#edf1f3"}, {1, "#e1e7ea"}}), lit ? alarmLift : keyLift);
-        const double wide = keycap(c, x + 6, 81, k, lit);
-        c.font = "600 14px Barlow";
-        c.fillStyle = lit ? "#ffffff" : INK;
-        c.fillText(what, x + 6 + wide + 7, 97.5, half - wide - 18);
-      };
-      button(12, "Q", "Siren", t.siren);
-      button(20 + half, "Z", "Next", false);
-    });
-    target.show(gap, screen.h - gap - chartH - 14 - 118);
+    if (narrow) {
+      const double top = lane.top + over(now) + (shown > 0 && message != now.alert && texted.left <= 0 ? 53 : 0) + (now.said.empty() || now.quiet ? 0 : caption.h + 14);
+      alert.show(lane.at(w), top);
+      pushed = tall + 14;
+    } else
+      alert.show(left(w), screen.h - std::max(base, up + 12) - tall);
   }
 
   if (now.paused) {
