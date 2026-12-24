@@ -248,7 +248,7 @@ int main(int argc, char** argv) {
   const std::string life = argc > 2 ? argv[2] : "civilian";
   if (argc > 4) folder = argv[4];
   const double begin = platform::now();
-  if (!platform::open("Racer Legends", folder.empty() ? 320 : 1920, folder.empty() ? 180 : 1080, false) || !loadGL(platform::gl)) return 1;
+  if (!platform::open("Racer Legends", 1920, 1080, false) || !loadGL(platform::gl)) return 1;
   T::renderer.start();
   local.set(MODE, life);
   startMode();

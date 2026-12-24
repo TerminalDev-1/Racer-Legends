@@ -1,5 +1,5 @@
 // Builds every person in the game: node tools/sculpt/index.js
-// Writes public/people.bin, a gzipped file with a JSON header and the meshes in
+// Writes native/assets/people.bin, a gzipped file with a JSON header and the meshes in
 // three levels of detail, and a fourth for crowds. Pass names to see only those rebuilt.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { gzipSync, gunzipSync } from "node:zlib";
@@ -11,7 +11,7 @@ import { bend, faces, fold, frame, head } from "./head.js";
 import * as H from "./hair.js";
 import { grips, hand } from "./hand.js";
 
-const FILE = new URL("../../public/people.bin", import.meta.url);
+const FILE = new URL("../../native/assets/people.bin", import.meta.url);
 const scalp = { min: [-0.135, -0.1, -0.135], max: [0.135, 0.3, 0.16], cell: 0.0028 };
 const hat = { min: [-0.15, 0.15, -0.2], max: [0.15, 0.32, 0.16], cell: 0.0026 };
 const figure = { min: [-0.64, 0.8, -0.26], max: [0.64, 1.58, 0.34], cell: 0.0052 };

@@ -1,9 +1,4 @@
 node_modules/
-dist/
-/data/recordings/
-__pycache__/
-/data/voice.local.json
-/data/models/
+/data/
 .claude/
-/data/voices/
 /native/build/

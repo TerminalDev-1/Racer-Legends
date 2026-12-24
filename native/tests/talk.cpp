@@ -1,5 +1,6 @@
 // Holds everything the game understands without the language model against the
-// original: node native/tests/talk.mjs uk > talk.txt, then talk.exe talk.txt
+// original. talk <native/tests/answers/talk-uk.gz>
+#include "answers.hpp"
 #include "../src/companion.hpp"
 #include "../src/directions.hpp"
 #include "../src/interview.hpp"
@@ -215,7 +216,7 @@ static std::string record(int which) {
 }
 
 int main(int argc, char** argv) {
-  std::ifstream file(argc > 1 ? argv[1] : "talk.txt", std::ios::binary);
+  auto file = answers(argc > 1 ? argv[1] : "native/tests/answers/talk-uk.gz");
   std::map<std::string, std::pair<int, int>> count;
   std::vector<Block4> blocks;
   std::vector<std::string> order;

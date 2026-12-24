@@ -1,5 +1,7 @@
-// Prints the same questions as golden.mjs, answered by the port. With a file as
-// second argument it compares the two and reports every difference.
+// Asks about the map, routes and collisions and compares every answer with what
+// the original game said. golden <uk|pk|in|us> <native/tests/answers/golden-uk.gz>
+// Without the file it prints the answers.
+#include "answers.hpp"
 #include "../src/collisions.hpp"
 #include "../src/events.hpp"
 #include "../src/street.hpp"
@@ -209,7 +211,7 @@ int main(int argc, char** argv) {
     for (auto& l : out) std::puts(l.c_str());
     return 0;
   }
-  std::ifstream file(argv[2]);
+  auto file = answers(argv[2]);
   std::string want;
   size_t n = 0, wrong = 0, numbers = 0;
   for (; std::getline(file, want); n++) {
