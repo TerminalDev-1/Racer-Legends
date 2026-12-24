@@ -15,7 +15,10 @@
 #include "cops.hpp"
 #include "crowd.hpp"
 #include "engine.hpp"
+#include "escape.hpp"
 #include "environment.hpp"
+#include "flight.hpp"
+#include "gunfire.hpp"
 #include "heist.hpp"
 #include "hud.hpp"
 #include "lobby.hpp"
@@ -26,6 +29,7 @@
 #include "storm.hpp"
 #include "strangers.hpp"
 #include "summons.hpp"
+#include "terminal.hpp"
 #include "world.hpp"
 #include "wreck.hpp"
 
@@ -55,12 +59,16 @@ struct Game {
   void frame(double dt);
   void still(double dt);            // paused: the same picture again
   void hall(double dt, Menu& menu); // behind the menu
+  void begin();                     // once the menu is gone
+  bool elsewhere = false;           // the player has left for another country
   void key(Key k);                  // for everything but driving
   void type(unsigned letter);
   void wheel(double x, double y, double by);
   void click(double x, double y);
-  bool typing() const { return phone->typing || cops->panel.typing || strangers->panel.typing; }         // the keyboard is not for driving
-  bool busy() const { return phone->open || card || ordering || games->reading() || strangers->open(); } // Escape closes that first
+  bool typing() const { return phone->typing || cops->panel.typing || strangers->panel.typing; } // the keyboard is not for driving
+  bool busy() const {
+    return phone->open || card || ordering || games->reading() || strangers->open() || tickets.open || reel || cab || terminal->boarded;
+  } // Escape closes that first
   void browse(const std::string& page) { phone->show(page); }
   void tell(const std::string& text) { ara->submit(text); }
   void overhear(const std::string& text); // what somebody said to the microphone
@@ -154,6 +162,7 @@ private:
   bool arrested() const; // and not free to walk
   void attend();
   void courtDates();
+  void letter(const std::string& from, const std::string& text);
   std::string courtCard() const;
   void surrender();
   void bail();
@@ -192,6 +201,60 @@ private:
   void crime();
   void robbing(double dt);
   std::vector<Phone::Row> scores();
+  // Out of the country, in getaway.cpp.
+  std::unique_ptr<WayOut> escape;
+  std::vector<Alley> gaps;
+  std::optional<Alley> pinned; // on the map
+  std::optional<P> waiting;    // the brother's taxi
+  struct Pickup {
+    P start, end;
+  };
+  std::optional<Pickup> pickup;
+  struct Cab { // the player is in it
+    Route plan;
+    double s = 0, speed = 0;
+    P at;
+    bool done = false;
+  };
+  std::optional<Cab> cab;
+  PlayerCar van{scene}, taxi{scene};
+  Pedestrian cabbieLook{scene.root, "cabbie"};
+  Person cabbie;
+  std::unique_ptr<Film> reel; // a flight
+  double filmed = 0;
+  bool secret = false; // the one nobody knows about
+  static bool flown;   // into this city, on a ticket
+  Tickets tickets;
+  Ribbon ribbon;
+  std::unique_ptr<Terminal> terminal;
+  Gunfire guns;
+  Ballistics tracers{scene};
+  double health = 100, cooling = 0, aiming = 0, hurt = 0;
+  void startGetaway();
+  void arrive();
+  bool spawnPickup();
+  const Alley* closestAlley() const;
+  void fled(WayOut::News what, const std::string& text);
+  static P alleySpot(const Alley& a);
+  void guideAlley();
+  bool cabNear() const;
+  bool vanNear() const;
+  bool carNear() const;
+  bool boardCab();
+  void hail();
+  void dropOff();
+  void goUnder();
+  void climbIn();
+  void hide();
+  bool conspire(const std::string& what);
+  void pickCountry();
+  void takeOff();
+  bool flying(double dt);
+  void skipFilm();
+  void touchDown();
+  void getaway(double dt);
+  bool shoot();
+  void gunfight(double dt);
   // Behind a door, in life.cpp. While the player is in there, `walker` walks
   // about in the room and `outside` is where they came in.
   std::map<std::string, Rooms> rooms;
@@ -233,6 +296,7 @@ private:
   const Door* doorNear() const;
   struct Keys {
     std::string hint, offer; // for F and for X
+    char key = 'F';
   };
   Keys chances() const;
   void indoors(double dt);
@@ -284,6 +348,7 @@ private:
   void move(double dt);
   void aim(double dt);
   void render();
+  static void screenSize();
   void dashboard(double dt);
   Situation situation();
 };

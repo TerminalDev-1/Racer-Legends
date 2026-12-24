@@ -3,6 +3,7 @@
 #include "grass.hpp"
 #include "glsl/grass.hpp"
 #include "greenery.hpp"
+#include "terminal-floor.hpp"
 #include "terrain.hpp"
 #include "world.hpp"
 
@@ -35,7 +36,8 @@ std::function<void(const T::Vector3&, bool)> grass(T::Scene& scene, const std::v
     s.uniforms["gale"] = gale;
     s.uniforms["eye"] = eye;
     T::patch(s.vertexShader, "#include <begin_vertex>",
-             T::fillIn(glsl::bladeVertex, {{"(CELL * (REACH - 3)).toFixed(1)", T::fixed(CELL * (REACH - 3), 1)}, {"(CELL * (REACH - 0.6)).toFixed(1)", T::fixed(CELL * (REACH - 0.6), 1)}}));
+             T::fillIn(glsl::bladeVertex,
+                       {{"(CELL * (REACH - 3)).toFixed(1)", T::fixed(CELL * (REACH - 3), 1)}, {"(CELL * (REACH - 0.6)).toFixed(1)", T::fixed(CELL * (REACH - 0.6), 1)}}));
     s.vertexShader = "attribute vec2 tip;varying vec2 vTip;uniform float gust,gale;uniform vec3 eye;\n" + s.vertexShader;
     T::patch(s.fragmentShader, "#include <color_fragment>",
              T::fillIn(glsl::bladeColor, {{R"~(dry ? "vec3(.12,.1,.04),vec3(.42,.36,.16)" : "vec3(.028,.058,.016),vec3(.15,.23,.055)")~",
@@ -53,8 +55,11 @@ std::function<void(const T::Vector3&, bool)> grass(T::Scene& scene, const std::v
     constexpr double half = CELL / 2;
     for (auto& p : lawns)
       if (std::abs(x - p.x) <= p.w / 2 - half && std::abs(z - p.z) <= p.l / 2 - half) return p.pond && std::hypot((x - p.pond->x) / 35, (z - p.pond->z) / 26) < 1 ? UNSET : p.y;
+    // Nor does it grow through the floor of the airport.
+    if (x > entrance - 16 && x < entrance + 44 && std::abs(z - aisle) < 28) return UNSET;
     using land::height;
-    const bool open = land::clearance(x, z) > half * 1.5 + 0.6 && !height(x - half, z - half) && !height(x + half, z + half) && !height(x - half, z + half) && !height(x + half, z - half);
+    const bool open =
+        land::clearance(x, z) > half * 1.5 + 0.6 && !height(x - half, z - half) && !height(x + half, z + half) && !height(x - half, z + half) && !height(x + half, z - half);
     return open ? -0.09 : UNSET;
   };
   double wasI = UNSET, wasJ = UNSET;

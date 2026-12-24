@@ -40,6 +40,8 @@ struct Situation {
   double black = 0;        // how dark it is, and what it says in the dark
   std::string night, subtitle;
   std::string hint;     // what F does here
+  char key = 'F';       // or another key that does it
+  double hurt = 0;      // they have just been hit
   std::string deal;     // and what X does
   std::string place;    // the name of the building they are in
   bool indoors = false; // with a way out
@@ -78,6 +80,8 @@ struct Hud {
   bool offered(double x, double y) const; // whether that is on Ara's offer
   void draw(double dt, P me, const Dial& dial, double limit, const std::string& conditions, const Damage& damage, const Route* nav, const std::vector<Mark>& marks,
             const Situation& now);
+  // The black bars of a film, which come and go.
+  void film(double dt, bool on);
   // The option of the desk at this point of the screen, or -1.
   int press(double x, double y) const;
   // Any other button: F, X, O for the way out, t to go to court, and x, g and c
@@ -91,6 +95,8 @@ struct Hud {
 private:
   Chart chart;
   Orb orb;
+  double bars = 0;
+  Piece bar{1, 1, 0}, skip{90, 24, 4}, pain{240, 135, 0};
   Piece caption{400, 80}, ears{212, 70}, loud{212, 10, 0};
   Piece ring{200, 200}, needle{8, 90, 8}, cap{140, 140, 14}, sign{64, 64, 24}, lights{64, 70, 24}, wear{52, 89, 30}, purse{200, 60}, notice{400, 40, 30};
   Piece banner{400, 50}, alert{400, 44}, target{250, 150}, desk{520, 200}, help{600, 40, 20}, red{64, 1, 0}, blue{64, 1, 0}, black{1, 1, 0}, night{600, 84, 10}, pause{300, 90};

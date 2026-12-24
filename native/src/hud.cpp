@@ -332,6 +332,18 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
     });
     notice.show((screen.w - now.room - wide) / 2, gap + over(now) - 6 * (1 - shown), shown);
   }
+  if (now.hurt > 0) {
+    pain.draw("", [](Canvas& c) {
+      for (int j = 0; j < c.height; j++)
+        for (int i = 0; i < c.width; i++) {
+          const double edge = std::min({i + 0.5, c.width - i - 0.5, j + 0.5, c.height - j - 0.5}) / c.height;
+          uint8_t* p = &c.pixels[size_t(j * c.width + i) * 4];
+          p[0] = 255, p[1] = 30, p[2] = 48, p[3] = uint8_t(136 * util::clamp(1 - (edge - 0.02) / 0.1, 0, 1));
+        }
+    });
+    pain.stretch(0, 0, screen.w, screen.h);
+  }
+  film(dt, false);
   orb.spin(dt, now.thinking);
   const bool said = shown > 0 && !message.empty() && message != now.alert;
   // Ara speaks in the middle, or as near to it as the money leaves room for.
@@ -409,4 +421,20 @@ void Hud::speech(double top, double left, double right, const Situation& now) {
 }
 bool Hud::offered(double x, double y) const {
   return chancePlace && x >= chancePlace->x && y >= chancePlace->y && x < chancePlace->x + chancePlace->w && y < chancePlace->y + chancePlace->h;
+}
+void Hud::film(double dt, bool on) {
+  bars = util::clamp(bars + (on ? dt : -dt) / 0.45, 0, 1);
+  if (!bars) return;
+  const double tall = screen.h * 0.11, out = std::pow(1 - bars, 2);
+  bar.draw("", [](Canvas& c) { c.fillStyle = "#000000", c.fillRect(-1, -1, 4, 4); });
+  bar.stretch(0, -tall * out, screen.w, tall);
+  bar.stretch(0, screen.h - tall * (1 - out), screen.w, tall + 1);
+  if (!on) return;
+  skip.draw("", [](Canvas& c) {
+    const double wide = keycap(c, 0, 1, "Space");
+    c.font = "500 13px Barlow";
+    c.fillStyle = "#d8e0e8";
+    c.fillText("Skip", wide + 8, 17);
+  });
+  skip.show(screen.w * 0.97 - 90, screen.h * 0.964 - 24, bars);
 }

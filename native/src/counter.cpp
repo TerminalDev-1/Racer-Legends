@@ -36,9 +36,9 @@ void Hud::counter(double gap, const Situation& now) {
     });
     const double x = (screen.w - now.room - w) / 2, y = screen.h - std::max(screen.h * 0.24, gap + 150) - 47 - up;
     piece.show(x, y);
-    hits.push_back({{x, y, w, 50}, {*cap, 0}});
+    hits.push_back({{x, y, w, 50}, {*cap == 'C' ? 'F' : *cap, 0}});
   };
-  if (!now.hint.empty()) press(prompt, "F", now.hint, 0);
+  if (!now.hint.empty()) press(prompt, now.key == 'C' ? "C" : "F", now.hint, 0);
   if (!now.deal.empty()) press(second, "X", now.deal, 62);
   if (now.indoors) {
     way.draw("", [&](Canvas& c) {

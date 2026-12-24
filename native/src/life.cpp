@@ -22,6 +22,8 @@ Room& Game::roomFor(int style) {
                      : style == BAR       ? "pub"
                      : style == FLATS     ? "flat"
                      : style == COURT     ? "court"
+                     : style == HANGAR    ? "hangar"
+                     : style == HIDEOUT   ? "hideout"
                                           : "shop";
   auto& made = rooms[kind];
   if (!made) {
@@ -33,6 +35,8 @@ Room& Game::roomFor(int style) {
            : style == BAR                         ? pub()
            : style == FLATS                       ? flat()
            : style == COURT                       ? courtroom()
+           : style == HANGAR                      ? hangar()
+           : style == HIDEOUT                     ? hideout(*escape)
                                                   : interior();
     made->settle();
   }
@@ -220,8 +224,12 @@ void Game::interact() {
   }
   if (police->custody() || strangers->open()) return;
   if (!shop && games->use()) return;
+  if (!shop && carNear()) return seat(false), hud.say("In car");
+  if (!shop && boardCab()) return;
   if (!walker) return act("Exit");
   if (!shop) {
+    if (vanNear()) return climbIn();
+    if (terminal->interact(*walker)) return;
     if (const Door* door = doorNear()) {
       if (door->style != FLATS) return enter(*door);
       if (criminal) return crime();
@@ -238,6 +246,7 @@ void Game::interact() {
       (criminal && ((c.id == "counter" && !heist.emptied(*shop) && businesses[size_t(shop->style)].till) || (c.id == "case" && !util::has(heist.broken(*shop), c.index)))))
     return crime();
   if (c.id == "counter" && !criminal) return ordering ? void(ordering = false) : work();
+  if (conspire(c.id)) return;
   if (c.id == "tv") return hud.say(room->tv() ? "TV on" : "TV off");
   if (c.id == "wardrobe") {
     ledger.jacket = (ledger.jacket + 1) % int(std::size(jackets));
@@ -261,9 +270,14 @@ const Door* Game::doorNear() const {
 }
 // What F and X do from here.
 Game::Keys Game::chances() const {
-  if (fade || arrested() || heist.busy() || fleeing || theft) return {};
+  if (fade || arrested() || heist.busy() || fleeing || theft || cab || tickets.open) return {};
   if (!shop && !jailed())
     if (const std::string ring = games->hint(); !ring.empty()) return {ring, ""};
+  if (!jailed()) {
+    if (carNear()) return {"Get in the car", ""};
+    if (cabNear()) return {escape->stage() == WayOut::taxi ? "Get in the taxi" : escape->instruction(), "", 'C'};
+    if (vanNear()) return {"Get in the van", ""};
+  }
   if (!walker) return {};
   if (jailed()) return {shown()->spot(*walker).hint, "Post bail · " + price(police->bail())};
   if (!shop) {
@@ -273,6 +287,7 @@ Game::Keys Game::chances() const {
       if (d->style != FLATS) return {"Enter " + doorName(*d), ""};
       if (criminal) return {"Break into " + doorName(*d), ""};
     }
+    if (const std::string flight = terminal->spot(&*walker); !flight.empty()) return {flight, ""};
     const Meet m = met();
     return {m.person ? "Talk" : m.car ? "Break into the car" : "", ""};
   }
@@ -316,9 +331,9 @@ void Game::enact(const Hud::Hit& hit) {
 void Game::inside(Situation& s) const {
   if (!phone->open) {
     const Keys k = chances();
-    s.hint = k.hint, s.deal = k.offer;
+    s.hint = k.hint, s.deal = k.offer, s.key = k.key;
   }
-  s.indoors = shop && !card && !fade && !phone->open && !heist.busy();
+  s.indoors = shop && shop->style != HANGAR && shop->style != HIDEOUT && !card && !fade && !phone->open && !heist.busy();
   if (ordering && shop) {
     const Business& b = businesses[size_t(shop->style)];
     s.desk = Situation::Desk{b.role + " · " + std::to_string(progress + 1) + "/3 · " + b.items[size_t(wanted)], "What the customer asked for", "", b.items};

@@ -207,6 +207,11 @@ struct Passenger {
         g.vehicle = {gate->x, gate->z, util::or0(gate->yaw)};
         g.speed = 0;
         const int was = r.gate;
+        // Nobody unloads with the police looking on, so they have to be lost first.
+        if (gate->stop && !g.police->units.empty() && until(2, [&] { return r.note == "Lose the police first"; })) {
+          check(r.gate == was, "nothing is unloaded in front of the police");
+          g.police->reset();
+        }
         if (!until(4, [&] { return r.gate != was || r.stage != Run::going; })) {
           check(false, "stop " + std::to_string(was + 1) + " counts");
           break;

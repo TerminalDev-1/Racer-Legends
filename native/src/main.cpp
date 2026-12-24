@@ -123,7 +123,7 @@ static void build() {
 }
 static void choose(Menu::Choice c) {
   if (c == Menu::Choice::none) return;
-  if (c == Menu::Choice::resume) return menu.close();
+  if (c == Menu::Choice::resume) return menu.close(), game->begin();
   if (c == Menu::Choice::wipe) {
     wipe();
     build();
@@ -132,6 +132,7 @@ static void choose(Menu::Choice c) {
   local.set(MODE, nameOf(Mode(menu.on)));
   menu.close();
   build();
+  game->begin();
 }
 // The threads that think, speak and listen finish before anything they use goes.
 static void close() {
@@ -190,7 +191,8 @@ int main(int argc, char** argv) {
   if (options.menu >= 0 || (!options.testing() && options.life.empty())) {
     menu.show();
     if (options.menu > 0) menu.mark(options.menu - 1);
-  }
+  } else if (!options.testing())
+    game->begin();
   auto step = [&](double dt) {
     if (menu.open)
       game->hall(dt, menu);
@@ -280,6 +282,11 @@ int main(int argc, char** argv) {
     if (choice != Menu::Choice::none) {
       choose(choice);
       choice = Menu::Choice::none;
+      last = platform::now();
+    }
+    if (game->elsewhere) { // through the clouds and into the next country
+      options.region.clear();
+      build();
       last = platform::now();
     }
     const double now = platform::now(), dt = std::min(0.18, now - last);

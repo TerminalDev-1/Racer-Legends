@@ -23,6 +23,7 @@ void Game::startPolice() {
   setup.wanted = criminal || cityChase;
   setup.arcade = setup.bikes = cityChase;
   setup.crashDelay = 60;
+  setup.armed = [this] { return ledger.gun; };
   setup.traffic = [this] { return traffic.nearby(); };
   setup.nearby = [this](P p) { return util::some(traffic.cars, [&](auto& c) { return c.police && std::hypot(c.x - p.x, c.z - p.z) < PATROL; }); };
   setup.sighted = [this](P me, bool foot) { return sighted(me, foot); };
@@ -118,7 +119,10 @@ void Game::heard(const std::string& what, const News& news) {
     // The bag goes back, and the police know what was in it.
     if (police->robbed && heist.loot) police->robbed->amount = heist.loot;
     heist.settle();
+    escape->abort();
   }
+  if (what == "lost" && news.special) escape->settled();
+  if (!onDuty && !cityChase && (what == "chase" || what == "bust")) escape->tempt();
   // With the next call already on its way, the bag is not safe yet.
   if (what == "lost" && heist.response == INF) payoff = heist.settle();
   if (run)
@@ -145,6 +149,11 @@ void Game::attend() {
   else
     gaze = now ? P{laneSign * 1.66, 0.24} : P{0, 0};
 }
+// On paper, and kept with the texts.
+void Game::letter(const std::string& from, const std::string& text) {
+  hud.note(from, text);
+  escape->note(from, text);
+}
 // A ticket leads to a hearing, and a missed hearing to a warrant.
 void Game::courtDates() {
   const double hour = sky.climate.hour, passed = util::mod(hour - lastHour + 24, 24);
@@ -155,12 +164,12 @@ void Game::courtDates() {
   if (news == "summoned") {
     std::string list;
     for (auto& c : summons->charges()) list += (list.empty() ? "" : ", ") + c;
-    hud.note(court, "You are summoned to appear at " + clockAt(hour + summons->due().value_or(0)) + " for " + list +
-                        ". Plead guilty or tell the judge your side. Anybody who does not come gets a warrant.");
+    letter(court, "You are summoned to appear at " + clockAt(hour + summons->due().value_or(0)) + " for " + list +
+                      ". Plead guilty or tell the judge your side. Anybody who does not come gets a warrant.");
   } else if (news == "called")
-    hud.note(court, "Your hearing starts now. The doors stay open until " + clockAt(hour + Summons::DOORS) + ".");
+    letter(court, "Your hearing starts now. The doors stay open until " + clockAt(hour + Summons::DOORS) + ".");
   else
-    hud.note(court, "You did not appear. A warrant is out for your arrest, and every police car has it.");
+    letter(court, "You did not appear. A warrant is out for your arrest, and every police car has it.");
   sound.paper();
 }
 std::string Game::courtCard() const {

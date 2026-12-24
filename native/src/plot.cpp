@@ -46,7 +46,8 @@ void Plot::tree(double u, double v, double ground) const {
     box(0x393d39, u, 0.125, v, 1.64, 0.035, 1.64);
     box(0x443a2b, u, 0.147, v, 1.29, 0.03, 1.29);
   }
-  const double spread = 5.7 + random() * 1.9, color = util::one({0xffffff, 0xe6f0cf, 0xfff0d2, 0xd5e6c6}, std::floor(random() * 4)), tall = spread * (0.92 + random() * 0.2), turn = random() * 6.28;
+  const double spread = 5.7 + random() * 1.9, color = util::one({0xffffff, 0xe6f0cf, 0xfff0d2, 0xd5e6c6}, std::floor(random() * 4)), tall = spread * (0.92 + random() * 0.2),
+               turn = random() * 6.28;
   box(color, u, ground + height + spread * 0.33, v, spread, tall, spread, stock.leaves, stock.crown, turn);
 }
 void Plot::bush(double u, double v, double size, double ground) const {
@@ -64,20 +65,21 @@ void Plot::palmTree(double u, double v) const {
 void Plot::furniture(double side, double k) const {
   const double u = side * 49.1;
   const T::Geometry& round = stock.round;
+  // Not where the alleys come out, fifteen metres along: a van has to fit through.
   if (k == 0) {
-    box(0x2c3a35, u, 0.52, 14, 0.5, 0.84, 0.5, {}, round);
-    box(0x11181a, u, 0.97, 14, 0.56, 0.08, 0.56, {}, round);
+    box(0x2c3a35, u, 0.52, 20.5, 0.5, 0.84, 0.5, {}, round);
+    box(0x11181a, u, 0.97, 20.5, 0.56, 0.08, 0.56, {}, round);
     if (region == Region::uk) {
-      box(0xb81520, u, 0.78, -15, 0.64, 1.34, 0.64, {}, round);
-      box(0xb81520, u, 1.49, -15, 0.75, 0.12, 0.75, {}, round);
-      box(0x171e25, u, 0.23, -15, 0.67, 0.29, 0.67, {}, round);
-      box(0x151821, u + side * 0.32, 1.21, -15, 0.04, 0.09, 0.36);
-      box(0xffefdb, u + side * 0.32, 0.93, -15, 0.04, 0.26, 0.21);
+      box(0xb81520, u, 0.78, -20.5, 0.64, 1.34, 0.64, {}, round);
+      box(0xb81520, u, 1.49, -20.5, 0.75, 0.12, 0.75, {}, round);
+      box(0x171e25, u, 0.23, -20.5, 0.67, 0.29, 0.67, {}, round);
+      box(0x151821, u + side * 0.32, 1.21, -20.5, 0.04, 0.09, 0.36);
+      box(0xffefdb, u + side * 0.32, 0.93, -20.5, 0.04, 0.26, 0.21);
       return;
     }
-    box(0xb3261c, u + side * 0.5, 0.4, -15, 0.24, 0.6, 0.24, {}, round);
-    box(0xb3261c, u + side * 0.5, 0.74, -15, 0.17, 0.12, 0.17, {}, round);
-    box(0xd8d2c2, u + side * 0.5, 0.5, -15, 0.42, 0.1, 0.11);
+    box(0xb3261c, u + side * 0.5, 0.4, -20.5, 0.24, 0.6, 0.24, {}, round);
+    box(0xb3261c, u + side * 0.5, 0.74, -20.5, 0.17, 0.12, 0.17, {}, round);
+    box(0xd8d2c2, u + side * 0.5, 0.5, -20.5, 0.42, 0.1, 0.11);
     return;
   }
   for (double v : {k - 5.6, k - 3.4}) {

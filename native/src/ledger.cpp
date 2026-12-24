@@ -62,6 +62,7 @@ Ledger Ledger::of(Mode m) {
   l.jacket = int(n.number("jacket"));
   l.stolen = n.text("stolen");
   l.stolenColor = int(n.number("stolen-color"));
+  l.alias = n.text("alias"), l.gun = n.number("gun"), l.boarding = n.text("boarding");
   for (auto& [name, value] : n.all)
     if (name.rfind("paint-", 0) == 0) l.paints[name.substr(6)] = std::max(0, std::atoi(value.c_str()));
   auto count = [&](const char* name) { return int(n.number(std::string("duty-") + name)); };
@@ -89,6 +90,9 @@ void Ledger::save() const {
   n.put("jacket", jacket);
   if (!stolen.empty()) n.put("stolen", stolen), n.put("stolen-color", stolenColor);
   for (auto& [id, color] : paints) n.put("paint-" + id, color);
+  if (!alias.empty()) n.put("alias", alias);
+  if (gun) n.put("gun", 1);
+  if (!boarding.empty()) n.put("boarding", boarding);
   if (onDuty)
     for (auto [name, value] : {std::pair{"tickets", duty.tickets},
                                {"arrests", duty.arrests},

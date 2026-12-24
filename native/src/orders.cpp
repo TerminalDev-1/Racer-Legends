@@ -372,7 +372,7 @@ Ara::Hands Game::hands() {
     s.trip = nav;
     s.at = here();
     s.walking = walker.has_value();
-    s.paused = paused;
+    s.paused = paused || cab || (shop && shop->style >= HIDEOUT); // no job offers on the run
     s.calm = police->units.empty() && !police->scene && !(beat && (beat->talking() || beat->urgent())) && !motion && !away;
     s.mph = int(util::round(mph()));
     s.hour = sky.climate.hour;

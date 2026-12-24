@@ -20,6 +20,12 @@ struct Paint {
   Paint(int hex);
   void addColorStop(double at, const std::string& css);
 };
+// Red, green and blue from 0 to 255.
+inline Paint rgba(double r, double g, double b, double a = 1) {
+  Paint p;
+  p.c[0] = r / 255, p.c[1] = g / 255, p.c[2] = b / 255, p.c[3] = a;
+  return p;
+}
 struct Glyphs; // a font file
 
 struct Canvas {

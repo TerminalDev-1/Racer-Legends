@@ -31,6 +31,7 @@ struct Phone {
   Phone(Ara& ara, Ledger& ledger, const std::vector<Door>& doors, Hands hands);
   bool open = false;
   std::string page = "home";
+  bool unread = false; // a text nobody has seen
   bool typing = false; // the keyboard belongs to Ara's text field
   void show(const std::string& page);
   void hide();

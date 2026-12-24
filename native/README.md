@@ -119,6 +119,7 @@ native/build/sounds.exe folder
 
 All 29 are within a few percent of how loud the browser version is.
 
+- `tests/away` plays the ways out of the country: the cab, or the van in an alley followed by the gunfight, or a plane ticket. Arguments: country, life, part 1, 2 or 3, and a folder for pictures.
 - `tests/orders` rides along with Ara without drawing anything. She has to drive to every place there is, take every job, and do what she is told; it also taps and types on the phone. A country can be split into four parts and the orders, to run at the same time:
 
 ```
@@ -177,9 +178,9 @@ Measured on a Ryzen 5 8640HS with Radeon 760M graphics, in a 1440 by 810 window,
 
 ## Progress
 
-101 of 145 files are finished, about 28,500 of 42,000 lines.
+115 of 145 files are finished, about 30,900 of 42,000 lines.
 
-**Finished:** activities, asphalt, billboard, bodywork, cabin, car, cardesk, career, casebook, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, computers, copilot, cops, countryside, courtroom, crowd, damage, detour, directions, districts, docket, effects, engine, environment, events, eye, fabric, facade, flat, footpath, gears, grass, greenery, hearing, heist, home, houses, intent, interceptor, interior, interview, jail, jeweler, landmarks, lobby, locomotion, menu, microphone, minds, mirrors, mode, motorbike, movement, navigation, network, patrol, patrolcar, pedestrian, people, phone, pub, pullover, quarter, rain, rig, river, rules, showroom, sirens, sites, speech, speedway, station, stock, storm, strangers, street, summons, sunlight, techstore, terrain, traffic, trial, umbrella, venues, voices, wardrobe, water, waterfront, weather, world, wreck
+**Finished:** activities, alley, asphalt, ballistics, billboard, bodywork, bushplane, cabin, car, cardesk, career, casebook, chains, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, computers, copilot, cops, countryside, courtroom, crowd, damage, detour, directions, districts, docket, effects, engine, environment, escape, events, eye, fabric, facade, flat, flight, flight-materials, flight-sky, footpath, gears, grass, greenery, gunfire, hangar, hearing, heist, hideout, home, houses, intent, interceptor, interior, interview, jail, jeweler, landmarks, lobby, locomotion, menu, microphone, minds, mirrors, mode, motorbike, movement, navigation, network, passage, patrol, patrolcar, pedestrian, people, phone, pub, pullover, quarter, rain, rig, river, rules, showroom, sirens, sites, speech, speedway, station, stock, storm, strangers, street, summons, sunlight, techstore, terminal, terrain, traffic, travel, trial, umbrella, venues, voices, wardrobe, water, waterfront, weather, world, wreck
 
 **Partly:** main (everything about driving and walking), life (doors, shifts, shopping, home and custody), beat and duty (everything that happens from inside a car), apps (Ara, maps, jobs, wallet and cars), roast (the billboard). `hud` and `alerts` draw what `hud.css` lays out for a driver.
 
@@ -187,9 +188,9 @@ Measured on a Ryzen 5 8640HS with Radeon 760M graphics, in a 1440 by 810 window,
 
 - On the road: streetcars, spotlight, ambulance, rescue
 - People: gossip
-- On foot and indoors: passage, hideout, studio
-- On the water and in the air: voyage, fleet, marine, terminal, travel, hangar, bushplane, flight, flight-sky, flight-materials
-- Lives and events: escape, chains, gunfire, ballistics, broadcast, newsroom, alley, placards
+- On foot and indoors: studio
+- On the water and in the air: voyage, fleet, marine
+- Lives and events: broadcast, newsroom, placards
 - Screen: computer, minimap, fit, warmup
 
-The television and the computer on your desk are blank, houses cannot be bought, and there is no way to fly to another country yet. `--region` picks the country.
+The television and the computer on your desk are blank, houses cannot be bought, the phone has no messages app yet (the smuggler can only be asked through the pickup cab), and the open sea cannot be crossed. `--region` picks the country.

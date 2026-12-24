@@ -66,6 +66,9 @@ private:
   T::Matrix4 view;
   bool settled = false;
 };
+// Puts shapes together that share a material, except those that somebody still
+// holds on to and may move.
+void gather(T::Node& node);
 struct Walls {
   double left, right, back, front;
 };
@@ -109,5 +112,8 @@ Rooms dealership(const Ledger& ledger);
 Rooms station();
 Rooms jail();
 Rooms courtroom();
+Rooms hangar();
+struct WayOut;
+Rooms hideout(const WayOut& escape);
 Rooms techStore(bool apple, const Ledger& ledger);
 Rooms apartment(const Ledger& ledger, bool garden, const T::Mat& television);

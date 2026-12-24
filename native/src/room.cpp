@@ -27,7 +27,7 @@ void Room::sun(int color, double power, const T::Vector3& from, double w, double
 }
 // Puts shapes together that share a material. `shared_ptr` counts who else may
 // still move one of them.
-static void gather(T::Node& node) {
+void gather(T::Node& node) {
   struct Heap {
     T::Mat m;
     bool cast, receive;

@@ -71,6 +71,10 @@ target_link_options(custody PRIVATE -static)
 add_executable(jobs EXCLUDE_FROM_ALL tests/jobs.cpp platform/win32.cpp)
 target_link_libraries(jobs PRIVATE game opengl32 gdi32 user32 ole32 shell32 uuid winmm)
 target_link_options(jobs PRIVATE -static)
+# Leaves the country, with a ticket and without one.
+add_executable(away EXCLUDE_FROM_ALL tests/away.cpp platform/win32.cpp)
+target_link_libraries(away PRIVATE game opengl32 gdi32 user32 ole32 shell32 uuid winmm)
+target_link_options(away PRIVATE -static)
 
 # Gives Ara orders and checks that the car and the player do them.
 add_executable(orders EXCLUDE_FROM_ALL tests/orders.cpp platform/win32.cpp)

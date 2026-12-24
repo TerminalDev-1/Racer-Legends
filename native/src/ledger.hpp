@@ -26,6 +26,9 @@ struct Ledger {
   int jacket = 0;
   std::string stolen; // the kind of car they took off the street last, and its paint
   int stolenColor = 0;
+  std::string alias;    // the name on their new passport
+  bool gun = false;     // the pistol from their brother
+  std::string boarding; // a plane ticket: from and to, like "uk pk"
   struct Duty {
     int tickets = 0, arrests = 0, warnings = 0, complaints = 0, escaped = 0, calls = 0;
   } duty;
