@@ -24,11 +24,18 @@ struct Glyphs {
   int find(unsigned code) const; // 0 when the font has no such character
   const Glyph& glyph(int id);
   double kern(int a, int b) const;
+  // The colourful parts of an emoji, from the back to the front.
+  struct Layer {
+    int glyph;
+    double rgba[4]; // from 0 to 255, and how solid from 0 to 1
+    bool ink;       // in the colour of the text
+  };
+  std::vector<Layer> layers(int id) const;
 
 private:
   void read();
   std::vector<uint8_t> d;
-  size_t cmap = 0, glyf = 0, loca = 0, hmtx = 0, kernAt = 0;
+  size_t cmap = 0, glyf = 0, loca = 0, hmtx = 0, kernAt = 0, colours = 0, palette = 0;
   int glyphs = 0, metrics = 0, wide = 0, format = 0, kerns = 0;
   std::unordered_map<int, Glyph> known;
   unsigned u8(size_t p) const { return p < d.size() ? d[p] : 0; }

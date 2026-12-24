@@ -702,11 +702,20 @@ void Renderer::pass(const Mat& m, const Target* target, const int* box) {
   drawItem({triangle.get(), m.get(), 0, 3, 0}, useProgram(*m, plain, false));
   if (box) glDisable(GL_SCISSOR_TEST);
 }
-void Renderer::quad(const Mat& m) {
+void Renderer::quad(const Mat& m, const Target* target) {
   static const Object3D square = Mesh(BufferGeometry({-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0}, {0, 1, 2, 0, 2, 3}), m);
-  glBindFramebuffer(GL_FRAMEBUFFER, 0);
-  glViewport(0, 0, width, height);
+  glBindFramebuffer(GL_FRAMEBUFFER, target ? target->fbo : 0);
+  glViewport(0, 0, target ? target->width : width, target ? target->height : height);
   setState(DoubleSide, int(m->blending), false, false);
   drawItem({square.get(), m.get(), 0, 6, 0}, useProgram(*m, plain, false));
+}
+std::shared_ptr<Canvas> Renderer::read(const Target& from) {
+  auto c = std::make_shared<Canvas>(from.width, from.height);
+  const size_t row = size_t(from.width) * 4;
+  std::vector<uint8_t> p(row * size_t(from.height));
+  glBindFramebuffer(GL_FRAMEBUFFER, from.fbo);
+  glReadPixels(0, 0, from.width, from.height, GL_RGBA, GL_UNSIGNED_BYTE, p.data());
+  for (size_t y = 0; y < size_t(from.height); y++) std::copy_n(&p[(size_t(from.height) - 1 - y) * row], row, &c->pixels[y * row]);
+  return c;
 }
 }

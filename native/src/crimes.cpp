@@ -18,8 +18,8 @@ void Game::startStreet() {
       [this] {
         Around c;
         c.city = world->city;
-        c.time = sky.climate.label.substr(0, sky.climate.label.find(' '));
-        c.weather = util::lower(sky.climate.label.substr(sky.climate.label.rfind(' ') + 1));
+        c.time = hourNow();
+        c.weather = util::lower(skyNow());
         c.wanted = !police->units.empty() || heist.hot();
         std::vector<const Door*> open;
         for (auto& d : town.shops)
@@ -49,14 +49,7 @@ Game::Meet Game::met() const {
 void Game::talkTo(const Crowd::Passer& p) {
   const bool wanted = !police->units.empty() || heist.hot(), scared = seconds < frightened;
   const int times = stopped[p.id]++;
-  const std::string line = chat({.id = p.id,
-                                 .times = times,
-                                 .city = world->city,
-                                 .weather = sky.climate.label.substr(sky.climate.label.rfind(' ') + 1),
-                                 .hour = sky.climate.hour,
-                                 .mode = mode,
-                                 .wanted = wanted,
-                                 .scared = scared});
+  const std::string line = chat({.id = p.id, .times = times, .city = world->city, .weather = skyNow(), .hour = sky.climate.hour, .mode = mode, .wanted = wanted, .scared = scared});
   if (!crowd.talk(p, walker->at(), 2.2 + double(line.size()) * 0.07)) return;
   walker->stop();
   walker->yaw = std::atan2(walker->x - p.at.x, walker->z - p.at.z);
@@ -179,6 +172,7 @@ void Game::robbed(Heist::News what, const Door& at) {
       break;
     case News::alarm:
       heist.repeat = police->alarm();
+      report(Newsroom::robbery, {.name = venueName(at.style)});
       pose(Pose::none);
       sound.stopAlarm();
       if (loud) sound.alarm([this, at]() -> std::optional<P> { return shop && heist.in(*shop) ? std::nullopt : std::optional(P{at.x, at.z}); });
@@ -199,6 +193,7 @@ void Game::robbed(Heist::News what, const Door& at) {
       break;
     case News::tipped:
       heist.repeat = police->alarm();
+      report(Newsroom::burglary, {.name = venueName(at.style)});
       break;
     case News::reach:
       w->stop();

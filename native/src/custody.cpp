@@ -27,7 +27,7 @@ void Game::startPolice() {
   setup.traffic = [this] { return traffic.nearby(); };
   setup.nearby = [this](P p) { return util::some(traffic.cars, [&](auto& c) { return c.police && std::hypot(c.x - p.x, c.z - p.z) < PATROL; }); };
   setup.sighted = [this](P me, bool foot) { return sighted(me, foot); };
-  setup.emit = [this](const std::string& what, const News& news) { heard(what, news); };
+  setup.emit = [this](const std::string& what, const News& told) { heard(what, told); };
   setup.walkable = town.walkable;
   setup.choose = [](const Patrol::Chase& c, std::function<void(const std::string&)> give) {
     thinking.dispatch({c.mph, c.range, c.available, c.results}, [give](const Answer& a) { give(a.calls.empty() ? "" : a.calls[0].name); });
@@ -112,7 +112,7 @@ std::optional<Unit> Game::sighted(P me, bool foot) {
   }
   return std::nullopt;
 }
-void Game::heard(const std::string& what, const News& news) {
+void Game::heard(const std::string& what, const News& told) {
   // Caught running means standing still, not climbing into the car.
   if (what == "bust" && walker) interrupt(), talk.clear(), keys.clear(), hud.say("Busted");
   if (what == "bust") {
@@ -121,7 +121,7 @@ void Game::heard(const std::string& what, const News& news) {
     heist.settle();
     escape->abort();
   }
-  if (what == "lost" && news.special) escape->settled();
+  if (what == "lost" && told.special) escape->settled();
   if (!onDuty && !cityChase && (what == "chase" || what == "bust")) escape->tempt();
   // With the next call already on its way, the bag is not safe yet.
   if (what == "lost" && heist.response == INF) payoff = heist.settle();
@@ -130,7 +130,11 @@ void Game::heard(const std::string& what, const News& news) {
       police->announce(text);
       hud.say(text);
     }
-  cops->cue(what, news);
+  if (what == "bust") report(Newsroom::arrest);
+  if (what == "lost") report(Newsroom::lost);
+  if (what == "chase") report(Newsroom::chase);
+  if (what == "sentenced") report(Newsroom::trial, {.free = told.special, .nights = int(told.value), .amount = police->scene ? police->scene->amount : 0});
+  cops->cue(what, told);
 }
 Room* Game::shown() const {
   Room* r = cops ? cops->room() : nullptr;

@@ -1,6 +1,6 @@
 # Racer Legends in C++
 
-A translation of the browser game into a native Windows program. It has the menu, all five lives, traffic, the police and people on the street. You can get out of the car and walk, run and jump around the city. Ara, the assistant on your phone, understands what you type, drives you wherever you want and answers with a real language model and voice that run on your own computer. Shops, pubs, the car showroom, the computer stores and your own home are open: work a shift, buy a car or sleep until morning. Glowing rings in the street are races and paid work, people on the pavement are up for a chat, and everything with a till can be robbed. It is unfinished: there are no gunfights, boats or flights yet.
+A translation of the browser game into a native Windows program. It has the menu, all five lives, traffic, the police and people on the street. You can get out of the car and walk, run and jump around the city. Ara, the assistant on your phone, understands what you type, drives you wherever you want and answers with a real language model and voice that run on your own computer. Shops, pubs, the car showroom, the computer stores and your own home are open: work a shift, buy a car or sleep until morning. Glowing rings in the street are races and paid work, people on the pavement are up for a chat, and everything with a till can be robbed. You can flee the country with a smuggler or on a plane ticket, friends text you, and RLN News films whatever you get up to from a helicopter. It is unfinished: there are no boats and ambulances yet.
 
 Graphics and sound use no libraries, only what Windows already has: a window from Win32 and OpenGL 3.3 from the graphics driver. The fonts and the sculpted people are inside the program, so `racer.exe` is a single file of about 19 MB.
 
@@ -120,6 +120,7 @@ native/build/sounds.exe folder
 All 29 are within a few percent of how loud the browser version is.
 
 - `tests/away` plays the ways out of the country: the cab, or the van in an alley followed by the gunfight, or a plane ticket. Arguments: country, life, part 1, 2 or 3, and a folder for pictures.
+- `tests/screens` uses the phone the way a finger would: it answers texts, reads the news while a robbery and a chase make it, visits the studio and switches on the TV at home. Arguments: country, life, part 1 (texts), 2 (speech bubbles in Anthropic mode) or 3 (news, for a life the police leave alone), and a folder for pictures.
 - `tests/orders` rides along with Ara without drawing anything. She has to drive to every place there is, take every job, and do what she is told; it also taps and types on the phone. A country can be split into four parts and the orders, to run at the same time:
 
 ```
@@ -178,19 +179,16 @@ Measured on a Ryzen 5 8640HS with Radeon 760M graphics, in a 1440 by 810 window,
 
 ## Progress
 
-115 of 145 files are finished, about 30,900 of 42,000 lines.
+120 of 145 files are finished, about 31,800 of 42,000 lines.
 
-**Finished:** activities, alley, asphalt, ballistics, billboard, bodywork, bushplane, cabin, car, cardesk, career, casebook, chains, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, computers, copilot, cops, countryside, courtroom, crowd, damage, detour, directions, districts, docket, effects, engine, environment, escape, events, eye, fabric, facade, flat, flight, flight-materials, flight-sky, footpath, gears, grass, greenery, gunfire, hangar, hearing, heist, hideout, home, houses, intent, interceptor, interior, interview, jail, jeweler, landmarks, lobby, locomotion, menu, microphone, minds, mirrors, mode, motorbike, movement, navigation, network, passage, patrol, patrolcar, pedestrian, people, phone, pub, pullover, quarter, rain, rig, river, rules, showroom, sirens, sites, speech, speedway, station, stock, storm, strangers, street, summons, sunlight, techstore, terminal, terrain, traffic, travel, trial, umbrella, venues, voices, wardrobe, water, waterfront, weather, world, wreck
+**Finished:** activities, alley, asphalt, ballistics, billboard, bodywork, broadcast, bushplane, cabin, car, cardesk, career, casebook, chains, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, computers, copilot, cops, countryside, courtroom, crowd, damage, detour, directions, districts, docket, effects, engine, environment, escape, events, eye, fabric, facade, flat, flight, flight-materials, flight-sky, footpath, gears, gossip, grass, greenery, gunfire, hangar, hearing, heist, hideout, home, houses, intent, interceptor, interior, interview, jail, jeweler, landmarks, lobby, locomotion, menu, microphone, minds, mirrors, mode, motorbike, movement, navigation, network, newsroom, passage, patrol, patrolcar, pedestrian, people, phone, placards, pub, pullover, quarter, rain, rig, river, rules, showroom, sirens, sites, speech, speedway, station, stock, storm, strangers, street, studio, summons, sunlight, techstore, terminal, terrain, traffic, travel, trial, umbrella, venues, voices, wardrobe, water, waterfront, weather, world, wreck
 
-**Partly:** main (everything about driving and walking), life (doors, shifts, shopping, home and custody), beat and duty (everything that happens from inside a car), apps (Ara, maps, jobs, wallet and cars), roast (the billboard). `hud` and `alerts` draw what `hud.css` lays out for a driver.
+**Partly:** main (everything about driving and walking), life (doors, shifts, shopping, home and custody), beat and duty (everything that happens from inside a car), apps (Ara, maps, jobs, news, wallet, cars and texts), roast (the billboard). `hud` and `alerts` draw what `hud.css` lays out for a driver.
 
 **Left**
 
 - On the road: streetcars, spotlight, ambulance, rescue
-- People: gossip
-- On foot and indoors: studio
 - On the water and in the air: voyage, fleet, marine
-- Lives and events: broadcast, newsroom, placards
 - Screen: computer, minimap, fit, warmup
 
-The television and the computer on your desk are blank, houses cannot be bought, the phone has no messages app yet (the smuggler can only be asked through the pickup cab), and the open sea cannot be crossed. `--region` picks the country.
+The computer on your desk is blank, houses cannot be bought and the open sea cannot be crossed. `--region` picks the country.

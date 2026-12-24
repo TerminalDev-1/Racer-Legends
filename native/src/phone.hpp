@@ -4,10 +4,16 @@
 #include "../engine/panel.hpp"
 #include "ara.hpp"
 #include "chart.hpp"
+#include "escape.hpp"
+#include "gossip.hpp"
 #include "hud.hpp"
+#include "mode.hpp"
 #include "movement.hpp"
 
+struct Newsroom;
+struct Broadcast;
 struct Phone {
+  static constexpr const char *INK = "#14191c", *INK2 = "#4d585f";
   struct Row { // something in a list that can be pressed
     std::string name, detail, price;
     std::function<void()> run;
@@ -31,7 +37,16 @@ struct Phone {
   Phone(Ara& ara, Ledger& ledger, const std::vector<Door>& doors, Hands hands);
   bool open = false;
   std::string page = "home";
-  bool unread = false; // a text nobody has seen
+  Gossip gossip{anthropic ? Gossip::FAST : Gossip::GAP};
+  WayOut* stranger = nullptr; // who can get them out of the country
+  Newsroom* news = nullptr;
+  Broadcast* tv = nullptr; // what is on
+  bool headline = false;   // a story nobody has seen
+  bool unread = false;     // a text nobody has seen
+  bool unseen = false;     // and one of his
+  std::string thread;      // the conversation that is open, or the inbox
+  void openThread(const std::string& name);
+  bool reading(const std::string& name) const;
   bool typing = false; // the keyboard belongs to Ara's text field
   void show(const std::string& page);
   void hide();
@@ -55,7 +70,7 @@ private:
     std::function<void()> run;
   };
   std::vector<Spot> keys, spots, pins; // of the phone, of the page and on the map
-  Piece body{10, 10, 60}, head{10, 10, 0}, sheet{10, 10, 0}, map{10, 10, 0}, field{10, 10, 6}, glass{10, 10, 0};
+  Piece body{10, 10, 60}, head{10, 10, 0}, sheet{10, 10, 0}, map{10, 10, 0}, field{10, 10, 6}, glass{10, 10, 0}, set{10, 10, 24};
   Orb orb;
   double x = 0, y = 0, w = 0, h = 0, em = 14; // of the screen, inside the white edge
   double seconds = 0, drawn = -1, scroll = 0, most = 0, shown = 0;
@@ -77,6 +92,15 @@ private:
   void cars(Canvas& c);
   double car(Canvas& c, double top, const Model& m);
   void chat(Canvas& c);
+  void texts(Canvas& c);
+  void inbox(Canvas& c);
+  std::string textKey() const;
+  // The news, in headlines.cpp.
+  std::string newsKey() const;
+  void headlines(Canvas& c);
+  void television(double alpha);
+  // What somebody said, round everywhere but in the corner it is spoken from.
+  void bubble(Canvas& c, double x, double y, double w, double h, double size, bool mine);
   void trip(Canvas& c, const View& now);
   void chart(Canvas& c, const View& now);
 };

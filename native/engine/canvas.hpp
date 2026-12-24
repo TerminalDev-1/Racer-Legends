@@ -98,7 +98,7 @@ private:
   void paint(const Paint& p);
   void flood(const std::vector<Line>& lines, const Paint& p);
   std::vector<Line> outline(const std::vector<Line>& lines) const;
-  std::vector<Line> letters(const std::string& text, double x, double y, double most);
+  std::vector<Line> letters(const std::string& text, double x, double y, double most, std::vector<std::pair<Paint, std::vector<Line>>>* bright = nullptr);
 };
 std::string hsl(double h, double s, double l, double a = 1);
 // Every character of a UTF-8 text.

@@ -36,9 +36,21 @@ Game::Game() {
   startGames();
   startStreet();
   startGetaway();
+  startNews();
   microphone.hint = Microphone::expected();
   ara = std::make_unique<Ara>(ledger, *police, town.shops, hands());
   phone = std::make_unique<Phone>(*ara, ledger, town.shops, buttons());
+  phone->stranger = escape.get();
+  phone->news = &news, phone->tv = tv.get();
+  phone->unseen = !escape->log.empty() && !escape->log.back().from.empty();
+  phone->gossip.heard = [this](const std::string& name, const std::string& text) {
+    if (!phone->open || phone->page != "texts") {
+      phone->unread = true;
+      hud.toast(name, text, Gossip::colorOf(name));
+    } else if (phone->thread == name)
+      phone->gossip.read(name);
+    if (!muted()) sound.ding();
+  };
   if (!std::isnan(options.at[0])) vehicle = {options.at[0], options.at[1], options.at[2]};
   if (options.car.empty())
     drive(ledger.drives, ledger.color(ledger.drives));
@@ -370,6 +382,11 @@ void Game::frame(double dt) {
   getaway(dt);
   cops->update(dt);
   attend();
+  const bool thundering = sky.climate.storm > 0.5;
+  if (thundering && !storming) report(Newsroom::thunder, {.at = vehicle});
+  storming = thundering;
+  chased();
+  news.update(dt);
   if (nav && !nav->foot)
     lastTrip = nav->name, tripAge = 0;
   else if (police->units.empty() && (tripAge += dt) > 20)
@@ -402,6 +419,7 @@ void Game::frame(double dt) {
     look *= std::exp(-1.6 * dt), pitch *= std::exp(-1.6 * dt);
   aim(dt);
   render();
+  film(dt);
   dashboard(dt);
   listen(dt, false);
 }
@@ -411,6 +429,7 @@ void Game::company(double dt) {
   voices.update(dt, muted() || away);
   microphone.update(dt, away || voices.heard() < 0.3);
   ara->tick(dt, phone->typing);
+  if (!paused) phone->gossip.update(dt);
 }
 void Game::still(double dt) {
   if (flying(dt)) return;
@@ -590,6 +609,7 @@ void Game::dashboard(double dt) {
     std::snprintf(text, sizeof text, "%02d:%02d  ·  Cell block A", int(hour), int(std::fmod(hour, 1) * 4) * 15);
     conditions = std::string(world->city) + "\n" + text;
   }
+  if (anthropic && !paused && !shown() && !reel && !crowd.cast.empty()) placards.draw(crowd.cast, cam);
   hud.draw(dt, here(), dial, walker ? 0 : limitAt(vehicle), conditions, damage, nav.get(), marks, situation());
   const double gap = util::clamp(screen.w * 0.019, 14, 30), dialled = util::clamp(screen.w * 0.134, 156, 204), side = gap + (phone->open ? phone->width() + 20 : 0);
   if (!fade && black < 0.5) cops->panel.draw(dt, police->custody() || walker || phone->open ? gap + 4 : gap + dialled + 18, side);
@@ -600,9 +620,7 @@ void Game::dashboard(double dt) {
   Phone::View v;
   v.me = here();
   v.nav = nav.get();
-  const std::string& label = sky.climate.label; // "10:26  ·  Sunny"
-  v.time = label.substr(0, label.find(' '));
-  v.sky = label.substr(label.rfind(' ') + 1);
+  v.time = hourNow(), v.sky = skyNow();
   if (phone->open && phone->page == "maps") {
     for (auto& c : traffic.cars) v.cars.push_back({c.x, c.z, c.police ? Mark::police : Mark::car});
     v.wreck = police->crashSite();

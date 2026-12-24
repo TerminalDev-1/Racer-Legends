@@ -48,6 +48,12 @@ void Glyphs::read() {
       case 0x6b65726e:
         kernAt = off;
         break;
+      case 0x434f4c52:
+        colours = off;
+        break;
+      case 0x4350414c:
+        palette = off;
+        break;
     }
   }
   if (!head || !maxp || !hhea || !hmtx || !loca || !glyf || !map) return;
@@ -212,6 +218,33 @@ const Glyphs::Glyph& Glyphs::glyph(int id) {
   return known[id] = g;
 }
 
+std::vector<Glyphs::Layer> Glyphs::layers(int id) const {
+  std::vector<Layer> out;
+  if (!colours || !palette) return out;
+  int lo = 0, hi = int(u16(colours + 2));
+  while (lo < hi) {
+    const int mid = (lo + hi) / 2;
+    const size_t p = colours + u32(colours + 4) + size_t(mid) * 6;
+    const int here = int(u16(p));
+    if (here < id)
+      lo = mid + 1;
+    else if (here > id)
+      hi = mid;
+    else {
+      const size_t first = u16(p + 2), n = u16(p + 4), shades = palette + u32(palette + 8) + u16(palette + 12) * 4;
+      for (size_t i = first; i < first + n; i++) {
+        const size_t l = colours + u32(colours + 8) + i * 4, which = u16(l + 2), at = shades + which * 4;
+        if (which == 0xffff)
+          out.push_back({int(u16(l)), {}, true});
+        else // blue comes first in the file
+          out.push_back({int(u16(l)), {double(u8(at + 2)), double(u8(at + 1)), double(u8(at)), u8(at + 3) / 255.}, false});
+      }
+      return out;
+    }
+  }
+  return out;
+}
+
 static Glyphs& load(const std::string& name) {
   static std::map<std::string, std::unique_ptr<Glyphs>> files;
   auto& f = files[name];
@@ -262,6 +295,8 @@ Glyphs& fontFor(const std::string& family, int weight, bool italic) {
 }
 Glyphs& fontWith(Glyphs& first, unsigned code) {
   if (code < 128 || first.find(code)) return first;
+  if (code >= 0x1f000)
+    if (Glyphs& f = load("seguiemj.ttf"); f.good && f.find(code)) return f;
   for (const char* file : {"segoeui.ttf", "seguisym.ttf", "seguiemj.ttf", "arial.ttf"}) {
     Glyphs& f = load(file);
     if (f.good && f.find(code)) return f;

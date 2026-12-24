@@ -74,7 +74,9 @@ void Game::fled(WayOut::News what, const std::string& text) {
   using News = WayOut::News;
   switch (what) {
     case News::text:
-      if (text.empty() || (phone->open && phone->page == "texts")) break;
+      if (text.empty() || phone->reading(STRANGER)) break;
+      phone->unseen = true;
+      if (phone->open && phone->page == "texts") break;
       phone->unread = true;
       hud.say(text);
       if (!muted()) sound.ding();

@@ -9,8 +9,7 @@
 #include <cstdio>
 #include <utility>
 
-static const char* const INK = "#14191c";
-static const char* const INK2 = "#4d585f";
+static constexpr const char *INK = Phone::INK, *INK2 = Phone::INK2;
 static std::string cashOf(double n) { return world->money + util::thousands(n); }
 
 // ---- Drawing ----------------------------------------------------------------------
@@ -117,6 +116,7 @@ void Phone::show(const std::string& name) {
   page = name;
   places = false;
   typing = name == "nova";
+  if (name == "texts") unread = false;
   if (typing) ara.unread = false, ara.silence(), scroll = 1e9;
   last = -1, drawn = -1;
   version++;
@@ -210,12 +210,15 @@ void Phone::home(Canvas& c, const View& now) {
   };
   std::vector<App> apps{{"maps", "Maps", "#1668c4", "#ffffff", {"M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"}}};
   if (!cityChase) apps.push_back({"jobs", onDuty ? "Duty" : criminal ? "Scores" : "Jobs", "#ffbf14", INK, {"M4 7H20L22 9V19L20 21H4L2 19V9zM8 7V4h8v3M2 12l10 2 10-2M12 12v4"}});
+  apps.push_back({"news", "News", "#d32a26", "#ffffff", {"M3 5h15v14H5a2 2 0 0 1-2-2zM18 9h3v8a2 2 0 0 1-3 2M6.5 8.5h8v4h-8zM6.5 15.5h8"}});
   apps.push_back({"wallet", "Wallet", "#0b8259", "#ffffff", {"M4 4H20L22 6V18L20 20H4L2 18V6zM2 9h20M6 15h6"}});
   apps.push_back({"cars", "Cars", "#edf1f3", INK, {"M3 17v-5l2.5-5.5h13L21 12v5zM3 12h18M5 17v2.5M19 17v2.5M6.5 14.6h2M15.5 14.6h2"}});
+  apps.push_back({"texts", "Texts", "#1f9d53", "#ffffff", {"M4 5H20L22 7V16L20 18H9L4 21V18L2 16V7z"}});
   const double each = wide / 4, size = 4.2 * em;
   for (size_t i = 0; i < apps.size(); i++) {
     const App& a = apps[i];
-    const double u = left + each * (double(i) + 0.5) - size / 2;
+    if (i && i % 4 == 0) y += size + 3.1 * em;
+    const double u = left + each * (double(i % 4) + 0.5) - size / 2;
     const std::string top = hex(mixed(a.color, "#ffffff", 0.3)), side = hex(mixed(a.color, "#000000", 0.38));
     box(c, u, y, size, size, 1.05 * em, vertical(y, size, {{0, top.c_str()}, {0.62, a.color}}),
         {{false, 0, 5, 7, 0, "#0b121652"}, {false, 0, 3, 0, 0, side.c_str()}, {true, 0, 0, 0, 1, "#0000001f"}, {true, 0, 1.5, 0, 0, "#ffffff8c"}});
@@ -225,6 +228,8 @@ void Phone::home(Canvas& c, const View& now) {
     c.textAlign = "center";
     c.fillText(a.name, u + size / 2, y + size + 1.6 * em);
     c.textAlign = "start";
+    if (page == "home" && ((std::string(a.page) == "texts" && unread) || (std::string(a.page) == "news" && headline)))
+      box(c, u + size - 0.75 * em, y - 0.3 * em, 1.1 * em, 1.1 * em, 0.55 * em, "#d8281f", {{false, 0, 0, 0, 2, "#ffffff"}});
     press(u, y, size, size + 2 * em, [this, page = std::string(a.page)] { show(page); });
   }
   const double high = 3.2 * em;
@@ -406,6 +411,31 @@ void Phone::cars(Canvas& c) {
       if (rank(m) == r) y = car(c, y, m);
   most = std::max(0., y + scroll - tall() + 0.2 * em);
 }
+void Phone::bubble(Canvas& c, double x, double y, double bw, double tall, double size, bool mine) {
+  const double r = size, small = 0.25 * size;
+  auto shape = [&](double grow, double down) {
+    const double a = x - grow, b = y - grow + down, e = x + bw + grow, f = y + tall + grow + down, l = mine ? r : small, q = mine ? small : r;
+    c.beginPath();
+    c.moveTo(a + r, b);
+    c.arcTo(e, b, e, f, r);
+    c.arcTo(e, f, a, f, q);
+    c.arcTo(a, f, a, b, l);
+    c.arcTo(a, b, e, b, r);
+    c.closePath();
+  };
+  c.save();
+  c.s.shadow = mine ? "#0b121640" : "#0b121633";
+  c.s.shadowBlur = 3, c.s.shadowY = 2;
+  c.fillStyle = mine ? vertical(y, tall, {{0, "#3b82f6"}, {1, "#1b62dc"}}) : Paint("#ffffff");
+  shape(0, 0);
+  c.fill();
+  c.restore();
+  if (mine) return;
+  c.strokeStyle = "#0b12161a";
+  c.lineWidth = 1;
+  shape(-0.5, 0);
+  c.stroke();
+}
 void Phone::chat(Canvas& c) {
   const double left = w * 0.06, wide = w * 0.88, size = 0.97 * em, lead = size * 1.38, pad = 0.85 * size, room = tall() - 4 * em;
   c.font = font(600, 0.97);
@@ -437,31 +467,8 @@ void Phone::chat(Canvas& c) {
         c.font = font(600, 0.97);
       } else {
         const bool mine = m.kind == Ara::Message::mine;
-        const double bw = widest + 2 * pad, x = mine ? left + wide - bw : left, r = 1 * size, small = 0.25 * size;
-        // Round everywhere but in the corner it is spoken from.
-        auto shape = [&](double grow, double down) {
-          const double a = x - grow, b = y - grow + down, e = x + bw + grow, f = y + tall + grow + down, l = mine ? r : small, q = mine ? small : r;
-          c.beginPath();
-          c.moveTo(a + r, b);
-          c.arcTo(e, b, e, f, r);
-          c.arcTo(e, f, a, f, q);
-          c.arcTo(a, f, a, b, l);
-          c.arcTo(a, b, e, b, r);
-          c.closePath();
-        };
-        c.save();
-        c.s.shadow = mine ? "#0b121640" : "#0b121633";
-        c.s.shadowBlur = 3, c.s.shadowY = 2;
-        c.fillStyle = mine ? vertical(y, tall, {{0, "#3b82f6"}, {1, "#1b62dc"}}) : Paint("#ffffff");
-        shape(0, 0);
-        c.fill();
-        c.restore();
-        if (!mine) {
-          c.strokeStyle = "#0b12161a";
-          c.lineWidth = 1;
-          shape(-0.5, 0);
-          c.stroke();
-        }
+        const double bw = widest + 2 * pad, x = mine ? left + wide - bw : left;
+        bubble(c, x, y, bw, tall, size, mine);
         c.fillStyle = mine ? "#ffffff" : INK;
         for (size_t n = 0; n < lines[i].size(); n++) c.fillText(lines[i][n], x + pad, y + 0.62 * size + (double(n) + 0.74) * lead);
         if (m.typing && std::fmod(seconds, 0.9) < 0.55) {
@@ -793,6 +800,10 @@ void Phone::draw(double dt, const View& now) {
     for (auto& r : hands.duty()) key += r.name + r.detail;
   if (page == "jobs" && criminal)
     for (auto& r : hands.scores()) key += r.detail;
+  if (page == "texts") key += textKey();
+  if (page == "news") key += newsKey(), headline = false;
+  const bool waiting = unread || unseen || util::some(gossip.inbox(), [](auto& r) { return r.unread; });
+  if (page == "home") key += waiting ? "!" : "", key += headline ? "n" : "", unread = waiting;
   if (page == "wallet") key += ledger.history.empty() ? "" : ledger.history[0].title + std::to_string(ledger.history.size());
   if (page == "nova" && last != ara.edits) last = ara.edits, scroll = 1e9; // new words are at the bottom
   sheet.w = w;
@@ -808,10 +819,13 @@ void Phone::draw(double dt, const View& now) {
     if (page == "wallet") wallet(c);
     if (page == "cars") cars(c);
     if (page == "nova") chat(c);
+    if (page == "texts") texts(c);
+    if (page == "news") headlines(c);
     if (page == "maps") trip(c, now);
     scroll = util::clamp(scroll, 0, most);
   });
   sheet.show(x, page == "maps" ? y + h - sheet.h : y + from, shown);
+  if (page == "news") television(shown);
   if (page == "home") orb.draw(x + w * 0.06 + 0.9 * em, y + from + tall() - 3.6 * em, 1.8 * em, shown);
   if (page == "nova") {
     field.w = w * 0.88, field.h = 2.95 * em;
@@ -852,13 +866,21 @@ void Phone::draw(double dt, const View& now) {
   }
 
   // The status bar, the name of the page and the buttons around it.
-  static const std::map<std::string, std::string> titles{{"nova", "Ara"}, {"maps", "Maps"}, {"wallet", "Wallet"}, {"cars", "Cars"}};
+  const std::map<std::string, std::string> titles{{"nova", "Ara"},  {"maps", "Maps"},     {"wallet", "Wallet"},
+                                                  {"cars", "Cars"}, {"news", "RLN News"}, {"texts", thread.empty() ? "Messages" : thread}};
   const auto found = titles.find(page);
   const std::string title = page == "home" ? world->city : page == "jobs" ? onDuty ? "Duty" : criminal ? "Scores" : "Jobs" : found == titles.end() ? "" : found->second;
   head.w = w, head.h = h * 0.135;
   keys.clear();
   const double kw = 2.36 * em, kh = 2.23 * em, ky = h * 0.064;
-  if (page != "home") keys.push_back({w * 0.05, ky, kw, kh, [this] { show("home"); }});
+  if (page != "home")
+    keys.push_back({w * 0.05, ky, kw, kh, [this] {
+                      // Inside a conversation, back goes to the inbox first.
+                      const bool inside = page == "texts" && !thread.empty();
+                      thread.clear();
+                      scroll = 0;
+                      show(inside ? "texts" : "home");
+                    }});
   keys.push_back({w * 0.95 - kw, ky, kw, kh, [this] { hands.act("Hide"); }});
   head.draw(size + title + now.time + (page == "home" ? "h" : "") + ara.engine, [&](Canvas& c) {
     c.fillStyle = INK;

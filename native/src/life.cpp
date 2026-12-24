@@ -14,6 +14,7 @@ std::string Game::doorName(const Door& d) {
 }
 // Rooms are built the first time somebody walks in.
 Room& Game::roomFor(int style) {
+  if (style == NEWS) return tv->room();
   const char* kind = style == HOME        ? "home"
                      : style == APPLE     ? "apple"
                      : style == MICROSOFT ? "microsoft"
@@ -27,7 +28,6 @@ Room& Game::roomFor(int style) {
                                           : "shop";
   auto& made = rooms[kind];
   if (!made) {
-    if (!television) television = T::MeshBasicMaterial({.color = 0x9fb6cc});
     made = style == HOME                          ? apartment(ledger, region == Region::uk, television)
            : style == APPLE || style == MICROSOFT ? techStore(style == APPLE, ledger)
            : style == JEWELER                     ? jeweler()
@@ -247,7 +247,7 @@ void Game::interact() {
     return crime();
   if (c.id == "counter" && !criminal) return ordering ? void(ordering = false) : work();
   if (conspire(c.id)) return;
-  if (c.id == "tv") return hud.say(room->tv() ? "TV on" : "TV off");
+  if (c.id == "tv") return hud.say((onTv = room->tv()) ? "TV on · RLN News" : "TV off");
   if (c.id == "wardrobe") {
     ledger.jacket = (ledger.jacket + 1) % int(std::size(jackets));
     ledger.save();
@@ -327,6 +327,11 @@ void Game::enact(const Hud::Hit& hit) {
     crime();
   else if (hit.kind == 't')
     travel(COURT);
+  else if (hit.kind == 'T') {
+    hud.dismiss();
+    phone->show("texts");
+    phone->openThread(hud.texter());
+  }
 }
 void Game::inside(Situation& s) const {
   if (!phone->open) {

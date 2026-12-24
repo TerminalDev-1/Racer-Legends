@@ -46,8 +46,11 @@ private:
   std::string shown;
   double drawn = 0;
 };
+// Any other picture, with round corners.
+void showPicture(const T::Tex& picture, double x, double y, double w, double h, double radius, double alpha = 1);
 // How many real pixels a CSS pixel has, and the size of the screen in CSS pixels.
 struct Screen {
   double scale = 1, w = 1280, h = 720;
+  const T::Target* target = nullptr; // something else to draw on than the window
 };
 extern Screen screen;

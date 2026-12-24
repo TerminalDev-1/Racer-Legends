@@ -318,11 +318,14 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
   left -= dt;
   shown = util::clamp(shown + (left > 0 ? dt : -dt) * 4, 0, 1);
   // Once is enough: the slab at the bottom may already say it.
-  if (shown > 0 && !now.quiet && !message.empty() && message != now.alert && (!now.custody || !now.deal.empty())) {
+  const bool texting = texted.left > 0 && !now.quiet;
+  if (!texting && shown > 0 && !now.quiet && !message.empty() && message != now.alert && (!now.custody || !now.deal.empty())) {
     double wide = 0;
     Canvas ruler(1, 1);
     ruler.font = "600 15px Barlow";
-    notice.w = wide = std::min(560., ruler.measureText(message) + 34);
+    // Next to the money, never over it.
+    const double from = gap + taken + 14, to = screen.w - now.room - gap;
+    notice.w = wide = std::min({560., ruler.measureText(message) + 34, to - from});
     notice.draw(message, [&](Canvas& c) {
       box(c, 0, 0, wide, 39, 11, slabPaint(0, 39), slabSmall);
       c.font = "600 15px Barlow";
@@ -330,7 +333,7 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
       c.textAlign = "center";
       c.fillText(message, wide / 2, 24.5, wide - 30);
     });
-    notice.show((screen.w - now.room - wide) / 2, gap + over(now) - 6 * (1 - shown), shown);
+    notice.show(std::max(from, (screen.w - now.room - wide) / 2), gap + over(now) - 6 * (1 - shown), shown);
   }
   if (now.hurt > 0) {
     pain.draw("", [](Canvas& c) {
@@ -345,13 +348,14 @@ void Hud::draw(double dt, P me, const Dial& dial, double limit, const std::strin
   }
   film(dt, false);
   orb.spin(dt, now.thinking);
-  const bool said = shown > 0 && !message.empty() && message != now.alert;
+  const bool said = !texting && shown > 0 && !message.empty() && message != now.alert;
   // Ara speaks in the middle, or as near to it as the money leaves room for.
   const double free = gap + taken + 14, right = screen.w - now.room - gap;
   if (now.quiet)
     chancePlace.reset();
   else
     speech(gap + over(now) + (said ? 53 * shown : 0), free, right, now);
+  slipIn(gap + over(now) + (now.quiet || now.said.empty() ? 0 : caption.h + 14), dt, now);
   if (now.black > 0) {
     black.draw("", [&](Canvas& c) { c.fillStyle = "#05080a", c.fillRect(-1, -1, 4, 4); });
     black.stretch(0, 0, screen.w, screen.h, now.black);
@@ -418,6 +422,39 @@ void Hud::speech(double top, double left, double right, const Situation& now) {
   caption.show(x, y, now.fade);
   orb.draw(x + 12, y + (h - 36) / 2, 36, now.fade);
   if (tag) chancePlace = Spot{x + caption.w - tag - 14, y + (h - 38) / 2 - 1, tag, 41};
+}
+void face(Canvas& c, double x, double y, double size, const std::string& name, const char* color);
+void Hud::toast(const std::string& name, const std::string& text, const char* color) {
+  texted.name = name, texted.text = text, texted.color = color;
+  texted.left = 5.5, texted.shown = 0;
+}
+void Hud::slipIn(double top, double dt, const Situation& now) {
+  if ((texted.left -= dt) <= 0 || now.quiet || now.black > 0.5) return;
+  texted.shown = std::min(1., texted.shown + dt / 0.3);
+  const double left = now.said.empty() || now.quiet ? taken + 32 : 14, right = screen.w - now.room - 14, wide = slip.w = std::min(420., right - left), in = 12 + 38 + 12;
+  Canvas ruler(1, 1);
+  ruler.font = "600 15px Barlow";
+  auto lines = wrapText(ruler, texted.text, wide - in - 15);
+  if (lines.size() > 2) lines.resize(2), lines[1] += "…";
+  slip.h = 11 + 20 + 2 + 20.3 * double(lines.size()) + 13;
+  slip.draw(texted.name + "|" + texted.text + std::to_string(wide), [&](Canvas& c) {
+    box(c, 0, 0, wide, slip.h, 14, slabPaint(0, slip.h), slabLift);
+    face(c, 12, (slip.h - 38) / 2 - 1, 38, texted.name, texted.color);
+    c.font = "700 15px Barlow";
+    c.fillStyle = INK;
+    c.fillText(texted.name, in, 26);
+    c.font = "600 13px Barlow";
+    c.fillStyle = INK2;
+    c.textAlign = "right";
+    c.fillText("now", wide - 15, 26);
+    c.textAlign = "start";
+    c.font = "600 15px Barlow";
+    c.fillStyle = INK;
+    for (size_t i = 0; i < lines.size(); i++) c.fillText(lines[i], in, 47.5 + 20.3 * double(i));
+  });
+  const double x = std::max(left, (screen.w - now.room - wide) / 2), y = top - 16 * std::pow(1 - texted.shown, 2);
+  slip.show(x, y, texted.shown);
+  hits.push_back({{x, y, wide, slip.h}, {'T', 0}});
 }
 bool Hud::offered(double x, double y) const {
   return chancePlace && x >= chancePlace->x && y >= chancePlace->y && x < chancePlace->x + chancePlace->w && y < chancePlace->y + chancePlace->h;

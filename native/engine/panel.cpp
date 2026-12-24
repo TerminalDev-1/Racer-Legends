@@ -156,6 +156,33 @@ void Piece::put(double x, double y, double w, double h, double alpha, double tur
   map->value = picture;
   place->value.set(x, y, w, h);
   pivot->value.set(px, py, std::cos(turn), std::sin(turn));
-  size->value.set(T::renderer.width, T::renderer.height, alpha, 0);
-  T::renderer.quad(m);
+  const T::Target* to = screen.target;
+  size->value.set(to ? to->width : T::renderer.width, to ? to->height : T::renderer.height, alpha, 0);
+  T::renderer.quad(m, to);
+}
+void showPicture(const T::Tex& picture, double x, double y, double w, double h, double radius, double alpha) {
+  static const auto map = T::ref<T::Tex>({});
+  static const auto place = T::ref<T::Vector4>({}), size = T::ref<T::Vector4>({});
+  static const T::Mat m = T::ShaderMaterial(R"(
+    varying vec2 at;uniform vec4 place,size;
+    void main(){
+     at=vec2(position.x*.5+.5,.5-position.y*.5)*place.zw;vec2 p=at+place.xy;
+     gl_Position=vec4(p.x/size.x*2.-1.,1.-p.y/size.y*2.,0.,1.);
+    })",
+                                            R"(
+    varying vec2 at;uniform sampler2D map;uniform vec4 place,size;
+    void main(){
+     vec2 d=abs(at-place.zw*.5)-place.zw*.5+size.w;
+     float edge=length(max(d,0.))+min(max(d.x,d.y),0.)-size.w;
+     vec3 x=texture(map,vec2(at.x/place.z,1.-at.y/place.w)).rgb;
+     x=mix(12.92*x,1.055*pow(x,vec3(1./2.4))-.055,step(.0031308,x));
+     gl_FragColor=vec4(x,size.z*clamp(.5-edge,0.,1.));
+    })",
+                                            {{"map", map}, {"place", place}, {"size", size}}, {.transparent = true, .depthWrite = false, .depthTest = false, .fog = false});
+  const double k = screen.scale;
+  map->value = picture;
+  place->value.set(x * k, y * k, w * k, h * k);
+  const T::Target* to = screen.target;
+  size->value.set(to ? to->width : T::renderer.width, to ? to->height : T::renderer.height, alpha, radius * k);
+  T::renderer.quad(m, to);
 }

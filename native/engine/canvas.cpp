@@ -469,9 +469,11 @@ double Canvas::measureText(const std::string& text) {
   }
   return x;
 }
-std::vector<Canvas::Line> Canvas::letters(const std::string& text, double x, double y, double most) {
+std::vector<Canvas::Line> Canvas::letters(const std::string& text, double x, double y, double most, std::vector<std::pair<Paint, std::vector<Line>>>* bright) {
   const FontWish f = wish(s.font);
   Glyphs& own = fontFor(f.family, f.weight, f.italic);
+  // Barlow has no italics here, so its letters lean over the way a browser does it.
+  const double slant = f.italic && f.family.find("Barlow") != std::string::npos ? 0.25 : 0;
   const double wide = measureText(text), squeeze = most > 0 && wide > most ? most / wide : 1;
   if (s.align == "center")
     x -= wide * squeeze / 2;
@@ -493,25 +495,41 @@ std::vector<Canvas::Line> Canvas::letters(const std::string& text, double x, dou
     const double k = f.size / g.unit;
     if (&g == &own && before) pen += g.kern(before, id) * k;
     const auto& glyph = g.glyph(id);
-    auto px = [&](double u) { return x + (pen + u * k) * squeeze; };
+    auto px = [&](double u, double v) { return x + (pen + (u + v * slant) * k) * squeeze; };
     auto py = [&](double v) { return y - v * k; };
-    for (auto& shape : glyph.shapes) {
-      moveTo(px(shape.x), py(shape.y));
-      for (auto& q : shape.curves)
-        if (q.line)
-          lineTo(px(q.x), py(q.y));
-        else
-          quadraticCurveTo(px(q.cx), py(q.cy), px(q.x), py(q.y));
-      closePath();
+    auto trace = [&](const Glyphs::Glyph& one) {
+      for (auto& shape : one.shapes) {
+        moveTo(px(shape.x, shape.y), py(shape.y));
+        for (auto& q : shape.curves)
+          if (q.line)
+            lineTo(px(q.x, q.y), py(q.y));
+          else
+            quadraticCurveTo(px(q.cx, q.cy), py(q.cy), px(q.x, q.y), py(q.y));
+        closePath();
+      }
+    };
+    const double step = glyph.advance; // the next line may move the glyph
+    const auto parts = bright ? g.layers(id) : std::vector<Glyphs::Layer>{};
+    if (parts.empty()) trace(glyph);
+    for (auto& part : parts) {
+      std::vector<Line> sofar = std::move(path);
+      path.clear();
+      trace(g.glyph(part.glyph));
+      bright->push_back({part.ink ? s.fill : rgba(part.rgba[0], part.rgba[1], part.rgba[2], part.rgba[3]), std::move(path)});
+      path = std::move(sofar);
     }
-    pen += glyph.advance * k + s.letterSpacing;
+    pen += step * k + s.letterSpacing;
     before = &g == &own ? id : 0;
   }
   std::vector<Line> out = std::move(path);
   path = held;
   return out;
 }
-void Canvas::fillText(const std::string& text, double x, double y, double most) { flood(letters(text, x, y, most), s.fill); }
+void Canvas::fillText(const std::string& text, double x, double y, double most) {
+  std::vector<std::pair<Paint, std::vector<Line>>> bright;
+  flood(letters(text, x, y, most, &bright), s.fill);
+  for (auto& [paint, lines] : bright) flood(lines, paint);
+}
 void Canvas::strokeText(const std::string& text, double x, double y, double most) { flood(outline(letters(text, x, y, most)), s.stroke); }
 void Canvas::drawImage(const Canvas& from, double x, double y, double w, double h) {
   const Dot a = to(x, y), b = to(x + w, y), c = to(x, y + h);

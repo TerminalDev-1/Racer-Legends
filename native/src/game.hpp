@@ -5,6 +5,7 @@
 #include "ara.hpp"
 #include "asphalt.hpp"
 #include "beat.hpp"
+#include "broadcast.hpp"
 #include "cabin.hpp"
 #include "car.hpp"
 #include "cinema.hpp"
@@ -24,6 +25,7 @@
 #include "lobby.hpp"
 #include "menu.hpp"
 #include "phone.hpp"
+#include "placards.hpp"
 #include "room.hpp"
 #include "sirens.hpp"
 #include "storm.hpp"
@@ -115,6 +117,7 @@ private:
   std::optional<Walker> walker;        // the player, when out of the car
   Pedestrian avatar{scene.root};
   Crowd crowd{scene.root};
+  Placards placards; // over their heads, in Anthropic mode
   Drive action = Drive::none;
   std::string doing = "Parked"; // what the dial says
   Damage damage;
@@ -302,6 +305,17 @@ private:
   void indoors(double dt);
   void enact(const Hud::Hit& hit);
   void inside(Situation& s) const;
+  // RLN News, in coverage.cpp.
+  Newsroom news;
+  std::unique_ptr<Broadcast> tv;
+  std::optional<std::pair<Report, double>> unfiled;   // a story that still needs its picture, and when to take it
+  bool tuned = false, onTv = false, storming = false; // somebody is watching, and the TV at home is on
+  std::string hourNow() const, skyNow() const;
+  void startNews();
+  void report(Newsroom::Kind kind, const Newsroom::Facts& facts = {});
+  void read();
+  void chased();
+  void film(double dt);
   // Orders, in orders.cpp.
   Ara::Hands hands();
   Phone::Hands buttons();

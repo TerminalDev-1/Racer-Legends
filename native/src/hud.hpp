@@ -76,6 +76,10 @@ struct Hud {
   Hud();
   void say(const std::string& message);
   void note(const std::string& from, const std::string& text); // a letter
+  // Somebody has sent a text. Pressing it, a hit of kind T, opens it.
+  void toast(const std::string& name, const std::string& text, const char* color);
+  const std::string& texter() const { return texted.name; }
+  void dismiss() { texted.left = 0; }
   const std::string& saying() const { return message; }
   bool offered(double x, double y) const; // whether that is on Ara's offer
   void draw(double dt, P me, const Dial& dial, double limit, const std::string& conditions, const Damage& damage, const Route* nav, const std::vector<Mark>& marks,
@@ -115,6 +119,13 @@ private:
   double taken = 0; // how wide the money slab is
   std::string sender, words;
   double reading = 0, arrived = 0;
+  struct {
+    std::string name, text;
+    const char* color = "#5a6b80";
+    double left = 0, shown = 0;
+  } texted;
+  Piece slip{420, 70};
+  void slipIn(double top, double dt, const Situation& now);
   void letters(double dt, double gap, const Situation& now);
   // `side` is where the things next to the dial begin.
   void report(double gap, double side, const Situation& now);

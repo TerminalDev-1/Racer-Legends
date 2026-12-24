@@ -234,7 +234,8 @@ struct Renderer {
   // One triangle over the whole picture.
   // `box` keeps it to a part of the picture: x, y, width, height.
   void pass(const Mat& m, const Target* target, const int* box = nullptr);
-  void quad(const Mat& m); // a square from -1 to 1, onto the window
+  void quad(const Mat& m, const Target* target = nullptr); // a square from -1 to 1
+  std::shared_ptr<Canvas> read(const Target& from);        // back from the graphics card
   void clear(const Target* target, const Color& c);
   int width = 1, height = 1; // of the window
 };
