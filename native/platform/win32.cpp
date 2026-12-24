@@ -111,7 +111,7 @@ static LRESULT CALLBACK handle(HWND w, UINT m, WPARAM p, LPARAM l) {
       return 0;
     }
     case WM_GETMINMAXINFO:
-      reinterpret_cast<MINMAXINFO*>(l)->ptMinTrackSize = {640, 400};
+      reinterpret_cast<MINMAXINFO*>(l)->ptMinTrackSize = {LONG(640 * density), LONG(600 * density)};
       return 0;
     case WM_KEYDOWN:
     case WM_KEYUP:
@@ -321,6 +321,24 @@ std::string saves() {
   CoTaskMemFree(folder);
   CreateDirectoryW(path.c_str(), nullptr);
   return narrow(path.c_str());
+}
+std::wstring updateFile() {
+  wchar_t folder[MAX_PATH + 1];
+  return std::wstring(folder, GetTempPathW(MAX_PATH + 1, folder)) + L"RacerLegendsSetup.exe";
+}
+bool startUpdate() {
+  const std::wstring program = updateFile();
+  std::wstring line = L"\"" + program + L"\" --update", folder = wide(installed("installed.txt"));
+  // Into the folder this one is in, when it has been installed.
+  if (!folder.empty()) line += L" --into \"" + folder.substr(0, folder.find_last_of(L'/')) + L"\"";
+  STARTUPINFOW s = {};
+  s.cb = sizeof s;
+  PROCESS_INFORMATION p = {};
+  if (!CreateProcessW(program.c_str(), line.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &s, &p)) return false;
+  AllowSetForegroundWindow(p.dwProcessId);
+  CloseHandle(p.hThread);
+  CloseHandle(p.hProcess);
+  return true;
 }
 void message(const std::string& title, const std::string& text) { MessageBoxW(window, wide(text).c_str(), wide(title).c_str(), MB_ICONERROR); }
 

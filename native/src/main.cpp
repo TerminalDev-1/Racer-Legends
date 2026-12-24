@@ -2,10 +2,12 @@
 #include "../engine/gl.hpp"
 #include "../engine/synth.hpp"
 #include "../platform/platform.hpp"
+#include "../platform/web.hpp"
 #include "game.hpp"
 #include "microphone.hpp"
 #include "navigation.hpp"
 #include "thinking.hpp"
+#include "updates.hpp"
 #include "voices.hpp"
 #include "world.hpp"
 #include <chrono>
@@ -71,6 +73,8 @@ static void read(int argc, char** argv) {
       options.enter = std::atoi(next());
     else if (a == "--stand") // where in there
       for (double& v : options.stand) v = std::atof(next());
+    else if (a == "--feed") // where to look for updates, for a test
+      updates.feed = next();
     else if (a == "--page") // of the phone, open from the start
       options.page = next();
     else if (a == "--talk") // with the real model and the real voice
@@ -153,6 +157,8 @@ static void choose(Menu::Choice c) {
 // The threads that think, speak and listen finish before anything they use goes.
 static void close() {
   platform::events = {};
+  web::stop();
+  updates.finish();
   game.reset();
   microphone.close();
   voices.close();
@@ -190,12 +196,26 @@ int main(int argc, char** argv) {
     // Ara wakes up in the background. Without her files the game still works,
     // and she still understands orders.
     const std::string kokoro = "data/models/kokoro/onnx-community/Kokoro-82M-v1.0-ONNX/onnx/model.onnx";
+    // The installer puts these next to the game, npm in a folder of its own.
+    auto either = [](const char* a, const char* b) {
+      const std::string found = platform::installed(a);
+      return found.empty() ? platform::installed(b) : found;
+    };
+    const std::string runtime = either("onnxruntime.dll", "node_modules/onnxruntime-node/bin/napi-v3/win32/x64/onnxruntime.dll");
     thinking.start(platform::installed("data/models/LFM3-1.7B-QAD-Q4_0.gguf"));
-    voices.start(platform::installed("node_modules/onnxruntime-node/bin/napi-v3/win32/x64/onnxruntime.dll"), platform::installed(kokoro),
-                 platform::installed("node_modules/kokoro-js/voices"));
-    microphone.install(platform::installed("node_modules/onnxruntime-node/bin/napi-v3/win32/x64/onnxruntime.dll"), platform::installed("data/models/whisper-base.en"));
+    voices.start(runtime, platform::installed(kokoro), either("voices", "node_modules/kokoro-js/voices"));
+    microphone.install(runtime, platform::installed("data/models/whisper-base.en"));
     microphone.pretend = options.testing(); // nobody is listened to in a test
   }
+  // New versions, when somebody asks for them.
+  updates.get = [](const std::string& url, std::string& text) {
+    const web::Page page = web::get(url);
+    text = page.text;
+    return page.status;
+  };
+  updates.fetch = [](const Release& r, const std::function<void(double)>& share) {
+    return web::save(r.url, platform::updateFile(), r.fingerprint, [&](uint64_t n) { share(r.size > 0 ? std::min(1., double(n) / r.size) : 0); });
+  };
   build();
   lap("city");
   for (int i = 0; i < options.again; i++) {
@@ -306,6 +326,11 @@ int main(int argc, char** argv) {
   double last = platform::now(), first = 0;
   int count = 0;
   while (platform::pump()) {
+    // The installer waits for this program to end and starts the new one.
+    if (updates.state() == Updates::State::ready) {
+      if (platform::startUpdate()) break;
+      updates.failed();
+    }
     if (choice != Menu::Choice::none) {
       choose(choice);
       choice = Menu::Choice::none;

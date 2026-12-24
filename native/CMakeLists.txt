@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
-project(RacerLegends LANGUAGES CXX ASM)
+# The version is only written here. Raise it, and then see "A new version" in README.md.
+project(RacerLegends VERSION 1.0.0 LANGUAGES CXX ASM RC)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -11,9 +12,10 @@ option(CHECK_GL "Report every OpenGL error where it happens" OFF)
 file(GLOB GAME CONFIGURE_DEPENDS engine/*.cpp src/*.cpp)
 list(FILTER GAME EXCLUDE REGEX "src/main.cpp$")
 # The game itself, which knows nothing about Windows.
-add_library(game STATIC ${GAME} assets/assets.S)
-set_source_files_properties(assets/assets.S PROPERTIES COMPILE_OPTIONS "-I${CMAKE_SOURCE_DIR}/assets")
+add_library(game STATIC ${GAME} assets/assets.S assets/fonts.S)
+set_source_files_properties(assets/assets.S assets/fonts.S PROPERTIES COMPILE_OPTIONS "-I${CMAKE_SOURCE_DIR}/assets")
 target_precompile_headers(game PRIVATE engine/graphics.hpp)
+set_source_files_properties(src/updates.cpp PROPERTIES COMPILE_DEFINITIONS "GAME_VERSION=\"${PROJECT_VERSION}\"")
 target_compile_options(game PUBLIC $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wno-missing-field-initializers>)
 if(CHECK_GL)
   target_compile_definitions(game PUBLIC CHECK)
@@ -25,9 +27,31 @@ set(MODELS engine/language.cpp)
 set_source_files_properties(${MODELS} PROPERTIES SKIP_PRECOMPILE_HEADERS ON COMPILE_OPTIONS "-O3;-mavx2;-mfma;-mf16c;-Wa,-muse-unaligned-vector-move")
 
 # Without any library: only what every Windows computer already has.
-add_executable(racer src/main.cpp platform/win32.cpp platform/internet.cpp)
-target_link_libraries(racer PRIVATE game opengl32 gdi32 user32 ole32 shell32 uuid winmm advapi32)
+set(WHAT "Racer Legends")
+configure_file(setup/program.rc.in racer.rc @ONLY)
+add_executable(racer WIN32 src/main.cpp platform/win32.cpp platform/internet.cpp platform/web.cpp ${CMAKE_BINARY_DIR}/racer.rc)
+target_link_libraries(racer PRIVATE game opengl32 gdi32 user32 ole32 shell32 uuid winmm advapi32 winhttp bcrypt)
 target_link_options(racer PRIVATE -static)
+
+# The installer: the program that installs, with everything packed behind it.
+set(WHAT "Racer Legends setup")
+configure_file(setup/program.rc.in setup.rc @ONLY)
+add_executable(setup WIN32 EXCLUDE_FROM_ALL setup/setup.cpp setup/install.cpp setup/parcel.cpp setup/icon.cpp platform/web.cpp ${CMAKE_BINARY_DIR}/setup.rc)
+target_link_libraries(setup PRIVATE game gdi32 user32 ole32 shell32 uuid advapi32 winhttp bcrypt cabinet)
+target_link_options(setup PRIVATE -static -municode -s)
+add_executable(pack EXCLUDE_FROM_ALL setup/pack.cpp setup/parcel.cpp)
+target_link_libraries(pack PRIVATE bcrypt cabinet)
+target_link_options(pack PRIVATE -static)
+set(PARTS ${CMAKE_SOURCE_DIR}/../node_modules)
+set(CARGO "Racer Legends.exe=$<TARGET_FILE:racer>" "onnxruntime.dll=${PARTS}/onnxruntime-node/bin/napi-v3/win32/x64/onnxruntime.dll"
+    "LICENSE.txt=${CMAKE_SOURCE_DIR}/../LICENSE" "Third-party notices.txt=${CMAKE_SOURCE_DIR}/../THIRD_PARTY_NOTICES.md"
+    "licenses/Apache 2.0.txt=${PARTS}/kokoro-js/LICENSE" "licenses/Barlow.txt=${CMAKE_SOURCE_DIR}/assets/fonts/barlow-license.txt"
+    "licenses/Barlow Condensed.txt=${CMAKE_SOURCE_DIR}/assets/fonts/barlow-condensed-license.txt")
+foreach(VOICE af_bella af_heart af_kore af_nicole af_sarah am_echo am_fenrir am_liam am_michael am_onyx am_puck bf_alice bf_emma bf_isabella bf_lily bm_daniel bm_fable
+        bm_george bm_lewis)
+  list(APPEND CARGO "voices/${VOICE}.bin=${PARTS}/kokoro-js/voices/${VOICE}.bin")
+endforeach()
+add_custom_target(installer COMMAND pack $<TARGET_FILE:setup> ${CMAKE_BINARY_DIR}/RacerLegendsSetup.exe ${PROJECT_VERSION} ${CARGO} DEPENDS racer setup pack VERBATIM)
 
 add_executable(golden EXCLUDE_FROM_ALL tests/golden.cpp)
 target_link_libraries(golden PRIVATE game)
@@ -100,3 +124,12 @@ target_link_options(voyage PRIVATE -static)
 add_executable(desk EXCLUDE_FROM_ALL tests/desk.cpp platform/win32.cpp platform/internet.cpp)
 target_link_libraries(desk PRIVATE game opengl32 gdi32 user32 ole32 shell32 uuid winmm advapi32)
 target_link_options(desk PRIVATE -static)
+
+# Draws assets/racer.ico again after changes to setup/icon.cpp.
+add_executable(draw-icon EXCLUDE_FROM_ALL setup/draw-icon.cpp setup/icon.cpp)
+target_link_libraries(draw-icon PRIVATE game)
+target_link_options(draw-icon PRIVATE -static)
+# Looks for updates in answers like GitHub's.
+add_executable(updating EXCLUDE_FROM_ALL tests/updating.cpp)
+target_link_libraries(updating PRIVATE game)
+target_link_options(updating PRIVATE -static)

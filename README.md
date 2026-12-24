@@ -8,9 +8,15 @@ A native Windows program in C++. Graphics and sound use no libraries, only what 
 
 ## Start
 
+Run `RacerLegendsSetup.exe` from the [latest release](https://github.com/TerminalDev-1/Racer-Legends/releases/latest). It installs the game for you alone, without asking for an administrator, and puts it in the Start menu and on the desktop. Ara, the voices and the microphone need another 1.5 GB: the installer uses the files that are on the computer already and downloads the rest.
+
+**Check for updates** (U) in the menu looks on GitHub for a newer version, installs it and starts the game again. Your progress stays, and a copy of it from before the update is kept next to it as `saves before the last update` in `Saved Games\Racer Legends`. The game only looks when you press the button. To remove it, use *Installed apps* in the Windows settings.
+
+### From the source
+
 Launch **Play Racer Legends.cmd**. The first time it builds the game, which needs CMake, Ninja and GCC 13 or newer for Windows. [native/README.md](native/README.md) has the commands, the options and the tests.
 
-Ara, the voices and the microphone need three models, about 1.5 GB together. With Node 24 or newer:
+This way the three models come from Node 24 or newer:
 
 ```
 npm ci

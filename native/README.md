@@ -16,6 +16,34 @@ cmake --build native/build
 native/build/racer.exe
 ```
 
+## The installer
+
+```
+cmake --build native/build --target installer
+```
+
+This writes `native/build/RacerLegendsSetup.exe`, about 27 MB: the game, ONNX Runtime and the voices, packed behind the program that installs them. It needs `npm ci` first. The code is in `setup`: `setup.cpp` is the window, `install.cpp` what happens to the computer, `parcel.cpp` the packing. Without the packed files the same program is the uninstaller.
+
+The game goes to `%LOCALAPPDATA%\Programs\Racer Legends`. The three models are linked when they are on the same disk, so they take no room twice, copied from another disk, or downloaded and checked against their fingerprint. A download that breaks off goes on where it stopped.
+
+| Option | |
+| --- | --- |
+| `--quiet` | No window |
+| `--no-shortcut`, `--no-ara` | Leave out the desktop shortcut or the models |
+| `--into folder` | Another folder |
+| `--remove` | Uninstall |
+| `--bare`, `--mirror http://127.0.0.1:port` | For tests: no shortcuts and no entry in Windows; models from a server on this computer |
+
+The icon is drawn by `setup/icon.cpp`. After changing it, build `draw-icon` and run `native/build/draw-icon.exe native/assets/racer.ico`.
+
+## A new version
+
+1. Raise the version in `project(...)` at the top of `CMakeLists.txt`.
+2. Build the installer, commit and push.
+3. `gh release create v1.2.3 native/build/RacerLegendsSetup.exe --title "Racer Legends 1.2.3" --notes "What is new"`
+
+The tag has to be `v` and the version, and the file has to keep its name: that is what **Check for updates** looks for. It takes nothing from another address, and nothing whose fingerprint differs from the one GitHub gives.
+
 ## Controls
 
 They are in the [README of the game](../README.md#controls), and H shows them while you play.
@@ -42,6 +70,7 @@ Everything is saved in `Saved Games\Racer Legends` in your user folder.
 | `--region uk\|pk\|in\|us` | Country |
 | `--sky Sunny\|Cloudy\|Rain\|Storm\|Fog`, `--time Dawn\|Day\|Evening\|Night` | Weather and time |
 | `--life civilian\|criminal\|police\|anthropic\|chase` | Skip the menu. This also becomes the life the game starts with |
+| `--feed address` | Look for updates there, for a test |
 | `--saves file` | Use another file for the saves |
 | `--car vantor` | Any id from `src/models-data.hpp` |
 | `--at x z yaw` | Where to start |

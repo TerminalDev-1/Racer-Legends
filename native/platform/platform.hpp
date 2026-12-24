@@ -33,6 +33,10 @@ std::string saves();   // the folder for saved games, made if needed
 // the folders above it. Empty when it is not there.
 std::string installed(const std::string& path);
 void message(const std::string& title, const std::string& text);
+// Where a new version waits until it is installed. startUpdate() runs it, and it
+// waits for this program to end.
+std::wstring updateFile();
+bool startUpdate();
 // A page from the internet over part of the window, in pixels. Windows 11 comes
 // with everything this needs; where it is missing, nothing happens and it says so.
 bool browse(const std::string& url, int x, int y, int w, int h);

@@ -1,5 +1,6 @@
 #include "menu.hpp"
 #include "citychase.hpp"
+#include "updates.hpp"
 #include "world.hpp"
 
 static const char* const INK = "#14191c";
@@ -77,18 +78,23 @@ Menu::Choice Menu::key(Key k) {
     armed = 0;
   } else if (k == Key::Delete || k == Key::Backspace)
     return erase();
+  else if (k == Key::U)
+    updates.press();
   return Choice::none;
 }
 bool Menu::hover(double x, double y) {
   over = -1;
   for (int i = 0; i < 5; i++)
     if (x > left + tray + 10 && x < left + deck.w - tray - 10 && y > rows[i].y && y < rows[i].y + rows[i].h) over = i;
-  if (x > resetX && x < lx + legend.w && y > ly && y < ly + legend.h) over = 5;
+  auto on = [&](const Area& a) { return x > a.x && x < a.x + a.w && y > a.y && y < a.y + 34; };
+  if (on(wiper)) over = 5;
+  if (on(fresh)) over = 6;
   return over >= 0;
 }
 Menu::Choice Menu::click(double x, double y) {
   hover(x, y);
   if (over == 5) return erase();
+  if (over == 6) return updates.press(), Choice::none;
   // The first press on another life shows it, the second one starts it.
   if (over >= 0) {
     if (over == on) return pick();
@@ -206,35 +212,43 @@ void Menu::draw(double dt) {
   });
   deck.show(left, top);
 
-  const std::string reset = armed > 0 ? "Erase every life? Press again" : "Reset progress";
+  // The keys at the bottom right: choose, look for a new version, start over.
+  const std::string reset = armed > 0 ? "Erase every life? Press again" : "Reset progress", news = updates.label();
+  const bool light = updates.lights();
   Canvas ruler(1, 1);
-  ruler.font = "600 15px Barlow";
-  const double choose = ruler.measureText("Choose");
   ruler.font = "700 13px Barlow";
-  const double del = ruler.measureText("Del") + 14;
+  const double del = ruler.measureText("Del") + 14, u = 24;
   ruler.font = "600 15px Barlow";
-  const double key1 = 12 + 24 + 7 + 24 + 7 + choose + 14, keyW = 8 + del + 7 + ruler.measureText(reset) + 12;
-  legend.w = key1 + keyW + 8;
-  legend.h = 49;
-  legend.draw(reset + (over == 5 ? "!" : "") + where, [&](Canvas& c) {
-    box(c, 0, 0, legend.w, 49, 13, slabPaint(0, 49), slabSmall);
-    keycap(c, 12, 12.5, "up");
-    keycap(c, 43, 12.5, "down");
-    c.font = "600 15px Barlow";
-    c.fillStyle = INK;
-    c.fillText("Choose", 74, 29.5);
-    if (armed > 0)
-      box(c, key1, 7, keyW, 34, 9, vertical(7, 34, {{0, "#ef4a3d"}, {0.65, "#d8281e"}}), alarmLift);
-    else
-      box(c, key1, 7, keyW, 34, 9, over == 5 ? Paint("#ffffff") : vertical(7, 34, {{0, "#ffffff"}, {0.7, "#edf1f3"}, {1, "#e1e7ea"}}), keyLift);
-    keycap(c, key1 + 8, 12.5, "Del", armed > 0);
-    c.font = "600 15px Barlow";
-    c.fillStyle = armed > 0 ? "#ffffff" : INK;
-    c.fillText(reset, key1 + 15 + del, 29.5);
+  const double arrows = 12 + 24 + 7 + 24 + 7 + ruler.measureText("Choose") + 14, one = 8 + u + 7 + ruler.measureText(news) + 12, two = 8 + del + 7 + ruler.measureText(reset) + 12,
+               side = util::clamp(screen.w * 0.03, 16, 54);
+  // Beside the slab there is not always room for a row, but there is for a pile.
+  const bool pile = screen.w > 900 && (screen.w < 1240 || arrows + one + 9 + two + 8 > screen.w - side - left - deck.w - 16);
+  fresh = {pile ? 8 : arrows, 7, pile ? std::max(one, two) : one};
+  wiper = {pile ? 8 : arrows + one + 9, pile ? 49. : 7., pile ? fresh.w : two};
+  legend.w = wiper.x + wiper.w + 8;
+  legend.h = pile ? 91 : 49;
+  legend.draw(reset + news + std::to_string(over > 4 ? over : 0) + where, [&](Canvas& c) {
+    box(c, 0, 0, legend.w, legend.h, 13, slabPaint(0, legend.h), slabSmall);
+    auto key = [&](const Area& a, const char* cap, double word, const std::string& text, bool colored, const Paint& paint, const std::vector<BoxShadow>& lift) {
+      box(c, a.x, a.y, a.w, 34, 9, paint, lift);
+      keycap(c, a.x + 8, a.y + 5.5, cap, colored);
+      c.font = "600 15px Barlow";
+      c.fillStyle = colored ? "#ffffff" : INK;
+      c.fillText(text, a.x + 15 + word, a.y + 22.5);
+    };
+    auto plain = [&](int i, double y) { return over == i ? Paint("#ffffff") : vertical(y, 34, {{0, "#ffffff"}, {0.7, "#edf1f3"}, {1, "#e1e7ea"}}); };
+    if (!pile) {
+      keycap(c, 12, 12.5, "up");
+      keycap(c, 43, 12.5, "down");
+      c.font = "600 15px Barlow";
+      c.fillStyle = INK;
+      c.fillText("Choose", 74, 29.5);
+    }
+    key(fresh, "U", u, news, light, light ? vertical(fresh.y, 34, {{0, signs.lit}, {0.65, signs.sign}}) : plain(6, fresh.y), light ? mainLift() : keyLift);
+    key(wiper, "Del", del, reset, armed > 0, armed > 0 ? vertical(wiper.y, 34, {{0, "#ef4a3d"}, {0.65, "#d8281e"}}) : plain(5, wiper.y), armed > 0 ? alarmLift : keyLift);
   });
-  lx = screen.w - util::clamp(screen.w * 0.03, 16, 54) - legend.w;
-  ly = screen.h - (screen.w <= 900 ? 20 : 28) - 49;
-  resetX = lx + key1;
+  const double lx = screen.w - side - legend.w, ly = screen.h - (screen.w <= 900 ? 20 : 28) - legend.h;
+  for (Area* a : {&fresh, &wiper}) a->x += lx, a->y += ly;
   legend.show(lx, ly);
 }
 
