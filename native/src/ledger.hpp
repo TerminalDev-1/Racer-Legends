@@ -58,5 +58,6 @@ struct Ledger {
   void next();                // the car after this one
   bool buy(const Model& car); // which is not the same as driving it
   void live(const std::string& house);
+  bool buyHouse(const std::string& id); // and move in
   bool buy(const std::string& computer, const std::string& name, double price);
 };

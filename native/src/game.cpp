@@ -17,7 +17,9 @@ void Game::mute(bool on) { on ? local.set(MUTED, "yes") : local.remove(MUTED); }
 // Close enough to reach the door handle, in metres from the car's middle.
 constexpr double REACH = 3.4;
 
-Game::Game() {
+Game::Game()
+    : desktop(ledger,
+              {.clock = [this] { return hourNow(); }, .news = [this] { return news.rundown(); }, .drive = [this] { goHome(); }, .closed = [this] { hud.say("Computer off"); }}) {
   cabin.root->visible = false;
   watch(&cam);
   lamp->color = T::Color(0xffefca);
@@ -109,6 +111,7 @@ void Game::restart() {
   phone->hide();
   gears.clear();
   keys.clear();
+  desktop.shutDown();
   cab.reset(), pickup.reset(), waiting.reset();
   tickets.open = false;
   escape->abort();
@@ -143,6 +146,7 @@ void Game::restart() {
   hud.say(run ? "City Chase · Run" : "Back at the start");
 }
 void Game::key(Key k) {
+  if (desktop.key(k)) return;
   if (reel || terminal->boarded) return k == Key::Space ? skipFilm() : void();
   if (cab) return k == Key::Space ? dropOff() : void();
   if (tickets.key(k)) return;
@@ -231,9 +235,12 @@ Game::~Game() {
   thinking.forget();
   voices.forget();
 }
-void Game::type(unsigned letter) { cops->panel.typing ? cops->panel.type(letter) : strangers->panel.typing ? strangers->panel.type(letter) : phone->type(letter); }
-void Game::wheel(double x, double y, double by) { phone->wheel(x, y, by); }
+void Game::type(unsigned letter) {
+  desktop.open ? desktop.type(letter) : cops->panel.typing ? cops->panel.type(letter) : strangers->panel.typing ? strangers->panel.type(letter) : phone->type(letter);
+}
+void Game::wheel(double x, double y, double by) { desktop.open ? desktop.wheel(by) : void(phone->wheel(x, y, by)); }
 void Game::click(double x, double y) {
+  if (desktop.open) return desktop.click(x, y);
   if (reel || terminal->boarded || cab || tickets.click(x, y)) return;
   if (!paused && (cops->panel.click(x, y) || strangers->panel.click(x, y))) return;
   if (phone->click(x, y)) return;
@@ -437,7 +444,7 @@ void Game::frame(double dt) {
   else if (speed > 12 || (walker && walker->remaining))
     look *= std::exp(-1.6 * dt), pitch *= std::exp(-1.6 * dt);
   aim(dt);
-  render();
+  if (!desktop.covers()) render();
   film(dt);
   dashboard(dt);
   listen(dt, false);
@@ -455,7 +462,7 @@ void Game::still(double dt) {
   company(dt);
   listen(0, true);
   aim(0);
-  render();
+  if (!desktop.covers()) render();
   dashboard(dt);
 }
 void Game::screenSize() {
@@ -592,6 +599,8 @@ Situation Game::situation() {
 void Game::dashboard(double dt) {
   if (options.plain) return;
   screenSize();
+  if (desktop.open && (!shop || police->custody())) desktop.shutDown();
+  if (desktop.open) return desktop.draw(dt);
   if (sea.film() && !paused) return hud.film(dt, true);
   std::vector<Mark> marks;
   if (duty) {
@@ -1230,6 +1239,16 @@ void Game::aim(double dt) {
   }
   cops->draw(dt, sky.climate.seconds, !inner, here());
   medics->draw(dt, sky.climate.seconds, !inner, sky.climate.day);
+}
+void Game::warm() {
+  T::renderer.warming = true;
+  frame(1.0 / 60);
+  T::renderer.warming = false;
+}
+std::shared_ptr<Canvas> Game::postcard() {
+  if (desktop.covers()) return nullptr;
+  render();
+  return T::renderer.read();
 }
 void Game::render() {
   T::renderer.width = platform::width;

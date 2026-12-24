@@ -5,14 +5,7 @@ static const char* const INK2 = "#4d585f";
 
 void addLetter(std::string& text, unsigned l, size_t most) {
   if (text.size() + 4 > most) return;
-  if (l < 0x80)
-    text += char(l);
-  else if (l < 0x800)
-    text += {char(0xc0 | l >> 6), char(0x80 | (l & 63))};
-  else if (l < 0x10000)
-    text += {char(0xe0 | l >> 12), char(0x80 | (l >> 6 & 63)), char(0x80 | (l & 63))};
-  else
-    text += {char(0xf0 | l >> 18), char(0x80 | (l >> 12 & 63)), char(0x80 | (l >> 6 & 63)), char(0x80 | (l & 63))};
+  text += util::utf8(l);
 }
 void eraseLetter(std::string& text) {
   if (text.empty()) return;

@@ -17,7 +17,18 @@ struct Phone {
   struct Row { // something in a list that can be pressed
     std::string name, detail, price;
     std::function<void()> run;
-    bool chosen = false;
+    bool chosen = false, off = false; // off is what they cannot afford
+  };
+  // Everything there is to do, the closest place first.
+  struct Outing {
+    std::string name;
+    std::vector<std::string> lines;
+    std::vector<int> medals; // 3 for none yet
+    double away = 0;
+  };
+  struct Outings {
+    std::string intro;
+    std::vector<Outing> list;
   };
   struct Hands {
     std::function<void(const Order&)> act;
@@ -26,6 +37,9 @@ struct Phone {
     std::function<void(const std::string& id, int color)> paint;
     std::function<std::vector<Row>()> scores; // what there is to take, for a criminal
     std::function<std::vector<Row>()> duty;   // for the police: whoever is waiting
+    std::function<Outings()> events;
+    std::function<bool(const std::string& id)> buy; // a house
+    std::function<void()> home;                     // to the one they just picked, from anywhere
   };
   struct View {
     P me;
@@ -76,6 +90,7 @@ private:
   double seconds = 0, drawn = -1, scroll = 0, most = 0, shown = 0;
   std::string text;
   bool places = false; // the list of them is open
+  Outings outings;
   int version = 0, last = -1;
   double top() const { return h * (page == "maps" ? 0.126 : 0.135); }
   double tall() const { return h * (page == "maps" ? 1 - 0.126 : 0.815); }
@@ -89,6 +104,8 @@ private:
   void home(Canvas& c, const View& now);
   void jobs(Canvas& c);
   void wallet(Canvas& c);
+  void homes(Canvas& c);
+  void events(Canvas& c);
   void cars(Canvas& c);
   double car(Canvas& c, double top, const Model& m);
   void chat(Canvas& c);

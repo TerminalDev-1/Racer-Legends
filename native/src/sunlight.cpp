@@ -22,6 +22,7 @@ void Sunlight::follow(T::Scene& scene, const T::Vector3& camera, const T::Vector
   toward.normalize();
   scene.sunDirection = toward;
   const T::Matrix4 grid = T::Matrix4().lookAt(toward, {}, {0, 1, 0}), inverse = T::Matrix4(grid).invert();
+  if (T::renderer.warming) turn = 0;
   const double ahead[3] = {5.5, 12, 0};
   for (int i = 0; i < 3; i++) {
     auto& c = T::renderer.cascades[i];

@@ -54,8 +54,10 @@ void Clouds::paint(double seconds, const T::Vector3& eye) {
   // moon, opposite the sun, takes over.
   const T::Vector3 sun = u.sunDir->value;
   glow = sun;
-  if (glow.y < -0.13) glow.negate();
-  else glow.y = std::max(glow.y, 0.02);
+  if (glow.y < -0.13)
+    glow.negate();
+  else
+    glow.y = std::max(glow.y, 0.02);
   glow.normalize();
   // Somebody changed the hour, or travelled: paint the new sky at once.
   if (skies[after].cover < 0 || skies[after].sun.dot(sun) < 0.985 || skies[after].drift.distanceTo(wind) > 900) {
@@ -64,10 +66,12 @@ void Clouds::paint(double seconds, const T::Vector3& eye) {
     turn();
     begin(seconds);
     cut = true;
+    if (T::renderer.warming) skies[after].cover = -1;
   } else {
     // Every other frame. The street capture takes the ones in between. New
     // weather gets a few tiles in every frame, so it is there in seconds.
-    if (std::abs(skies[after].cover - u.cover->value) > 0.12) work(3);
+    if (std::abs(skies[after].cover - u.cover->value) > 0.12)
+      work(3);
     else if (++beat % 2) {
       // Thirty tiles a second however slow the computer is. Any later and the
       // sun has moved too far, and the whole sky has to be done at once.

@@ -236,7 +236,14 @@ struct Renderer {
   void pass(const Mat& m, const Target* target, const int* box = nullptr);
   void quad(const Mat& m, const Target* target = nullptr); // a square from -1 to 1
   std::shared_ptr<Canvas> read(const Target& from);        // back from the graphics card
+  std::shared_ptr<Canvas> read();                          // what is in the window, before it is swapped
   void clear(const Target* target, const Color& c);
+  // Port of warmup.js. While this is on, nothing is drawn. Every shader that is
+  // asked for goes to the graphics driver at once, which builds them side by
+  // side, and not one after another inside the first frame. `ready` tells when
+  // they are all done. Whoever keeps a picture for later has to make it again.
+  bool warming = false;
+  bool ready() const;
   int width = 1, height = 1; // of the window
 };
 extern Renderer renderer;

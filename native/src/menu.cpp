@@ -238,40 +238,75 @@ void Menu::draw(double dt) {
   legend.show(lx, ly);
 }
 
-void loadingScreen(const std::string& what) {
-  Piece page(screen.w, screen.h, 0);
-  page.draw(what, [&](Canvas& c) {
+// Softens a small picture, going over it three times each way.
+static void blur(Canvas& c, int r) {
+  std::vector<uint8_t> from;
+  for (int round = 0; round < 6; round++) {
+    from = c.pixels;
+    const bool down = round % 2;
+    const int n = down ? c.height : c.width, lines = down ? c.width : c.height;
+    const size_t step = size_t(down ? c.width : 1) * 4, next = size_t(down ? 1 : c.width) * 4;
+    for (int l = 0; l < lines; l++)
+      for (size_t k = 0; k < 3; k++) {
+        const size_t base = size_t(l) * next + k;
+        auto at = [&](int i) { return int(from[base + size_t(util::clamp(i, 0, n - 1)) * step]); };
+        int sum = 0;
+        for (int i = -r; i <= r; i++) sum += at(i);
+        for (int i = 0; i < n; i++) c.pixels[base + size_t(i) * step] = uint8_t(sum / (2 * r + 1)), sum += at(i + r + 1) - at(i - r);
+      }
+  }
+}
+void Loading::remember(const Canvas* picture) {
+  shot.reset();
+  if (!picture || picture->width < 2) return;
+  Canvas small(480, std::max(1, 480 * picture->height / picture->width));
+  small.drawImage(*picture, 0, 0, small.width, small.height);
+  blur(small, 3);
+  shot = T::CanvasTexture(small);
+}
+void Loading::draw(double seconds, double alpha) {
+  const double size = util::clamp(screen.w * 0.07, 46, 92);
+  page.w = screen.w, page.h = screen.h;
+  const std::string key = std::to_string(screen.w) + "x" + std::to_string(screen.h);
+  page.draw(key, [&](Canvas& c) {
     Paint back = Canvas::createRadialGradient(screen.w / 2, screen.h / 2, 0, screen.w / 2, screen.h / 2, std::hypot(screen.w, screen.h) / 2);
     back.addColorStop(0, "#ffffff");
     back.addColorStop(1, "#d3dbdf");
     c.fillStyle = back;
     c.fillRect(0, 0, screen.w, screen.h);
-    const double size = util::clamp(screen.w * 0.07, 46, 92);
     c.font = "800 " + T::fixed(size) + "px \"Barlow Condensed\"";
-    const double word = c.measureText("Racer Legends"), w = word + 72, h = 26 + size * 0.95 + 30 + 44 + 15 + 22 + 24, x = (screen.w - w) / 2, y = (screen.h - h) / 2;
-    box(c, x, y, w, h, 24, slabPaint(y, h), slabLift);
-    for (auto [down, color] : {std::pair{2., "#aeb9bf"}, {1., "#ffffff"}, {0., INK}}) c.fillStyle = color, c.fillText("Racer Legends", x + 36, y + 26 + size * 0.76 + down);
-    // The arrows of a sharp bend, in a slot.
-    const double v = y + 26 + size * 0.95 + 30;
-    c.save();
-    c.beginPath();
-    c.roundRect(x + 36, v, word, 44, 12);
-    c.clip();
-    c.fillStyle = signs.sign;
-    c.fillRect(x + 36, v, word, 44);
-    c.fillStyle = "#ffffff";
-    for (double u = x + 36 - 30; u < x + 36 + word; u += 72) {
-      c.beginPath();
-      c.moveTo(u + 8, v), c.lineTo(u + 34, v), c.lineTo(u + 56, v + 22), c.lineTo(u + 34, v + 44), c.lineTo(u + 8, v + 44), c.lineTo(u + 30, v + 22);
-      c.closePath();
-      c.fill();
-    }
-    c.restore();
-    box(c, x + 36, v, word, 44, 12, "#0000", {{true, 0, 0, 0, 1, "#0003"}, {true, 0, 4, 8, 0, "#00000080"}});
+    word = c.measureText("Racer Legends");
+  });
+  page.show(0, 0, alpha);
+  if (shot) showPicture(shot, -40, -40, screen.w + 80, screen.h + 80, 0, 0.55 * alpha);
+  slab.w = word + 72, slab.h = 26 + size * 0.95 + 30 + 44 + 15 + 22 + 24;
+  const double x = (screen.w - slab.w) / 2, y = (screen.h - slab.h) / 2, v = 26 + size * 0.95 + 30;
+  slab.draw(key + what, [&](Canvas& c) {
+    box(c, 0, 0, slab.w, slab.h, 24, slabPaint(0, slab.h), slabLift);
+    c.font = "800 " + T::fixed(size) + "px \"Barlow Condensed\"";
+    for (auto [down, color] : {std::pair{2., "#aeb9bf"}, {1., "#ffffff"}, {0., INK}}) c.fillStyle = color, c.fillText("Racer Legends", 36, 26 + size * 0.76 + down);
     c.font = "600 17px Barlow";
     c.fillStyle = INK2;
     c.textAlign = "center";
-    c.fillText(what, screen.w / 2, v + 44 + 15 + 16);
+    c.fillText(what, slab.w / 2, v + 44 + 15 + 16);
   });
-  page.show(0, 0);
+  slab.show(x, y, alpha);
+  // The arrows of a sharp bend, in a slot. They move while the shaders are built.
+  arrows.w = word, arrows.h = 44;
+  const double slide = std::fmod(seconds, 0.9) / 0.9 * 72;
+  arrows.draw(key + signs.sign + std::to_string(int(slide * 2)), [&](Canvas& c) {
+    box(c, 0, 0, word, 44, 12, signs.sign);
+    c.beginPath();
+    c.roundRect(0, 0, word, 44, 12);
+    c.clip();
+    c.fillStyle = "#ffffff";
+    for (double u = slide - 72; u < word; u += 72) {
+      c.beginPath();
+      c.moveTo(u + 8, 0), c.lineTo(u + 34, 0), c.lineTo(u + 56, 22), c.lineTo(u + 34, 44), c.lineTo(u + 8, 44), c.lineTo(u + 30, 22);
+      c.closePath();
+      c.fill();
+    }
+    box(c, 0, 0, word, 44, 12, "#0000", {{true, 0, 0, 0, 1, "#0003"}, {true, 0, 4, 8, 0, "#00000080"}});
+  });
+  arrows.show(x + 36, y + v, alpha);
 }

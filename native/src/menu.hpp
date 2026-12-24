@@ -37,5 +37,15 @@ private:
   Choice erase();
 };
 // One picture while the city is being built.
-void loadingScreen(const std::string& what);
+struct Loading {
+  std::string what;
+  // The last picture of the city stays behind it, blurred, or nothing does.
+  void remember(const Canvas* picture);
+  void draw(double seconds, double alpha = 1);
+
+private:
+  T::Tex shot;
+  Piece page{10, 10, 0}, slab{10, 10, 44}, arrows{10, 10, 0};
+  double word = 0;
+};
 void useSignColors();

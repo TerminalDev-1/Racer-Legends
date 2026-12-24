@@ -33,6 +33,14 @@ std::string saves();   // the folder for saved games, made if needed
 // the folders above it. Empty when it is not there.
 std::string installed(const std::string& path);
 void message(const std::string& title, const std::string& text);
+// A page from the internet over part of the window, in pixels. Windows 11 comes
+// with everything this needs; where it is missing, nothing happens and it says so.
+bool browse(const std::string& url, int x, int y, int w, int h);
+void stopBrowsing();
+void endBrowsing();                       // before the window goes
+bool browsing();                          // the keyboard may belong to the page
+void openOutside(const std::string& url); // in the browser the player uses
+void* handle();                           // of the window
 // Asks for sound: pairs of left and right at 48 kHz, from a thread of its own.
 bool startAudio(std::function<void(float* out, int frames)> mix);
 void stopAudio();

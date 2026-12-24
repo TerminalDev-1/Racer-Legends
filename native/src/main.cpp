@@ -96,8 +96,21 @@ static void savePicture(const std::string& file) {
 
 static std::unique_ptr<Game> game;
 static Menu menu;
+static Loading loading;
+static double veil = 0; // how much of the loading screen is left
+static void cover() {
+  screen.scale = platform::density;
+  screen.w = platform::width / screen.scale;
+  screen.h = platform::height / screen.scale;
+  T::renderer.width = platform::width, T::renderer.height = platform::height;
+  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  glViewport(0, 0, platform::width, platform::height);
+  loading.draw(platform::now());
+  platform::swap(true);
+}
 // Builds the city around whichever life the store names.
 static void build() {
+  if (!options.testing()) loading.remember(game ? game->postcard().get() : nullptr);
   game.reset();
   startMode();
   const std::string where = options.region.empty() ? Ledger::of(mode).region : options.region;
@@ -107,19 +120,22 @@ static void build() {
   startWorld(r);
   useSignColors();
   if (!options.testing()) {
-    screen.scale = platform::density;
-    screen.w = platform::width / screen.scale;
-    screen.h = platform::height / screen.scale;
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glViewport(0, 0, platform::width, platform::height);
-    loadingScreen(std::string("Building ") + world->city);
-    platform::swap(false);
+    loading.what = std::string("Building ") + world->city;
+    cover();
   }
   startWardrobe();
   startCareer();
   startHouses();
   startModels();
   game = std::make_unique<Game>();
+  game->warm();
+  if (options.testing()) return;
+  for (const double from = platform::now(); !T::renderer.ready() && platform::now() - from < 20;)
+    if (platform::pump())
+      cover();
+    else
+      break;
+  veil = 1;
 }
 static void choose(Menu::Choice c) {
   if (c == Menu::Choice::none) return;
@@ -225,13 +241,21 @@ int main(int argc, char** argv) {
     lap("closed");
     return 0;
   }
+  // Real pages on the computer at home.
+  internet.show = [](const std::string& url, double x, double y, double w, double h) {
+    const double k = platform::density;
+    return platform::browse(url, int(std::lround(x * k)), int(std::lround(y * k)), int(std::lround(w * k)), int(std::lround(h * k)));
+  };
+  internet.hide = [] { platform::stopBrowsing(); };
+  internet.outside = [](const std::string& url) { platform::openOutside(url); };
   // What was picked in the menu happens between two frames.
   Menu::Choice choice = Menu::Choice::none;
   bool dragging = false;
   double mouseX = 0, mouseY = 0;
   bool opened = false; // the key that opens Ara's chat is not the first letter in it
   platform::events.key = [&](Key k, bool down, bool again) {
-    if (again && !(k == Key::Backspace && !menu.open && game->typing())) return;
+    const bool edits = k == Key::Backspace || k == Key::Delete || k == Key::Enter || (k >= Key::Up && k <= Key::Right);
+    if (again && !(edits && !menu.open && game->typing())) return;
     if (k == Key::F11 && down) return platform::fullscreen(!platform::isFullscreen());
     if (!down) return game->keys.release(k);
     const bool typed = menu.open || game->typing();
@@ -267,6 +291,8 @@ int main(int argc, char** argv) {
       menu.hover(x / platform::density, y / platform::density);
     else if (dragging)
       game->turn(dx, dy);
+    else
+      game->hover(mouseX, mouseY);
   };
   platform::events.focus = [&](bool on) {
     game->away = !on;
@@ -297,6 +323,7 @@ int main(int argc, char** argv) {
         if (frame == count) game->tell(text);
     }
     step(dt);
+    if (veil > 0 && !options.bench) loading.draw(now, veil), veil -= dt / 0.6;
     platform::swap(!options.bench);
     if (!options.bench) continue;
     if (++count == 60) first = platform::now(), T::renderer.draws = 0, T::renderer.triangles = 0;

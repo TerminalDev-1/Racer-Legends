@@ -8,9 +8,7 @@ constexpr int FACE = 256;
 static const T::Ref<T::Tex> liveMap = T::ref<T::Tex>({}), pastMap = T::ref<T::Tex>({});
 static const T::Ref<T::Vector3> liveAt = T::ref<T::Vector3>({}), pastAt = T::ref<T::Vector3>({});
 static const T::Ref<double> liveTurn = T::ref(1.0);
-void mirrorUniforms(T::Uniforms& u) {
-  u["liveMap"] = liveMap, u["pastMap"] = pastMap, u["liveAt"] = liveAt, u["pastAt"] = pastAt, u["liveTurn"] = liveTurn;
-}
+void mirrorUniforms(T::Uniforms& u) { u["liveMap"] = liveMap, u["pastMap"] = pastMap, u["liveAt"] = liveAt, u["pastAt"] = pastAt, u["liveTurn"] = liveTurn; }
 T::Mat polish(const T::Mat& material, Polish how) {
   const auto before = material->onBeforeCompile;
   material->onBeforeCompile = [=](T::Shader& s) {
@@ -63,7 +61,7 @@ void LiveStreet::capture(T::Scene& scene, const T::Vector3& at, int pause) {
   Eye& eye = eyes[next];
   if (!ready || liveAt->value.distanceTo(at) > 60) {
     // Just arrived here: take all six sides at once.
-    ready = true;
+    ready = !T::renderer.warming;
     eye.position = at;
     for (int i = 0; i < 6; i++) draw(scene, eye, i);
     show(next, next);

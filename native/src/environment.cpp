@@ -1,3 +1,4 @@
+#include <utility>
 #include "../engine/gl.hpp"
 #include "environment.hpp"
 
@@ -87,6 +88,7 @@ static void soften(const T::Tex& raw, const std::shared_ptr<T::Target> levels[6]
 T::Tex roomLight() {
   static T::Tex soft;
   if (soft) return soft;
+  const bool warming = std::exchange(T::renderer.warming, false); // this one is only made once
   const T::Tex raw = cube();
   soft = cube();
   T::Scene stage;
@@ -127,6 +129,7 @@ T::Tex roomLight() {
   }
   photograph(stage, raw, faces);
   soften(raw, levels);
+  T::renderer.warming = warming;
   return soft;
 }
 Skylight::Skylight(T::Scene& s, const Atmosphere& sky) : scene(s), u(sky.uniforms), raw(cube()) {
@@ -177,4 +180,5 @@ void Skylight::update(double seconds) {
   take ^= 1;
   soften(raw, levels[take]);
   scene.environment = blurred[take];
+  if (T::renderer.warming) last[0] = -9;
 }

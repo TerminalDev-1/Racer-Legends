@@ -162,6 +162,7 @@ static LRESULT CALLBACK handle(HWND w, UINT m, WPARAM p, LPARAM l) {
     case WM_SETFOCUS:
     case WM_KILLFOCUS:
       if (m == WM_KILLFOCUS) capture(false);
+      if (browsing()) return 0; // it is in the page on the screen of the computer
       if (events.focus) events.focus(m == WM_SETFOCUS);
       return 0;
     case WM_ERASEBKGND:
@@ -192,7 +193,7 @@ bool open(const char* title, int w, int h, bool visible) {
   RECT work;
   SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
   const int ow = std::min(r.right - r.left, work.right - work.left), oh = std::min(r.bottom - r.top, work.bottom - work.top);
-  window = CreateWindowExW(0, kind.lpszClassName, wide(title).c_str(), WS_OVERLAPPEDWINDOW, work.left + (work.right - work.left - ow) / 2,
+  window = CreateWindowExW(0, kind.lpszClassName, wide(title).c_str(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, work.left + (work.right - work.left - ow) / 2,
                            work.top + (work.bottom - work.top - oh) / 2, ow, oh, nullptr, nullptr, self, nullptr);
   if (!window) return false;
   screen = GetDC(window);
@@ -244,6 +245,7 @@ void swap(bool wait) {
 }
 void close() {
   stopAudio();
+  endBrowsing();
   capture(false);
   wglMakeCurrent(nullptr, nullptr);
   if (context) wglDeleteContext(context);
@@ -280,6 +282,7 @@ void fullscreen(bool on) {
   }
 }
 bool isFullscreen() { return full; }
+void* handle() { return window; }
 void capture(bool on) {
   if (on == held) return;
   held = on;

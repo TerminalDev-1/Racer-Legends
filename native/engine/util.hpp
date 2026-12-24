@@ -102,6 +102,13 @@ inline std::string lower(std::string s) {
     if (c >= 'A' && c <= 'Z') c = char(c + 32);
   return s;
 }
+// One character, as UTF-8.
+inline std::string utf8(unsigned l) {
+  if (l < 0x80) return {char(l)};
+  if (l < 0x800) return {char(0xc0 | l >> 6), char(0x80 | (l & 63))};
+  if (l < 0x10000) return {char(0xe0 | l >> 12), char(0x80 | (l >> 6 & 63)), char(0x80 | (l & 63))};
+  return {char(0xf0 | l >> 18), char(0x80 | (l >> 12 & 63)), char(0x80 | (l >> 6 & 63)), char(0x80 | (l & 63))};
+}
 std::string thousands(double n);
 double random(); // anything from 0 up to 1
 }

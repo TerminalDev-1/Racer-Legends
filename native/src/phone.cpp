@@ -1,6 +1,7 @@
 #include "phone.hpp"
 #include "houses.hpp"
 #include "hud.hpp"
+#include "intent.hpp"
 #include "microphone.hpp"
 #include "mode.hpp"
 #include "sites.hpp"
@@ -12,6 +13,7 @@
 static constexpr const char *INK = Phone::INK, *INK2 = Phone::INK2;
 static std::string cashOf(double n) { return world->money + util::thousands(n); }
 
+void disc(Canvas& c, double x, double y, double d, int medal); // in scoreboard.cpp
 // ---- Drawing ----------------------------------------------------------------------
 // Two colours mixed, `t` of the way to the second.
 static Paint mixed(const char* a, const char* b, double t) {
@@ -117,6 +119,7 @@ void Phone::show(const std::string& name) {
   places = false;
   typing = name == "nova";
   if (name == "texts") unread = false;
+  if (name == "events") outings = hands.events();
   if (typing) ara.unread = false, ara.silence(), scroll = 1e9;
   last = -1, drawn = -1;
   version++;
@@ -154,11 +157,13 @@ double Phone::row(Canvas& c, double y, const Row& r, bool receipt) {
   const double x = w * 0.06, wide = w * 0.88, high = (receipt ? 2.95 : r.detail.empty() ? 2.9 : 4.15) * em;
   if (receipt)
     box(c, x, y, wide, high, 0.8 * em, "#ffffffb8", {{true, 0, 0, 0, 1, "#0b121617"}});
+  else if (r.off)
+    box(c, x, y, wide, high, 0.8 * em, "#dce3e7", {{true, 0, 0, 0, 1, "#0b12161f"}});
   else
     button(c, x, y, wide, high, 0.8 * em, r.chosen ? 1 : 0);
   const double used = r.price.empty() ? 0 : plate(c, x + wide - 0.95 * em, y + high / 2, r.price, 1.2);
   const double room = wide - used - 2.6 * em;
-  c.fillStyle = r.chosen ? "#ffffff" : INK;
+  c.fillStyle = r.chosen ? "#ffffff" : r.off ? INK2 : INK;
   c.font = font(600, receipt ? 1 : 1.05);
   c.fillText(r.name, x + 0.95 * em, y + (r.detail.empty() ? high / 2 + 0.36 * em : 1.75 * em), room);
   if (!r.detail.empty()) {
@@ -166,7 +171,7 @@ double Phone::row(Canvas& c, double y, const Row& r, bool receipt) {
     c.fillStyle = r.chosen ? "#e2f3eb" : INK2;
     c.fillText(r.detail, x + 0.95 * em, y + 3.1 * em, room);
   }
-  if (r.run) press(x, y, wide, high, r.run);
+  if (r.run && !r.off) press(x, y, wide, high, r.run);
   return y + high + 0.8 * em;
 }
 
@@ -208,11 +213,13 @@ void Phone::home(Canvas& c, const View& now) {
     const char *page, *name, *color, *ink;
     std::vector<const char*> lines;
   };
-  std::vector<App> apps{{"maps", "Maps", "#1668c4", "#ffffff", {"M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"}}};
-  if (!cityChase) apps.push_back({"jobs", onDuty ? "Duty" : criminal ? "Scores" : "Jobs", "#ffbf14", INK, {"M4 7H20L22 9V19L20 21H4L2 19V9zM8 7V4h8v3M2 12l10 2 10-2M12 12v4"}});
+  std::vector<App> apps{{"events", "Events", "#8a5226", "#ffffff", {"M5 22V3M5 4h14l-3 4.5 3 4.5H5"}},
+                        {"maps", "Maps", "#1668c4", "#ffffff", {"M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"}}};
+  apps.push_back({"jobs", onDuty ? "Duty" : criminal ? "Scores" : "Jobs", "#ffbf14", INK, {"M4 7H20L22 9V19L20 21H4L2 19V9zM8 7V4h8v3M2 12l10 2 10-2M12 12v4"}});
   apps.push_back({"news", "News", "#d32a26", "#ffffff", {"M3 5h15v14H5a2 2 0 0 1-2-2zM18 9h3v8a2 2 0 0 1-3 2M6.5 8.5h8v4h-8zM6.5 15.5h8"}});
   apps.push_back({"wallet", "Wallet", "#0b8259", "#ffffff", {"M4 4H20L22 6V18L20 20H4L2 18V6zM2 9h20M6 15h6"}});
   apps.push_back({"cars", "Cars", "#edf1f3", INK, {"M3 17v-5l2.5-5.5h13L21 12v5zM3 12h18M5 17v2.5M19 17v2.5M6.5 14.6h2M15.5 14.6h2"}});
+  apps.push_back({"homes", "Homes", "#5a6970", "#ffffff", {"M3 11l9-7 9 7M5 9.5V20h5v-6h4v6h5V9.5"}});
   apps.push_back({"texts", "Texts", "#1f9d53", "#ffffff", {"M4 5H20L22 7V16L20 18H9L4 21V18L2 16V7z"}});
   const double each = wide / 4, size = 4.2 * em;
   for (size_t i = 0; i < apps.size(); i++) {
@@ -265,7 +272,7 @@ void Phone::jobs(Canvas& c) {
     const auto& d = ledger.duty;
     title("Your shift");
     text(std::to_string(d.arrests) + " arrested · " + std::to_string(d.tickets) + " ticketed · " + std::to_string(d.warnings) + " warned · " + std::to_string(d.escaped) +
-         " got away");
+         " got away · " + std::to_string(d.complaints) + (d.complaints == 1 ? " complaint" : " complaints"));
     for (auto& r : hands.duty()) y = row(c, y, r);
   } else if (criminal) {
     title("Worth a visit");
@@ -273,7 +280,7 @@ void Phone::jobs(Canvas& c) {
     for (auto& r : hands.scores()) y = row(c, y, r);
   } else {
     title(ledger.job < 0 ? "Open shifts" : "Your shift");
-    text("Choose a job to travel there.");
+    text("Choose a job to travel there. Press F at the door, then at the counter. Fill three requests to get paid.");
     for (int i = 0; i < int(businesses.size()); i++) {
       if (ledger.job >= 0 && ledger.job != i) continue;
       const Business& b = businesses[size_t(i)];
@@ -323,6 +330,109 @@ void Phone::wallet(Canvas& c) {
     y = paragraph(c, "Nothing yet. What you earn and what you pay shows up here.", left, y, wide, 1.35 * em) + 1.2 * em;
   }
   for (auto& h : ledger.history) y = row(c, y, {h.title, "", (h.amount < 0 ? "−" : "+") + cashOf(std::abs(h.amount)), {}, false}, true);
+  most = std::max(0., y + scroll - tall() + 0.4 * em);
+}
+// Houses for sale in Kingston, and the ones you already own. Buying one makes it
+// home and the car drives you straight there.
+void Phone::homes(Canvas& c) {
+  const double left = w * 0.06, wide = w * 0.88;
+  double y = 0.4 * em - scroll;
+  auto title = [&](const std::string& s) {
+    c.font = font(700, 1.7, true);
+    c.fillStyle = INK;
+    c.fillText(s, left, y + 1.35 * em);
+    y += 2.2 * em;
+  };
+  auto text = [&](const std::string& s) {
+    c.font = font(600, 1);
+    c.fillStyle = INK2;
+    y = paragraph(c, s, left, y, wide, 1.35 * em) + 1.2 * em;
+  };
+  if (region != Region::uk) return text("Kingston Homes only sells houses in Kingston upon Thames. Fly home to buy one.");
+  const auto rooms = [](const House& h) { return h.hood + " · " + std::to_string(h.bedrooms) + " bedrooms"; };
+  const House* now = houseById(ledger.home);
+  button(c, left, y, wide, 7.3 * em, em, 1);
+  c.fillStyle = "#ffffff";
+  c.font = font(600, 1);
+  c.fillText("You live at", left + 1.2 * em, y + 1.95 * em);
+  c.fillText(now ? rooms(*now) : "Pick one below", left + 1.2 * em, y + 6.1 * em, wide - 2.4 * em);
+  c.font = font(800, 1.9, true);
+  c.fillText(now ? now->address : "No house yet", left + 1.2 * em, y + 4.35 * em, wide - 2.4 * em);
+  y += 8.3 * em;
+  if (now)
+    y = row(c, y,
+            {"Take me home", "", "",
+             [this] {
+               hide();
+               hands.travel(HOME);
+             },
+             true});
+  auto go = [this] {
+    hide();
+    hands.home();
+  };
+  if (ledger.houses.size() > 1) {
+    title("Your houses");
+    for (auto& id : ledger.houses)
+      if (const House* h = houseById(id)) {
+        const bool here = id == ledger.home;
+        y = row(c, y, {h->address, h->hood + (here ? " · You live here" : " · Move in"), here ? "Home" : "Go", [this, id, go] { ledger.live(id), go(); }, here});
+      }
+  }
+  y += 0.3 * em;
+  title("For sale");
+  text("Elmwood has family houses with gardens, south of the airport. Coombe Hill has big detached houses up north. Buy one and the car takes you there.");
+  for (const House* h : housesForSale()) {
+    const bool mine = util::has(ledger.houses, h->id);
+    const double lacks = h->price - ledger.cash;
+    y = row(c, y,
+            {h->address,
+             rooms(*h) + (mine        ? " · Yours"
+                          : lacks > 0 ? " · " + cashOf(lacks) + " short"
+                                      : ""),
+             mine ? "Yours" : cashOf(h->price),
+             [this, mine, id = h->id, go] {
+               if (mine)
+                 ledger.live(id);
+               else if (!hands.buy(id))
+                 return show("homes");
+               go();
+             },
+             mine, !mine && lacks > 0});
+  }
+  most = std::max(0., y + scroll - tall() + 0.4 * em);
+}
+void Phone::events(Canvas& c) {
+  const double left = w * 0.06, wide = w * 0.88;
+  double y = 0.2 * em - scroll;
+  c.font = font(600, 1);
+  c.fillStyle = INK2;
+  y = paragraph(c, outings.intro, left, y, wide, 1.35 * em) + 1.2 * em;
+  for (auto& o : outings.list) {
+    const double high = (2.75 + 1.3 * double(o.lines.size())) * em, d = 1.15 * em, each = d + 0.45 * em;
+    button(c, left, y, wide, high, 0.8 * em, 0);
+    c.font = font(700, 1.2, true);
+    c.fillStyle = INK;
+    const std::string far = meters(o.away);
+    double right = left + wide - 0.95 * em - c.measureText(far);
+    c.fillText(far, right, y + high / 2 + 0.42 * em);
+    right -= 0.8 * em + (o.medals.empty() ? 0 : each * double(o.medals.size()) - 0.45 * em);
+    for (size_t i = 0; i < o.medals.size(); i++) disc(c, right + each * double(i), y + (high - d) / 2, d, o.medals[i]);
+    const double room = right - left - 1.7 * em;
+    c.font = font(600, 1.05);
+    c.fillStyle = INK;
+    c.fillText(o.name, left + 0.95 * em, y + 1.75 * em, room);
+    c.font = font(600, 0.95);
+    c.fillStyle = INK2;
+    for (size_t i = 0; i < o.lines.size(); i++) c.fillText(o.lines[i], left + 0.95 * em, y + (3.1 + 1.3 * double(i)) * em, room);
+    press(left, y, wide, high, [this, name = o.name] {
+      hide();
+      Order o;
+      o.mode = "Navigate", o.destination = name;
+      hands.act(o);
+    });
+    y += high + 0.8 * em;
+  }
   most = std::max(0., y + scroll - tall() + 0.4 * em);
 }
 // One car: what it is, its colours and the button that brings it round.
@@ -818,6 +928,8 @@ void Phone::draw(double dt, const View& now) {
     if (page == "jobs") jobs(c);
     if (page == "wallet") wallet(c);
     if (page == "cars") cars(c);
+    if (page == "homes") homes(c);
+    if (page == "events") events(c);
     if (page == "nova") chat(c);
     if (page == "texts") texts(c);
     if (page == "news") headlines(c);
@@ -866,8 +978,8 @@ void Phone::draw(double dt, const View& now) {
   }
 
   // The status bar, the name of the page and the buttons around it.
-  const std::map<std::string, std::string> titles{{"nova", "Ara"},  {"maps", "Maps"},     {"wallet", "Wallet"},
-                                                  {"cars", "Cars"}, {"news", "RLN News"}, {"texts", thread.empty() ? "Messages" : thread}};
+  const std::map<std::string, std::string> titles{{"nova", "Ara"},    {"maps", "Maps"},     {"wallet", "Wallet"}, {"cars", "Cars"},
+                                                  {"homes", "Homes"}, {"events", "Events"}, {"news", "RLN News"}, {"texts", thread.empty() ? "Messages" : thread}};
   const auto found = titles.find(page);
   const std::string title = page == "home" ? world->city : page == "jobs" ? onDuty ? "Duty" : criminal ? "Scores" : "Jobs" : found == titles.end() ? "" : found->second;
   head.w = w, head.h = h * 0.135;
@@ -975,12 +1087,5 @@ bool Phone::key(Key k) {
 }
 void Phone::type(unsigned l) {
   if (!open || !typing || text.size() > 296) return;
-  if (l < 0x80)
-    text += char(l);
-  else if (l < 0x800)
-    text += {char(0xc0 | l >> 6), char(0x80 | (l & 63))};
-  else if (l < 0x10000)
-    text += {char(0xe0 | l >> 12), char(0x80 | (l >> 6 & 63)), char(0x80 | (l & 63))};
-  else
-    text += {char(0xf0 | l >> 18), char(0x80 | (l >> 12 & 63)), char(0x80 | (l >> 6 & 63)), char(0x80 | (l & 63))};
+  text += util::utf8(l);
 }

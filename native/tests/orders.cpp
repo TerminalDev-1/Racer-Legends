@@ -151,7 +151,7 @@ struct Passenger {
     fresh();
     g.key(Key::G);
     check(g.phone->open && g.phone->page == "home", "G opens the phone");
-    tap(1);
+    tap(2); // after Ara and the events
     check(g.phone->page == "maps", "a tap opens the map, now on " + g.phone->page);
     look();
     // Every pin leads somewhere.

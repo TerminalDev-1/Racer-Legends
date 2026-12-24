@@ -115,6 +115,7 @@ struct Passenger {
       check(g.pinned.has_value(), "marked on the map");
       g.seat(true);
       g.walker->x = a->front + a->side * 8, g.walker->z = a->z;
+      g.police->cooldown = 60; // nobody drives past who knows them
       g.guideAlley();
       check(g.nav && g.nav->foot, "a way to walk there");
       check(until(40, [&] { return at(WayOut::coming); }), "far enough in");

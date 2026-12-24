@@ -1,6 +1,9 @@
 #include "chunks.hpp"
 #include "gl.hpp"
 #include "graphics.hpp"
+#include <chrono>
+#include <deque>
+#include <utility>
 #include <cstdio>
 #include <cstring>
 #include <set>
@@ -200,11 +203,35 @@ struct Program {
     Uniform value;
   };
   std::vector<Slot> own;
+  GLuint shaders[2] = {}; // until the driver is done with them
+  std::unique_ptr<Shader> waiting;
+  bool mapped = false;
   GLint model = -1, transform = -1, diffuse = -1, emissive = -1, opacity = -1, roughness = -1, metalness = -1, clearcoat = -1, clearcoatRoughness = -1, alphaTest = -1,
         receives = -1, map = -1, bones = -1;
 };
 static std::map<std::string, GLuint> compiled;
-static GLuint build(const std::string& vertex, const std::string& fragment) {
+static std::deque<GLuint> halves;
+static void complain(GLuint shader) {
+  GLint good;
+  glGetShaderiv(shader, GL_COMPILE_STATUS, &good);
+  if (good) return;
+  char log[4000];
+  glGetShaderInfoLog(shader, sizeof log, nullptr, log);
+  std::fprintf(stderr, "Shader does not compile:\n%s\n", log);
+  GLint size = 0;
+  glGetShaderiv(shader, GL_SHADER_SOURCE_LENGTH, &size);
+  std::string text(size_t(std::max(1, size)), 0);
+  glGetShaderSource(shader, size, nullptr, text.data());
+  int line = 1;
+  std::string out = "1: ";
+  for (char c : text) {
+    out += c;
+    if (c == '\n') out += std::to_string(++line) + ": ";
+  }
+  if (FILE* f = std::fopen("shader-error.txt", "w")) std::fputs(out.c_str(), f), std::fclose(f);
+}
+// Only starts it: asking how it went would make the driver stop and wait.
+static GLuint build(const std::string& vertex, const std::string& fragment, GLuint* shaders) {
   const std::string key = vertex + "\1" + fragment;
   if (auto it = compiled.find(key); it != compiled.end()) return it->second;
   auto stage = [](GLenum kind, const std::string& text) {
@@ -212,38 +239,18 @@ static GLuint build(const std::string& vertex, const std::string& fragment) {
     const char* p = text.c_str();
     glShaderSource(s, 1, &p, nullptr);
     glCompileShader(s);
-    GLint good;
-    glGetShaderiv(s, GL_COMPILE_STATUS, &good);
-    if (!good) {
-      char log[4000];
-      glGetShaderInfoLog(s, sizeof log, nullptr, log);
-      std::fprintf(stderr, "Shader does not compile:\n%s\n", log);
-      int line = 1;
-      std::string out = "1: ";
-      for (char c : text) {
-        out += c;
-        if (c == '\n') out += std::to_string(++line) + ": ";
-      }
-      if (FILE* f = std::fopen("shader-error.txt", "w")) std::fputs(out.c_str(), f), std::fclose(f);
-    }
     return s;
   };
   const GLuint id = glCreateProgram(), v = stage(GL_VERTEX_SHADER, vertex), f = stage(GL_FRAGMENT_SHADER, fragment);
   glAttachShader(id, v);
   glAttachShader(id, f);
   for (auto& [name, slot] : slots()) glBindAttribLocation(id, GLuint(slot), name.c_str());
-  glLinkProgram(id);
-  GLint good;
-  glGetProgramiv(id, GL_LINK_STATUS, &good);
-  if (!good) {
-    char log[4000];
-    glGetProgramInfoLog(id, sizeof log, nullptr, log);
-    std::fprintf(stderr, "Shader does not link:\n%s\n", log);
-  }
-  glDeleteShader(v);
-  glDeleteShader(f);
-  const GLuint block = glGetUniformBlockIndex(id, "Frame");
-  if (block != GL_INVALID_INDEX) glUniformBlockBinding(id, block, 0);
+  // Joining the two halves waits for both. So that comes later while there are more to start.
+  if (renderer.warming)
+    halves.push_back(id);
+  else
+    glLinkProgram(id);
+  shaders[0] = v, shaders[1] = f;
   renderer.programs++;
   return compiled[key] = id;
 }
@@ -302,7 +309,26 @@ static std::shared_ptr<Program> compile(const Material& m, int use, bool depthOn
   }
   replaceAll(s.vertexShader, "flat varying", "flat out");
   replaceAll(s.fragmentShader, "flat varying", "flat in");
-  p->id = build(define + chunks::frame + chunks::vertexHead + s.vertexShader, define + chunks::frame + chunks::fragmentHead + s.fragmentShader);
+  p->id = build(define + chunks::frame + chunks::vertexHead + s.vertexShader, define + chunks::frame + chunks::fragmentHead + s.fragmentShader, p->shaders);
+  p->mapped = !!m.map;
+  p->waiting = std::make_unique<Shader>(std::move(s));
+  return p;
+}
+static void finish(Program* p) {
+  if (p->shaders[0]) {
+    GLint good;
+    glGetProgramiv(p->id, GL_LINK_STATUS, &good);
+    if (!good) {
+      for (GLuint s : p->shaders) complain(s);
+      char log[4000];
+      glGetProgramInfoLog(p->id, sizeof log, nullptr, log);
+      std::fprintf(stderr, "Shader does not link:\n%s\n", log);
+    }
+    for (GLuint& s : p->shaders) glDeleteShader(std::exchange(s, 0));
+  }
+  const GLuint block = glGetUniformBlockIndex(p->id, "Frame");
+  if (block != GL_INVALID_INDEX) glUniformBlockBinding(p->id, block, 0);
+  const auto s = std::move(p->waiting);
   auto at = [&](const char* name) { return glGetUniformLocation(p->id, name); };
   p->model = at("modelMatrix"), p->transform = at("mapTransform"), p->diffuse = at("diffuse"), p->emissive = at("emissive"), p->opacity = at("opacity"),
   p->roughness = at("roughness"), p->metalness = at("metalness");
@@ -313,14 +339,13 @@ static std::shared_ptr<Program> compile(const Material& m, int use, bool depthOn
   const char* const fixed[] = {"shadowMap0", "shadowMap1", "shadowMap2", "envMap"};
   for (int i = 0; i < 4; i++) glUniform1i(at(fixed[i]), i + 1);
   int unit = 5;
-  for (auto& [name, value] : s.uniforms) {
+  for (auto& [name, value] : s->uniforms) {
     const GLint where = at(name.c_str());
     if (where < 0) continue;
     const bool picture = std::holds_alternative<Ref<Tex>>(value);
     p->own.push_back({where, picture ? unit : -1, value});
     if (picture) glUniform1i(where, unit++);
   }
-  return p;
 }
 
 // ---- The current state, so nothing is set twice --------------------------------
@@ -498,9 +523,18 @@ static void setUniform(const Program::Slot& s) {
   } else if (auto t = std::get_if<Ref<Tex>>(&s.value))
     if ((*t)->value) (*t)->value->use(s.unit);
 }
+static std::vector<GLuint> building; // started ahead of time
 static const Program& useProgram(Material& m, int use, bool depthOnly) {
   auto& p = m.programs[depthOnly][use];
-  if (!p) p = compile(m, use, depthOnly), nowProgram = 0;
+  if (!p || p->mapped != !!m.map) p = compile(m, use, depthOnly);
+  if (renderer.warming) {
+    if (p->waiting) building.push_back(p->id);
+    return *p;
+  }
+  if (p->waiting) {
+    while (!halves.empty()) glLinkProgram(halves.front()), halves.pop_front();
+    finish(p.get()), nowProgram = 0;
+  }
   if (nowProgram != p->id) glUseProgram(nowProgram = p->id);
   if (m.map && p->map >= 0) {
     m.map->use(0);
@@ -531,6 +565,7 @@ struct Item {
   double far;
 };
 static void drawItem(const Item& i, const Program& p) {
+  if (renderer.warming) return;
   check("state");
   Node& o = *i.node;
   float f[16];
@@ -604,7 +639,7 @@ void Renderer::prepare(Scene& scene, const Camera& camera) {
       if (!o.castShadow) return;
       if (o.frustumCulled) {
         const Sphere s = o.around();
-        if (!f.meets(s.center, s.radius)) return;
+        if (!warming && !f.meets(s.center, s.radius)) return;
       }
       split(o, 0, items);
     });
@@ -628,6 +663,28 @@ void Renderer::prepare(Scene& scene, const Camera& camera) {
     }
   }
 }
+bool Renderer::ready() const {
+  // A few at a time, so that the loading screen keeps moving.
+  using clock = std::chrono::steady_clock;
+  for (const auto from = clock::now(); !halves.empty();) {
+    glLinkProgram(halves.front()), halves.pop_front();
+    if (clock::now() - from > std::chrono::milliseconds(12)) return false;
+  }
+  // A driver that cannot tell is asked for nothing, and waited for later.
+  static const bool tells = [] {
+    GLint n = 0;
+    glGetIntegerv(GL_NUM_EXTENSIONS, &n);
+    for (GLint i = 0; i < n; i++)
+      if (const std::string name = reinterpret_cast<const char*>(glGetStringi(GL_EXTENSIONS, GLuint(i))); name.ends_with("_parallel_shader_compile")) return true;
+    return false;
+  }();
+  if (!tells) return true;
+  return std::all_of(building.begin(), building.end(), [](GLuint id) {
+    GLint done = 1;
+    glGetProgramiv(id, 0x91B1, &done); // GL_COMPLETION_STATUS
+    return done;
+  });
+}
 void Renderer::clear(const Target* target, const Color& c) {
   glBindFramebuffer(GL_FRAMEBUFFER, target ? target->soft ? target->soft : target->fbo : 0);
   glDepthMask(GL_TRUE);
@@ -646,7 +703,7 @@ void Renderer::render(Scene& scene, const Camera& camera, const Target* target, 
     double far = o.matrixWorld.position().distanceTo(eye);
     if (o.frustumCulled) {
       const Sphere s = o.around();
-      if (!f.meets(s.center, s.radius)) return;
+      if (!warming && !f.meets(s.center, s.radius)) return;
       far = s.center.distanceTo(eye) - s.radius;
     }
     split(o, far, o.materials[0] && o.materials[0]->transparent ? clear : solid);
@@ -710,13 +767,19 @@ void Renderer::quad(const Mat& m, const Target* target) {
   setState(DoubleSide, int(m->blending), false, false);
   drawItem({square.get(), m.get(), 0, 6, 0}, useProgram(*m, plain, false));
 }
-std::shared_ptr<Canvas> Renderer::read(const Target& from) {
-  auto c = std::make_shared<Canvas>(from.width, from.height);
-  const size_t row = size_t(from.width) * 4;
-  std::vector<uint8_t> p(row * size_t(from.height));
-  glBindFramebuffer(GL_FRAMEBUFFER, from.fbo);
-  glReadPixels(0, 0, from.width, from.height, GL_RGBA, GL_UNSIGNED_BYTE, p.data());
-  for (size_t y = 0; y < size_t(from.height); y++) std::copy_n(&p[(size_t(from.height) - 1 - y) * row], row, &c->pixels[y * row]);
+static std::shared_ptr<Canvas> grab(GLuint from, int w, int h) {
+  auto c = std::make_shared<Canvas>(w, h);
+  const size_t row = size_t(w) * 4;
+  std::vector<uint8_t> p(row * size_t(h));
+  glBindFramebuffer(GL_FRAMEBUFFER, from);
+  glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, p.data());
+  for (size_t y = 0; y < size_t(h); y++) std::copy_n(&p[(size_t(h) - 1 - y) * row], row, &c->pixels[y * row]);
+  return c;
+}
+std::shared_ptr<Canvas> Renderer::read(const Target& from) { return grab(from.fbo, from.width, from.height); }
+std::shared_ptr<Canvas> Renderer::read() {
+  auto c = grab(0, width, height);
+  for (size_t i = 3; i < c->pixels.size(); i += 4) c->pixels[i] = 255;
   return c;
 }
 }

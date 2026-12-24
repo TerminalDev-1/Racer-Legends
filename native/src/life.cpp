@@ -260,7 +260,7 @@ void Game::interact() {
   if (c.id == "surrender") return surrender();
   if (c.id == "car" || c.id == "product") return card ? closeCard() : lookAt(c);
   if (c.id == "computer") {
-    if (const Computer* pc = computerById(ledger.computer)) return hud.say(pc->name);
+    if (const Computer* pc = computerById(ledger.computer)) return useComputer(*pc);
     return hud.say("Your desk · The Apple Store and the Microsoft Store are on Eden Walk");
   }
   if (shop->style < HOME || c.id == "door") return leave();
@@ -374,6 +374,19 @@ void Game::inside(Situation& s) const {
     c.button = mine ? "Owned" : needed > 0 ? price(needed) + " short · Earn it in Jobs" : "Buy it · " + price(p.price);
   }
   s.card = std::move(c);
+}
+// ---- The desk at home -------------------------------------------------------------
+void Game::useComputer(const Computer& pc) {
+  if (walker) walker->stop();
+  interrupt();
+  keys.clear();
+  phone->hide();
+  desktop.start(pc);
+  hud.say(pc.name);
+}
+void Game::goHome() {
+  leave();
+  travel(HOME);
 }
 // ---- Races and jobs -------------------------------------------------------------
 void Game::startGames() {

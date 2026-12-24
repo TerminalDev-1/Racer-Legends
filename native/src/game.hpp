@@ -1,6 +1,7 @@
 #pragma once
 // Port of main.js: one life in the city, from the moment it is built until
 // another one is picked.
+#include "computer.hpp"
 #include "activities.hpp"
 #include "ambulance.hpp"
 #include "ara.hpp"
@@ -69,15 +70,18 @@ struct Game {
   void type(unsigned letter);
   void wheel(double x, double y, double by);
   void click(double x, double y);
-  bool typing() const { return phone->typing || cops->panel.typing || strangers->panel.typing; } // the keyboard is not for driving
+  bool typing() const { return desktop.open || phone->typing || cops->panel.typing || strangers->panel.typing; } // the keyboard is not for driving
   bool busy() const {
-    return phone->open || card || ordering || games->reading() || strangers->open() || tickets.open || reel || cab || terminal->boarded;
+    return desktop.open || phone->open || card || ordering || games->reading() || strangers->open() || tickets.open || reel || cab || terminal->boarded;
   } // Escape closes that first
   void browse(const std::string& page) { phone->show(page); }
   void tell(const std::string& text) { ara->submit(text); }
   void overhear(const std::string& text); // what somebody said to the microphone
   ~Game();
-  void turn(double dx, double dy); // of the camera
+  void turn(double dx, double dy);    // of the camera
+  std::shared_ptr<Canvas> postcard(); // of the city as it is now
+  void warm();                        // has every shader built at once
+  void hover(double x, double y) { desktop.hover(x, y); }
   MovementKeys keys;
   bool paused = false, away = false; // away: somebody is looking at another window
   Cinema& film() { return cinema; }
@@ -333,6 +337,9 @@ private:
   void inside(Situation& s) const;
   // RLN News, in coverage.cpp.
   Newsroom news;
+  Desktop desktop;
+  void useComputer(const Computer& pc);
+  void goHome(); // from wherever they are, after buying a house
   std::unique_ptr<Broadcast> tv;
   std::optional<std::pair<Report, double>> unfiled;   // a story that still needs its picture, and when to take it
   bool tuned = false, onTv = false, storming = false; // somebody is watching, and the TV at home is on

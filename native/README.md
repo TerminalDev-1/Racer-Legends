@@ -1,6 +1,6 @@
 # Racer Legends in C++
 
-A translation of the browser game into a native Windows program. It has the menu, all five lives, traffic, the police and people on the street. You can get out of the car and walk, run and jump around the city. Ara, the assistant on your phone, understands what you type, drives you wherever you want and answers with a real language model and voice that run on your own computer. Shops, pubs, the car showroom, the computer stores and your own home are open: work a shift, buy a car or sleep until morning. Glowing rings in the street are races and paid work, people on the pavement are up for a chat, and everything with a till can be robbed. You can flee the country with a smuggler or on a plane ticket, friends text you, and RLN News films whatever you get up to from a helicopter. Drive through the railing and the car folds out a hull and becomes a boat, with the river police behind it and the open sea ahead. It is unfinished: the computer on your desk and two apps on the phone are still missing.
+A translation of the browser game into a native Windows program. It has the menu, all five lives, traffic, the police and people on the street. You can get out of the car and walk, run and jump around the city. Ara, the assistant on your phone, understands what you type, drives you wherever you want and answers with a real language model and voice that run on your own computer. Shops, pubs, the car showroom, the computer stores and your own home are open: work a shift, buy a car or sleep until morning. Glowing rings in the street are races and paid work, people on the pavement are up for a chat, and everything with a till can be robbed. You can flee the country with a smuggler or on a plane ticket, friends text you, and RLN News films whatever you get up to from a helicopter. Drive through the railing and the car folds out a hull and becomes a boat, with the river police behind it and the open sea ahead. Buy a computer and it stands on your desk at home, with a browser, notes and houses for sale.
 
 Graphics and sound use no libraries, only what Windows already has: a window from Win32 and OpenGL 3.3 from the graphics driver. The fonts and the sculpted people are inside the program, so `racer.exe` is a single file of about 19 MB.
 
@@ -32,7 +32,8 @@ native/build/racer.exe
 | V | From behind, or from the driver's seat or your own eyes |
 | Drag with the mouse | Look around |
 | Esc | Close the phone or the card you are looking at, or the menu to pick another life |
-| G | Phone: maps, jobs, wallet and your cars |
+| G | Phone: events, maps, jobs, news, wallet, cars, homes and texts |
+| F, at your desk | Switch the computer on. The mouse, the wheel and typing work as usual, Esc switches it off |
 | N | Ara. Type what you want, then Enter. Enter on its own, or the microphone button, asks out loud |
 | B | Microphone on or off, to talk while you drive |
 | C | Your cars, to swap or paint them |
@@ -92,7 +93,7 @@ Everything is saved in `Saved Games\Racer Legends` in your user folder. It is se
 
 - `src/` has one file for each JavaScript file, with the same name. `game` and `main` share `main.js`, `alerts` is the part of `hud.css` about the police, `ledger` is the money and the garage, and `orders` is the part of `main.js` and `life.js` that carries out what Ara is told. `life` is what happens at doors and indoors, `counter` draws the prompts and cards for it, and `room` is what all the rooms share. `ara` is her half of `apps.js`; `thinking` runs the language model for her and everybody else, and `voices` lets them speak. `src/glsl/` holds the shaders, copied from the original by `tools/glsl.mjs`.
 - `engine/` does what three.js and the browser did: maths, shapes, the renderer, a 2D canvas, fonts, sound, the language model (`language`), the voice model (`voice`), the listening model (`ear`), both of them on top of `neural`, and in `panel` the materials of `shell.css`.
-- `platform/` is all that talks to Windows. A second one, on top of Raylib, is planned.
+- `platform/` is all that talks to Windows. `internet` shows real web pages on the computer at home with the web engine that is part of Windows. Without it those pages only open in your own browser. A second one, on top of Raylib, is planned.
 - `tests/golden` asks the original and the port the same questions about the map, routes and collisions, and compares the answers:
 
 ```
@@ -136,6 +137,7 @@ native/build/orders.exe uk orders
 331 checks in four countries, none wrong.
 
 - `tests/voyage` checks the rules of the dive, the boat and the river police against the original's own tests, then plays it: through the railing, a chase with two police boats, up and down a slipway, and across the sea. Arguments: country, part 1 to 5, a folder for pictures and a time of day.
+- `tests/desk` buys a computer and uses it: the windows, the browser, a search, notes that are kept, the bank, the news and a house, and then the Homes and Events apps on the phone. It never opens a real web page. Arguments: country, mac or win, and a folder for pictures.
 - `tests/doors` walks into one of every kind of place, checks that everything in there can be reached on foot, works a shift in every shop, buys a car and a computer, and goes to bed:
 
 ```
@@ -184,14 +186,13 @@ Measured on a Ryzen 5 8640HS with Radeon 760M graphics, in a 1440 by 810 window,
 
 ## Progress
 
-131 of 145 files are finished, about 35,100 of 42,000 lines.
+133 of 145 files are finished, about 35,500 of 42,000 lines.
 
-**Finished:** activities, alley, ambulance, asphalt, ballistics, beat, billboard, bodywork, broadcast, bushplane, cabin, car, cardesk, career, casebook, chains, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, computers, copilot, cops, countryside, courtroom, crowd, damage, detour, directions, districts, docket, duty, effects, engine, environment, escape, events, eye, fabric, facade, fit, flat, fleet, flight, flight-materials, flight-sky, footpath, gears, gossip, grass, greenery, gunfire, hangar, hearing, heist, hideout, home, houses, intent, interceptor, interior, interview, jail, jeweler, landmarks, lobby, locomotion, marine, menu, microphone, minds, minimap, mirrors, mode, motorbike, movement, navigation, network, newsroom, passage, patrol, patrolcar, pedestrian, people, phone, placards, pub, pullover, quarter, rain, rescue, rig, river, rules, showroom, sirens, sites, speech, speedway, spotlight, station, stock, storm, strangers, street, streetcars, studio, summons, sunlight, techstore, terminal, terrain, traffic, travel, trial, umbrella, venues, voices, voyage, wardrobe, water, waterfront, weather, world, wreck
+**Finished:** activities, alley, ambulance, asphalt, ballistics, beat, billboard, bodywork, broadcast, bushplane, cabin, car, cardesk, career, casebook, chains, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, computer, computers, copilot, cops, countryside, courtroom, crowd, damage, detour, directions, districts, docket, duty, effects, engine, environment, escape, events, eye, fabric, facade, fit, flat, fleet, flight, flight-materials, flight-sky, footpath, gears, gossip, grass, greenery, gunfire, hangar, hearing, heist, hideout, home, houses, intent, interceptor, interior, interview, jail, jeweler, landmarks, lobby, locomotion, marine, menu, microphone, minds, minimap, mirrors, mode, motorbike, movement, navigation, network, newsroom, passage, patrol, patrolcar, pedestrian, people, phone, placards, pub, pullover, quarter, rain, rescue, rig, river, rules, showroom, sirens, sites, speech, speedway, spotlight, station, stock, storm, strangers, street, streetcars, studio, summons, sunlight, techstore, terminal, terrain, traffic, travel, trial, umbrella, venues, voices, voyage, wardrobe, warmup, water, waterfront, weather, world, wreck
 
 **Partly:** main (everything about driving and walking), life (doors, shifts, shopping, home and custody), apps (Ara, maps, jobs, news, wallet, cars and texts), roast (the billboard). `hud` and `alerts` draw what `hud.css` lays out for a driver.
 
 **Left**
 
-- Screen: computer, warmup
 
-The computer on your desk is blank and houses cannot be bought. `--region` picks the country.
+`--region` picks the country.

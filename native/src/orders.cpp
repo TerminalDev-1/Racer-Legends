@@ -404,6 +404,38 @@ Phone::Hands Game::buttons() {
     if (id == ledger.drives) drive(id, ledger.color(id));
   };
   h.scores = [this] { return scores(); };
+  h.buy = [this](const std::string& id) {
+    if (onDuty) return hud.say("Not while you are on duty"), false;
+    if (!ledger.buyHouse(id)) return hud.say("Not enough money for that one"), false;
+    hud.say("Bought · " + houseById(id)->address);
+    return true;
+  };
+  h.home = [this] { goHome(); };
+  h.events = [this] {
+    Phone::Outings all;
+    const P me = here();
+    if (games->supplies) {
+      all.intro = "Five places in the south help you get away. Each one needs a while before it works again.";
+      for (auto& s : games->supplies->list)
+        all.list.push_back({s.name, {s.title + (s.wait > 0 ? " · Ready in " + std::to_string(int(std::ceil(s.wait))) + " s" : "")}, {}, distance({s.x, s.z}, me)});
+    } else {
+      const auto& events = games->events;
+      const auto medals = events.medals();
+      all.intro = std::to_string(medals.won[0] + medals.won[1] + medals.won[2]) + " of " + std::to_string(medals.of) + " medals. Park on the ring at a place and press F.";
+      for (auto& n : events.nodes) {
+        Phone::Outing o{n.name, {}, {}, distance(n, me)};
+        for (auto* e : n.list) {
+          o.lines.push_back(e->title);
+          if (e->kind == Event::ride) continue;
+          const auto it = events.best.find(e->id);
+          o.medals.push_back(it == events.best.end() ? 3 : it->second.medal);
+        }
+        all.list.push_back(std::move(o));
+      }
+    }
+    std::stable_sort(all.list.begin(), all.list.end(), [](auto& a, auto& b) { return a.away < b.away; });
+    return all;
+  };
   h.duty = [this] {
     std::vector<Phone::Row> list;
     for (auto& c : duty->beat.suspects())

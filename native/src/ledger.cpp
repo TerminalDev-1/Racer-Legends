@@ -164,6 +164,13 @@ void Ledger::finish(const std::string& role, double wage) {
 void Ledger::live(const std::string& house) {
   if (util::has(houses, house)) home = house, save();
 }
+bool Ledger::buyHouse(const std::string& id) {
+  const House* h = houseById(id);
+  if (!h || !h->forSale || util::has(houses, id) || !pay("House · " + h->address, h->price)) return false;
+  houses.push_back(id);
+  live(id);
+  return true;
+}
 void Ledger::cancel() { accept(-1); }
 int Ledger::color(const std::string& id) const {
   const auto& colors = modelOf(id).colors;

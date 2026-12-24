@@ -6,7 +6,7 @@
 static const char* const INK = "#14191c";
 static const char* const INK2 = "#4d585f";
 // Medals are metal; one you do not have yet is the hole it goes in.
-static void disc(Canvas& c, double x, double y, double d, int medal) {
+void disc(Canvas& c, double x, double y, double d, int medal) {
   static const char* const tones[][2] = {{"#f3bd22", "#9a6d00"}, {"#c3cdd3", "#74828a"}, {"#cf8147", "#7d4317"}};
   if (medal > 2) return box(c, x, y, d, d, d / 2, "#dce3e7", wellSink);
   const double k = d / 23, big = d > 30 ? 2 : 1;
