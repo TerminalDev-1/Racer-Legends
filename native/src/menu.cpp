@@ -8,10 +8,10 @@ struct Life {
   const char *name, *line;
 };
 static const Life lives[] = {
-    {"Civilian", "Drive wherever you like, and watch your speed. Red lights and limits are real here, and so are the fines."},
-    {"Criminal", "Black mask, no face. Every police car knows you on sight, and none of them will ask you to pull over."},
+    {"Civilian", "Find a job, buy cars, race at the Speedway, drive wherever you like. The police only care if you give them a reason."},
+    {"Criminal", "Black mask, no face. Rob the bar, steal cars to order, run cargo at night. Every police car knows you on sight."},
     {"Police", "Uniform, siren and a map of who is speeding and who is wanted. Pull them over, write tickets, make arrests."},
-    {"Anthropic", "Faces removed for safety. Every billboard is a roast, and nobody in this city will shut the fuck up about it."},
+    {"Anthropic", "Faces removed for safety. Every stranger is a roast, every billboard is a roast, and your phone will not shut the fuck up about it."},
     {"City Chase", "Every cop in the city is after you, and it only gets worse. Ram them, lose them, survive as long as you can."},
 };
 void useSignColors() {
@@ -206,7 +206,7 @@ void Menu::draw(double dt) {
   });
   deck.show(left, top);
 
-  const std::string reset = armed > 0 ? "Press again to erase" : "Reset progress";
+  const std::string reset = armed > 0 ? "Erase every life? Press again" : "Reset progress";
   Canvas ruler(1, 1);
   ruler.font = "600 15px Barlow";
   const double choose = ruler.measureText("Choose");

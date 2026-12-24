@@ -66,7 +66,7 @@ static std::vector<Report> pads() {
            .text = "No long queues this hour. Speed checks are out on the main avenues, so watch the signs."},
           tech[1]};
 }
-static const char* const kinds[] = {"dive", "boats", "fire", "chase", "robbery", "burglary", "lost", "arrest", "trial", "crash", "thunder"};
+static const char* const kinds[] = {"dive", "boats", "fire", "chase", "robbery", "burglary", "lost", "arrest", "trial", "crash", "thunder", "abroad", "shootout"};
 // What to say about each kind of event.
 static Report written(Newsroom::Kind kind, const Newsroom::Facts& d) {
   const std::string city = world->city, river = world->river;
@@ -107,6 +107,11 @@ static Report written(Newsroom::Kind kind, const Newsroom::Facts& d) {
       return say("TRAFFIC", "Serious crash blocks road", "An ambulance is at the scene of a hard collision. Expect delays, and please do not stop to film it.");
     case Newsroom::thunder:
       return say("WEATHER", "Thunderstorm over " + city, "Heavy rain, strong gusts and lightning close to the city. Roads are slippery, so slow down and keep your distance.");
+    case Newsroom::abroad:
+      return say("WORLD", "Fugitive lands in " + city,
+                 "The suspect from last night's chase has turned up in " + city + ". Local police have been given a description. It says: all black, no face.");
+    case Newsroom::shootout:
+      return say("BREAKING", "Shootout in " + city, "Officers came under fire while trying to arrest a fugitive. Several are being treated in hospital and will recover.");
   }
   return {};
 }

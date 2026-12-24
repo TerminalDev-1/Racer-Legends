@@ -27,6 +27,7 @@ void Game::startGetaway() {
   park(van, "van", 0x3a3f45);
   park(taxi, "taxi", cabPaint());
   cabbie.pose = Pose::waiting;
+  sidekick.pose = Pose::seated, sidekick.lift = -0.13;
   escape = std::make_unique<WayOut>(ledger, [this](WayOut::News what, const std::string& text) { fled(what, text); });
   guns.emit = [this](Gunfire::News what, const T::Vector3& at) {
     const P p{at.x, at.z};
@@ -67,7 +68,10 @@ void Game::arrive() {
 }
 // The menu is gone and the day begins. Somebody in a mask has a cab coming.
 void Game::begin() {
+  paused = false;
   if (criminal) spawnPickup();
+  if (ledger.gift) hud.say("A gift: your new " + model.name + "  ·  C for your cars"), ledger.gift = false;
+  if (escape->stage() == WayOut::landing || escape->stage() == WayOut::taxi) report(Newsroom::abroad);
 }
 bool Game::spawnPickup() { return !escape->busy() && !shown() && !police->custody() && escape->callPickup(); }
 const Alley* Game::closestAlley() const {
@@ -332,6 +336,13 @@ void Game::getaway(double dt) {
     van.car->rotation.y = v.at.yaw;
     van.roll(v.speed * dt * (v.reversing ? -1 : 1), 0);
   }
+  // Somebody is already in the passenger seat of the cab that picks them up.
+  bool passenger = false;
+  const auto ride = [&](P at) {
+    const double sin = std::sin(at.yaw), cos = std::cos(at.yaw);
+    sidekick.x = at.x + cos * 0.42 - sin * 0.1, sidekick.z = at.z - sin * 0.42 - cos * 0.1, sidekick.yaw = at.yaw;
+    passenger = true;
+  };
   const auto drive = [&](P at, double speed, bool blinking) {
     taxi.car->visible = true;
     taxi.car->position.set(at.x, 0, at.z);
@@ -350,12 +361,14 @@ void Game::getaway(double dt) {
     cab->at = at;
     walker->x = at.x, walker->z = at.z, walker->yaw = at.yaw;
     drive(at, cab->speed, false);
+    ride(at);
     if (cab->s >= std::min(cab->plan.length, 195.)) dropOff();
   } else if (escape->stage() == WayOut::pickup && pickup && outdoors) {
     constexpr double ARRIVAL = 2.6;
     const double u = util::clamp(escape->van / ARRIVAL, 0, 1), e = 1 - std::pow(1 - u, 2.4);
     const P at{util::lerp(pickup->start.x, pickup->end.x, e), util::lerp(pickup->start.z, pickup->end.z, e), pickup->end.yaw};
     drive(at, u < 1 ? 32 * 2.4 * std::pow(1 - u, 1.4) / ARRIVAL : 0, std::sin(time * 9) > 0);
+    ride(at);
   } else if (escape->stage() == WayOut::taxi && outdoors) {
     const P me = here();
     if (!waiting) waiting = P{me.x + 5, me.z - 2, 0};
@@ -364,6 +377,7 @@ void Game::getaway(double dt) {
     cabbie.yaw = std::atan2(cabbie.x - me.x, cabbie.z - me.z);
     driver = true;
   }
+  contactLook.draw(passenger ? &sidekick : nullptr, passenger, time);
   cabbieLook.draw(driver ? &cabbie : nullptr, driver, time);
   terminal->update(outdoors && walker ? walker->at() : vehicle, dt, time);
 }
@@ -389,7 +403,7 @@ bool Game::shoot() {
   const double yaw = std::atan2(w.x - to.x, w.z - to.z);
   w.aim = to;
   guns.fire({w.x - std::sin(yaw) * 0.45, 1.42, w.z - std::cos(yaw) * 0.45}, {to.x, best ? 1.3 : 1.35, to.z}, MY_GUN);
-  if (police->fighting > 0 && police->fighting < 1.2) cops->cue("shots", {});
+  if (police->fighting > 0 && police->fighting < 1.2) cops->cue("shots", {}), report(Newsroom::shootout);
   return true;
 }
 void Game::gunfight(double dt) {

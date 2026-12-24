@@ -250,7 +250,8 @@ struct Passenger {
       until(60, [&] { return !r.van || distance(r.van->at(), v->at()) < 26; });
       if (r.van) look(r.van->at(), 2.5, 9, 2.2, 1.3), picture(kind + "coming"), look(r.van->at(), 1.2, 9, 2.2, 1.3), picture(kind + "side");
     }
-    if (hard && !onDuty && !cityChase && until(40, [&] { return g.police->agents().size() > 1 && v->helped; }))
+    // The medics may well be quicker than the police.
+    if (hard && !onDuty && !cityChase && until(40, [&] { return v->stage >= Victim::care || (g.police->agents().size() > 1 && v->helped); }) && v->helped)
       wait(1), look(v->at(), 2.4, 4, 1.8), picture("hurt-helped"), check(true, "an officer looks after them");
     if (!stage(Victim::care, 90)) return;
     wait(1.2), look(v->at(), 2.5, 3.6, 1.7), picture(kind + "care");

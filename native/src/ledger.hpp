@@ -16,6 +16,7 @@ struct Notes {
 };
 struct Ledger {
   double cash = 120;
+  bool gift = false;                       // the first car has just been handed over
   int tickets = 0, shifts = 0, job = -1;   // the style of the shop they work at
   std::string region = "uk", drives, home; // home is a house, by its id
   std::vector<std::string> cars;

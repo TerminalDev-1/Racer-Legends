@@ -21,7 +21,7 @@ native/build/racer.exe
 | Key | |
 | --- | --- |
 | W A S D or the arrows | Drive, brake, steer, and reverse once you have stopped |
-| F or E | Get out of the car once it has stopped, and back in next to it |
+| F or E | Stop and get out of the car, also in the middle of a chase. F gets back in next to it, E from anywhere |
 | F, on foot | Go through a door, use what you are standing at, talk to somebody, or break into a car that has stopped |
 | Q, on foot | Punch |
 | X | Rob the till, smash a display case. In a mask, F does it |
@@ -31,7 +31,7 @@ native/build/racer.exe
 | Space, on foot | Jump |
 | V | From behind, or from the driver's seat or your own eyes |
 | Drag with the mouse | Look around |
-| Esc | Close the phone or the card you are looking at, or the menu to pick another life |
+| Esc, P | Close what is open, or pause. Resume from there, or press Enter to pick another life |
 | G | Phone: events, maps, jobs, news, wallet, cars, homes and texts |
 | F, at your desk | Switch the computer on. The mouse, the wheel and typing work as usual, Esc switches it off |
 | N | Ara. Type what you want, then Enter. Enter on its own, or the microphone button, asks out loud |
@@ -44,7 +44,8 @@ native/build/racer.exe
 | Click, top right | Ara, the phone, the sound, start again, pause |
 | 1 to 4, Enter | Talking to the police or the judge: pick an answer, or write your own. Out loud works too. Space skips to the next line in court |
 | F, X | In a cell: sleep until morning, post bail |
-| P, R, H | Pause, start again, show the keys |
+| R | Start again |
+| H | How to play: every key, and everything Ara understands |
 | M | Sound on or off |
 | F11 | Full screen |
 
@@ -79,7 +80,7 @@ Everything is saved in `Saved Games\Racer Legends` in your user folder. It is se
 | `--view x y z  x y z  fov` | Camera and where it looks, for pictures |
 | `--forward`, `--turn 0.3` | Hold the accelerator or the wheel, for tests |
 | `--menu 1` to `--menu 5` | The menu with that life picked, for pictures |
-| `--press 30Q`, `--press 60#1` | Press a letter or a number in that frame, for pictures. `30_` is the space bar |
+| `--press 30Q`, `--press 60#1` | Press a letter or a number in that frame, for pictures. `30_` is the space bar and `30+` is Enter. One key each, so repeat it for more |
 | `--enter 101`, `--stand x z` | Start inside the nearest place of that kind, by its number in `career.hpp` (99 is the pub), and at that spot in there |
 | `--page maps` | The phone open on that page: home, maps, jobs, wallet, cars or nova |
 | `--say 30 "go to the marina"` | Something for Ara, in that frame |
@@ -136,6 +137,7 @@ native/build/orders.exe uk orders
 
 331 checks in four countries, none wrong.
 
+- `tests/orders uk life` opens the pages over the game, pauses, has the car repaired at the Garage and jumps out in the middle of a chase: 20 checks per country.
 - `tests/voyage` checks the rules of the dive, the boat and the river police against the original's own tests, then plays it: through the railing, a chase with two police boats, up and down a slipway, and across the sea. Arguments: country, part 1 to 5, a folder for pictures and a time of day.
 - `tests/desk` buys a computer and uses it: the windows, the browser, a search, notes that are kept, the bank, the news and a house, and then the Homes and Events apps on the phone. It never opens a real web page. Arguments: country, mac or win, and a folder for pictures.
 - `tests/doors` walks into one of every kind of place, checks that everything in there can be reached on foot, works a shift in every shop, buys a car and a computer, and goes to bed:
@@ -186,13 +188,10 @@ Measured on a Ryzen 5 8640HS with Radeon 760M graphics, in a 1440 by 810 window,
 
 ## Progress
 
-133 of 145 files are finished, about 35,500 of 42,000 lines.
+All of it is here: 139 of the 147 JavaScript files, compared with the original line by line. The other eight only served the browser version. The three install scripts still fetch the models, and the engine of this version does what the four small servers and `vite.config` did.
 
-**Finished:** activities, alley, ambulance, asphalt, ballistics, beat, billboard, bodywork, broadcast, bushplane, cabin, car, cardesk, career, casebook, chains, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, computer, computers, copilot, cops, countryside, courtroom, crowd, damage, detour, directions, districts, docket, duty, effects, engine, environment, escape, events, eye, fabric, facade, fit, flat, fleet, flight, flight-materials, flight-sky, footpath, gears, gossip, grass, greenery, gunfire, hangar, hearing, heist, hideout, home, houses, intent, interceptor, interior, interview, jail, jeweler, landmarks, lobby, locomotion, marine, menu, microphone, minds, minimap, mirrors, mode, motorbike, movement, navigation, network, newsroom, passage, patrol, patrolcar, pedestrian, people, phone, placards, pub, pullover, quarter, rain, rescue, rig, river, rules, showroom, sirens, sites, speech, speedway, spotlight, station, stock, storm, strangers, street, streetcars, studio, summons, sunlight, techstore, terminal, terrain, traffic, travel, trial, umbrella, venues, voices, voyage, wardrobe, warmup, water, waterfront, weather, world, wreck
+**Finished:** activities, alley, ambulance, apps, asphalt, ballistics, beat, billboard, bodywork, broadcast, bushplane, cabin, car, cardesk, career, casebook, chains, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, computer, computers, copilot, cops, countryside, courtroom, crowd, damage, detour, directions, districts, docket, duty, effects, engine, environment, escape, events, explore, eye, fabric, facade, fit, flat, fleet, flight, flight-materials, flight-sky, footpath, gears, gossip, grass, greenery, gunfire, hangar, hearing, heist, hideout, home, houses, intent, interceptor, interior, interview, jail, jeweler, landmarks, life, lobby, locomotion, main, marine, menu, microphone, minds, minimap, mirrors, mode, models, motorbike, movement, navigation, network, newsroom, passage, patrol, patrolcar, pedestrian, people, phone, placards, pub, pullover, quarter, rain, rescue, rig, river, roast, rules, showroom, sirens, sites, speech, speedway, spotlight, station, stock, storm, strangers, street, streetcars, studio, summons, sunlight, techstore, terminal, terrain, traffic, travel, trial, umbrella, venues, voices, voyage, wardrobe, warmup, water, waterfront, weather, world, wreck
 
-**Partly:** main (everything about driving and walking), life (doors, shifts, shopping, home and custody), apps (Ara, maps, jobs, news, wallet, cars and texts), roast (the billboard). `hud` and `alerts` draw what `hud.css` lays out for a driver.
+`guide` is the page H opens. `hud` and `alerts` draw what `hud.css` lays out.
 
-**Left**
-
-
-`--region` picks the country.
+**Different on purpose:** web pages open inside the game with the web engine of Windows, Esc pauses, F next to your car gets in, your home is marked on the map, and it saves to its own file. A version on top of Raylib is planned.

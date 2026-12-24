@@ -29,7 +29,7 @@ std::vector<BoxShadow> mainLift() {
 double keycap(Canvas& c, double x, double y, const std::string& name, bool colored) {
   c.save();
   c.font = "700 13px Barlow";
-  const bool arrow = name == "up" || name == "down";
+  const bool arrow = name == "up" || name == "down" || name == "left" || name == "right";
   const double w = std::max(24., arrow ? 24. : c.measureText(name) + 14);
   if (colored)
     box(c, x, y, w, 23, 5, "#ffffff2e", {{true, 0, 0, 0, 1, "#ffffff59"}});
@@ -38,7 +38,8 @@ double keycap(Canvas& c, double x, double y, const std::string& name, bool color
         {{false, 0, 3, 3, 0, "#0b121640"}, {false, 0, 2, 0, 0, "#a3afb6"}, {true, 0, 0, 0, 1, "#aeb9bf99"}, {true, 0, 1, 0, 0, "#ffffff"}});
   c.fillStyle = c.strokeStyle = colored ? "#ffffff" : "#14191c";
   if (arrow) {
-    const double s = name == "up" ? 1 : -1, m = x + w / 2, n = y + 11.5;
+    const double s = name == "up" || name == "left" ? 1 : -1, m = x + w / 2, n = y + 11.5;
+    if (name == "left" || name == "right") c.translate(m, n), c.rotate(-PI / 2), c.translate(-m, -n);
     c.lineWidth = 2;
     c.beginPath();
     c.moveTo(m, n + 5 * s), c.lineTo(m, n - 4.4 * s);

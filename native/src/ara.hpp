@@ -14,6 +14,8 @@ struct Ara {
     bool calm = false; // nothing is chasing anyone and nothing is in the way
     int mph = 0;
     double hour = 12;
+    bool indoors = false;
+    std::string room;        // which building they are in
     std::string sky, notice; // "10:26 · Sunny", and what the game said last
   };
   // What she can do in the game.
@@ -24,6 +26,9 @@ struct Ara {
     std::function<void(const std::string& page)> open; // of the phone; nothing closes it
     std::function<bool()> watched;                     // whether her chat is on the screen
     std::function<const Model&()> car;
+    std::function<void()> enter, leave; // the building in front of them
+    std::function<void()> next;         // on duty, whoever is up next
+    std::function<bool()> loaded;       // there is a bag with money in it
   };
   struct Offer {
     std::string label;
@@ -49,6 +54,7 @@ struct Ara {
   bool unread = false;
   bool wondering() const { return bool(request); }
   std::string engine; // what the line above the chat says
+  int rate = 0;       // words a second, or nearly
 
   Ara(Ledger& ledger, Patrol& police, const std::vector<Door>& shops, Hands hands);
   ~Ara();
@@ -61,6 +67,8 @@ struct Ara {
   void announce(const std::string& text, bool aloud = true, std::optional<Offer> next = {});
   std::vector<Job> jobs(std::optional<P> from = {}) const;
   void silence(); // the caption goes away
+
+  std::string answer(const std::string& question); // what she knows without thinking
 
 private:
   struct Line { // one message while it is being written
@@ -109,7 +117,6 @@ private:
   std::function<void()> tool(const std::string& name) const;
   void searchJobs(const std::string& text, bool aloud);
   void takeJob(const Job& job, bool aloud, std::optional<P> near = {});
-  std::string answer(const std::string& question);
   void use(const Call& call, bool aloud);
   std::string nextRoast();
 };

@@ -125,7 +125,7 @@ void TripReporter::tick(const State& now, double dt) {
     if (now.indoors) return;
     if (was->s >= was->length - 0.01) {
       if (was->door)
-        report("You're at " + was->name + ".");
+        report("You're at " + was->name + ". Press F to step inside.");
       else if (!now.trip && !was->shop)
         report("You've arrived at " + named(was->name) + ".");
     } else if (!now.trip)

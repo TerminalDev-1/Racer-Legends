@@ -24,7 +24,7 @@ struct Newsroom {
     int nights = 0;
     double amount = 0;
   };
-  enum Kind { dive, boats, fire, chase, robbery, burglary, lost, arrest, trial, crash, thunder };
+  enum Kind { dive, boats, fire, chase, robbery, burglary, lost, arrest, trial, crash, thunder, abroad, shootout };
   struct Live {
     std::string title, kind; // car, boat, foot or guns
     double t = 0;

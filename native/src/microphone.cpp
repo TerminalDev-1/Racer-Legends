@@ -170,6 +170,7 @@ void Microphone::begin(bool assistant, std::function<void(const std::string&)> w
     in->news.notify_one();
   };
   status = "Starting…";
+  if (!assistant) heard = "Audio stays on this device";
   {
     std::lock_guard hold(in->door);
     in->fresh.clear();
@@ -217,6 +218,7 @@ void Microphone::update(double dt, bool deaf) {
   }
   if (!now.empty()) level = std::max(std::min(1., peak * 3.5), level * std::exp(-dt * 9));
   const char* ready = in->assistant ? "Listening…" : "Listening";
+  if (in->blocks > 5 && in->up && heard == "Audio stays on this device") heard = "Say “take me to the marina”";
   if (in->blocks > 5 && in->up && !in->recording && !in->pending) status = deaf ? "Wait a moment…" : ready;
   if ((in->waiting -= dt) < 0) return end("No speech heard");
   while (in->on) {

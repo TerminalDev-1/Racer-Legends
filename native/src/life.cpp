@@ -240,7 +240,8 @@ void Game::interact() {
     const Meet m = met();
     if (m.person) return talkTo(*m.person);
     if (m.car) return breakIn(*m.car);
-    return board();
+    if (distance(walker->at(), vehicle) < 3.4) return board();
+    return hud.say("Move closer to a door");
   }
   const Chance c = room->spot(*walker);
   // In a mask, every counter is there to be robbed.
@@ -266,7 +267,7 @@ void Game::interact() {
   if (shop->style < HOME || c.id == "door") return leave();
 }
 const Door* Game::doorNear() const {
-  if (!walker || shop || onDuty || cityChase) return nullptr;
+  if (!walker || shop || onDuty) return nullptr;
   const Door* d = nearestShop(town.shops, walker->at());
   return d && distance({d->x, d->z}, walker->at()) < 5 ? d : nullptr;
 }
@@ -331,6 +332,8 @@ void Game::enact(const Hud::Hit& hit) {
     tint(hit.index);
   else if (hit.kind == 'X')
     crime();
+  else if (hit.kind == 'L')
+    switching = true;
   else if (hit.kind == 't')
     travel(COURT);
   else if (hit.kind == 'T') {

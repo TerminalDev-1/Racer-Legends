@@ -28,12 +28,13 @@ struct Situation {
   };
   std::optional<Desk> desk;                              // somebody wants something
   std::vector<std::pair<std::string, std::string>> keys; // help: a key and what it does
-  bool paused = false;
-  bool walking = false, still = false; // on foot, and not going anywhere
-  double room = 0;                     // what the phone takes up on the right, when it is there
-  std::string queue;                   // what the player has asked for next
-  std::string said, offer;             // Ara's last words, and what she offers to do
-  double fade = 0;                     // how far they have come in
+  double tips = 1;                                       // how clear those are
+  bool paused = false, choices = true;                   // and with something to choose from
+  bool walking = false, still = false;                   // on foot, and not going anywhere
+  double room = 0;                                       // what the phone takes up on the right, when it is there
+  std::string queue;                                     // what the player has asked for next
+  std::string said, offer;                               // Ara's last words, and what she offers to do
+  double fade = 0;                                       // how far they have come in
   bool thinking = false;
   std::string ears, heard; // what the microphone is doing, and what was understood
   double level = 0;        // how loud it is, from 0 to 1
@@ -88,7 +89,8 @@ struct Hud {
   void film(double dt, bool on);
   // The option of the desk at this point of the screen, or -1.
   int press(double x, double y) const;
-  // Any other button: F, X, O for the way out, t to go to court, and x, g and c
+  // Any other button: F, X, O for the way out, t to go to court, L
+  // to pick another life, and x, g and c
   // on a card, to close it, to go ahead, and for a colour.
   // The buttons at the top right are of kind b, with the key that does the same.
   struct Hit {
@@ -109,7 +111,8 @@ private:
   Piece bar{1, 1, 0}, skip{90, 24, 4}, pain{240, 135, 0};
   Piece caption{400, 80}, ears{212, 70}, loud{212, 10, 0};
   Piece ring{200, 200}, needle{8, 90, 8}, cap{140, 140, 14}, sign{64, 64, 24}, lights{64, 70, 24}, wear{52, 89, 30}, purse{200, 60}, notice{400, 40, 30};
-  Piece banner{400, 50}, alert{400, 44}, desk{520, 200}, help{600, 40, 20}, red{64, 1, 0}, blue{64, 1, 0}, black{1, 1, 0}, night{600, 84, 10}, pause{300, 90};
+  Piece banner{400, 50}, alert{400, 44}, desk{520, 200}, help{600, 40, 20}, red{64, 1, 0}, blue{64, 1, 0}, black{1, 1, 0}, night{600, 84, 10}, pause{360, 166},
+      go[2]{{150, 43}, {190, 43}};
   std::string message, last;
   double left = 0, shown = 0, seconds = 0;
   struct Spot {

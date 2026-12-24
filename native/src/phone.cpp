@@ -327,7 +327,7 @@ void Phone::wallet(Canvas& c) {
   if (ledger.history.empty()) {
     c.font = font(600, 1);
     c.fillStyle = INK2;
-    y = paragraph(c, "Nothing yet. What you earn and what you pay shows up here.", left, y, wide, 1.35 * em) + 1.2 * em;
+    y = paragraph(c, "Start a shift in Jobs to earn your first paycheck.", left, y, wide, 1.35 * em) + 1.2 * em;
   }
   for (auto& h : ledger.history) y = row(c, y, {h.title, "", (h.amount < 0 ? "−" : "+") + cashOf(std::abs(h.amount)), {}, false}, true);
   most = std::max(0., y + scroll - tall() + 0.4 * em);

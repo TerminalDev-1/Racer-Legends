@@ -3,6 +3,7 @@
 // that wait for one another.
 #include "game.hpp"
 #include "houses.hpp"
+#include "terminal-floor.hpp"
 #include "world.hpp"
 #include <utility>
 
@@ -39,7 +40,7 @@ void Game::setTrip(Route plan) {
   reverse = false;
   gears.clear();
 }
-bool Game::hunted() const { return police->chasing(); }
+bool Game::hunted() const { return heist.hot() || (police->chasing() && !police->scene); }
 void Game::act(const Order& next) {
   static const std::vector<std::string> always{"Pause", "Resume", "Restart", "Quiet", "Sound", "Help", "Close", "First", "Third", "Hide"},
       whilePaused{"Stop", "Clear", "Cancel", "Restart", "Pause", "Resume", "Help", "Close", "Phone", "Hide", "Ara", "Cars", "QueueStatus", "UndoQueue", "ClearQueue"};
@@ -106,7 +107,7 @@ void Game::perform(Order next) {
     if (mode == "Hide")
       phone->hide();
     else
-      phone->show(mode == "Ara" ? "nova" : mode == "Cars" ? "cars" : "home");
+      phone->show(mode == "Ara" ? "nova" : mode == "Cars" ? "cars" : mode == "News" ? "news" : "home");
     keys.clear();
     if (!nav && !leaving && !(walker && walker->remaining) && !talk.queue.empty())
       proceed();
@@ -121,7 +122,7 @@ void Game::perform(Order next) {
     if (walker) walker->stop();
     return;
   }
-  if (is({"Help", "Close"})) return void(helping = mode == "Help" && helping <= 0 ? 16 : 0);
+  if (is({"Help", "Close"})) return guide.toggle(mode == "Help" && !guide.open);
   if (mode == "Restart") return restart();
   if (is({"Pause", "Resume"})) {
     paused = mode == "Pause";
@@ -165,7 +166,9 @@ void Game::perform(Order next) {
     nav.reset();
     talk.last = next.destination;
     phone->show("maps");
-    auto plan = footpath(walker->at(), next.destination, [this](double x, double z) { return allowed(x, z); });
+    auto plan = footpath(
+        walker->at(), next.destination, [this](double x, double z) { return allowed(x, z); },
+        region == Region::uk && next.destination == "Airport" ? std::optional(P{desk, aisle}) : std::nullopt); // straight to the tickets
     if (!plan) {
       say("Already near " + next.destination + " or path blocked");
       return talk.clear();
@@ -213,7 +216,6 @@ void Game::perform(Order next) {
     if (sea.mode) return say("You are on the water · Slipways go ashore");
     if (const auto on = slipAt(vehicle.x, vehicle.z); on && on->along > 0) return say("Drive up to the street first");
     if (motion || recovery > 0) return;
-    if (police->scene || !police->units.empty()) return say("Not with the police here");
     if (speed > 0.01) {
       leaving = true;
       task = Task{"Stop"};
@@ -234,11 +236,13 @@ void Game::perform(Order next) {
       walker->start({.sprint = true});
       return say("Sprinting to your car");
     }
-    if (walker)
+    if (walker) {
+      const bool wanted = hunted();
+      if (wanted && !muted()) sound.door();
       seat(false);
-    else
-      leaving = false;
-    say("In car");
+      say(wanted ? "In car · Drive" : "In car");
+    } else
+      leaving = false, say("In car");
     return proceed();
   }
   if (is({"Quiet", "Sound"})) {
@@ -320,7 +324,7 @@ void Game::walkTo(const Door& door) {
   const std::string name = house ? house->address : venueName(door.style);
   walker->stop();
   auto plan = footpath(walker->at(), name, [this](double x, double z) { return allowed(x, z); }, there);
-  if (!plan) return hud.say(distance(walker->at(), there) < 3 ? "At " + name : "No clear path to the door");
+  if (!plan) return hud.say(distance(walker->at(), there) < 3 ? "Press F to enter" : "No clear path to the door");
   plan->door = door;
   setTrip(std::move(*plan));
   walker->startSteps = walker->steps;
@@ -331,6 +335,7 @@ void Game::travel(int style, std::optional<P> close) {
   if (onDuty) return hud.say("Not while you are on duty");
   if (paused) return hud.say("Resume to travel");
   if (fade) return;
+  if (police->afloat) return hud.say("Take a slipway ashore first");
   if (shop && shop->style == style) return hud.say(style == HOME ? "You are home" : style > HOME ? "You are inside" : "Walk up to the counter");
   leave();
   interrupt();
@@ -375,6 +380,8 @@ Ara::Hands Game::hands() {
     Ara::Status s;
     s.trip = nav;
     s.at = here();
+    s.indoors = shop.has_value();
+    s.room = !shop ? "" : shop->style == HOME ? "home" : venueName(shop->style);
     s.walking = walker.has_value(), s.afloat = !walker && sea.mode;
     s.paused = paused || cab || (shop && shop->style >= HIDEOUT); // no job offers on the run
     s.calm = police->units.empty() && !police->scene && !(duty && (duty->dealing() || duty->beat.urgent())) && !motion && !away;
@@ -390,6 +397,13 @@ Ara::Hands Game::hands() {
   h.open = [this](const std::string& page) { page.empty() ? phone->hide() : phone->show(page); };
   h.watched = [this] { return phone->chatting(); };
   h.car = [this]() -> const Model& { return model; };
+  h.enter = [this] { phone->hide(), interact(); };
+  h.leave = [this] { phone->hide(), leave(); };
+  h.next = [this] {
+    phone->hide();
+    if (duty) duty->next();
+  };
+  h.loaded = [this] { return heist.hot() || police->robbed; };
   return h;
 }
 Phone::Hands Game::buttons() {
@@ -558,6 +572,10 @@ void Game::chauffeur(double dt) {
   if (done->name == "Big Ben" && police->units.empty() && talk.queue.empty()) {
     phone->hide();
     gaze = P{util::wrap(std::atan2(vehicle.x - 90, vehicle.z + 30) - vehicle.yaw), third ? 0.9 : 0.8};
+  }
+  if (done->name == "Airport") {
+    phone->hide();
+    hud.say("Terminal 1  ·  F to exit, walk straight to Tickets");
   }
   if (done->shop) {
     seat(true);

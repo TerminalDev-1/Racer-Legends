@@ -210,6 +210,10 @@ int main(int argc, char** argv) {
   } else if (!options.testing())
     game->begin();
   auto step = [&](double dt) {
+    if (std::exchange(game->switching, false)) {
+      game->keys.clear();
+      menu.show();
+    }
     if (menu.open)
       game->hall(dt, menu);
     else if (game->paused)
@@ -220,7 +224,7 @@ int main(int argc, char** argv) {
   if (!options.shot.empty()) {
     for (int i = 0; i < std::max(2, options.frames); i++) {
       for (auto& [frame, key] : options.presses)
-        if (frame == i) game->key(key);
+        if (frame == i) menu.open ? choose(menu.key(key)) : game->key(key);
       if (i == 5 && !options.page.empty()) game->browse(options.page);
       for (auto& [frame, text] : options.says)
         if (frame == i) game->tell(text);
@@ -262,10 +266,7 @@ int main(int argc, char** argv) {
     opened = false;
     if (menu.open)
       choice = menu.key(k);
-    else if (k == Key::Escape && !game->busy()) {
-      game->keys.clear();
-      menu.show();
-    } else if (game->typing())
+    else if (game->typing())
       game->key(k);
     else {
       game->keys.press(k);

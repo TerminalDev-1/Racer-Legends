@@ -62,14 +62,15 @@ std::string CityChase::hear(const std::string& name) {
   }
   return "";
 }
-std::string CityChase::update(double dt) {
+std::string CityChase::update(double dt, bool free) {
   // Nothing starts a chase during the head start or the Busted screen.
   police.truce = stage == Stage::ready || stage == Stage::over;
   if (stage == Stage::over) {
-    if ((t -= dt) > 0) return "";
+    if ((t -= dt) > 0 || police.custody()) return "";
     restart();
     return "City Chase · New run · Head start " + std::to_string(int(START)) + "s";
   }
+  if (!free) return ""; // the clock only runs on the street
   if (stage != Stage::chase) {
     // Spotted by a cruiser on its rounds, the breather ends early.
     if (stage == Stage::cool && police.chasing()) return go();

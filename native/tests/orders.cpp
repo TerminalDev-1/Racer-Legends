@@ -1,7 +1,7 @@
 // Rides along with Ara: gives her orders in plain words and checks that the
 // car, or the player on foot, really does them. The window stays hidden and
 // nothing is drawn, so a minute of driving takes about a second.
-// orders [uk|pk|in|us] [orders|0|1|2|3], the last four for a quarter of the places.
+// orders [uk|pk|in|us] [orders|life|0|1|2|3], the last four for a quarter of the places.
 #include "../engine/gl.hpp"
 #include "../platform/platform.hpp"
 #include "../src/game.hpp"
@@ -25,7 +25,7 @@ struct Passenger {
   double time = 0;
   std::string tracing; // the same for a place
   int offences = 0;
-  int trace = -1;      // a job to follow closely
+  int trace = -1; // a job to follow closely
   void step(double dt = 1 / 30.) {
     time += dt;
     g.seconds += dt;
@@ -108,7 +108,8 @@ struct Passenger {
         if (g.damage.condition() < whole)
           std::printf("    crash: %d%%, %.1f s after leaving, blocked %.1f, wait %.1f", g.damage.condition(), time - from, g.held, g.patience), trip();
         whole = g.damage.condition();
-        if (tracing == p.name && int((time - from) * 30) % 10 == 0) std::printf("%5.1f s light %d room %.1f", time - from, int(signal(g.sky.climate.seconds, true)), g.rules.room(g.vehicle, g.mph(), g.sky.climate.seconds)), trip();
+        if (tracing == p.name && int((time - from) * 30) % 10 == 0)
+          std::printf("%5.1f s light %d room %.1f", time - from, int(signal(g.sky.climate.seconds, true)), g.rules.room(g.vehicle, g.mph(), g.sky.climate.seconds)), trip();
         still = distance(was, g.here()) > 0.01 ? 0 : still + 1 / 30.;
         was = g.here();
         if (still > 150) return true; // nothing on the road takes that long
@@ -196,6 +197,63 @@ struct Passenger {
     g.phone->show("home");
     g.key(Key::Escape);
     check(!g.phone->open, "Escape puts the phone away");
+  }
+  // The keys, the pages over the game, and what the Garage does.
+  void life() {
+    const auto said = [&](const char* what) { return g.hud.saying().find(what) != std::string::npos; };
+    fresh();
+    g.key(Key::H);
+    check(g.guide.open && g.typing(), "H opens how to play");
+    g.key(Key::Down);
+    g.key(Key::Escape);
+    check(!g.guide.open && !g.paused, "Escape closes that first");
+    g.key(Key::Escape);
+    check(g.paused, "and then pauses");
+    g.key(Key::Enter);
+    check(std::exchange(g.switching, false), "Enter asks for another life");
+    g.key(Key::Escape);
+    check(!g.paused, "Escape again and it goes on");
+    say("help");
+    check(g.guide.open, "so does saying help");
+    g.guide.toggle(false);
+    g.act("News");
+    check(g.phone->open && g.phone->page == "news", "the news is on the phone");
+    g.phone->hide();
+    // Out of the car, away from everything, and back from there.
+    fresh();
+    g.key(Key::E);
+    check(until(10, [&] { return g.walker.has_value(); }), "E gets out" + where());
+    g.key(Key::E);
+    check(!g.walker, "and in again" + where());
+    // A dent, and somebody who knows how to get rid of it.
+    fresh();
+    const P* garage = placeOf("Garage");
+    if (check(garage, "there is a garage")) {
+      g.vehicle.x = garage->x, g.vehicle.z = garage->z;
+      g.damage.hit(g.vehicle, {g.vehicle.x, g.vehicle.z - 2, 0, 1, 0.2}, 14);
+      const double had = g.ledger.cash = 1000, cost = g.damage.cost();
+      check(cost > 0 && until(4, [&] { return g.damage.dents.empty(); }), "the garage repairs it" + where());
+      check(std::abs(had - g.ledger.cash - cost) < 0.01 && said("Repaired"), "for what it costs" + where());
+      g.damage.hit(g.vehicle, {g.vehicle.x, g.vehicle.z - 2, 0, 1, 0.2}, 14);
+      g.ledger.cash = 0;
+      check(until(4, [&] { return g.damage.dents.empty(); }) && said("On the house"), "or for nothing" + where());
+    }
+    // Out of the car in the middle of a chase.
+    fresh();
+    g.police->start("Speeding", "80 in a 30", 40);
+    g.police->pursue(true);
+    wait(1);
+    check(g.hunted(), "chased" + where());
+    g.key(Key::F);
+    check(until(10, [&] { return g.walker.has_value(); }), "bails out" + where());
+    check(until(40, [&] { return !g.police->officers.empty(); }), "and the officers come after" + where());
+    g.key(Key::E);
+    check(!g.walker || g.police->custody(), "back in the car" + where());
+    // What she knows.
+    for (const char* q : {"can i fly somewhere", "should i rob a shop", "where do i live"}) {
+      const std::string a = g.ara->answer(q);
+      check(a.size() > 20, std::string(q) + ": " + a);
+    }
   }
   void run() {
     fingers();
@@ -318,8 +376,9 @@ int main(int argc, char** argv) {
   std::printf("%s\n", world->city);
   if (argc > 3) ride->trace = std::isdigit(argv[3][0]) ? std::atoi(argv[3]) : -1, ride->tracing = argv[3];
   const std::string what = argc > 2 ? argv[2] : "all";
-  if (what != "orders") what == "all" ? ride->tour(0, 1) : ride->tour(size_t(std::atoi(what.c_str())), 4);
+  if (what != "orders" && what != "life") what == "all" ? ride->tour(0, 1) : ride->tour(size_t(std::atoi(what.c_str())), 4);
   if (what == "all" || what == "orders") ride->run();
+  if (what == "all" || what == "life") ride->life();
   ride.reset();
   platform::close();
   std::printf("%d checks, %d wrong, %.0f s\n", checks, wrong, platform::now() - begin);

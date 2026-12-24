@@ -29,7 +29,7 @@ void Game::startStreet() {
         return c;
       },
       // Nobody stops for a chat while the police are on to you.
-      [this](const Walker& w) { return atLarge() && police->units.empty() && !onDuty && !criminal && !cityChase && !paused && !phone->open && !(w.air > 0) && !games->holding(); });
+      [this](const Walker& w) { return atLarge() && police->units.empty() && !onDuty && !criminal && !paused && !phone->open && !(w.air > 0) && !games->holding(); });
   // Two red lamps above the door while the alarm rings.
   beacon = T::Mesh(T::BoxGeometry(0.24, 0.34, 0.5), T::MeshBasicMaterial({.color = 0x300806}));
   beacon->visible = false;
@@ -40,7 +40,7 @@ bool Game::atLarge() const { return walker && !shown() && !police->custody() && 
 // Somebody to talk to, or a car to take, when nothing else is here.
 Game::Meet Game::met() const {
   Meet m;
-  if (!atLarge() || walker->air > 0 || fleeing || strangers->open() || cityChase || games->events.active()) return m;
+  if (!atLarge() || walker->air > 0 || fleeing || strangers->open() || games->events.active()) return m;
   m.person = crowd.nearest(walker->x, walker->z, 2.1);
   if (!onDuty)
     if (const auto prey = stealable(traffic.nearby(), walker->at()); prey && (!m.person || prey->d <= m.person->d)) m.person.reset(), m.car = prey->car;
@@ -214,6 +214,11 @@ void Game::robbed(Heist::News what, const Door& at) {
       bolt();
       break;
     case News::raid:
+      if (police->afloat) {
+        known.robbed = Crime{venueName(at.style), heist.loot, at.style == FLATS, at};
+        marine.call(1);
+        break;
+      }
       police->raid(Crime{venueName(at.style), heist.loot, at.style == FLATS, at}, walker || shop, heist.recognized);
       break;
   }

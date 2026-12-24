@@ -22,6 +22,7 @@
 #include "environment.hpp"
 #include "fleet.hpp"
 #include "flight.hpp"
+#include "guide.hpp"
 #include "gunfire.hpp"
 #include "heist.hpp"
 #include "hud.hpp"
@@ -65,14 +66,15 @@ struct Game {
   void still(double dt);            // paused: the same picture again
   void hall(double dt, Menu& menu); // behind the menu
   void begin();                     // once the menu is gone
+  bool switching = false;           // the player wants to pick another life
   bool elsewhere = false;           // the player has left for another country
   void key(Key k);                  // for everything but driving
   void type(unsigned letter);
   void wheel(double x, double y, double by);
   void click(double x, double y);
-  bool typing() const { return desktop.open || phone->typing || cops->panel.typing || strangers->panel.typing; } // the keyboard is not for driving
+  bool typing() const { return desktop.open || guide.open || phone->typing || cops->panel.typing || strangers->panel.typing; } // the keyboard is not for driving
   bool busy() const {
-    return desktop.open || phone->open || card || ordering || games->reading() || strangers->open() || tickets.open || reel || cab || terminal->boarded;
+    return desktop.open || guide.open || phone->open || card || ordering || games->reading() || strangers->open() || tickets.open || reel || cab || terminal->boarded;
   } // Escape closes that first
   void browse(const std::string& page) { phone->show(page); }
   void tell(const std::string& text) { ara->submit(text); }
@@ -132,6 +134,7 @@ private:
   Damage damage;
   Aftermath scars{scene};
   Hud hud;
+  Guide guide;
   EngineSound motor;
   Sirens sound;
   WeatherSound weather;
@@ -155,7 +158,7 @@ private:
   int lampsLeft = 2;
   std::map<const T::Node*, T::Vector3> homes; // of the indicators
   std::optional<Motion> motion;               // sliding after a crash, out of control
-  double recovery = 0, impactTimer = 0, shake = 0, slew = 0, smoking = 0, seconds = 0, black = 0, helping = 16;
+  double recovery = 0, impactTimer = 0, shake = 0, slew = 0, smoking = 0, repairing = 0, seconds = 0, black = 0, helping = 16;
   std::string night, lastTrip; // lastTrip: where they were going until a moment ago
   double tripAge = 0, lastHour = 0;
   std::optional<T::Vector3> watching; // where an arrest is seen from
@@ -235,7 +238,8 @@ private:
   std::optional<Cab> cab;
   PlayerCar van{scene}, taxi{scene};
   Pedestrian cabbieLook{scene.root, "cabbie"};
-  Person cabbie;
+  Pedestrian contactLook{scene.root, "criminal"}; // who comes along in the cab
+  Person cabbie, sidekick;
   std::unique_ptr<Film> reel; // a flight
   double filmed = 0;
   bool secret = false; // the one nobody knows about
@@ -342,6 +346,7 @@ private:
   void goHome(); // from wherever they are, after buying a house
   std::unique_ptr<Broadcast> tv;
   std::optional<std::pair<Report, double>> unfiled;   // a story that still needs its picture, and when to take it
+  bool patrolled = false;                             // a police car is near
   bool tuned = false, onTv = false, storming = false; // somebody is watching, and the TV at home is on
   std::string hourNow() const, skyNow() const;
   void startNews();

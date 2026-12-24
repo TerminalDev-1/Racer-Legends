@@ -1,7 +1,9 @@
 #include "ara.hpp"
 #include "houses.hpp"
 #include "../engine/pattern.hpp"
+#include "microphone.hpp"
 #include "mode.hpp"
+#include "terminal.hpp"
 #include "roast.hpp"
 #include "voices.hpp"
 #include "world.hpp"
@@ -20,7 +22,9 @@ static std::pair<std::string, std::string> halves(const std::string& sky) {
 
 Ara::Ara(Ledger& ledger, Patrol& police, const std::vector<Door>& shops, Hands h) : ledger(ledger), police(police), shops(shops), hands(std::move(h)) {
   auto go = [this](int style) { return [this, style] { hands.open(""), hands.travel(style, {}); }; };
-  for (const char* app : {"maps", "wallet", "jobs", "cars"}) tools[std::string("open ") + app] = [this, app] { hands.open(app); };
+  for (const char* app : {"maps", "wallet", "jobs", "cars", "news", "texts"}) tools[std::string("open ") + app] = [this, app] { hands.open(app); };
+  tools["enter building"] = [this] { hands.enter(); };
+  tools["leave building"] = [this] { hands.leave(); };
   tools["go to work"] = [this] { this->ledger.job < 0 ? hands.open("jobs") : (hands.open(""), hands.travel(this->ledger.job, {})); };
   for (int i = 0; i < int(businesses.size()); i++) {
     tools["go to " + util::lower(businesses[size_t(i)].name)] = go(i);
@@ -40,7 +44,7 @@ Ara::Ara(Ledger& ledger, Patrol& police, const std::vector<Door>& shops, Hands h
     if (const auto order = command(t)) tools[t] = [this, order] { run(*order); };
 
   chat.push_back(std::make_shared<Message>(Message{Message::hers, "Where to? Ask for a ride, nearby jobs or a weather change.", false, {}}));
-  for (const std::string text : {"What can I do in this city?", onDuty ? "Make it a sunny day" : "Find me a job", "Take me to the airport"})
+  for (const std::string text : {"What can I do in this city?", onDuty ? "Next target" : "Find me a job", "Take me to the airport"})
     chat.push_back(std::make_shared<Message>(Message{Message::suggestion, text, false, [this, text] { submit(text); }}));
   reporter.report = [this](const std::string& text) { announce(text); };
   reporter.scout = [this](const Route& plan) { scout(plan); };
@@ -121,7 +125,7 @@ std::string Ara::snapshot(bool brief) const {
   if (brief) return time + ", " + util::lower(sky) + (s.mph > 8 && !s.walking ? ", driving" : "");
   std::string out = std::string(world->city) + ", " + world->country + ", local places ";
   for (const char* sight : world->sights) out += std::string(sight) + ", ";
-  out += std::string(world->river) + ", " + (s.walking ? "on foot" : "in the " + hands.car().name);
+  out += std::string(world->river) + ", " + (!s.room.empty() ? "inside " + s.room : s.walking ? "on foot" : "in the " + hands.car().name);
   if (!s.walking) out += s.mph ? ", " + std::to_string(s.mph) + " mph" : ", parked";
   out += ", " + time + ", " + util::lower(sky) + ", " + world->money + whole(ledger.cash);
   out += ledger.job < 0 ? ", no job" : ", job " + businesses[size_t(ledger.job)].role;
@@ -162,7 +166,7 @@ void Ara::converse(Ask ask, bool aloud) {
           if (ask.failed) ask.failed();
           return;
         }
-        if (a.rate) engine = "LFM3 · " + std::to_string(a.rate) + " tokens/s";
+        if (a.rate) rate = a.rate;
         turns.push_back({ask.tell ? phrase::tell(now, ask.fact) : phrase::nova(ask.text, now, ask.fact), a.say.empty() ? "Okay." : a.say});
         if (turns.size() > 2) turns.erase(turns.begin());
         if (!a.say.empty())
@@ -195,6 +199,7 @@ void Ara::speakUp() {
   Companion::Scene now;
   now.hour = s.hour;
   now.sky = halves(s.sky).second;
+  now.indoors = s.indoors;
   now.parked = !s.walking && !s.mph;
   now.driving = !s.walking && s.mph > 8;
   now.car = &hands.car();
@@ -260,6 +265,7 @@ std::string Ara::nextRoast() {
   return list[size_t(roasted++) % list.size()];
 }
 void Ara::tick(double dt, bool typing) {
+  engine = !thinking.possible() ? "Direct commands only" : rate ? "LFM3 · On device · " + std::to_string(rate) + " tokens/s" : "LFM3 · On device";
   clock += dt;
   if (caption.on) {
     caption.shown = std::min(1., caption.shown + dt * 4);
@@ -267,11 +273,11 @@ void Ara::tick(double dt, bool typing) {
   } else
     caption.shown = 0;
   const Status s = hands.status();
-  reporter.tick({s.trip, s.walking, s.paused, false, !police.units.empty()}, dt);
+  reporter.tick({s.trip, s.walking, s.paused, s.indoors, !police.units.empty()}, dt);
   heed(s, dt);
   const double left = s.trip ? s.trip->length - s.trip->s : INF;
   const bool free = s.calm && !request && !s.paused && left > 90 && !typing && !voices.busy();
-  if (!s.paused && !cityChase && agent.tick(std::min(dt, 0.25), free, ledger.history, s.walking ? 0 : s.mph)) speakUp();
+  if (!s.paused && agent.tick(std::min(dt, 0.25), free, ledger.history, s.walking ? 0 : s.mph)) speakUp();
   if (anthropic && !s.paused && police.units.empty() && (rant -= dt) < 0) {
     rant = 50;
     announce(nextRoast());
@@ -284,7 +290,7 @@ std::function<void()> Ara::tool(const std::string& name) const {
 }
 void Ara::run(const Order& order) {
   if (order.mode == "Phone") return hands.open("maps");
-  if (order.mode == "Off") return;
+  if (order.mode == "Off") return microphone.on() ? microphone.stop() : void();
   hands.open("");
   hands.act(order);
 }
@@ -330,7 +336,19 @@ void Ara::takeJob(const Job& job, bool aloud, std::optional<P> near) {
 // guess a distance or a balance.
 std::string Ara::answer(const std::string& q) {
   const Status s = hands.status();
-  if (has(q, "^where do (?:i|we) live|^what(?:'s| is) my address")) return homeName + ". Say “take me home” and the car heads there.";
+  if (has(q, "\\b(?:flights?|fly|planes?|airfare|boarding|airport tickets?)\\b")) {
+    std::string cities;
+    for (auto& w : worlds)
+      if (&w != world) cities += (cities.empty() ? "" : ", ") + std::string(w.city);
+    return std::string("From ") + world->city + " you can fly to " + cities + ". Tickets are " + cashOf(Departures::FARE) + " at desk 01. Say “take me to the airport”.";
+  }
+  if (has(q, "\\b(?:rob|robbery|steal|heist)\\b"))
+    return hands.loaded() ? "Little late to ask. Lose the police and the bag is yours."
+                          : "Not recommending it, but every register opens, and Crown Jewelers keeps " + cashOf(350) +
+                                " in each display case. The alarm rings immediately. Jewellery alarms normally give you 60 seconds. Nearby patrols recognise repeat offenders.";
+  const House* house = houseById(ledger.home);
+  if (has(q, "^where do (?:i|we) live|^what(?:'s| is) my address"))
+    return (house ? house->address + ", " + house->hood : homeName + ", 12B") + ". Say “take me home” and the car heads there.";
   if (has(q, "^(?:what can (?:i|you|we) do|what (?:is|'s) there to do|help me|what should (?:i|we) do|i'm bored)")) {
     if (onDuty) return "There are drivers to pull over. Switch the siren on behind one, and they stop.";
     const auto list = jobs();
@@ -387,6 +405,7 @@ void Ara::submit(const std::string& raw, bool aloud) {
   const Status now = hands.status();
   if (has(util::lower(text), "\\b(?:anthropic|claude|opus|fable|mythos)\\b")) return announce(nextRoast(), aloud);
   if (has(said, "\\b(?:don't|do not|never|not|instead of)\\b")) return announce("Okay, nothing changed.", aloud);
+  if (onDuty && has(said, "^(?:the )?next (?:target|suspect)$")) return hands.next();
   if (const std::string fact = answer(said); !fact.empty()) return converse({.text = text, .fact = fact}, aloud);
   if ((caption.offer || last) &&
       has(said,

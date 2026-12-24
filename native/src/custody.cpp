@@ -82,6 +82,7 @@ void Game::startPolice() {
   };
   // A cruiser hits the rear corner: the car slews round and loses its speed.
   h.spin = [this] {
+    nav.reset(), task.reset();
     speed *= 0.2;
     slew = 3.4;
     shake = 1;
@@ -237,7 +238,7 @@ void Game::courtDates() {
   sound.paper();
 }
 std::string Game::courtCard() const {
-  if (criminal || onDuty || cityChase || shown() || !police->units.empty() || police->custody() || fade) return "";
+  if (criminal || onDuty || cityChase || shown() || !police->units.empty() || police->custody() || police->afloat || fade) return "";
   const std::string court = venueName(COURT);
   if (summons->warrant()) return "Warrant out for you · Turn yourself in at the " + court;
   const auto due = summons->due();
@@ -292,5 +293,5 @@ void Game::watchTalk() {
   // The officer stands left of the middle, next to the conversation.
   const double aside = laneSign * (narrow ? 1.5 : 2.5);
   cam.lookAt({vehicle.x - aside * cos, narrow ? 0.7 : 1.05, vehicle.z + aside * sin});
-  cam.fov = 58;
+  cam.fov = 46;
 }

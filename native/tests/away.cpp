@@ -99,6 +99,16 @@ struct Passenger {
       g.key(Key::C);
       check(g.cab.has_value(), "in the cab");
       wait(4), picture("cab-ride");
+      if (g.cab) {
+        // There is somebody in the passenger seat, all of them inside the car.
+        const P car = g.cab->at;
+        for (int i = 0; i < 3; i++) {
+          const double a = car.yaw + util::one<double>({2.2, 3.6, -PI / 2}, i);
+          options.view = {car.x + 4.5 * std::sin(a), 1.7, car.z + 4.5 * std::cos(a), car.x, 0.9, car.z, 45};
+          g.frame(0.001), g.frame(0.001), picture("cab-inside-" + std::to_string(i));
+        }
+        options.view.clear();
+      }
       check(g.situation().alert.find("In the cab") == 0, g.situation().alert);
       check(until(30, [&] { return g.shop.has_value(); }), "it gets there by itself");
     } else {

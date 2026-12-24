@@ -118,6 +118,7 @@ void Ledger::open() {
     for (auto& m : models)
       if (!m.price) cars.push_back(m.id);
     drives = "vantor";
+    gift = true;
   }
   // A stolen car is remembered, or forgotten if the save lost track of it.
   if (drives == "stolen" && !stolen.empty())

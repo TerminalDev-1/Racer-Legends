@@ -22,7 +22,7 @@ struct CityChase {
   void restart();
   // What the police report: "lost", "bust" or "wrecked".
   std::string hear(const std::string& name);
-  std::string update(double dt);
+  std::string update(double dt, bool free = true);
   // The top of the screen: some words, the stars, and some more words.
   std::pair<std::string, std::string> banner() const;
   void cooler() { chased = std::max(0., chased - 45), heat = std::max(1, heat - 1); }

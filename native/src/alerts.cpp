@@ -2,6 +2,8 @@
 // chase: what they are doing, City Chase's clock and stars, and what somebody
 // at a counter has asked for.
 #include "hud.hpp"
+#include <iterator>
+#include <sstream>
 
 static const char* const INK = "#14191c";
 static const char* const INK2 = "#4d585f";
@@ -14,6 +16,15 @@ static void star(Canvas& c, double x, double y, double r) {
   }
   c.closePath();
   c.fill();
+}
+// The keys that do one thing together, each with a cap of its own.
+static std::vector<std::string> caps(const std::string& keys) {
+  std::istringstream in(keys);
+  return {std::istream_iterator<std::string>(in), {}};
+}
+static double capWidth(Canvas& ruler, const std::string& name) {
+  ruler.font = "700 13px Barlow";
+  return name == "up" || name == "down" || name == "left" || name == "right" ? 24 : std::max(24., ruler.measureText(name) + 14);
 }
 int Hud::press(double x, double y) const {
   for (size_t i = 0; i < spots.size(); i++)
@@ -70,15 +81,15 @@ void Hud::report(double gap, double side, const Situation& now) {
     auto wide = [&] {
       double w = 24 - 16;
       for (auto& [k, what] : keys) {
-        ruler.font = "700 13px Barlow";
-        w += std::max(24., ruler.measureText(k) + 14) + 7;
+        for (auto& cap : caps(k)) w += capWidth(ruler, cap) + 5;
+        w += 2;
         ruler.font = "600 14px Barlow";
         w += ruler.measureText(what) + 16;
       }
       return w;
     };
-    // The first and the last ones matter most.
-    while (keys.size() > 2 && wide() > most) keys.erase(keys.begin() + 1);
+    // The first ones and the last one matter most.
+    while (keys.size() > 2 && wide() > most) keys.erase(keys.end() - 2);
     std::string key;
     for (auto& [k, what] : keys) key += k + what;
     const double w = wide();
@@ -87,14 +98,15 @@ void Hud::report(double gap, double side, const Situation& now) {
       box(c, 0, 0, w, 40, 11, slabPaint(0, 40), slabSmall);
       double x = 12;
       for (auto& [k, what] : keys) {
-        x += keycap(c, x, 8, k) + 7;
+        for (auto& cap : caps(k)) x += keycap(c, x, 8, cap) + 5;
+        x += 2;
         c.font = "600 14px Barlow";
         c.fillStyle = INK;
         c.fillText(what, x, 25);
         x += c.measureText(what) + 16;
       }
     });
-    help.show(left(w), screen.h - up - 40);
+    help.show(left(w), screen.h - up - 40, now.tips);
     base = up + 40 + 14;
   }
 
@@ -195,13 +207,37 @@ void Hud::report(double gap, double side, const Situation& now) {
   }
 
   if (now.paused) {
-    pause.draw("", [&](Canvas& c) {
-      box(c, 0, 0, 300, 90, 20, slabPaint(0, 90), slabLift);
-      c.font = "800 44px \"Barlow Condensed\"";
+    const double h = now.choices ? 166 : 98, x = middle - 190, y = screen.h * 0.32;
+    pause.w = 380, pause.h = h;
+    pause.draw(now.choices ? "+" : "", [&](Canvas& c) {
+      box(c, 0, 0, 380, h, 16, slabPaint(0, h), slabLift);
+      c.font = "800 54px \"Barlow Condensed\"";
       c.fillStyle = INK;
       c.textAlign = "center";
-      c.fillText("Paused", 150, 60);
+      c.fillText("Paused", 190, 68);
     });
-    pause.show(middle - 150, screen.h * 0.42 - 90);
+    pause.show(x, y);
+    if (!now.choices) return;
+    double at = 34;
+    for (int i = 0; i < 2; i++) {
+      const char *const word = i ? "Switch life" : "Resume", *const cap = i ? "Enter" : "Esc";
+      ruler.font = "700 15px Barlow";
+      const double text = ruler.measureText(word), w = i ? 380 - 34 - at : 16 + text + 9 + capWidth(ruler, cap) + 14;
+      go[i].w = w;
+      go[i].draw(word, [&](Canvas& c) {
+        if (i)
+          box(c, 0, 0, w, 43, 9, vertical(0, 43, {{0, "#ffffff"}, {0.7, "#edf1f3"}, {1, "#e1e7ea"}}), keyLift);
+        else
+          box(c, 0, 0, w, 43, 9, vertical(0, 43, {{0, signs.lit}, {0.65, signs.sign}}), mainLift());
+        c.font = "700 15px Barlow";
+        c.fillStyle = i ? INK : "#ffffff";
+        const double from = (w - text - 9 - capWidth(ruler, cap)) / 2;
+        c.fillText(word, from, 27);
+        keycap(c, from + text + 9, 10, cap, !i);
+      });
+      go[i].show(x + at, y + 93);
+      hits.push_back({{x + at, y + 93, w, 45}, {i ? 'L' : 'b', int(Key::P)}});
+      at += w + 12;
+    }
   }
 }
