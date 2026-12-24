@@ -10,7 +10,7 @@ struct Ara {
   struct Status {
     Trip trip;
     P at;
-    bool walking = false, paused = false;
+    bool walking = false, afloat = false, paused = false;
     bool calm = false; // nothing is chasing anyone and nothing is in the way
     int mph = 0;
     double hour = 12;

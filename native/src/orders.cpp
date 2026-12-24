@@ -180,6 +180,7 @@ void Game::perform(Order next) {
     perform(next.side == "right" ? "Right" : "Left");
     return proceed();
   }
+  if (sea.mode && is({"Navigate", "Landmark", "Park", "Turn"})) return talk.clear(), say("Take a slipway ashore first");
   if (is({"Navigate", "Landmark", "Park", "Turn"})) {
     const auto plan = mode == "Navigate" ? std::optional(route(vehicle, next.destination)) : nearby(vehicle, next, town.buildings, speed);
     if (!plan) {
@@ -209,6 +210,8 @@ void Game::perform(Order next) {
       say("Already on foot");
       return proceed();
     }
+    if (sea.mode) return say("You are on the water · Slipways go ashore");
+    if (const auto on = slipAt(vehicle.x, vehicle.z); on && on->along > 0) return say("Drive up to the street first");
     if (motion || recovery > 0) return;
     if (police->scene || !police->units.empty()) return say("Not with the police here");
     if (speed > 0.01) {
@@ -352,11 +355,12 @@ void Game::accept(int style, std::optional<P> close) {
 }
 bool Game::swap(const std::string& id) {
   if (id == ledger.drives) return true;
-  const char* no = onDuty                                        ? "The station only hands out this one"
-                   : police->chasing() || !police->units.empty() ? "Not with the police after you"
-                   : shop                                        ? "Step outside first"
-                   : speed > 0.2 || motion || police->scene      ? "Stop the car first"
-                                                                 : nullptr;
+  const char* no = onDuty                                                                                            ? "The station only hands out this one"
+                   : police->afloat                                                                                  ? "Drive ashore first"
+                   : police->chasing() || !police->units.empty() || marine.phase || heist.hot() || police->custody() ? "Not with the police after you"
+                   : shop                                                                                            ? "Step outside first"
+                   : speed > 0.2 || motion || police->scene                                                          ? "Stop the car first"
+                                                                                                                     : nullptr;
   if (no) return hud.say(no), false;
   ledger.take(id);
   interrupt();
@@ -371,7 +375,7 @@ Ara::Hands Game::hands() {
     Ara::Status s;
     s.trip = nav;
     s.at = here();
-    s.walking = walker.has_value();
+    s.walking = walker.has_value(), s.afloat = !walker && sea.mode;
     s.paused = paused || cab || (shop && shop->style >= HIDEOUT); // no job offers on the run
     s.calm = police->units.empty() && !police->scene && !(duty && (duty->dealing() || duty->beat.urgent())) && !motion && !away;
     s.mph = int(util::round(mph()));

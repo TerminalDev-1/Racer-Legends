@@ -227,6 +227,7 @@ void Game::interact() {
   if (!shop && games->use()) return;
   if (!shop && carNear()) return seat(false), hud.say("In car");
   if (!shop && boardCab()) return;
+  if (!shop && seaNear()) return cross();
   if (!walker) return act("Exit");
   if (!shop) {
     if (vanNear()) return climbIn();
@@ -281,7 +282,7 @@ Game::Keys Game::chances() const {
     if (cabNear()) return {escape->stage() == WayOut::taxi ? "Get in the taxi" : escape->instruction(), "", 'C'};
     if (vanNear()) return {"Get in the van", ""};
   }
-  if (!walker) return {};
+  if (!walker) return {seaNear() ? "Cross the open sea" : "", ""};
   if (jailed()) return {shown()->spot(*walker).hint, "Post bail · " + price(police->bail())};
   if (!shop) {
     if (const Door* d = doorNear()) {
@@ -420,8 +421,8 @@ void Game::startGames() {
     Events::Player me;
     const P at = walker && !shop ? walker->at() : vehicle;
     me.x = at.x, me.z = at.z, me.yaw = vehicle.yaw;
-    me.v = walker ? 0 : speed / 3.6;
-    me.driving = !walker;
+    me.v = walker || sea.mode ? 0 : speed / 3.6;
+    me.driving = !walker && !sea.mode;
     if (ledger.drives == "stolen") me.stolen = ledger.stolen;
     return me;
   };

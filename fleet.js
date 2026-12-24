@@ -360,7 +360,7 @@ export function fleet(scene, water) {
           vec3 across=normalize(cross(vec3(lean.x,-1.,lean.y),cameraPosition-p));
           p+=across*position.x*at.z*(1.+.8*down);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
       fragmentShader: `varying vec2 st;varying float seed;uniform float clock,light;
-        void main(){float e=1.-abs(st.x*2.-1.);float flick=.55+.45*sin(clock*1.3+seed*2.)*sin(clock*.7+seed);
+        void main(){float e=1.-abs(st.x*2.-1.);float flick=(.55+.45*sin(clock*1.3+seed*2.)*sin(clock*.7+seed))*smoothstep(1.,.86,st.y);
           float a=e*e*pow(st.y,1.5)*flick*.2*light;gl_FragColor=vec4(vec3(.32,.95,.82)*a,1.);}`,
     }),
   );

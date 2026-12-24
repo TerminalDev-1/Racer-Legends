@@ -19,6 +19,7 @@
 #include "escape.hpp"
 #include "duty.hpp"
 #include "environment.hpp"
+#include "fleet.hpp"
 #include "flight.hpp"
 #include "gunfire.hpp"
 #include "heist.hpp"
@@ -266,6 +267,23 @@ private:
   void getaway(double dt);
   bool shoot();
   void gunfight(double dt);
+  // On the water, in afloat.cpp.
+  Fleet boats{scene, water};
+  Voyage sea{[this](Voyage::News what, const Voyage::Event& event) { onWater(what, event); }};
+  Marine marine{[this](Marine::News what, const Marine::Shove& shove) { boarded(what, shove); }};
+  Patrol::Story known;   // what the police knew before the dive
+  double talked = 0;     // until the radio says something about a bump again
+  bool dripping = false; // came out of the river and has not reached the street yet
+  double knots() const;
+  void onWater(Voyage::News what, const Voyage::Event& event);
+  void boating(double dt, double forward, double turn);
+  void bumped(double closing, const Touch& touch, bool quiet = false);
+  void boarded(Marine::News what, const Marine::Shove& shove);
+  void ashore();
+  void riverPolice(double dt);
+  void dryDock();
+  bool seaNear() const;
+  void cross();
   // Behind a door, in life.cpp. While the player is in there, `walker` walks
   // about in the room and `outside` is where they came in.
   std::map<std::string, Rooms> rooms;

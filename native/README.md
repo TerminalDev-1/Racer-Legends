@@ -1,6 +1,6 @@
 # Racer Legends in C++
 
-A translation of the browser game into a native Windows program. It has the menu, all five lives, traffic, the police and people on the street. You can get out of the car and walk, run and jump around the city. Ara, the assistant on your phone, understands what you type, drives you wherever you want and answers with a real language model and voice that run on your own computer. Shops, pubs, the car showroom, the computer stores and your own home are open: work a shift, buy a car or sleep until morning. Glowing rings in the street are races and paid work, people on the pavement are up for a chat, and everything with a till can be robbed. You can flee the country with a smuggler or on a plane ticket, friends text you, and RLN News films whatever you get up to from a helicopter. It is unfinished: there are no boats yet.
+A translation of the browser game into a native Windows program. It has the menu, all five lives, traffic, the police and people on the street. You can get out of the car and walk, run and jump around the city. Ara, the assistant on your phone, understands what you type, drives you wherever you want and answers with a real language model and voice that run on your own computer. Shops, pubs, the car showroom, the computer stores and your own home are open: work a shift, buy a car or sleep until morning. Glowing rings in the street are races and paid work, people on the pavement are up for a chat, and everything with a till can be robbed. You can flee the country with a smuggler or on a plane ticket, friends text you, and RLN News films whatever you get up to from a helicopter. Drive through the railing and the car folds out a hull and becomes a boat, with the river police behind it and the open sea ahead. It is unfinished: the computer on your desk and two apps on the phone are still missing.
 
 Graphics and sound use no libraries, only what Windows already has: a window from Win32 and OpenGL 3.3 from the graphics driver. The fonts and the sculpted people are inside the program, so `racer.exe` is a single file of about 19 MB.
 
@@ -135,6 +135,7 @@ native/build/orders.exe uk orders
 
 331 checks in four countries, none wrong.
 
+- `tests/voyage` checks the rules of the dive, the boat and the river police against the original's own tests, then plays it: through the railing, a chase with two police boats, up and down a slipway, and across the sea. Arguments: country, part 1 to 5, a folder for pictures and a time of day.
 - `tests/doors` walks into one of every kind of place, checks that everything in there can be reached on foot, works a shift in every shop, buys a car and a computer, and goes to bed:
 
 ```
@@ -183,15 +184,14 @@ Measured on a Ryzen 5 8640HS with Radeon 760M graphics, in a 1440 by 810 window,
 
 ## Progress
 
-128 of 145 files are finished, about 34,200 of 42,000 lines.
+131 of 145 files are finished, about 35,100 of 42,000 lines.
 
-**Finished:** activities, alley, ambulance, asphalt, ballistics, beat, billboard, bodywork, broadcast, bushplane, cabin, car, cardesk, career, casebook, chains, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, computers, copilot, cops, countryside, courtroom, crowd, damage, detour, directions, districts, docket, duty, effects, engine, environment, escape, events, eye, fabric, facade, fit, flat, flight, flight-materials, flight-sky, footpath, gears, gossip, grass, greenery, gunfire, hangar, hearing, heist, hideout, home, houses, intent, interceptor, interior, interview, jail, jeweler, landmarks, lobby, locomotion, menu, microphone, minds, minimap, mirrors, mode, motorbike, movement, navigation, network, newsroom, passage, patrol, patrolcar, pedestrian, people, phone, placards, pub, pullover, quarter, rain, rescue, rig, river, rules, showroom, sirens, sites, speech, speedway, spotlight, station, stock, storm, strangers, street, streetcars, studio, summons, sunlight, techstore, terminal, terrain, traffic, travel, trial, umbrella, venues, voices, wardrobe, water, waterfront, weather, world, wreck
+**Finished:** activities, alley, ambulance, asphalt, ballistics, beat, billboard, bodywork, broadcast, bushplane, cabin, car, cardesk, career, casebook, chains, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, computers, copilot, cops, countryside, courtroom, crowd, damage, detour, directions, districts, docket, duty, effects, engine, environment, escape, events, eye, fabric, facade, fit, flat, fleet, flight, flight-materials, flight-sky, footpath, gears, gossip, grass, greenery, gunfire, hangar, hearing, heist, hideout, home, houses, intent, interceptor, interior, interview, jail, jeweler, landmarks, lobby, locomotion, marine, menu, microphone, minds, minimap, mirrors, mode, motorbike, movement, navigation, network, newsroom, passage, patrol, patrolcar, pedestrian, people, phone, placards, pub, pullover, quarter, rain, rescue, rig, river, rules, showroom, sirens, sites, speech, speedway, spotlight, station, stock, storm, strangers, street, streetcars, studio, summons, sunlight, techstore, terminal, terrain, traffic, travel, trial, umbrella, venues, voices, voyage, wardrobe, water, waterfront, weather, world, wreck
 
 **Partly:** main (everything about driving and walking), life (doors, shifts, shopping, home and custody), apps (Ara, maps, jobs, news, wallet, cars and texts), roast (the billboard). `hud` and `alerts` draw what `hud.css` lays out for a driver.
 
 **Left**
 
-- On the water and in the air: voyage, fleet, marine
 - Screen: computer, warmup
 
-The computer on your desk is blank, houses cannot be bought and the open sea cannot be crossed. `--region` picks the country.
+The computer on your desk is blank and houses cannot be bought. `--region` picks the country.

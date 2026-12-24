@@ -164,7 +164,7 @@ City city(T::Scene& scene, const T::Mat& pavement, const T::Ref<double>& phase, 
             buildSite(site, a6, round, [&](double u, double v, double w, double l) { return obstacles.push_back({.x = x + u, .z = z + v, .w = w / 2 + .3, .l = l / 2 + .3}); });
         } else if (hood) {
           util::append(homes, buildHouses(scene, x, z, a6, stone, roof, bulb, round,
-                                        [&](double u, double v, double w, double l) { obstacles.push_back({x + u, z + v, w / 2 + 0.3, l / 2 + 0.3}); }));
+                                          [&](double u, double v, double w, double l) { obstacles.push_back({x + u, z + v, w / 2 + 0.3, l / 2 + 0.3}); }));
         } else if (park) {
           const bool lake = util::some(lakes, [&](const auto& l) { return l.x == x && l.z == z; });
           for (double u : Each{-23, 23})
@@ -502,6 +502,7 @@ City city(T::Scene& scene, const T::Mat& pavement, const T::Ref<double>& phase, 
     return inside(util::least(x, -232), z, 0.35);
   };
   town.street = street;
+  town.quay = quay;
   town.walkable = [=](double x, double z) {
     if (region == Region::uk ? x >= entrance && x < entrance + 96 && std::abs(z - aisle) < 48 : x >= entrance - 8) return terminalFloor(x, z);
     if (!dry(x, z)) return false;

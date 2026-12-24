@@ -126,6 +126,10 @@ void Game::restart() {
   payoff = swing = frightened = 0;
   theft.reset();
   rules.reset();
+  sea.reset();
+  marine.reset();
+  dripping = false;
+  town.quay.mend();
   traffic.recover();
   if (duty) duty->reset();
   police->reset();
@@ -142,6 +146,7 @@ void Game::key(Key k) {
   if (reel || terminal->boarded) return k == Key::Space ? skipFilm() : void();
   if (cab) return k == Key::Space ? dropOff() : void();
   if (tickets.key(k)) return;
+  if (sea.film() && k != Key::P && k != Key::R) return k == Key::Space && !paused ? sea.skip(vehicle) : void();
   Dialog& panel = cops->panel;
   if (panel.typing && panel.key(k)) return;
   if (strangers->panel.typing && strangers->panel.key(k)) return;
@@ -301,11 +306,11 @@ void Game::listen(double dt, bool quiet) {
   // Make room for the microphone and for anyone speaking.
   sound.update(ear, units, dt, tune, quiet, police->custody() || shop || microphone.on() || voices.busy());
   weather.update(sky.climate.rain, sky.climate.storm, gale->value,
-                 shown()  ? WeatherSound::Place::indoors
-                 : walker ? WeatherSound::Place::street
-                 : third  ? WeatherSound::Place::car
-                          : WeatherSound::Place::cabin,
-                 walker ? 0 : speed / 3.6, quiet);
+                 shown()                  ? WeatherSound::Place::indoors
+                 : walker                 ? WeatherSound::Place::street
+                 : third || sea.sailing() ? WeatherSound::Place::car
+                                          : WeatherSound::Place::cabin,
+                 walker ? 0 : speed / 3.6, quiet || sea.film());
 }
 void Game::streets(double dt) {
   std::string event;
@@ -397,7 +402,19 @@ void Game::frame(double dt) {
   if (cops->dark && !fade) night = cops->title, subtitle = cops->detail;
   if (cops->dark && cops->sudden) black = 1;
   black = util::clamp(black + (dark ? dt * 1.4 : -dt * 0.9), 0, 1);
-  ride.roll(speed * dt / 3.6 * (reverse ? -1 : 1), steer);
+  ride.roll(sea.mode ? 0 : speed * dt / 3.6 * (reverse ? -1 : 1), steer * (1 - sea.k));
+  Marine::Boat own{vehicle.x, vehicle.z, vehicle.yaw, sea.speed(), sea.spin};
+  boats.update(dt, water.clock->value,
+               {.me = sea.sailing() && sea.k > 0.4 ? &own : nullptr,
+                .police = marine.fleet(),
+                .light = sky.climate.day,
+                .rough = water.rough->value,
+                .time = sky.climate.seconds,
+                .sinking = sea.mode == Voyage::sink,
+                .unfolding = sea.mode == Voyage::turning || sea.mode == Voyage::rising,
+                .under = cam.position.y < WATER - 0.12 || sea.mode == Voyage::sink});
+  // The council mends a railing once nobody is there to see it.
+  if (std::floor(seconds / 5) != std::floor((seconds - dt) / 5)) town.quay.mend(&vehicle);
   ride.rig->shine(action);
   ride.rig->light->color = T::Color(action == Drive::Brake ? 0xffabb0 : 0xff2034).multiplyScalar(action == Drive::Brake ? 6 : 2.2);
   if (ride.rig->beacons) ride.rig->beacons(blaring(), sky.climate.seconds);
@@ -483,12 +500,13 @@ Situation Game::situation() {
     if (s.status.empty() && !cityChase)
       add(criminal ? "Wanted" : ledger.tickets ? std::to_string(ledger.tickets) + (ledger.tickets == 1 ? " ticket" : " tickets") : "Clean record");
   }
-  s.ahead = walker ? RoadRules::Sign::none : rules.sign;
+  s.ahead = walker || sea.mode ? RoadRules::Sign::none : rules.sign;
   s.walking = walker.has_value();
   s.still = walker && !walker->remaining;
   s.relaxed = police->lenient;
   if (cityChase || criminal) s.ahead = RoadRules::Sign::none;
   s.alert = police->instruction();
+  if (const std::string river = marine.instruction(); !river.empty()) s.alert = river;
   if (duty && s.alert.empty() && !shop) s.alert = duty->beat.instruction(walker && !shown() ? &*walker : nullptr);
   if (cab)
     s.alert = "In the cab · Heading to the hangar · Space to skip";
@@ -511,7 +529,7 @@ Situation Game::situation() {
   s.custody = police->custody();
   s.court = courtCard();
   s.urgent = summons->open() || summons->warrant();
-  s.pursuit = !shown() && (!police->units.empty() || blaring());
+  s.pursuit = !shown() && (!police->units.empty() || blaring() || marine.phase == Marine::chase);
   if (run) {
     std::tie(s.banner, s.clock) = run->banner();
     s.heat = run->stars() ? run->heat : 0;
@@ -543,7 +561,9 @@ Situation Game::situation() {
   s.paused = paused;
   if (helping > 0 || paused) {
     // Where there is no room for all of them, the second one goes first.
-    s.keys = {{"W A S D", walker ? "Walk" : "Drive"},
+    s.keys = {{"W A S D", walker     ? "Walk"
+                          : sea.mode ? "Sail"
+                                     : "Drive"},
               {"M", !muted() ? "Mute" : "Sound"},
               {"R", "Restart"},
               {"T", "Time"},
@@ -556,7 +576,7 @@ Situation Game::situation() {
               {"B", microphone.on() ? "Mic off" : "Talk"}};
     if (walker) s.keys.push_back({"Space", ledger.gun && !shown() ? "Shoot" : "Jump"});
     s.keys.push_back({"Esc", "Menu"});
-    if (!walker || (!shop && distance(walker->at(), vehicle) < REACH)) s.keys.push_back({walker ? "E" : "F", walker ? "Get in" : "Get out"});
+    if (walker ? !shop && distance(walker->at(), vehicle) < REACH : !sea.mode) s.keys.push_back({walker ? "E" : "F", walker ? "Get in" : "Get out"});
   }
   s.over = games->tall();
   if (s.over) s.ahead = RoadRules::Sign::none;
@@ -572,6 +592,7 @@ Situation Game::situation() {
 void Game::dashboard(double dt) {
   if (options.plain) return;
   screenSize();
+  if (sea.film() && !paused) return hud.film(dt, true);
   std::vector<Mark> marks;
   if (duty) {
     const auto aim = duty->beat.target();
@@ -609,7 +630,7 @@ void Game::dashboard(double dt) {
     const auto area = [](const Hud::Rest& r) { return Taken{r.left, r.top, r.right, r.bottom}; };
     duty->tags(cam, turned, {{}, {}, area(hud.meter), area(hud.street), area(hud.money), hud.under()}, gap);
   }
-  hud.draw(dt, here(), dial, walker ? 0 : limitAt(vehicle), conditions, damage, nav.get(), marks, situation());
+  hud.draw(dt, here(), dial, walker || sea.mode ? 0 : limitAt(vehicle), conditions, damage, nav.get(), marks, situation());
   const double dialled = util::clamp(screen.w * 0.134, 156, 204), side = gap + (phone->open ? phone->width() + 20 : 0);
   if (!fade && black < 0.5) cops->panel.draw(dt, police->custody() || walker || phone->open ? gap + 4 : gap + dialled + 18, side);
   strangers->panel.draw(dt, gap + 4, side);
@@ -622,17 +643,20 @@ void Game::dashboard(double dt) {
   v.nav = nav.get();
   v.time = hourNow(), v.sky = skyNow();
   if (phone->open && phone->page == "maps") {
+    for (auto& b : marine.fleet()) v.cars.push_back({b.x, b.z, Mark::police});
     for (auto& c : traffic.cars) v.cars.push_back({c.x, c.z, c.police ? Mark::police : Mark::car});
     v.wreck = police->crashSite();
   }
   phone->draw(dt, v);
 }
+// Slipways are part of the road, down to where the tyres let go.
+static bool drivable(double x, double z) { return road(x, z) || slipAt(x, z, 1); }
 // Which way the kerb pushes back: towards wherever there still is road.
 static Touch kerb(P car) {
   double nx = 0, nz = 0;
   for (int i = 0; i < 24; i++) {
     const double a = i * PI / 12;
-    if (!road(car.x + std::cos(a) * 0.9, car.z + std::sin(a) * 0.9)) continue;
+    if (!drivable(car.x + std::cos(a) * 0.9, car.z + std::sin(a) * 0.9)) continue;
     nx += std::cos(a);
     nz += std::sin(a);
   }
@@ -779,10 +803,12 @@ void Game::skidding(double dt) {
   const auto before = tyres();
   const P to = slide(vehicle, *motion, dt);
   if (const auto hit = blocked(vehicle, to)) {
-    if (road(hit->at.x, hit->at.z)) vehicle = hit->at;
+    if (drivable(hit->at.x, hit->at.z)) vehicle = hit->at;
     Rival* rival = games->rivalOf(hit->other);
     impact(rival ? nullptr : Traffic::carOf(hit->other), contact(body(), *hit->other), rival);
-  } else if (!road(to.x, to.z)) {
+  } else if (!drivable(to.x, to.z)) {
+    // Sliding sideways through the railing counts as well.
+    if (sea.dive({vehicle.x, vehicle.z, std::atan2(-motion->vx, -motion->vz)}, std::hypot(motion->vx, motion->vz))) return;
     const Touch edge = kerb(vehicle);
     const double into = -(motion->vx * edge.normal.x + motion->vz * edge.normal.z);
     if (into > 2.5)
@@ -818,6 +844,8 @@ void Game::move(double dt) {
   traffic.turning = false;
   auto [forward, turn, pressed] = keys.sample();
   if (options.forward) forward = 1;
+  if (!sea.mode) sea.update(dt, vehicle, 0, 0, {1});
+  if (dripping && road(vehicle.x, vehicle.z)) ashore();
   if (cab) return void(doing = "In the cab");
   if (walker) {
     speed = 0;
@@ -865,6 +893,7 @@ void Game::move(double dt) {
     doing = "Custody";
     return;
   }
+  if (sea.mode) return boating(dt, forward, wheel);
   const bool hands = forward || pedal != Drive::none;
   if (nav && (hands || wheel)) {
     nav.reset();
@@ -926,7 +955,7 @@ void Game::move(double dt) {
     const double delta = meters / slices, yaw = vehicle.yaw + steer * delta * 0.19 * std::min(1.12, model.grip) / (1 + std::pow(speed / (38 * model.grip), 2));
     const P to{vehicle.x - std::sin(yaw) * delta, vehicle.z - std::cos(yaw) * delta, yaw};
     if (const auto hit = blocked(vehicle, to, hot)) {
-      if (road(hit->at.x, hit->at.z)) vehicle = hit->at;
+      if (drivable(hit->at.x, hit->at.z)) vehicle = hit->at;
       Rival* rival = games->rivalOf(hit->other);
       Car* other = rival ? nullptr : Traffic::carOf(hit->other);
       const Touch touch = contact(body(), *hit->other);
@@ -937,7 +966,7 @@ void Game::move(double dt) {
         const double face = std::atan2(-touch.normal.x, -touch.normal.z), side = angle(vehicle.yaw - face) < 0 ? -1 : 1;
         P off{vehicle.x + touch.normal.x * 0.04, vehicle.z + touch.normal.z * 0.04, vehicle.yaw};
         off.yaw += angle(face + side * PI / 2 - vehicle.yaw) * std::min(1., dt * (hot ? 9 : 5));
-        if (road(off.x, off.z) && !blocked(vehicle, off, hot)) vehicle = off;
+        if (drivable(off.x, off.z) && !blocked(vehicle, off, hot)) vehicle = off;
       }
       break;
     }
@@ -945,6 +974,14 @@ void Game::move(double dt) {
       vehicle = to;
       continue;
     }
+    if (const auto ramp = slipAt(to.x, to.z, 1)) {
+      vehicle = to;
+      if (ramp->along <= 13 || speed <= 1) continue;
+      sea.launchHere(vehicle, speed / 3.6 * (reverse ? -1 : 1));
+      doing = "Afloat";
+      break;
+    }
+    if (!hot && sea.dive(vehicle, speed / 3.6, reverse)) break;
     const Touch edge = kerb(vehicle);
     if (impact(nullptr, edge))
       doing = "Impact";
@@ -954,7 +991,7 @@ void Game::move(double dt) {
                    step = std::abs(delta) * (reverse ? -1 : 1);
       const P along{vehicle.x - std::sin(run) * step + edge.normal.x * 0.02, vehicle.z - std::cos(run) * step + edge.normal.z * 0.02,
                     vehicle.yaw + angle(run - vehicle.yaw) * std::min(1., dt * (hot ? 9 : 4))};
-      if (road(along.x, along.z) && !blocked(vehicle, along, hot)) vehicle = along;
+      if (drivable(along.x, along.z) && !blocked(vehicle, along, hot)) vehicle = along;
     } else
       doing = "Parked";
     break;
@@ -1094,9 +1131,11 @@ void Game::follow(double) {
 void Game::aim(double dt) {
   const T::Vector3 indoors = cam.position;
   const double a = vehicle.yaw, sin = std::sin(a), cos = std::cos(a);
-  ride.car->position.set(vehicle.x, 0, vehicle.z);
-  ride.car->rotation.set(0, a, 0);
-  ride.car->visible = walker || third;
+  ride.car->position.set(vehicle.x, sea.y, vehicle.z);
+  ride.car->rotation.yawFirst = true;
+  ride.car->rotation.set(sea.pitch, a, sea.roll);
+  ride.car->visible = walker || third || sea.film();
+  boats.hull(ride, ride.car->visible ? sea.k : 0);
   cabin.root->visible = !ride.car->visible;
   // Whoever was fished out of the river is not on the pavement.
   Room* const inner = shown();
@@ -1110,8 +1149,9 @@ void Game::aim(double dt) {
     body->draw(&person, true, sky.climate.seconds);
   }
   cam.near = cabin.root->visible || (walker && !footThird) ? 0.09 : walker ? 0.2 : 0.35;
-  const double range = 6.5 + chase * 5;
-  cam.position.set(vehicle.x + range * std::sin(a + look), 2.45 + chase * 1.35, vehicle.z + range * std::cos(a + look));
+  // On the water it stays level while the boat bounces.
+  const double range = 6.5 + chase * 5 + sea.k * 2.1, base = sea.sailing() ? WATER + (sea.y - WATER) * 0.35 + sea.k * 0.35 : sea.y;
+  cam.position.set(vehicle.x + range * std::sin(a + look), 2.45 + chase * 1.35 + base, vehicle.z + range * std::cos(a + look));
   T::Euler turn;
   turn.yawFirst = true;
   double roll = 0;
@@ -1120,16 +1160,24 @@ void Game::aim(double dt) {
     cam.position.y += std::sin(seconds * 93) * 0.08 * shake;
     roll = std::sin(seconds * 57) * 0.02 * shake;
   }
-  turn.set(pitch - 0.19 - chase * 0.045, a + look, roll);
+  double dip = 0;
+  // Duck under the arches.
+  if (sea.sailing())
+    for (const Bridge& b : bridges) {
+      const double roof = WATER + 1.3 + std::max(0., std::abs(cam.position.z - b.z) - 13) * 0.3;
+      if (cam.position.y <= roof) continue;
+      dip += std::min(0.16, (cam.position.y - roof) * 0.1);
+      cam.position.y = roof;
+    }
+  turn.set(pitch - 0.19 - chase * 0.045 + dip, a + look, roll);
   cam.fov = 58 + std::min(10., speed * 0.025);
   if (cabin.root->visible) {
-    const T::Vector3 seat{-laneSign * 0.31 * cos, 1.12 + model.eye, laneSign * 0.31 * sin};
-    cabin.root->position.set(vehicle.x + seat.x, seat.y, vehicle.z + seat.z);
+    cabin.root->position = T::Vector3(-laneSign * 0.31, 1.12 + model.eye, 0).applyQuaternion(ride.car->facing()).add(ride.car->position);
     cabin.root->rotation = ride.car->rotation;
     cabin.update(int(util::round(mph())), steer * 0.55);
     cam.position = cabin.root->position;
     if (shake > 0.004) cam.position.y += std::sin(seconds * 93) * 0.03 * shake;
-    turn.set(pitch - 0.035, a + look, roll - steer * std::min(0.028, speed * 0.00045));
+    turn.set(pitch - 0.035 + sea.pitch * std::cos(look), a + look, roll - steer * std::min(0.028, speed * 0.00045) + sea.roll * std::cos(look));
     cam.fov = 74 + std::min(10., speed * 0.025);
   }
   cam.quaternion.setFromEuler(turn);
@@ -1139,6 +1187,13 @@ void Game::aim(double dt) {
     const P& c = cab->at;
     cam.position.set(c.x + 6.8 * std::sin(c.yaw), 2.35, c.z + 6.8 * std::cos(c.yaw));
     cam.lookAt({c.x - 4 * std::sin(c.yaw), 1.15, c.z - 4 * std::cos(c.yaw)});
+  }
+  if (sea.film()) {
+    const Fleet::Shot film = Fleet::shot(sea, vehicle);
+    cam.position = film.from;
+    if (shake > 0.004) cam.position.x += std::sin(seconds * 71) * 0.11 * shake, cam.position.y += std::sin(seconds * 93) * 0.08 * shake;
+    cam.lookAt(film.look);
+    cam.fov = film.fov;
   }
   if (const double lens = inner ? 0 : games->shot(cam)) cam.fov = lens;
   if (inner) cam.position = indoors; // where a room last had it
@@ -1160,7 +1215,8 @@ void Game::aim(double dt) {
   }
   glare *= lampsLeft == 2 ? 1 : lampsLeft == 1 ? 0.55 : 0.03;
   lamp->intensity = lit ? lamp->intensity + (glare - lamp->intensity) * (dt ? 0.12 : 0) : 0;
-  lamp->position.set(vehicle.x - 2.45 * sin, 0.72, vehicle.z - 2.45 * cos);
+  water.beam->value.set(vehicle.x, vehicle.z, a, sea.sailing() ? lamp->intensity / 620 : 0);
+  lamp->position.set(vehicle.x - 2.45 * sin, 0.72 + sea.y, vehicle.z - 2.45 * cos);
   lamp->direction = T::Vector3{-11.55 * sin, -0.72, -11.55 * cos}.normalize();
   // After dark a torch lights the faces during a talk or an arrest.
   const Person* subject = arrested() && walker                                                     ? static_cast<const Person*>(&*walker)
@@ -1208,7 +1264,11 @@ void Game::render() {
   }
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld();
-  water.bed->visible = false;
+  // Below the surface everything fades into green.
+  const bool under = cam.position.y < WATER - 0.12;
+  sky.dome->visible = !under;
+  water.bed->visible = scene.foggy = under;
+  if (under) scene.fogColor = T::Color(0.012, 0.135, 0.14).multiplyScalar(water.light->value), scene.fogDensity = 0.088;
   sky.position(scene, cam.position, cabin.root->visible, cam.direction());
   town.update(cam.position, sky.climate.seconds, cinema.saving, sky.climate.hour);
   // City Chase clears the pavements.

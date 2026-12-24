@@ -69,6 +69,7 @@ void Game::startPolice() {
   h.freed = [this](double hour) {
     walker.reset();
     fade.reset();
+    dryDock();
     seat(true);
     sky.climate.hour = hour;
     lastHour = hour;
@@ -248,7 +249,7 @@ std::string Game::courtCard() const {
 }
 void Game::surrender() {
   if (!police->cases.count()) return hud.say("You have no open charges");
-  if (!police->units.empty()) return hud.say("Not with the police after you");
+  if (heist.hot() || !police->units.empty() || marine.phase) return hud.say("Not with the police after you");
   leave();
   interrupt();
   police->surrender(summons->due() ? "hearing" : "surrender", sky.climate.hour);

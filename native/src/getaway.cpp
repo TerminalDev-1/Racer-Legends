@@ -53,7 +53,13 @@ void Game::arrive() {
     walker->x = gateAt - 3, walker->z = aisle, walker->yaw = PI / 2;
     return hud.say(std::string("Welcome to ") + world->city + "  ·  Walk straight out to your car");
   }
-  if (escape->stage() == WayOut::landing) escape->ashore();
+  if (escape->stage() == WayOut::landing) {
+    // By sea: close to the shore, right in front of a slipway.
+    const Slip& s = slips[0];
+    vehicle = {s.x + s.out * 28, s.z, s.out < 0 ? -PI / 2 : PI / 2};
+    sea.settle();
+    return hud.say(std::string("Arrived in ") + world->city + " · Take the slipway ashore");
+  }
   if (escape->stage() != WayOut::taxi) return;
   seat(true);
   waiting = P{walker->x + 4.5, walker->z - 6, 0};
@@ -317,7 +323,7 @@ void Game::getaway(double dt) {
   const bool outdoors = !shown();
   if (!onDuty && !cityChase) {
     const P me = here();
-    escape->update(dt, outdoors && walker ? &me : nullptr, !police->units.empty() || heist.hot(), closestAlley());
+    escape->update(dt, outdoors && walker ? &me : nullptr, !police->units.empty() || heist.hot() || marine.phase, closestAlley());
   }
   van.car->visible = outdoors && escape->stage() == WayOut::coming && escape->spot;
   if (van.car->visible) {
@@ -390,6 +396,12 @@ void Game::gunfight(double dt) {
   cooling = std::max(0., cooling - dt), aiming = std::max(0., aiming - dt), hurt = std::max(0., hurt - dt);
   Walker* const w = walker && !shown() ? &*walker : nullptr;
   std::vector<Gunfire::Target> targets;
+  riverPolice(dt);
+  if (sea.sailing())
+    targets.push_back({vehicle.x, vehicle.z, 1.7, Gunfire::player, [this](const Gunfire::Strike& s) {
+                         marine.struck(s.power);
+                         bumped(3.2, {{s.nx, s.nz}, {s.x, s.z}}, true);
+                       }});
   if (w && police->fighting > 0) {
     for (const Officer* o : police->shooters()) guns.aim(o, {o->x, 1.45, o->z}, {w->x, 1.3, w->z}, COP_GUN, dt);
     targets.push_back({w->x, w->z, 0.65, Gunfire::player, [this](const Gunfire::Strike& s) {
@@ -401,7 +413,7 @@ void Game::gunfight(double dt) {
     health = std::min(100., health + 10 * dt);
   for (auto& o : police->officers)
     if (!o->down) targets.push_back({o->x, o->z, 0.65, Gunfire::police, [this, o](const Gunfire::Strike& s) { police->wound(*o, s.power); }});
-  guns.update(dt, targets, [this](double x, double z) { return !police->afloat && !town.walkable(x, z) && !road(x, z); });
+  guns.update(dt, targets, [this](double x, double z) { return !sea.mode && !town.walkable(x, z) && !road(x, z); });
   tracers.update(dt, guns.bullets, !shown());
   if (walker) {
     walker->armed = ledger.gun && !shown() && !cab && !police->custody();

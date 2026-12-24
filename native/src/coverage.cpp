@@ -39,7 +39,9 @@ void Game::read() {
 void Game::chased() {
   const std::string car = std::string("Police chase through ") + world->city;
   if (duty && duty->beat.pursuit(200)) return news.follow(car, "car");
-  if (shop || police->custody() || shown() || police->units.empty() || police->phase != Patrol::Phase::chase) return news.follow("");
+  if (shop || police->custody() || shown()) return news.follow("");
+  if (marine.phase == Marine::chase) return news.follow(std::string("Car boat flees police on the ") + world->river, "boat");
+  if (police->units.empty() || police->phase != Patrol::Phase::chase) return news.follow("");
   walker ? news.follow(std::string("Suspect on the run in ") + world->city, "foot") : news.follow(car, "car");
 }
 // Pictures for the papers, taken from the frame that was just drawn, and then
@@ -60,7 +62,7 @@ void Game::film(double dt) {
       if (d.style == NEWS && distance(here(), {d.x, d.z}) < 260) rate = 8;
   Broadcast::Focus focus;
   const P at = here();
-  focus.at = {at.x, 0, at.z};
+  focus.at = {at.x, walker ? 0 : sea.y, at.z};
   const bool outside = ride.car->visible, inside = cabin.root->visible;
   focus.show = [this, outside, inside](bool on) {
     ride.car->visible = on || outside;

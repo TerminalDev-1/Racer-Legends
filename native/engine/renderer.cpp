@@ -172,6 +172,7 @@ static std::map<std::string, int>& slots() {
                                          {"tip", 8},
                                          {"edge", 8},
                                          {"ink", 8},
+                                         {"tone", 8},
                                          {"ownAt", 8},
                                          {"harmAt", 9},
                                          {"dent", 10},

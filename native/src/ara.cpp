@@ -201,7 +201,7 @@ void Ara::speakUp() {
   for (auto& m : models)
     if (!onDuty && !util::has(ledger.cars, m.id) && m.price <= ledger.cash) now.next = &m;
   now.trip = s.trip ? s.trip->name : "";
-  now.zone = zone(s.at);
+  if (!s.afloat) now.zone = zone(s.at);
   now.mph = s.mph, now.clean = clean, now.cash = ledger.cash, now.tickets = ledger.tickets;
   now.jobs = onDuty ? std::vector<Job>{} : jobs();
   for (auto& j : now.jobs)
