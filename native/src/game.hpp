@@ -2,6 +2,7 @@
 // Port of main.js: one life in the city, from the moment it is built until
 // another one is picked.
 #include "activities.hpp"
+#include "ambulance.hpp"
 #include "ara.hpp"
 #include "asphalt.hpp"
 #include "beat.hpp"
@@ -103,6 +104,9 @@ private:
   std::unique_ptr<Patrol> police;
   std::unique_ptr<Cops> cops;
   std::unique_ptr<Summons> summons;
+  std::unique_ptr<Rescue> rescue; // whoever is hurt in a crash
+  std::unique_ptr<Paramedics> medics;
+  size_t rant = 0;
   std::unique_ptr<CityChase> run; // only in City Chase
   std::unique_ptr<Beat> beat;     // only on duty
   std::unique_ptr<Activities> games;
@@ -160,6 +164,7 @@ private:
   P here() const { return shop ? outside.at() : walker && !shown() ? walker->at() : vehicle; }
   // The police, in custody.cpp.
   void startPolice();
+  void startRescue();
   Room* shown() const; // the room the player is in: a shop, a cell or the court
   bool jailed() const;
   bool arrested() const; // and not free to walk

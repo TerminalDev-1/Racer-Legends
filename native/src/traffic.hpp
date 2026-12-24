@@ -26,6 +26,7 @@ struct Car : Body {
   bool waved = false, halt = false, away = false, empty = false, suspect = false;
   double pull = 0, pitch = 0, before = UNSET, spin = 0, tilt = 0, side = 0;
   bool bike = false;     // drawn by motorbike.cpp
+  bool medical = false;  // and by ambulance.cpp
   double door = 0;       // how far the rear door on the pavement side is open
   double ajar = 0;       // and the driver's
   bool passing = false;  // going around the player, who is parked in its lane
@@ -59,8 +60,9 @@ struct Lead {
   P at;
   double speed, curve;
 };
-// `people` are those in the road, the player on foot among them.
-void advanceTraffic(std::vector<Car>& cars, double dt, double time, const Body& player, const std::optional<P>& van, const std::vector<P>& people = {}, bool parked = true,
+// `urgent` are those who come through with a siren on, and `people` are in the
+// road, the player on foot among them.
+void advanceTraffic(std::vector<Car>& cars, double dt, double time, const Body& player, const std::vector<P>& urgent, const std::vector<P>& people = {}, bool parked = true,
                     const std::optional<P>& kerb = {}, bool turning = false);
 void settle(std::vector<Car>& cars);
 void clearway(std::vector<Car>& cars, const Lead* lead, double dt);
@@ -82,9 +84,10 @@ struct Traffic {
   std::optional<P> kerb; // where the player is about to pull in
   // `units` are the police and whoever else is not part of the traffic.
   // `hit` is called for somebody who drives into the player. The first of the
-  // `people` is the player when they are on foot, and the streets fill up around them.
+  // `people` is the player when they are on foot, and the streets fill up around
+  // them. `rushing` is an ambulance with its siren on.
   void update(double dt, double time, const Body& player, double day, const std::vector<Car*>& units, const Lead* lead, const std::function<void(Car&)>& hit,
-              const std::vector<P>& people = {}, bool onFoot = false);
+              const std::vector<P>& people = {}, bool onFoot = false, const std::optional<P>& rushing = {});
   std::vector<Car*> nearby() const;
   std::optional<Sweep> contact(P from, P to, bool lead = false) const;
   static int paintOf(const Car& c);

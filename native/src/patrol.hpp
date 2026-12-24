@@ -15,7 +15,7 @@ using OfficerRef = std::shared_ptr<Officer>;
 struct Unit : Car {
   double along = 0, offset = 0, v = UNSET; // along the player's path, beside it, and its real speed
   double hold = UNSET, want = UNSET;       // where a tactic wants it
-  double drift = 0, loose = 0, stun = 0, blocked = 0, detour = 0, dodge = 0, swap = 0, health = 1, out = 0;
+  double drift = 0, loose = 0, stun = 0, blocked = 0, detour = 0, backing = 0, dodge = 0, swap = 0, health = 1, out = 0;
   bool free = false, driven = false, wrecked = false, left = false; // left: nobody is in it any more
   std::optional<P> turn;                                            // parked across the road here
   // Stopped to give the officers of a wrecked car a lift.
@@ -50,6 +50,21 @@ struct News {
   bool special = false;
 };
 
+// Somebody who was in a crash, see rescue.hpp.
+struct Casualty : Person {
+  // inside: still in the car. out: next to the door. shaken: until somebody looks
+  // after them. care: with a medic. walk, climb and aboard: into the ambulance.
+  // up and home: back into their own car.
+  enum Stage { inside, out, shaken, care, walk, climb, aboard, up, home, gone } stage = inside;
+  bool hurt = false, medicNear = false, helped = false;
+};
+using CasualtyRef = std::shared_ptr<Casualty>;
+// For the police officer who gets to them first.
+struct Aid {
+  P post, watch;
+  std::function<void(Person&, double time)> hands;
+};
+
 struct Patrol {
   struct Chase { // for whoever picks the next trick
     int mph, range;
@@ -67,6 +82,8 @@ struct Patrol {
     std::function<void(const std::string& what, const News& news)> emit = [](auto&, auto&) {};
     Ground walkable = [](double, double) { return true; };
     std::function<bool()> armed = [] { return false; };
+    std::function<std::vector<CasualtyRef>()> victims = [] { return std::vector<CasualtyRef>(); };
+    std::function<Aid(const Casualty&)> aid;
     std::function<void(const Chase&, std::function<void(const std::string&)>)> choose; // which trick to try
   };
   Patrol(Ledger& ledger, Setup setup);
@@ -240,6 +257,14 @@ private:
   std::vector<std::string> dodged;
   std::vector<Leaving> leaving;
   std::vector<OfficerRef> stranded, fallen;
+  struct Helper { // the second officer, with somebody who got hurt
+    OfficerRef officer;
+    CasualtyRef victim;
+    std::optional<Aid> care;
+    double t = 0;
+    bool relieved = false;
+  };
+  std::optional<Helper> helper;
   std::optional<CrashFacts> wreck;
   std::optional<Pending> pending;
   std::optional<Boarding> boarding;
@@ -295,6 +320,7 @@ private:
   void onFoot(double dt, Indoors indoors, std::string& event);
   void firefight(double dt, std::string& event);
   bool sees(P a, P b) const;
+  void assist(double dt);
   void collect();
   std::string routed();
   void approachShop(const Door& door);

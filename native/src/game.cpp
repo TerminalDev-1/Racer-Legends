@@ -31,6 +31,7 @@ Game::Game() {
   ledger.open();
   changeJacket(ledger.jacket);
   startPolice();
+  startRescue();
   if (cityChase) run = std::make_unique<CityChase>(*police);
   if (onDuty) beat = std::make_unique<Beat>(ledger, [this] { return traffic.nearby(); });
   startGames();
@@ -129,6 +130,7 @@ void Game::restart() {
   if (beat) beat->reset();
   police->reset();
   cops->reset();
+  rescue->reset();
   watching.reset();
   attending = false;
   lastTrip.clear();
@@ -296,6 +298,7 @@ void Game::listen(double dt, bool quiet) {
   if (beat && beat->siren) units.push_back({vehicle, speed, true, true, true});
   if (!shown() || shop)
     for (auto& u : police->cruisers()) units.push_back({u->at(), u->speed * 3.6, u->active});
+  if (rescue->van) units.push_back({rescue->van->at(), rescue->van->speed * 3.6, rescue->van->active, rescue->van->siren});
   const auto tune = police->units.empty() || police->scene  ? Sirens::Tune::none
                     : police->phase == Patrol::Phase::chase ? Sirens::Tune::chase
                     : police->phase == Patrol::Phase::stop  ? Sirens::Tune::stop
@@ -332,6 +335,7 @@ void Game::streets(double dt) {
       showDamage();
     }
   }
+  if (!cityChase) rescue->update(dt);
   if (const auto said = police->update(dt, body(), mph(),
                                        shop     ? &outside
                                        : walker ? &*walker
@@ -348,16 +352,19 @@ void Game::streets(double dt) {
   auto units = police->streetCars();
   if (beat)
     for (auto& c : beat->cars) units.push_back(c.get());
+  if (rescue->van) units.push_back(&*rescue->van);
   const double curve = reverse ? 0 : steer * 0.19 * std::min(1.12, model.grip) / (1 + std::pow(speed / (38 * model.grip), 2));
   const Lead lead{vehicle, speed / 3.6, curve};
   std::vector<P> afoot;
   if (walker && (shop || !shown())) afoot.push_back(here());
+  const bool onFoot = !afoot.empty();
+  util::append(afoot, rescue->people());
   traffic.update(
       dt, time, body(), sky.climate.day, units, pursuing() ? &lead : nullptr,
       [&](Car& c) {
         if (!walker && !pursuing() && !motion && !impactTimer && !police->scene) impact(&c, contact(body(), c));
       },
-      afoot, !afoot.empty());
+      afoot, onFoot, rescue->van && rescue->van->siren ? std::optional(rescue->van->at()) : std::nullopt);
   if (!event.empty()) hud.say(event);
 }
 void Game::frame(double dt) {
@@ -403,8 +410,9 @@ void Game::frame(double dt) {
   pavement.vehicle->value.set(vehicle.x, vehicle.z, vehicle.yaw, action == Drive::Brake ? 2.6 : 0.64);
   // Blue light on the road around the nearest police car.
   const Unit* unit = police->units.empty() ? nullptr : police->units[0].get();
-  const P at = beat && beat->siren ? vehicle : unit ? unit->at() : P{};
-  pavement.beacon->value.set(at.x, at.z, sky.climate.seconds, unit || (beat && beat->siren) ? 1.7 : 0);
+  const bool rushing = rescue->van && rescue->van->active;
+  const P at = beat && beat->siren ? vehicle : unit ? unit->at() : rushing ? rescue->van->at() : P{};
+  pavement.beacon->value.set(at.x, at.z, sky.climate.seconds, unit || rushing || (beat && beat->siren) ? 1.7 : 0);
   chase += (((unit && police->stage() != Patrol::Stage::talk) || pursuing() ? 1 : 0) - chase) * (1 - std::exp(-2.1 * dt));
   if (gaze && (nav || walker || speed > 0)) gaze.reset(), look = pitch = 0;
   if (gaze) {
@@ -456,6 +464,7 @@ void Game::hall(double dt, Menu& menu) {
   ride.car->visible = cabin.root->visible = false;
   avatar.draw(nullptr, false, 0);
   cops->draw(0, 0, false, vehicle);
+  medics->draw(0, 0, false, 1);
   traffic.hide();
   if (lobby.on != menu.on) lobby.show(menu.on);
   advance(dt);
@@ -726,6 +735,8 @@ bool Game::impact(Car* other, const Touch& touch, Rival* rival) {
     if (beat) beat->rammed(other, closing);
     return true;
   }
+  // City Chase has nobody to rescue: no civilians and no ambulance.
+  if (!cityChase) rescue->crash(other, closing);
   mark(other ? closing : closing * 0.8);
   scars.burst(touch, closing, {ride.paint, other ? Traffic::paintOf(*other) : 0x8a8782});
   bool wrecked = false;
@@ -1158,6 +1169,7 @@ void Game::aim(double dt) {
     lamp->direction = (T::Vector3(subject->x, 1.1, subject->z) - lamp->position).normalize();
   }
   cops->draw(dt, sky.climate.seconds, !inner, here());
+  medics->draw(dt, sky.climate.seconds, !inner, sky.climate.day);
 }
 void Game::render() {
   T::renderer.width = platform::width;
@@ -1200,7 +1212,9 @@ void Game::render() {
     crowd.hide();
   else {
     const Crowd::Siren siren{vehicle, speed / 3.6};
-    const auto crash = police->crashSite();
+    auto crash = police->crashSite();
+    if (!crash)
+      if (const auto* v = util::find(rescue->victims, [](auto& v) { return v->stage != Victim::aboard; })) crash = (*v)->car->at();
     crowd.update(cam.position, sky.climate.seconds, walker ? &*walker : nullptr, sky.climate.day * (1 - sky.climate.rain * 0.7), crash ? &*crash : nullptr,
                  pursuing() ? &siren : nullptr, sky.climate.rain);
   }

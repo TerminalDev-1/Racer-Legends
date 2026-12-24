@@ -117,6 +117,47 @@ void Patrol::deploy(const UnitRef& u, int side) {
   officers.push_back(o);
   tell("door", {o->at()});
 }
+// The second officer looks after whoever got hurt until the medics are there,
+// while the first one talks to the player.
+void Patrol::assist(double dt) {
+  if (!helper) {
+    if (units.empty() || !wreck || !scene || phase != Phase::stop || units[0]->speed > 0.5) return;
+    const UnitRef u = units[0];
+    const auto list = on.victims();
+    const auto* found = util::find(list, [&](auto& v) { return v->hurt && v->stage == Casualty::shaken && distance(v->at(), u->at()) < 60; });
+    if (!found) return;
+    helper = Helper{recruit(u, laneSign, beside(u->at(), laneSign * 1.5, -0.2)), *found};
+    helper->officer->yaw = u->yaw;
+    tell("door", {helper->officer->at()});
+  }
+  Officer& o = *helper->officer;
+  Casualty& v = *helper->victim;
+  const bool here = phase == Phase::stop && util::has(units, o.unit);
+  o.pose = Pose::none;
+  o.reach[0].reset(), o.reach[1].reset();
+  if (here && (v.stage == Casualty::shaken || v.stage == Casualty::care || v.stage == Casualty::walk)) {
+    helper->t += dt;
+    if (!helper->care) helper->care = on.aid(v);
+    const Aid& care = *helper->care;
+    if (v.stage == Casualty::shaken && !helper->relieved) {
+      if (!walk(o, care.post, dt, 3.1) && distance(o.at(), care.post) > 0.6) return;
+      // The medics are taking over.
+      if (v.medicNear) return void(helper->relieved = true);
+      o.remaining = 0;
+      face(o, care.post.yaw, dt);
+      care.hands(o, helper->t);
+      v.helped = true;
+    } else if (walk(o, care.watch, dt, 1.4)) {
+      o.pose = Pose::waiting;
+      face(o, bearing(o.at(), v.at()), dt);
+    }
+    return;
+  }
+  if (walk(o, beside(o.unit->at(), o.side * 1.5, -0.2), dt, here ? 1.6 : 3.6) || (o.late += dt) > 20) {
+    tell("door", {o.at()});
+    helper.reset();
+  }
+}
 // Every vehicle somebody on foot has to walk around.
 std::vector<const Body*> Patrol::blockers() const {
   std::vector<const Body*> list{&car};

@@ -32,6 +32,8 @@ void Game::startPolice() {
   setup.choose = [](const Patrol::Chase& c, std::function<void(const std::string&)> give) {
     thinking.dispatch({c.mph, c.range, c.available, c.results}, [give](const Answer& a) { give(a.calls.empty() ? "" : a.calls[0].name); });
   };
+  setup.victims = [this] { return rescue ? rescue->waiting() : std::vector<CasualtyRef>(); };
+  setup.aid = [this](const Casualty& v) { return rescue->firstAid(v); };
   police = std::make_unique<Patrol>(ledger, setup);
   police->lenient = onDuty;
   summons = std::make_unique<Summons>(*police);
@@ -94,6 +96,50 @@ void Game::startPolice() {
     return f;
   };
   cops = std::make_unique<Cops>(scene, *police, sound, h);
+}
+// Whoever is hurt in a crash, and the ambulance that comes for them.
+void Game::startRescue() {
+  Rescue::Setup on;
+  on.walk = [this](Person& who, std::optional<Way>& way, P target, double dt, double pace) { return police->walk(who, way, target, dt, pace); };
+  on.cars = [this] {
+    std::vector<const Body*> list;
+    for (Car* c : traffic.nearby()) list.push_back(c);
+    for (Car* c : police->streetCars()) list.push_back(c);
+    return list;
+  };
+  on.player = [this] {
+    const Person* foot = shop ? nullptr : walker ? &*walker : nullptr;
+    return Rescue::Player{body(), foot, (walker ? !walker->remaining : speed < 0.2) && !shop && !police->custody()};
+  };
+  on.walkable = town.walkable;
+  on.emit = [this](const std::string& what, P at, double power) {
+    if (what == "examine") {
+      const bool big = power >= 14;
+      hud.say(big ? "Paramedic · No serious injuries" : "Paramedic · You're alright");
+      // Never over the officer at the other window.
+      if (!police->scene)
+        voices.speak(big ? "That was a big one. Any pain in your neck or back? No? Alright, you're good to go." : "Let me have a look at you. No cuts, good pulse. You're alright.",
+                     "medic");
+    } else if (what == "rant") {
+      // Taken in turn, so nobody says the same thing twice in a row.
+      static const char* const rants[] = {
+          "Are you blind, mate? Look at my car!",
+          "What was that? Did you even see me?",
+          "I only bought this last month! You're paying for it!",
+          "I want your insurance. And don't you dare drive off!",
+          "Where did you learn to drive, a dodgem track?",
+          "Brilliant. Absolutely brilliant. I'm late for work now!",
+      };
+      const std::string line = rants[rant++ % std::size(rants)];
+      hud.say("Driver: “" + line + "”");
+      if (!police->scene) voices.speak(line, "driver");
+    } else {
+      if (what == "ambulance") report(Newsroom::crash);
+      cops->cue(what, {at});
+    }
+  };
+  rescue = std::make_unique<Rescue>(on);
+  medics = std::make_unique<Paramedics>(scene, *rescue);
 }
 // Whoever sees the player: a police car on its round or parked with a radar. It
 // leaves its round to give chase.

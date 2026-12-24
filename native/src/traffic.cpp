@@ -75,7 +75,7 @@ static void rejoin(Car& c, double dt) {
   c.z += c.stray->z * t;
   c.yaw += c.stray->yaw * t;
 }
-void advanceTraffic(std::vector<Car>& cars, double dt, double time, const Body& player, const std::optional<P>& van, const std::vector<P>& people, bool parked,
+void advanceTraffic(std::vector<Car>& cars, double dt, double time, const Body& player, const std::vector<P>& urgent, const std::vector<P>& people, bool parked,
                     const std::optional<P>& kerb, bool turning) {
   static std::map<double, std::vector<Car*>> lanes;
   // How long the player has been standing here.
@@ -164,7 +164,7 @@ void advanceTraffic(std::vector<Car>& cars, double dt, double time, const Body& 
     // Vehicles already in the junction retain priority and can clear it.
     const bool reserved = std::abs(player.x - cx) < 16 && std::abs(player.z - cz) < 16;
     // Everybody waits for a siren at the junction.
-    const bool giveWay = van && std::hypot(van->x - cx, van->z - cz) < 42;
+    const bool giveWay = util::some(urgent, [&](P p) { return std::hypot(p.x - cx, p.z - cz) < 42; });
     // At a stop sign everybody stops, and then they take turns.
     const bool sign = !afloat && stopSigned(cx, cz);
     if (until < 0) c.waved = false;
@@ -440,9 +440,12 @@ void Traffic::lights(P pos, double time) {
       }
 }
 void Traffic::update(double dt, double time, const Body& player, double day, const std::vector<Car*>& units, const Lead* lead, const std::function<void(Car&)>& hit,
-                     const std::vector<P>& people, bool onFoot) {
+                     const std::vector<P>& people, bool onFoot, const std::optional<P>& rushing) {
   settle(cars);
-  advanceTraffic(cars, dt, time, player, lead ? std::optional(lead->at) : std::nullopt, people, parked, kerb, turning);
+  std::vector<P> urgent;
+  if (lead) urgent.push_back(lead->at);
+  if (rushing) urgent.push_back(*rushing);
+  advanceTraffic(cars, dt, time, player, urgent, people, parked, kerb, turning);
   const P me = onFoot ? people[0] : P{player.x, player.z, player.yaw};
   // Nobody is in the way of a police car in pursuit.
   clearway(cars, lead, dt);
@@ -495,7 +498,7 @@ void Traffic::update(double dt, double time, const Body& player, double day, con
   lights(me, time);
   for (Car* car : visible) {
     Car& c = *car;
-    if (c.bike) continue;
+    if (c.bike || c.medical) continue;
     const Look& look = looks.at(kindOf(c));
     const CarSpec& spec = *look.spec;
     const double back = spec.rows.back()[0];

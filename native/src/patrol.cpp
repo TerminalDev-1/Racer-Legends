@@ -45,7 +45,7 @@ void Patrol::reset() {
   trail.clear(), units.clear(), props.clear(), wrecks.clear(), leaving.clear();
   officers.clear(), stranded.clear(), fallen.clear(), dodged.clear();
   calls = range = ids = waves = 0;
-  plan.reset(), strip.reset(), wreck.reset(), pending.reset(), boarding.reset(), episode.reset(), robbed.reset();
+  helper.reset(), plan.reset(), strip.reset(), wreck.reset(), pending.reset(), boarding.reset(), episode.reset(), robbed.reset();
   flat = site = ran = provoked = ambushed = deciding = false;
   walker = nullptr;
   message.clear();
@@ -71,6 +71,7 @@ std::vector<Officer*> Patrol::agents() const {
     for (auto& o : *from) list.push_back(o.get());
   for (auto& l : leaving)
     if (l.officer) list.push_back(l.officer.get());
+  if (helper) list.push_back(helper->officer.get());
   return list;
 }
 std::vector<Officer*> Patrol::sentries() const {
@@ -470,12 +471,22 @@ void Patrol::follow(double dt, double mph) {
     }
     // On a stop the cruiser parks behind; in a chase the two flank the car.
     const double keep = util::orElse(u.hold, chase ? 4.5 + double(index) * 2.5 : 8.4);
-    // On the way to a crash, pull out around whatever is in the way.
-    if (wreck && !chase && u.blocked > 0.5) {
+    // On the way to somebody who waits, pull out around whatever is in the way.
+    // That takes a few metres back first, or both would stand there for good.
+    if (!chase && u.backing <= 0 && u.blocked > 0.5 && travel - u.along > 13) {
       u.detour = u.detour ? -u.detour : -laneSign * 3.2;
       u.blocked = 0;
+      u.backing = 1.6;
     }
-    if (travel - u.along < 13) u.detour = 0;
+    if (travel - u.along < 13) u.detour = u.backing = 0;
+    if (!chase && u.backing > 0) {
+      u.backing -= dt;
+      u.speed = 0;
+      u.along -= 3 * dt;
+      if (u.backing < 1) u.offset += (u.detour - u.offset) * std::min(1., dt * 2.4);
+      place(u, dt);
+      continue;
+    }
     const double flank = index ? 3 : -3.1;
     // Stuck behind somebody in a chase: go round them on the other side.
     if (chase && u.blocked > 0.5 && u.dodge <= 0) {
@@ -633,6 +644,8 @@ void Patrol::depart(double dt, P me) {
       if (l.t < 90 && distance(u.at(), me) < 160) kept.push_back(l);
       continue;
     }
+    // Not without the other officer.
+    if (helper && helper->officer->unit == l.unit) l.t = 0;
     if (l.t > 22) continue;
     if (l.t > 1.2) {
       // Pull out past the player, then away down the street.
@@ -836,6 +849,7 @@ std::string Patrol::update(double dt, const Body& player, double speed, Walker* 
   mph = speed;
   walker = somebody;
   const std::string event = advance(dt, indoors);
+  assist(dt);
   // Each moving car reserves its old position until its turn. This also protects
   // the player when braking, reversing or cutting across a bend.
   std::vector<const Body*> settled{&car};
@@ -859,6 +873,12 @@ std::string Patrol::update(double dt, const Body& player, double speed, Walker* 
         auto others = settled;
         for (size_t k = 0; k < cars.size(); k++)
           if (!done[k]) others.push_back(&old[k]);
+        // Backing away from somebody they touch.
+        if (u.backing > 0) {
+          Body before = u;
+          before.x = was.at.x, before.z = was.at.z, before.yaw = was.at.yaw;
+          others = util::filter(others, [&](auto* o) { return clearance(u, *o) <= clearance(before, *o); });
+        }
         const auto hit = sweep(was.at, u.at(), others);
         const double t = std::min(hit ? hit->fraction : 1, (std::max(u.speed, 12.) + 5) * dt / std::max(0.001, distance(was.at, u.at())));
         if (t < 1) {
@@ -871,7 +891,7 @@ std::string Patrol::update(double dt, const Body& player, double speed, Walker* 
             u.speed = u.v = std::min({util::orElse(u.v, u.speed), u.speed, mph * MPH});
           else if (hit)
             u.speed = 0;
-          u.blocked = hit ? u.blocked + dt : 0;
+          u.blocked = hit && u.backing <= 0 ? u.blocked + dt : 0;
           u.vertical = upright(u.yaw);
         }
       }
@@ -985,6 +1005,8 @@ std::string Patrol::enforce(double dt, Indoors indoors) {
     pursue();
     return "Fleeing the stop · Police in pursuit";
   }
+  // Officers left on the street get back in before their cruiser moves.
+  if (helper && phase == Phase::chase && !walker) officers.push_back(helper->officer), helper.reset();
   if (fighting && !walker) {
     // The gun stays in the car, and whoever is still on their feet runs back to
     // theirs.

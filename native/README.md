@@ -120,6 +120,7 @@ native/build/sounds.exe folder
 All 29 are within a few percent of how loud the browser version is.
 
 - `tests/away` plays the ways out of the country: the cab, or the van in an alley followed by the gunfight, or a plane ticket. Arguments: country, life, part 1, 2 or 3, and a folder for pictures.
+- `tests/crash` drives into other cars: the driver gets out, an officer helps, the ambulance finds its way and the medics take over. Arguments: country, life, part 1 (the rules alone), 2 (somebody is hurt), 3 (somebody is fine) or a speed in km/h, to see whether the police get there, and a folder for pictures.
 - `tests/screens` uses the phone the way a finger would: it answers texts, reads the news while a robbery and a chase make it, visits the studio and switches on the TV at home. Arguments: country, life, part 1 (texts), 2 (speech bubbles in Anthropic mode) or 3 (news, for a life the police leave alone), and a folder for pictures.
 - `tests/orders` rides along with Ara without drawing anything. She has to drive to every place there is, take every job, and do what she is told; it also taps and types on the phone. A country can be split into four parts and the orders, to run at the same time:
 
@@ -179,15 +180,15 @@ Measured on a Ryzen 5 8640HS with Radeon 760M graphics, in a 1440 by 810 window,
 
 ## Progress
 
-120 of 145 files are finished, about 31,800 of 42,000 lines.
+122 of 145 files are finished, about 32,700 of 42,000 lines.
 
-**Finished:** activities, alley, asphalt, ballistics, billboard, bodywork, broadcast, bushplane, cabin, car, cardesk, career, casebook, chains, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, computers, copilot, cops, countryside, courtroom, crowd, damage, detour, directions, districts, docket, effects, engine, environment, escape, events, eye, fabric, facade, flat, flight, flight-materials, flight-sky, footpath, gears, gossip, grass, greenery, gunfire, hangar, hearing, heist, hideout, home, houses, intent, interceptor, interior, interview, jail, jeweler, landmarks, lobby, locomotion, menu, microphone, minds, mirrors, mode, motorbike, movement, navigation, network, newsroom, passage, patrol, patrolcar, pedestrian, people, phone, placards, pub, pullover, quarter, rain, rig, river, rules, showroom, sirens, sites, speech, speedway, station, stock, storm, strangers, street, studio, summons, sunlight, techstore, terminal, terrain, traffic, travel, trial, umbrella, venues, voices, wardrobe, water, waterfront, weather, world, wreck
+**Finished:** activities, alley, ambulance, asphalt, ballistics, billboard, bodywork, broadcast, bushplane, cabin, car, cardesk, career, casebook, chains, chart, cinema, city, citychase, clearway, clock-tower, clouds, collisions, commands, companion, computers, copilot, cops, countryside, courtroom, crowd, damage, detour, directions, districts, docket, effects, engine, environment, escape, events, eye, fabric, facade, flat, flight, flight-materials, flight-sky, footpath, gears, gossip, grass, greenery, gunfire, hangar, hearing, heist, hideout, home, houses, intent, interceptor, interior, interview, jail, jeweler, landmarks, lobby, locomotion, menu, microphone, minds, mirrors, mode, motorbike, movement, navigation, network, newsroom, passage, patrol, patrolcar, pedestrian, people, phone, placards, pub, pullover, quarter, rain, rescue, rig, river, rules, showroom, sirens, sites, speech, speedway, station, stock, storm, strangers, street, studio, summons, sunlight, techstore, terminal, terrain, traffic, travel, trial, umbrella, venues, voices, wardrobe, water, waterfront, weather, world, wreck
 
 **Partly:** main (everything about driving and walking), life (doors, shifts, shopping, home and custody), beat and duty (everything that happens from inside a car), apps (Ara, maps, jobs, news, wallet, cars and texts), roast (the billboard). `hud` and `alerts` draw what `hud.css` lays out for a driver.
 
 **Left**
 
-- On the road: streetcars, spotlight, ambulance, rescue
+- On the road: streetcars, spotlight
 - On the water and in the air: voyage, fleet, marine
 - Screen: computer, minimap, fit, warmup
 
